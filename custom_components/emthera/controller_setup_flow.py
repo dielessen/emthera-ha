@@ -49,7 +49,71 @@ def _check_installation(hass, entry):
             or _selected_graph_data_profile(entry) is not None
             or _selected_graph_controller_source(entry) is not None
             or _selected_controller_policy_source_profile(entry) is not None):
-        raise ControllerLinkError("controller_source_conflict")
+        # A source built into this copy of the integration names this installation (a released integration has none):
+        # its own sentence, not the one about a Hub of another installation (HA-LINK-1).
+        raise ControllerLinkError("controller_built_in_source")
+
+
+# HA-LINK-1: Hub connection meets a device that is not the one this installation used (another controller_id).
+# L1: it holds this installation's settings (its adapter id and MQTT base): one question, then the normal link.
+# L2: it is not linked to an Emthera installation: the window offers the restore steps. L3: refused, nothing changed.
+SAME_SETTINGS, NOT_LINKED = "same_settings", "not_linked"
+
+
+class AnotherHub(ControllerProvisioningError):
+    """Not a failure: the device is another Hub than this installation used; the window asks the user (L1, L2).
+
+    Raised before anything is sent to the device or saved, so the running link is left as it was."""
+
+    def __init__(self, road, identity):
+        super().__init__("controller_other_hub" if road == SAME_SETTINGS else "controller_new_hub",
+                         device_may_have_changed=False)
+        self.road, self.identity = road, identity
+
+
+def another_hub_road(hass, entry, mqtt, identity, address):
+    """The road for a device with another id than this installation's: SAME_SETTINGS (L1) or NOT_LINKED (L2).
+
+    Raises the L3 refusal: the device (its id or address) is another installation's in this Home Assistant
+    (controller_hub_of_other_entry), or its Home Assistant link is another installation's (controller_source_conflict).
+    Reads only what the device sent; no I/O.
+    """
+    from .const import CONF_TOPIC_PREFIX
+    from .e32_backup import entry_holding
+    from .e32_link import CONTROLLER, _adapter
+    if type(identity) is not str or CONTROLLER.fullmatch(identity) is None:
+        raise ControllerLinkError("controller_update_required")  # firmware that names no device id
+    if entry_holding(hass, entry, identity, address):
+        raise ControllerLinkError("controller_hub_of_other_entry")
+    adapter, own = mqtt.get("adapter_id"), _adapter(entry)
+    if (type(adapter) is str and adapter and adapter == own
+            and mqtt.get("base") == entry.data.get(CONF_TOPIC_PREFIX)):
+        return SAME_SETTINGS
+    if mqtt.get("modern_shadow") is not True or type(adapter) is not str or not adapter:
+        return NOT_LINKED  # also a Hub whose link was switched off: the restore shows what it replaces
+    if adapter == own:
+        raise ControllerLinkError("controller_hub_other_base")  # this installation's link under another MQTT base
+    raise ControllerLinkError("controller_source_conflict")
+
+
+def shown_address(address):
+    """The Hub's address as a question shows it: without its scheme, so Home Assistant's dialog shows plain text and
+    not a link (a link there is 16 px high, HA-LINK-1 S7); the question is about which Hub, not about opening it."""
+    for scheme in ("https://", "http://"):
+        if address.startswith(scheme):
+            address = address[len(scheme):]
+    return address.rstrip("/")
+
+
+async def async_date_words(hass, moment):
+    """A date a user reads (HA-LINK-1 M3): in Home Assistant's time zone and language, "1 December 2026, 20:36" /
+    "1 december 2026, 20:36" (the same order in both languages); the month names are the integration's own catalogue
+    (selector.date_text)."""
+    from homeassistant.util import dt as dt_util
+    from .options_navigation import async_flow_texts
+    texts = await async_flow_texts(hass, "date_text")
+    local = dt_util.as_local(moment)
+    return f"{local.day} {texts[f'month_{local.month}']} {local.year}, {local:%H:%M}"
 
 
 def _resume_link(hass, entry, paused):
@@ -76,18 +140,19 @@ def _room_plan_linked(entry):
             and not legacy_zones(entry))
 
 
-async def async_connect_installation(hass, entry, address, password):
+async def async_connect_installation(hass, entry, address, password, *, confirmed_hub=None):
     """One explicit configure/apply operation; never a physical qualification.
 
     Without older Home Assistant rooms (zone subentries) this links the E32 room
-    plan only (async_link_room_plan). Installations that still have such rooms
-    keep the native room-profile route below, unchanged.
+    plan only (async_link_room_plan; confirmed_hub: HA-LINK-1's L1). Installations
+    that still have such rooms keep the native room-profile route below; another
+    device than the stored one is refused there (controller_other_hub_old_rooms).
     """
     from homeassistant.config_entries import ConfigEntryState
 
     _check_installation(hass, entry)
     if not legacy_zones(entry):
-        return await async_link_room_plan(hass, entry, address, password)
+        return await async_link_room_plan(hass, entry, address, password, confirmed_hub=confirmed_hub)
     address = controller_address(address)
     before_private = native_entry_state(entry)
     committed_private = None
@@ -107,7 +172,11 @@ async def async_connect_installation(hass, entry, address, password):
                 raise ControllerLinkError("controller_response_invalid")
             identity = device["mqtt"].get("native_source_device_id")
             if entry.data.get(CONTROLLER_ID) not in (None, identity):
-                raise ControllerLinkError("controller_source_conflict")
+                # HA-LINK-1 (D3): the older Home Assistant rooms belong to the previous device; another Hub cannot take
+                # them over. Never another installation's Hub either.
+                from .e32_backup import entry_holding
+                raise ControllerLinkError("controller_hub_of_other_entry" if entry_holding(hass, entry, identity, address)
+                                          else "controller_other_hub_old_rooms")
             state = hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
             runtime = state.get("v1_runtime")
             # The saved switch first, then the running link: a cancel or a changed
@@ -188,7 +257,7 @@ async def async_connect_installation(hass, entry, address, password):
 
 
 async def async_link_room_plan(hass, entry, address, password, *, remove_legacy_rooms=False,
-                               confirmed_migration=None):
+                               confirmed_migration=None, confirmed_hub=None):
     """Connect the E32 room plan, without (or after removing) older Home Assistant rooms.
 
     Same order as the native route: log in, stop this entry's own link, read and
@@ -204,6 +273,10 @@ async def async_link_room_plan(hass, entry, address, password, *, remove_legacy_
     confirmed_migration is the outcome the user confirmed (Migration.signature());
     a different one stops with legacy_rooms_plan_changed. Afterwards the older
     room's thermostat is handed over to the E32 room's thermostat.
+
+    Another device than the stored one (HA-LINK-1) stops before any change with AnotherHub (L1, L2) or the L3
+    refusal. confirmed_hub is the id the user said yes to in L1: only that device, and only while it still holds
+    this installation's settings, is linked; the save then stores its id, address, password and key pin.
 
     Nothing changes before the E32 is known to run firmware that confirms the
     link (beta.19, async_check_room_plan_firmware). This link grants no control
@@ -242,8 +315,14 @@ async def async_link_room_plan(hass, entry, address, password, *, remove_legacy_
             if type(device.get("mqtt")) is not dict:
                 raise ControllerLinkError("controller_response_invalid")
             identity = device["mqtt"].get("native_source_device_id")
-            if entry.data.get(CONTROLLER_ID) not in (None, identity):
-                raise ControllerLinkError("controller_source_conflict")
+            moving = entry.data.get(CONTROLLER_ID) not in (None, identity)
+            if moving:
+                road = another_hub_road(hass, entry, device["mqtt"], identity, address)
+                if remove_legacy_rooms:
+                    # Removing the older rooms runs against the stored device only (D3): never a move.
+                    raise ControllerLinkError("controller_other_hub_old_rooms")
+                if road != SAME_SETTINGS or identity != confirmed_hub:
+                    raise AnotherHub(road, identity)
             # Firmware before beta.19 never confirms this link: stop before any change.
             await async_check_room_plan_firmware(hass, entry, client)
             _private_guard(hass, entry, before_private)
@@ -268,6 +347,8 @@ async def async_link_room_plan(hass, entry, address, password, *, remove_legacy_
                 _private_guard(hass, entry, before_private)
             plan = await async_prepare_room_plan_link(hass, entry, client)
             _private_guard(hass, entry, before_private)
+            if moving and plan.controller_id != identity:
+                raise ControllerLinkError("controller_settings_changed")  # L1: never another device than the one confirmed
             if migration is not None and legacy_zones(entry):
                 handover = migrate.capture_handover(hass, entry, migration)
                 changes, removed = without_legacy_rooms(entry)
@@ -296,6 +377,10 @@ async def async_link_room_plan(hass, entry, address, password, *, remove_legacy_
             options={**{k: v for k, v in entry.options.items() if k != SOURCE_OPTION}, CONF_ENABLED: True})
         expected = configuration_snapshot(entry)
         committed_private = native_entry_state(entry)
+        if moving:
+            # L1, as the restore flow's adopt: a password the previous device refused never blocks the new Hub.
+            from .e32_access import clear_rejected
+            clear_rejected(hass, entry)
         # The rooms are the E32 room plan: drop HA's cached subentry buttons.
         if hasattr(entry, "_supported_subentry_types"):
             object.__setattr__(entry, "_supported_subentry_types", None)
@@ -335,6 +420,10 @@ class ControllerSetupFlow:
         if error is not None:
             errors["base"] = error
             self._controller_error = None
+            # The way back from a refused attempt (progress done). When the attempt ended before its first network wait,
+            # Home Assistant hands this form's own last input along: never a new submit (that one comes after the user
+            # saw the refusal), else the same attempt starts again and again (HA-LINK-1, review (b)).
+            user_input = None
         if user_input is not None:
             try:
                 address = controller_address(user_input["address"])
@@ -367,10 +456,11 @@ class ControllerSetupFlow:
         return self.async_show_form(step_id="controller_connection", data_schema=schema,
             errors=errors)
 
-    def _start_controller_task(self, entry, address, password):
-        self._controller_task = self.hass.async_create_task(
-            async_connect_installation(self.hass, entry, address, password),
-            "Emthera connect controller")
+    def _start_controller_task(self, entry, address, password, *, confirmed_hub=None):
+        self._controller_attempt = (address, password)  # kept in this flow only, for the question about another Hub
+        work = (async_connect_installation(self.hass, entry, address, password) if confirmed_hub is None
+                else async_connect_installation(self.hass, entry, address, password, confirmed_hub=confirmed_hub))
+        self._controller_task = self.hass.async_create_task(work, "Emthera connect controller")
 
     def _forget_unsaved_pin(self):
         """A key confirmed in this flow stays known only when the connection stored it with the entry."""
@@ -419,6 +509,16 @@ class ControllerSetupFlow:
         except asyncio.CancelledError:
             self._forget_unsaved_pin()
             return self.async_abort(reason="controller_connection_cancelled")
+        except AnotherHub as err:
+            # HA-LINK-1: nothing was sent or saved; a key confirmed for this address stays known for the next step.
+            address, password = self._controller_attempt
+            if err.road == NOT_LINKED and not self._newest_backup():
+                self._forget_unsaved_pin()
+                self._controller_error = "controller_new_hub_no_backup"
+                return self.async_show_progress_done(next_step_id="controller_connection")
+            self._controller_move = (address, password, err.identity)
+            return self.async_show_progress_done(
+                next_step_id="controller_other_hub" if err.road == SAME_SETTINGS else "controller_new_hub")
         except ControllerProvisioningError as err:
             self._forget_unsaved_pin()
             self._controller_error = ("controller_partial_connection" if err.device_may_have_changed
@@ -433,6 +533,56 @@ class ControllerSetupFlow:
             self._controller_error = "controller_connection_failed"
             return self.async_show_progress_done(next_step_id="controller_connection")
         return self.async_show_progress_done(next_step_id="controller_connected")
+
+    def _newest_backup(self):
+        """The newest backup Home Assistant keeps of this installation (the restore form's own first choice), or None."""
+        from .e32_backup import backups
+        manager = backups(self.hass, self.config_entry)
+        records = manager.records() if manager is not None else []
+        return records[0] if records else None
+
+    def _old_device_tick(self, step_id, user_input, placeholders):
+        """The one tick of L1 and L2: the old device is switched off. True when it is set."""
+        if user_input is not None and "old_device_off" not in user_input:
+            user_input = None  # the address form's input handed on past a progress that ended at once: not an answer
+        if user_input is not None and user_input.get("old_device_off") is True:
+            return True
+        errors = {"base": "controller_old_device_off_required"} if user_input is not None else {}
+        return self.async_show_form(step_id=step_id, errors=errors, description_placeholders=placeholders,
+                                    data_schema=vol.Schema({vol.Required("old_device_off", default=False):
+                                                            selector.BooleanSelector()}))
+
+    async def async_step_controller_other_hub(self, user_input=None):
+        """L1: another Hub that already holds this installation's settings. On yes the normal link, for that Hub only."""
+        move = getattr(self, "_controller_move", None)
+        if move is None:
+            return await self.async_step_controller_connection()
+        address, password, identity = move
+        answer = self._old_device_tick("controller_other_hub", user_input, {"address": shown_address(address)})
+        if answer is not True:
+            return answer
+        self._controller_move = None
+        self._start_controller_task(self.config_entry, address, password, confirmed_hub=identity)
+        return await self.async_step_controller_connecting()
+
+    async def async_step_controller_new_hub(self, user_input=None):
+        """L2: another Hub, not linked to an Emthera installation. On yes the restore steps, with this Hub's address,
+        its password (kept in this flow, never shown) and the newest backup chosen; nothing is sent before that."""
+        from homeassistant.util import dt as dt_util
+        move = getattr(self, "_controller_move", None)
+        newest = self._newest_backup()
+        if move is None or newest is None:
+            return await self.async_step_controller_connection()
+        address, password, _identity = move
+        created = await async_date_words(self.hass, dt_util.parse_datetime(newest["created"]))
+        answer = self._old_device_tick("controller_new_hub", user_input,
+                                       {"address": shown_address(address), "created": created})
+        if answer is not True:
+            return answer
+        self._controller_move = None
+        self._restore_choice = (newest["id"], address)
+        self._restore_carried = (address, password)
+        return await self.async_step_e32_restore()
 
     async def async_step_controller_connected(self, user_input=None):
         if user_input is not None:
@@ -462,4 +612,10 @@ class ControllerSetupFlow:
         if task is not None and not task.done() and not task.cancelling():
             task.cancel()
         self._controller_task = None
+        # A window closed at the question about another Hub (or anywhere): a key confirmed here and not saved is forgotten.
+        try:
+            self._forget_unsaved_pin()
+        except Exception:  # noqa: BLE001 - the entry may be gone; closing the window never fails
+            self._controller_pending = None
+        self._controller_move = self._restore_carried = None
         super().async_remove()

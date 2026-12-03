@@ -680,6 +680,10 @@ class HeatingHub:
         self.summary_doc = None
         self.summary_doc_received = None  # when fw/telemetry/summary itself last arrived (its parts do not count)
         self.flow_doc = None
+        # The Hub's own outdoor reading (request.outdoor_c, 0.1 °C) as known when the last live flow document arrived,
+        # in memory only: the curve card works its room temperature back from THIS reading with the document's
+        # base_c and slope, which the Hub computed at about the same moment (CURVE-LINE-2). None: none yet.
+        self.flow_outdoor_c = None
         self.tuning_doc = None
         self.scoreboard_doc = None
         self.insight_doc = None
@@ -1125,6 +1129,8 @@ class HeatingHub:
                 flow = None if empty else decode_document(payload)
                 self.flow_doc = ({k: flow[k] for k in FLOW_KEYS if type(flow.get(k)) is dict}
                                  if flow is not None else None)
+                # A retained one (just after a start of Home Assistant) is old: nothing to pair it with.
+                self.flow_outdoor_c = None if flow is None or retained else self._status_outdoor()
             elif suffix == TUNING_TOPIC:
                 tuning = None if empty else decode_document(payload)
                 self.tuning_doc = tuning["tuning"] if tuning is not None and type(tuning.get("tuning")) is dict else None
@@ -1157,6 +1163,12 @@ class HeatingHub:
         if not retained and suffix != AVAILABILITY_TOPIC:
             self.last_seen = self.clock()
         self.refresh()
+
+    def _status_outdoor(self):
+        """The outdoor reading in the last heating status (request.outdoor_c) to 0.1 °C, or None."""
+        request = self.status.get("request") if type(self.status) is dict else None
+        value = request.get("outdoor_c") if type(request) is dict else None
+        return round(value, 1) if type(value) in (int, float) and -60 <= value <= 60 else None
 
     def _merged_summary(self):
         """fw/telemetry/summary with its parts (flow, tuning, scoreboard, insight); None without the summary itself."""
@@ -2730,7 +2742,10 @@ class RoomLearningSensor(LearnedRoomEntity, SensorEntity):
 
 
 class RoomFlowAdviceSensor(LearnedRoomEntity, SensorEntity):
-    """The lowest flow that warms this room 1 °C in an acceptable time (unknown until learned)."""
+    """The flow the E32 uses for a 1 °C shortfall in this room (its advice, as it sends it) and where it comes from
+    (``source``, LEARN-FINAL-FIX F2 as the lead revised it): "learned"; "estimate" where the E32 marks the advice so (a
+    warm-up not known yet, or worked out with ready bins its learned table does not show); "rule" where the E32 has no
+    learned flow and the value is its rule's. Never Unknown while the E32 reports the room."""
 
     _attr_device_class = SensorDeviceClass.TEMPERATURE
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -2750,10 +2765,25 @@ class RoomFlowAdviceSensor(LearnedRoomEntity, SensorEntity):
         one = next((item for item in advice if item["shortfall_c"] == 1), None)
         return one, [item for item in advice if item is not one]
 
+    def _source(self, one):
+        """learned / estimate / rule for the 1 °C advice. The E32 marks it from LEARN-FINAL-FIX ("source": "rule",
+        "estimate": true); older firmware: no flow means the rule's, and a flow for a room not shown as learned (E32
+        4929d526) is an estimate. E32 1.4.6 has a flow only for a learned room."""
+        if one is None:
+            return None
+        items = (self.learned or {}).get("advice")
+        raw = next((i for i in items if type(i) is dict and i.get("shortfall_c") == 1), {}) if type(items) is list else {}
+        if one["flow_c"] is None or raw.get("source") == "rule":
+            return "rule" if one["rule_flow_c"] is not None else None
+        if raw.get("estimate") is True or ("estimate" not in raw and (self.learned or {}).get("readiness") != "ready"):
+            return "estimate"
+        return "learned"
+
     @property
     def native_value(self):
         one, _ = self._advice()
-        return one["flow_c"] if one else None
+        source = self._source(one)
+        return one["rule_flow_c"] if source == "rule" else one["flow_c"] if source else None
 
     @property
     def extra_state_attributes(self):
@@ -2761,9 +2791,10 @@ class RoomFlowAdviceSensor(LearnedRoomEntity, SensorEntity):
         if learned is None:
             return None
         one, others = self._advice()
+        source = self._source(one)
         one = one or {}
-        # The value is the advice for a 1 °C shortfall.
-        return {"room_id": self.room_id, "shortfall_c": 1, "applied": self._applied(),
+        # The value is the E32's advice for a 1 °C shortfall (source: learned, estimate or rule).
+        return {"room_id": self.room_id, "shortfall_c": 1, "applied": self._applied(), "source": source,
                 **{key: one.get(key) for key in ("warmup_h", "reason", "rule_flow_c", "rule_warmup_h", "rule")},
                 "other_shortfalls": others, "now": flow_advice(learned.get("now"))}
 
@@ -2824,7 +2855,7 @@ class RoomHeatingStartSensor(RoomEntity, SensorEntity):
                   "night_saving_eur": number(night.get("saving_eur"), 0, 1000)}
         if "confidence" in night:
             result["night_confidence"] = _text(night, "confidence")
-        if "estimate" in start:  # E32 rc.4: a start from the standard warm-up time (it learns from every morning)
+        if "estimate" in start:  # E32 rc.4: a start from the standard warm-up time (it learns from the mornings)
             result["estimate"] = _flag(start, "estimate")
         if (later := self._free_heat_min()) and (begin := self.native_value) is not None:
             # E32 rc.5: the free heat moves the start later (the state is that later start); the E32's start_now is for
@@ -3289,6 +3320,8 @@ async def async_setup_demand(hass, entry, async_add_entities):
         await async_setup_notifications(hass, entry, hub)  # Configure → Notifications (1.1.1)
     except Exception:  # noqa: BLE001 - optional; the heating and its entities stay
         _LOGGER.exception("Emthera: setting up the notifications failed")
+        from .notifications import notifier_check
+        notifier_check(hass, entry, "setup_failed")
 
 
 async def async_subscribe_all(hass, entry, topics, receive):

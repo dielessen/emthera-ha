@@ -309,7 +309,7 @@ class ProductOptionsFlow(MenuNavigation, NotificationOptionsSteps, HouseHeatingS
         e32_boiler_settings)."""
         from .e32_boiler_settings import offered as boiler_settings_offered
         from .e32_care import care_offered
-        from .e32_shelly import circuits_offered
+        from .e32_shelly import circuits_menu_key
         from .e32_flow import KEY
         link = (self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id) or {}).get(KEY)
         # Offered once the E32 device page has the two controls (the link exists from the platform setup on).
@@ -317,7 +317,8 @@ class ProductOptionsFlow(MenuNavigation, NotificationOptionsSteps, HouseHeatingS
         flow = ["heating_flow"] if link is not None and not link.unsupported else []
         care = ["comfort_care"] if care_offered(self.hass, self.config_entry) else []
         settings = ["boiler_settings"] if boiler_settings_offered(self.hass, self.config_entry) else []
-        circuits = ["heating_circuits"] if circuits_offered(self.hass, self.config_entry) else []
+        row = circuits_menu_key(self.hass, self.config_entry)  # F-2a (G2): the row's words fit what it opens
+        circuits = [row] if row else []
         return self.async_show_menu(step_id="heating_boiler", menu_options=[
             *flow, "heating_boiler_limits", *circuits, *care, "boiler_model", *settings])
 

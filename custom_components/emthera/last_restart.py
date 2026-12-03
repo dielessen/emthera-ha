@@ -18,6 +18,9 @@ cause and the crash summary are attributes; the same object is in the diagnostic
 
 Firmware without the topic never creates the entity (nothing to go stale). Diagnostic.
 
+CRASH-FIX-1: the firmware also sends ``fw/state/crash`` (decode_crash below): the crash's fault address, registers,
+backtrace and build join the attributes, and a dump older than the boot shown is the attribute ``earlier_crash``.
+
 1.4.2 adds two things the boot record says:
 
 - ``"nvs_erased": true`` (E32 1.4.2, FW-SMALL; only in the record of the boot that found it): the E32 found its
@@ -99,6 +102,68 @@ def decode(payload):
     return report
 
 
+# CRASH-FIX-1 (firmware src/diagnostics/CrashRecord.h): the crash detail beside the boot report, the retained
+# ``fw/state/crash`` once per MQTT session (at most 448 B)::
+#
+#     {"schema": 1, "boot": "1a2b3c4d", "crash": null | {"when": "this_restart" | "earlier", "task", "pc", "cause",
+#      "address", "a2", "a3", "a4", "a5", "backtrace": [up to 8], "backtrace_corrupted", "build", "same_build"}}
+#
+# "this_restart": the crash that caused this boot (its task, pc and cause are the boot report's ``coredump``); its fault
+# address, registers, backtrace and build become attributes of "Last restart". "earlier": a dump older than this boot
+# that is still stored (an update or a power cut followed the crash), as one attribute ``earlier_crash`` with its build.
+# Only the record of the boot the sensor shows counts. Firmware without the topic: the attributes stay empty.
+CRASH_TOPIC = "fw/state/crash"
+CRASH_MAX_BYTES = 1024
+CRASH_STATE_KEY = "last_crash"
+_HEX = re.compile(r"0x[0-9a-f]{8}")
+_BUILD = re.compile(r"[0-9a-f_]{1,16}")
+
+
+def _hex(value):
+    return value if type(value) is str and _HEX.fullmatch(value) else None
+
+
+def decode_crash(payload):
+    """The validated crash record: {"boot", "crash": None or the detail}, or None (invalid or older firmware)."""
+    if not isinstance(payload, (str, bytes)) or not payload or len(payload) > CRASH_MAX_BYTES:
+        return None
+    try:
+        value = json.loads(payload)
+    except (ValueError, TypeError, UnicodeError):
+        return None
+    if type(value) is not dict or value.get("schema") != 1:
+        return None
+    boot = value.get("boot")
+    if type(boot) is not str or not re.fullmatch(r"[0-9a-f]{1,16}", boot):
+        return None
+    crash = value.get("crash")
+    if crash is None:
+        return {"boot": boot, "crash": None}
+    if type(crash) is not dict or crash.get("when") not in ("this_restart", "earlier"):
+        return None
+    trace = crash.get("backtrace") if type(crash.get("backtrace")) is list else []
+    build = crash.get("build")
+    return {"boot": boot, "crash": {
+        "when": crash["when"], "task": _word(crash.get("task")), "pc": _hex(crash.get("pc")),
+        "cause": _count(crash.get("cause"), 255), "address": _hex(crash.get("address")),
+        "registers": {k: _hex(crash.get(k)) for k in ("a2", "a3", "a4", "a5")},
+        "backtrace": [_hex(pc) for pc in trace[:8]], "backtrace_corrupted": crash.get("backtrace_corrupted") is True,
+        "build": build if type(build) is str and _BUILD.fullmatch(build) else None,
+        "same_build": crash.get("same_build") is True}}
+
+
+def crash_attributes(report, record):
+    """The "Last restart" attributes of a crash record of the same boot (all None without one)."""
+    detail = record["crash"] if record and report and record["boot"] == report["boot"] and record["crash"] else None
+    now = detail if detail and detail["when"] == "this_restart" else {}
+    earlier = None
+    if detail and detail["when"] == "earlier":
+        earlier = {k: detail[k] for k in ("task", "pc", "cause", "address", "registers", "backtrace", "build", "same_build")}
+    return {"crash_address": now.get("address"), "crash_registers": now.get("registers"),
+            "crash_backtrace": now.get("backtrace"), "crash_build": now.get("build"),
+            "crash_same_build": now.get("same_build"), "earlier_crash": earlier}
+
+
 def reason(report):
     """The plain-language reason of a boot report (REASONS)."""
     reset = report.get("reset")
@@ -121,11 +186,14 @@ class LastRestartSensor(SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     # The crash and the previous boot's details only while shown; the state and the reason are history.
     _unrecorded_attributes = frozenset({"previous_stack", "previous_phase", "previous_slow_phase",
-                                        "previous_slow_ms", "previous_request", "crash_task", "crash_pc"})
+                                        "previous_slow_ms", "previous_request", "crash_task", "crash_pc",
+                                        "crash_address", "crash_registers", "crash_backtrace", "crash_build",
+                                        "crash_same_build", "earlier_crash"})
 
     def __init__(self, prefix, hub):
         self._hub = hub
         self.report = None
+        self.crash = None  # the last fw/state/crash record (decode_crash); shown for the boot of ``report`` only
         self.started = None
         self._since = None
         self._attr_unique_id = f"{prefix}_hub_last_restart"
@@ -152,7 +220,15 @@ class LastRestartSensor(SensorEntity):
                 "automatic_restart": previous.get("restart"), "previous_stack": previous.get("stack") or None,
                 "previous_phase": previous.get("phase"), "previous_slow_phase": previous.get("slow_phase"),
                 "previous_slow_ms": previous.get("slow_ms"), "previous_request": previous.get("request"),
-                "crash_task": dump.get("task"), "crash_pc": dump.get("pc"), "crash_cause": dump.get("cause")}
+                "crash_task": dump.get("task"), "crash_pc": dump.get("pc"), "crash_cause": dump.get("cause"),
+                **crash_attributes(report, self.crash)}
+
+    @callback
+    def receive_crash(self, record):
+        """A crash record (fw/state/crash): its detail joins the attributes when it belongs to the boot shown."""
+        self.crash = record
+        if self.hass is not None and self.entity_id is not None:
+            self.async_write_ha_state()
 
     @callback
     def receive(self, report):
@@ -207,10 +283,20 @@ async def async_setup_sensor(hass, entry, async_add_entities):
         sensor = holder.get("sensor")
         if sensor is None:
             sensor = holder["sensor"] = LastRestartSensor(prefix, hub)
+            sensor.crash = state.get(CRASH_STATE_KEY)
             sensor.receive(report)
             async_add_entities([sensor], **add_options(hass, entry))
         else:
             sensor.receive(report)
+
+    @callback
+    def crash_received(message):
+        record = decode_crash(message.payload)
+        if record is None:
+            return
+        state[CRASH_STATE_KEY] = record
+        if (sensor := holder.get("sensor")) is not None:
+            sensor.receive_crash(record)
 
     @callback
     def hub_changed():
@@ -222,6 +308,7 @@ async def async_setup_sensor(hass, entry, async_add_entities):
     entry.async_on_unload(hub.add_listener(hub_changed))
     await mqtt.async_wait_for_mqtt_client(hass)
     entry.async_on_unload(await mqtt.async_subscribe(hass, topic_base(hass, entry) + TOPIC, received))
+    entry.async_on_unload(await mqtt.async_subscribe(hass, topic_base(hass, entry) + CRASH_TOPIC, crash_received))
 
 
 @callback

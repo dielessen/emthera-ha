@@ -32,7 +32,10 @@ planner and, per room, the room status card (frontend/room-status-card.js):
   (today's gas and burner as figures, the one chart of the gas per day and the
   burner hours per day), Hot water (its temperature and target, today's taps and
   keeping warm, what the boiler did in the last 24 hours), What the boiler
-  reports (its values in groups), the last 24 hours and the boiler settings. The
+  reports (its values in groups), the last 24 hours, the boiler settings and,
+  last, Recent boiler messages (BOILER-HISTORY-1: the last faults, lockouts and
+  maintenance messages with their words, unknown codes kept apart,
+  custom:openthermostat-boiler-history). The
   thermostat on the bus and the raw boiler data are on Diagnostics;
 * Learning (1.4.3, design docs/engineering/HA-DASHBOARD-ONTWERP-1.4.3.nl.md
   chapter 4): what the E32 knows across the view (the knowledge ring and the
@@ -188,6 +191,7 @@ ICONS = {"flow": "mdi:thermometer-chevron-up", "return": "mdi:thermometer-chevro
          "heating": "mdi:fire", "hot_water": "mdi:faucet", "gas": "mdi:meter-gas", "burner_starts": "mdi:counter",
          "burner_time": "mdi:timer-outline", "house": "mdi:home-thermometer", "learning": "mdi:school-outline",
          "boiler": "mdi:water-boiler", "now": "mdi:water-boiler", "week": "mdi:chart-bar",
+         "boiler_messages": "mdi:clipboard-text-clock-outline",
          "history": "mdi:chart-line", "settings": "mdi:cog-outline", "yesterday": "mdi:scoreboard-outline",
          "thermostat": "mdi:thermostat", "knowledge": "mdi:home-analytics", "curve": "mdi:chart-bell-curve-cumulative",
          "insight": "mdi:information-outline", "free_heat": "mdi:weather-sunny",
@@ -216,6 +220,7 @@ TEXT = {
     "en": {
         "heating": "Heating", "boiler_view": "Boiler", "diagnostics": "Diagnostics", "settings_view": "Settings",
         "room_settings": "Room settings", "now": "Now", "rooms": "Rooms",
+        "boiler_messages": "Recent boiler messages",
         "settings": "{room} settings",
         "boiler_request": "Boiler request", "flow": "Water to heating", "return": "Water back",
         "modulation": "Burner power", "pressure": "Pressure", "dhw": "Hot water", "code": "Display code",
@@ -228,11 +233,11 @@ TEXT = {
         "compare_starts": "Burner starts today", "heating_per_day": "Heating time per day",
         "boiler": "Boiler", "bluetooth": "Bluetooth sensors", "bluetooth_link": "Link to a room",
 
-        "shadow": "Trial run: the Hub calculates along but does not control the boiler yet; your current "
+        "shadow": "Watching only: the Hub only calculates and sends nothing to the boiler; your current "
                   "thermostat or the boiler's own control stays in charge.",
         "active": "The Hub controls the boiler.",
-        "next": "Next step: run the boiler test on the Hub's Boiler page and confirm the takeover under Rooms → Active "
-                "control. Until then the Hub sends nothing to the boiler.",
+        "next": "Next step: run the boiler test on the Hub's Boiler page and confirm the takeover under "
+                "System → Installation. Until then the Hub sends nothing to the boiler.",
         "how": "The Hub keeps your rooms running, also without Home Assistant.",
         "overview": "Overview",
         "house": "House",
@@ -259,7 +264,7 @@ TEXT = {
         "legacy_rooms": "Rooms (older setup)",
         "group_heating": "Heating", "group_dhw": "Hot water", "group_status": "Status and faults",
         "group_counters": "Counters", "group_settings": "Boiler settings",
-        "group_thermostat": "Thermostat on the bus", "history_24h": "Last 24 hours",
+        "group_thermostat": "Thermostat on EMS", "history_24h": "Last 24 hours",
         "boiler_note": "Values as the boiler reports them; a value the boiler does not send is left out. "
                        "Burner power is a percentage of the boiler's maximum, not kW; \"active\" is what the boiler "
                        "reports, not a separate check.",
@@ -321,7 +326,7 @@ TEXT = {
         "valve_own_sensor": "on its own sensor (the Hub is putting it back on the room's sensor)",
         "valve_off_by_user": "switched off by you", "valve_gave_up": "not responding to the Hub",
         "valve_gateway": "Valve {id} on BLU Gateway {n}",
-        "legacy_boiler_note": "What the boiler reports over its bus (EMS), not proof of a Hub command. Unknown or old values are not zero. "
+        "legacy_boiler_note": "What the boiler reports over EMS, not proof of a Hub command. Unknown or old values are not zero. "
                               "Burner power is a percentage of the boiler's maximum, not kW.",
         "flow_graph": "Water temperatures: target, to heating and back", "flow_selection": "Target (boiler)",
         "measured_flow": "Water to heating", "measured_return": "Water back",
@@ -380,7 +385,7 @@ TEXT = {
         "scoreboard_late": "warm {d} late",
         "scoreboard_early": "warm {d} early",
         "scoreboard_overshoot": "{c} °C too warm",
-        "scoreboard_hours": "Heating time: {h} h",
+        "scoreboard_hours": "Hours with heating yesterday: {h} of 24",
         "scoreboard_burner": "Burner starts per heating hour: {n}",
         "scoreboard_short": "Short burner runs: {h} h",
         "scoreboard_gas": "Gas for heating (boiler's estimate): {kwh} kWh",
@@ -409,9 +414,9 @@ TEXT = {
 
         "readiness": "Ready to take over?",
         "ready_ready": "Ready: follow the switch-over steps.",
-        "ready_waiting": "Not yet: the Hub is still collecting data in the trial run.",
+        "ready_waiting": "Not yet: the Hub is still collecting data while watching only.",
         "ready_not_ready": "Not ready: fix the red items first.",
-        "ready_no_comparison": "No thermostat on the boiler bus to compare with, so only the Hub and the boiler "
+        "ready_no_comparison": "There is no thermostat on EMS to compare with, so only the Hub itself and the boiler "
             "are checked.",
         "ready_stable": "Stable: {stable_hours} of {stable_hours_needed} h without a hang or unexpected restart",
         "ready_periods": "Heating periods compared: {periods_compared} of {periods_needed}, with a night setback, "
@@ -421,14 +426,14 @@ TEXT = {
         "ready_cycling": "Not more heating periods than the thermostat: Hub {heating_periods_e32}, "
             "thermostat {heating_periods_thermostat}",
         "ready_sources": "Room sources work, and a backup sensor has taken over",
-        "ready_boiler": "Boiler heard on the bus",
+        "ready_boiler": "Boiler heard on EMS",
         "ready_boiler_limit": "Boiler maximum known: {boiler_limit_c} °C",
         "fix_timing": "The Hub heats at other moments than your thermostat: check the room targets and week program.",
         "fix_flow_limit": "A request went above the hard limit: check the water temperature limits.",
         "fix_cycling": "The Hub would start the burner more often: check the water temperature limits.",
         "fix_sources": "Check the room sensors (battery, range) and give a room a second source.",
-        "fix_boiler": "The Hub hears nothing from the boiler: check the bus cable.",
-        "fix_boiler_limit": "The boiler has not reported its maximum: check the bus connection.",
+        "fix_boiler": "The Hub hears nothing from the boiler: check the EMS wires.",
+        "fix_boiler_limit": "The boiler has not reported its maximum: check the EMS wires.",
         # rc.5 dashboard (dashboard-spec §1): the Boiler view's sections and today's figures, Yesterday once on the
         # Learning view and who controls the boiler.
         "today_week": "Today and this week", "gas_heating_today": "Heating gas",
@@ -475,8 +480,8 @@ TEXT = {
         "dur_h": "{h} h",
         "warm_up_now_estimate": "{room} is warming up now (estimate) to be {target} °C at **{time}**.",
         "warm_up_late": "{room} is warming up now; {target} °C may come a little after **{time}**.",
-        "warm_up_trial": "{when} {room} would warm up from **{start}** to be {target} °C at **{time}** (trial run).",
-        "warm_up_trial_now": "{room} would be warming up now to be {target} °C at **{time}** (trial run).",
+        "warm_up_trial": "{when} {room} would warm up from **{start}** to be {target} °C at **{time}** (watching only).",
+        "warm_up_trial_now": "{room} would be warming up now to be {target} °C at **{time}** (watching only).",
         "at_tomorrow": "{time} tomorrow",
         "at_date": "{time} on {date}",
         "today_away": "{room} is set to away: no early warm-up.",
@@ -498,6 +503,7 @@ TEXT = {
     "nl": {
         "heating": "Verwarming", "boiler_view": "Ketel", "diagnostics": "Diagnose", "settings_view": "Instellen",
         "room_settings": "Ruimte-instellingen", "now": "Nu", "rooms": "Ruimtes",
+        "boiler_messages": "Laatste ketelmeldingen",
         "settings": "Instellingen {room}",
         "boiler_request": "Ketelvraag", "flow": "Water naar verwarming", "return": "Water terug",
         "modulation": "Brandervermogen", "pressure": "Waterdruk", "dhw": "Warm water", "code": "Displaycode",
@@ -511,11 +517,11 @@ TEXT = {
         "compare_starts": "Branderstarts vandaag", "heating_per_day": "Verwarmingstijd per dag",
         "boiler": "Ketel", "bluetooth": "Bluetooth-sensoren", "bluetooth_link": "Aan een ruimte koppelen",
 
-        "shadow": "Proefperiode: de Hub rekent mee maar stuurt de ketel nog niet; je huidige thermostaat of de "
+        "shadow": "Meekijken: de Hub rekent alleen en stuurt niets naar de ketel; je huidige thermostaat of de "
                   "eigen regeling van de ketel blijft de baas.",
         "active": "De Hub regelt de ketel.",
-        "next": "Volgende stap: doe de keteltest op de pagina Ketel van de Hub en bevestig de overname onder Ruimtes → "
-                "Actieve regeling. Tot dan stuurt de Hub niets naar de ketel.",
+        "next": "Volgende stap: doe de keteltest op de pagina Ketel van de Hub en bevestig de overname onder "
+                "Systeem → Installatie. Tot dan stuurt de Hub niets naar de ketel.",
         "how": "De Hub houdt je ruimtes op temperatuur, ook zonder Home Assistant.",
         "overview": "Overzicht",
         "house": "Huis",
@@ -540,7 +546,7 @@ TEXT = {
         "legacy_rooms": "Ruimtes (oudere opzet)",
         "group_heating": "Verwarming", "group_dhw": "Warm water", "group_status": "Status en storingen",
         "group_counters": "Tellers", "group_settings": "Ketelinstellingen",
-        "group_thermostat": "Thermostaat op de bus", "history_24h": "Afgelopen 24 uur",
+        "group_thermostat": "Thermostaat op EMS", "history_24h": "Afgelopen 24 uur",
         "boiler_note": "Waarden zoals de ketel ze meldt; een waarde die de ketel niet stuurt, staat er niet. "
                        "Brandervermogen is een percentage van het maximum van de ketel, geen kW; \"actief\" is wat de ketel "
                        "meldt, geen aparte controle.",
@@ -598,7 +604,7 @@ TEXT = {
         "valve_own_sensor": "op eigen sensor (de Hub zet hem terug op de sensor van de ruimte)",
         "valve_off_by_user": "door jou uitgezet", "valve_gave_up": "geeft niet thuis",
         "valve_gateway": "Kraan {id} aan BLU Gateway {n}",
-        "legacy_boiler_note": "Wat de ketel via zijn bus (EMS) meldt, geen bewijs van een Hub-opdracht. Onbekende of "
+        "legacy_boiler_note": "Wat de ketel via EMS meldt, geen bewijs van een Hub-opdracht. Onbekende of "
                               "oude waarden zijn geen nul. Brandervermogen is een percentage van het maximum van de ketel, geen kW.",
         "flow_graph": "Watertemperaturen: doel, naar verwarming en terug", "flow_selection": "Doel (ketel)",
         "measured_flow": "Water naar verwarming", "measured_return": "Water terug",
@@ -659,7 +665,7 @@ TEXT = {
         "scoreboard_late": "{d} te laat warm",
         "scoreboard_early": "{d} te vroeg warm",
         "scoreboard_overshoot": "{c} °C te warm",
-        "scoreboard_hours": "Verwarmingstijd: {h} u",
+        "scoreboard_hours": "Uren met verwarming gisteren: {h} van 24",
         "scoreboard_burner": "Branderstarts per stookuur: {n}",
         "scoreboard_short": "Korte brandtijden: {h} u",
         "scoreboard_gas": "Gas voor verwarming (schatting van de ketel): {kwh} kWh",
@@ -685,9 +691,9 @@ TEXT = {
 
         "readiness": "Klaar om over te nemen?",
         "ready_ready": "Klaar: volg de stappen om over te stappen.",
-        "ready_waiting": "Nog niet: de Hub verzamelt nog gegevens in de proefperiode.",
+        "ready_waiting": "Nog niet: de Hub verzamelt nog gegevens tijdens het meekijken.",
         "ready_not_ready": "Niet klaar: los eerst de rode punten op.",
-        "ready_no_comparison": "Geen thermostaat op de ketelbus om mee te vergelijken, dus alleen de Hub en de "
+        "ready_no_comparison": "Er is geen thermostaat op EMS om mee te vergelijken, dus alleen de Hub zelf en de "
             "ketel worden gecontroleerd.",
         "ready_stable": "Stabiel: {stable_hours} van {stable_hours_needed} uur zonder vastloper of onverwachte herstart",
         "ready_periods": "Verwarmingsperiodes vergeleken: {periods_compared} van {periods_needed}, met een "
@@ -697,15 +703,15 @@ TEXT = {
         "ready_cycling": "Niet meer verwarmingsperiodes dan de thermostaat: Hub {heating_periods_e32}, "
             "thermostaat {heating_periods_thermostat}",
         "ready_sources": "Ruimtebronnen werken, en een reservesensor heeft het overgenomen",
-        "ready_boiler": "Ketel gehoord op de bus",
+        "ready_boiler": "Ketel gehoord op EMS",
         "ready_boiler_limit": "Maximum van de ketel bekend: {boiler_limit_c} °C",
         "fix_timing": "De Hub stookt op andere momenten dan je thermostaat: controleer de doeltemperaturen en "
             "het weekprogramma.",
         "fix_flow_limit": "Een vraag kwam boven de harde grens: controleer de grenzen van de watertemperatuur.",
         "fix_cycling": "De Hub zou de brander vaker starten: controleer de grenzen van de watertemperatuur.",
         "fix_sources": "Controleer de ruimtesensoren (batterij, bereik) en geef een ruimte een tweede bron.",
-        "fix_boiler": "De Hub hoort niets van de ketel: controleer de buskabel.",
-        "fix_boiler_limit": "De ketel heeft zijn maximum niet gemeld: controleer de busverbinding.",
+        "fix_boiler": "De Hub hoort niets van de ketel: controleer de EMS-draden.",
+        "fix_boiler_limit": "De ketel heeft zijn maximum niet gemeld: controleer de EMS-draden.",
         "today_week": "Vandaag en deze week", "gas_heating_today": "Gas verwarmen",
         "gas_hot_water_today": "Gas warm water", "starts_today": "Branderstarts",
         "burner_today": "Brandertijd", "boiler_values": "Wat de ketel meldt",
@@ -746,8 +752,8 @@ TEXT = {
         "dur_h": "{h} u",
         "warm_up_now_estimate": "{room} warmt nu op (schatting), zodat het om **{time}** {target} °C is.",
         "warm_up_late": "{room} warmt nu op; {target} °C wordt misschien pas iets na **{time}** gehaald.",
-        "warm_up_trial": "{when} zou {room} om **{start}** met opwarmen beginnen, zodat het om **{time}** {target} °C is (proefperiode).",
-        "warm_up_trial_now": "{room} zou nu opwarmen, zodat het om **{time}** {target} °C is (proefperiode).",
+        "warm_up_trial": "{when} zou {room} om **{start}** met opwarmen beginnen, zodat het om **{time}** {target} °C is (meekijken).",
+        "warm_up_trial_now": "{room} zou nu opwarmen, zodat het om **{time}** {target} °C is (meekijken).",
         "at_tomorrow": "{time} morgen",
         "at_date": "{time} op {date}",
         "today_away": "{room} staat op afwezig: niet eerder opwarmen.",
@@ -1425,7 +1431,7 @@ def _scoreboard_lines(t, rooms, names, house, large=()):
                         + ICON_COLOURS["link_unknown"] + "\">{{ why[r] }}</font>\n{% endif %}")
     # (sensor, its attribute or None for the state, text, placeholder, decimals): the heating hours and the
     # degree-days ride as attributes on the burner-starts and gas-per-degree-day sensors (scoreboard.py).
-    for figures in ((("burner_starts_per_heating_hour", "heating_hours", "scoreboard_hours", "h", 1),
+    for figures in ((("burner_starts_per_heating_hour", "heating_hours", "scoreboard_hours", "h", 0),
                      ("burner_starts_per_heating_hour", None, "scoreboard_burner", "n", 1),
                      ("short_cycling_hours", None, "scoreboard_short", "h", 1)),
                     (("heating_gas_yesterday", None, "scoreboard_gas", "kwh", 1),
@@ -1544,6 +1550,21 @@ def _boiler_now(t, hub, fields, essential, flow_source=None):
     return _section_known(shown, _heading(t["now"], ICONS["now"]),
                           {"type": BOILER_NOW_CARD_TYPE, "grid_options": {"columns": "full"},
                            **{key: value for key, value in reads.items() if value}})
+
+
+def _boiler_messages(t, entry_id, code):
+    """Recent boiler messages (BOILER-HISTORY-1), on the Boiler view after Hot water: the last faults, blockings,
+    lockouts and maintenance messages, newest first, each with its meaning and how long it was seen, the advice when a
+    line is opened, and under them, apart, the codes the boiler's list does not know (frontend/boiler-history-card.js,
+    which asks the integration's boiler_history through its websocket command). Only with the display code (the history
+    follows that entity, for every installation that has one); it always shows, with a calm sentence while the boiler
+    has said nothing."""
+    from .room_overview import BOILER_HISTORY_CARD_TYPE
+    if not code:
+        return None
+    return _span(_section(_heading(t["boiler_messages"], ICONS["boiler_messages"]),
+                          {"type": BOILER_HISTORY_CARD_TYPE, "entry_id": entry_id, "code": code,
+                           "grid_options": {"columns": "full"}}), 2)
 
 
 def _flow_tiles(t, flow):
@@ -2084,6 +2105,15 @@ def _tile(entity_id, name=None, icon=None, features=None, visibility=None, color
     return card
 
 
+# The sidebar's own icon of the dashboard. Registered with the general icon on purpose: Home Assistant draws it itself in
+# every case, while a custom icon set (emthera:mark, frontend/emthera-icons.js) draws NOTHING when the page script is late,
+# blocked or failed (ha-icon falls back to an element that does not exist). The script swaps the sidebar item to the
+# Emthera mark only after it has seen the mark drawn, and only an item that still has exactly this icon.
+PANEL_ICON = "mdi:thermostat"
+# Every dashboard of this integration has a url path that starts like this (the script finds the sidebar items by it).
+PANEL_PATH_PREFIX = "open-thermostat-"
+
+
 class RoomDashboard:
     """Manage a separate dashboard containing the discovered climate entities."""
 
@@ -2091,7 +2121,7 @@ class RoomDashboard:
         self.hass = hass
         self.prefix = prefix
         self.entry_id = entry_id
-        self.path = f"open-thermostat-{slugify(prefix, separator='-')}-{entry_id[:8].lower()}"
+        self.path = f"{PANEL_PATH_PREFIX}{slugify(prefix, separator='-')}-{entry_id[:8].lower()}"
         # The settings view (1.4): the room status cards' "Settings" button opens <settings_path>#room/<id>.
         self.settings_path = f"/{self.path}/settings"
         self._rooms: set[str] = set()
@@ -2142,7 +2172,7 @@ class RoomDashboard:
             "id": self.path,
             "url_path": self.path,
             "title": "Emthera",
-            "icon": "mdi:thermostat",
+            "icon": PANEL_ICON,
             "show_in_sidebar": True,
             "require_admin": False,
         }
@@ -2563,7 +2593,9 @@ class RoomDashboard:
                  # HA 1.0.0rc7, the rest of the desktop sketch: the band's burner power and display code ("burner 37 %
                  # · code -H"), the hot water's temperature and the burner starts in the last hour (the Boiler tab's).
                  "modulation": essential("modulation"), "code": essential("code"), "dhw": essential("dhw"),
-                 "starts_hour": hub.get("burner_starts_last_hour")}
+                 "starts_hour": hub.get("burner_starts_last_hour"),
+                 # INFO-3: the flow source sensor, whose would_c is what the Hub would ask while it sends the boiler nothing
+                 "source": flow.get("source")}
         # Across the whole view on a wide screen too, as the sketch (the section spans every column).
         house_card = (_full({"type": HOUSE_CARD_TYPE, **{key: value for key, value in reads.items() if value}})
                       if request or activity else None)
@@ -3034,6 +3066,9 @@ class RoomDashboard:
             # A heading and a note alone are no section.
             if any(card["type"] not in ("heading", "markdown") for card in legacy["cards"]):
                 sections.append(legacy)
+        # Last, so the four-column placement of the sections above stays as designed (BOILER-HISTORY-1): a list of
+        # messages is read when something was reported, and a phone shows it after the values.
+        sections.append(_boiler_messages(t, self.entry_id, essential("code")))
         return [section for section in sections if section], raw, thermostat
 
     def _diagnostics_sections(self, t, registry, hub, raw, thermostat, valves=()):

@@ -582,7 +582,7 @@ a card with four facts: how long one degree takes, how fast the room cools,
 the coolest water that warms in time, and the free heat. **A fact the Hub has
 not learned yet says what it still needs** ("2 more warm-ups"), never a
 number. The card also shows when Smart warm-up starts, seven dots for the last
-mornings (green: warm on time), how far the room model is, and the advice.
+mornings (green: warm on time, from 20 minutes early up to and including 10 minutes late), how far the room model is, and the advice.
 Further down: the water temperature chart, **Yesterday**, and **What it
 changed by itself**. With a plan, **Today's plan** shows what the Hub plans,
 why, when the room should be warm, and how the last morning went ("This

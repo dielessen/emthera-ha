@@ -23,6 +23,7 @@ import asyncio
 import re
 
 from .const import DOMAIN
+from . import floor_circuits as floors
 from .failure_log import log_failure
 
 KINDS = ("switch", "probes", "gateway")
@@ -45,9 +46,9 @@ ERRORS = {"invalid_ip": "shelly_ip_invalid", "duplicate_ip": "shelly_ip_duplicat
           "connect_failed": "shelly_connect_failed", "timeout": "shelly_timeout", "closed": "shelly_timeout",
           "auth_required": "shelly_auth_required", "not_a_shelly": "shelly_not_a_shelly",
           "probe_busy": "shelly_probe_busy", "duplicate_device": "shelly_duplicate_device",
-          "invalid_devices": "shelly_full", "record_too_large": "shelly_full",
+          "invalid_devices": "shelly_full",
           "invalid_label": "shelly_label_invalid", "invalid_password": "shelly_password_invalid",
-          "unknown_pump_device": "shelly_pump_in_use", "unknown_circuit_probe": "shelly_probe_in_use",
+          **floors.refusals("devices"),  # FLOOR-2A (G7): the Hub's refusals of a device write, the one table
           "invalid_valve": "shelly_valve_invalid", "duplicate_valve": "shelly_valve_duplicate",
           "invalid_valve_name": "shelly_valve_name_invalid", "invalid_valves": "shelly_valves_full"}
 # The field a form error belongs to (else the whole form).
@@ -748,17 +749,22 @@ class DevicesOptionsSteps:
         if record is None or not record["devices"]:
             return await self.async_step_shelly_devices()
         lang = language(self.hass)
-        choices = [{"value": str(d["n"]), "label": f"{device_name(d, lang)} ({WORDS[lang]['kinds'][d['kind']]}, {d['ip']})"}
+        from .floor_circuits import kept_for, place_words
+        choices = [{"value": str(d["n"]), "label": f"{device_name(d, lang)} ({WORDS[lang]['kinds'][d['kind']]}, {d['ip']})"
+                    + (f" · {kept}" if (kept := kept_for(record, lang, pump=d["n"])) else "")}
                    for d in record["devices"]]
-        errors, placeholders = {}, {"error": ""}
+        errors, placeholders = {}, {"error": "", **place_words(self.hass, self.config_entry, record)}
         chosen = str((user_input or {}).get("device") or choices[0]["value"])
         if user_input is not None:
             device = next((d for d in record["devices"] if str(d["n"]) == chosen), None)
             pumps = {c["pump"].get("device") for c in record["circuits"] if type(c.get("pump")) is dict}
             if device is None:
                 errors["device"] = "shelly_rejected"
-            elif device["n"] in pumps:
-                errors["base"] = "shelly_pump_in_use"
+            elif device["n"] in pumps:  # a manifold's plug has the Hub's sentence for a manifold (F-2a G4)
+                errors["base"] = floors.refusals("in_manifold")["unknown_pump_device"] if kept_for(record, lang, pump=device["n"]) else "shelly_pump_in_use"
+            elif any(kept_for(record, lang, role=p.get("role")) for p in device.get("probes") or []
+                     if type(p) is dict and type(p.get("role")) is str):
+                errors["base"] = floors.refusals("in_manifold")["unknown_circuit_probe"]
             elif not user_input.get("confirm"):
                 errors["base"] = "care_confirm"
             else:
@@ -844,8 +850,10 @@ class DevicesOptionsSteps:
         lang = language(self.hass)
         names = {d["n"]: device_name(d, lang) for d in record["devices"]}
         rooms = valve_rooms(heating_hub(self.hass, self.config_entry))
+        from .floor_circuits import kept_for
         choices = [{"value": f"{n}:{i}", "label": WORDS[lang]["valve"].format(id=i) + (f" · {name}" if name else "")
-                    + f" ({names[n]})"} for n, i, name in valves]
+                    + f" ({names[n]})" + (f" · {kept}" if (kept := kept_for(record, lang, valve=f"g{n}:{i}")) else "")}
+                   for n, i, name in valves]
         in_rooms = []
         for choice in choices:
             room = rooms.get("g" + choice["value"])

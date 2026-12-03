@@ -43,6 +43,10 @@ SESSION_GATE_LIMIT = 2
 # How long a sign-in waits for the gate; then it fails as if the E32 itself were full (controller_session_capacity):
 # a write waits and tries again (SESSION_WAITS), a read is tried again later, like a full E32.
 SESSION_GATE_WAIT_S = 30
+# The firmware version a link accepts in /status/version: the old gateway's tag (v1.4.6-e32v2) or the Hub's (v1.4.6-hub), each
+# with an optional -alpha.N, -beta.N or -rc.N (UPDATE-ROUTE.md 2.3; HUB-TAG-1: the Hub reports its own name). A test build
+# (-bench) or any other text is not linked. Read by both link routes (e32_link.room_plan_link, initial_controller_link).
+FIRMWARE_VERSION = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+-(?:e32v2|hub)(?:-(?:alpha|beta|rc)\.[0-9]+)?")
 
 
 class ControllerLinkError(ValueError):
@@ -594,7 +598,7 @@ def initial_controller_link(hass, entry, *, version, status, updates, settings, 
     if (type(etag) is not str or re.fullmatch(r'"[0-9a-f]{64}"', etag) is None):
         raise ControllerLinkError("controller_update_required")
     if (type(version.get("version")) is not str
-            or re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+-e32v2(?:-(?:alpha|beta|rc)\.[0-9]+)?", version["version"]) is None
+            or FIRMWARE_VERSION.fullmatch(version["version"]) is None
             or type(version.get("source")) is not str
             or re.fullmatch(r"[0-9a-f]{40}", version["source"]) is None
             or any(type(version.get(k)) is not str or re.fullmatch(r"[0-9a-f]{64}",version[k]) is None
@@ -630,7 +634,9 @@ def initial_controller_link(hass, entry, *, version, status, updates, settings, 
     source = propose_local_shadow_source(hass, entry, controller, week_reviewed=True)
     selected = source_from_selection(entry)
     if selected is not None and selected != source:
-        raise ControllerLinkError("controller_source_conflict")
+        # This installation's own older-rooms profile no longer fits what Home Assistant derives for this device
+        # (HA-LINK-1 M4): not another installation's Hub, so not controller_source_conflict's sentence.
+        raise ControllerLinkError("controller_old_rooms_profile_changed")
     descriptor = local_device_descriptor(source)
     current = deepcopy(settings)
     current["mqtt"].pop("native_source_device_id")
@@ -643,7 +649,8 @@ def initial_controller_link(hass, entry, *, version, status, updates, settings, 
     if source.predecessor is not None:
         previous_descriptor = local_device_descriptor(source.predecessor)
         if existing is None:
-            raise ControllerLinkError("controller_source_conflict")
+            # A changed profile of this installation, but the device holds none to replace (HA-LINK-1 M4).
+            raise ControllerLinkError("controller_old_rooms_profile_changed")
     observed_current = existing
     if type(existing) is list and len(existing) == 3 and existing[0] == "native.source.evolution.v1":
         observed_current = existing[2]
@@ -920,7 +927,9 @@ class ControllerClient:
             try:
                 # A backup goes as UTF-8, as the E32 exported it and as e32_backup measured it:
                 # \uXXXX escapes would make a valid backup with non-ASCII names too large to send.
-                data = json.dumps(document, ensure_ascii=path != CONFIG_BACKUP, allow_nan=False,
+                # FLOOR-2A (G12): the Shelly record too, as the Hub's own page sends it, so a name with accents
+                # costs on the wire what it costs in the record (2 bytes, not 6) against the 2,048-byte bound.
+                data = json.dumps(document, ensure_ascii=path not in (CONFIG_BACKUP, SHELLY_CONFIG), allow_nan=False,
                                   separators=(",", ":"))
             except (TypeError, ValueError, RecursionError):
                 raise ControllerLinkError("controller_request_invalid") from None

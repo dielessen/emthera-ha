@@ -161,7 +161,7 @@ def uses_e32_rooms(entry):
     """True when the rooms of this entry are (or, once connected, will be) the E32 room plan.
 
     Then the older Home Assistant room records ("zone" subentries) are not offered:
-    a new installation connects the E32 first and adds its rooms under Configure → Rooms.
+    a new installation connects the E32 first and adds its rooms under Settings → Rooms on the Emthera dashboard.
     """
     if has_room_plan(entry):
         return True

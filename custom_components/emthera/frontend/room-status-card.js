@@ -25,9 +25,9 @@ const KEY = 'component.emthera.entity.sensor.room_reason.state_attributes.';
 // The reason in one word (state_attributes.chip): the English last resort, key for key as strings.json.
 const CHIP = {off: 'Off', window_open: 'Paused', window_pending: 'Pausing soon', no_measurement: 'No measurement', hot_water: 'Waiting',
  boiler_pause: 'Waiting', warm_up: 'Warming up', away_return: 'Warming up', holiday: 'Holiday', away: 'Away', room_away: 'Away',
- house_away: 'Away', boost: 'Boost', temporary: 'Temporary', follow: 'Heats along', heating: 'Heating', wants_heat: 'Wants heat', warm_enough: 'At temperature', summer: 'Summer'};
+ house_away: 'Away', boost: 'Boost', temporary: 'Temporary', follow: 'Heats along', heating: 'Heating', wants_heat: 'Wants heat', warm_enough: 'At temperature', summer: 'Summer mode'};
 // The sentence of each variant (state_attributes.line): the English last resort, key for key as strings.json.
-const LINE = {off: 'Frost protection only (room off)', off_until: 'Off until {until}, then on again',
+const LINE = {off: 'Off: asks for heat below 8 °C', off_until: 'Off until {until}, then on again',
  off_until_follow: 'Off until {until}, then heating along again', window_open: 'Paused: a window or door is open',
  window_open_contact: 'Paused: {contact} open since {since}', window_open_window: 'Paused: a window is open',
  window_open_door: 'Paused: a door is open', window_pending: 'A window or door is open: the room pauses soon',
@@ -47,7 +47,7 @@ const LINE = {off: 'Frost protection only (room off)', off_until: 'Off until {un
  wants_heat: 'Wants heat: {temperature} → {target} °C',
  warm_enough: 'Warm enough: {temperature} °C (target {target} °C)', no_heat_needed: 'No heat needed',
  warm_up: 'Smart warm-up: heating early for {time} ({target} °C)', warm_up_for: 'Warming up for {time}',
- summer: 'Summer mode: the heating stays off until you switch this off; hot water and frost protection stay.'};
+ summer: 'Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.'};
 // The card's words (state_attributes.card): the same, for the labels and the button.
 const WORDS = {smart_on: 'Smart warm-up on', home: 'At home', away: 'Away', holiday: 'Holiday', window_open: 'Window open',
  door_open: 'Door open', window_pending: 'Window open, pausing soon', door_pending: 'Door open, pausing soon', settings: 'Settings'};
@@ -60,11 +60,11 @@ const FALLBACK = {temperature: 'Now', setpoint: 'Target', valve_position: 'Radia
 // The card's own words (1.4.1), EN/NL: the room states as the room's settings say them (selector e32_room_state),
 // Summer as the summer mode design §5, the deviation labels, the summer and unknown lines.
 const TEXT = {
- en: {on: 'On', follow: 'Heat along only', off: 'Off', summer: 'Summer', smart_off: 'Smart warm-up off', smart_on: 'Smart warm-up on',
-  summer_line: 'Summer mode: the heating stays off until you switch this off; hot water and frost protection stay.', unknown: 'The Hub reports something this card does not know yet',
+ en: {on: 'On', follow: 'Heat along only', off: 'Off', summer: 'Summer mode', smart_off: 'Smart warm-up off', smart_on: 'Smart warm-up on',
+  summer_line: 'Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.', unknown: 'The Hub reports something this card does not know yet',
   unavailable: 'Unavailable', missing: 'Entity not available: {entity}'},
- nl: {on: 'Aan', follow: 'Alleen meeverwarmen', off: 'Uit', summer: 'Zomer', smart_off: 'Slim opwarmen uit', smart_on: 'Slim opwarmen aan',
-  summer_line: 'Zomerstand: de verwarming staat uit tot je dit uitzet; warm water en vorstbeveiliging blijven.', unknown: 'De Hub meldt iets wat deze kaart nog niet kent',
+ nl: {on: 'Aan', follow: 'Alleen meeverwarmen', off: 'Uit', summer: 'Zomerstand', smart_off: 'Slim opwarmen uit', smart_on: 'Slim opwarmen aan',
+  summer_line: 'Zomerstand: de verwarming staat uit tot je dit uitzet; warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.', unknown: 'De Hub meldt iets wat deze kaart nog niet kent',
   unavailable: 'Niet beschikbaar', missing: 'Entiteit niet beschikbaar: {entity}'}};
 // The next reset time's line: [a temperature, a state, On, Heat along only, Off], as the room's settings say them.
 const RESET = {en: ['Resets at {time} to {value}', 'At {time} to {value}', 'On', 'Heat along only', 'Off'],

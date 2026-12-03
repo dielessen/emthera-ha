@@ -41,7 +41,24 @@ const CURVE_TEXT = {title: 'Water temperature by outdoor temperature', standard:
  waiting: 'The Hub has not reported its weather compensation yet.', rooms_add: '+{n} °C for the rooms',
  slope_learned: 'Learned for your house: the water gets about {s} °C warmer for every degree colder outside.',
  slope_house: 'Estimated from your house: the water gets about {s} °C warmer for every degree colder outside.',
- slope_standard: 'The standard line for now: the water gets about {s} °C warmer for every degree colder outside.'};
+ slope_standard: 'The standard line for now: the water gets about {s} °C warmer for every degree colder outside.',
+ // CURVE-1: what the Hub asks (the lowest water temperature in effect over the line of the house), the line of the house, why.
+ hub_asks: 'What the Hub asks', line: 'The line of your house', line_learned: 'The line of your house (learned)',
+ line_house: 'The line of your house (estimated)', line_standard: 'The line of your house (standard)',
+ why_boiler: 'Your boiler only burns steadily from {floor} °C.', why_start: 'Your boiler only starts heating from {floor} °C.', why_set: 'The lowest water temperature is set to {floor} °C.',
+ why_part: 'The Hub does not ask for less, so above {x} °C outside the water stays at {floor} °C.',
+ why_whole: 'The Hub does not ask for less, so it asks {floor} °C at every outdoor temperature now; the line of your house counts again once it rises above that.',
+ // INFO-2 (T2): the Hub asks the boiler nothing now: what it would ask; in watching only the legend and the sentence too. (T4) Why
+ // "Now" is off the thick line: the learned ceiling (the rooms' correction is rooms_add).
+ now_would: '{outdoor} °C outside → would ask {flow} °C', hub_would_ask: 'What the Hub would ask',
+ why_part_would: 'The Hub would not ask for less, so above {x} °C outside the water would stay at {floor} °C.',
+ why_whole_would: 'The Hub would not ask for less, so it would ask {floor} °C at every outdoor temperature now; the line of your house counts again once it rises above that.',
+ ceiling_held: 'Asks at most (learned from your boiler)'};
+// INFO-2 (T2), INFO-3 (M3, S5): these texts take their would-form whenever the Hub asks the boiler nothing (decided from what is sent:
+// asks_c null), never while something is sent; a Hub that does not send the lowest: in the trial run and before the takeover is confirmed.
+const WOULD = {asks: 'would_ask', hub_asks: 'hub_would_ask', why_part: 'why_part_would', why_whole: 'why_whole_would'};
+// The integration's words for what decides the water temperature (sensor flow_source), for the label of "Now".
+const SOURCE_TEXT = {rule: 'Room control', learned: 'Learned water temperature', optimum_start: 'Smart warm-up (early start)', plan: 'The heating plan'};
 const KNOWLEDGE_TEXT = {title: 'The Hub knows your house', ring: 'The Hub knows your house: {pct} %', hint: 'It learns by itself while the heating runs.',
  done: 'It has learned everything it needs; it keeps checking as the seasons change.',
  waiting: 'The Hub has not reported what it knows yet.', path: 'What it learns', learned: '{name}: learned', busy: '{name}: still learning'};
@@ -64,8 +81,8 @@ const PATH_ICONS = {
 };
 // The axes (°C): outdoor −15..20 (wider when it is colder or warmer now), water 20..80. FROST: the design point.
 const X0 = -15, X1 = 20, Y0 = 20, Y1 = 80, FROST = -10;
-const COLORS = `--hc-learned:#00876f;--hc-now:#b5600c;--hc-learned-soft:rgba(0,135,111,.13);--hc-now-soft:rgba(181,96,12,.18)`;
-const DARK = `--hc-learned:#239c8a;--hc-now:#c97a2c;--hc-learned-soft:rgba(35,156,138,.2);--hc-now-soft:rgba(201,122,44,.24)`;
+const COLORS = `--hc-learned:#00876f;--hc-now:#b5600c;--hc-learned-soft:rgba(0,135,111,.13);--hc-now-soft:rgba(181,96,12,.18);--hc-asks:rgba(0,135,111,.45)`;
+const DARK = `--hc-learned:#239c8a;--hc-now:#c97a2c;--hc-learned-soft:rgba(35,156,138,.2);--hc-now-soft:rgba(201,122,44,.24);--hc-asks:rgba(35,156,138,.5)`;
 // 1.4.1: the design tokens of CONTRACT-1.4.1 §8 on the host (the kit, the cards and the planner share names and values).
 const BASE = `:host{display:block;
 --ot-space:8px;--ot-radius:12px;--ot-radius-s:8px;--ot-touch:44px;--ot-motion:150ms ease;
@@ -91,15 +108,15 @@ p{margin:0;line-height:1.45}.muted{color:var(--hc-muted);font-size:.9rem}@media(
 const CURVE_STYLE = `${BASE}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:2px 0 6px;padding:0;list-style:none;font-size:.875rem;color:var(--hc-muted)}
 .legend li{display:inline-flex;align-items:center;gap:6px;max-width:100%}
-.key{display:inline-block;flex:none;width:18px;border-top:2px solid var(--hc-learned)}.key.standard{border-top:2px dashed var(--hc-muted)}
+.key{display:inline-block;flex:none;width:18px;border-top:2px solid var(--hc-learned)}.key.asks{border-top:6px solid var(--hc-asks);border-radius:3px}.key.standard{border-top:2px dashed var(--hc-muted)}
 .key.now{width:10px;height:10px;border:0;border-radius:50%;background:var(--hc-now);box-shadow:0 0 0 3px var(--hc-now-soft)}
 .plot{position:relative;touch-action:pan-y}svg{display:block;max-width:100%;height:auto;overflow:visible;-webkit-tap-highlight-color:transparent}
 svg:focus{outline:none}svg:focus-visible{outline:2px solid var(--primary-color);outline-offset:4px;border-radius:4px}
 .grid{stroke:var(--hc-grid);stroke-width:1;shape-rendering:crispEdges}.tick{font-size:12px;fill:var(--hc-muted);font-variant-numeric:tabular-nums}
 .axis-title{font-size:12px;fill:var(--hc-muted)}.band{fill:var(--hc-learned-soft);stroke:none}
-.line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.line.learned{stroke:var(--hc-learned)}
+.line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.line.learned{stroke:var(--hc-learned)}.line.asks{stroke:var(--hc-asks);stroke-width:6}
 .line.standard{stroke:var(--hc-muted);stroke-dasharray:6 5}.point{stroke:var(--hc-surface);stroke-width:2}
-.point.learned{fill:var(--hc-learned)}.point.standard{fill:var(--hc-muted)}.point.now{fill:var(--hc-now)}.halo{fill:var(--hc-now-soft)}
+.point.learned,.point.asks{fill:var(--hc-learned)}.point.standard{fill:var(--hc-muted)}.point.now{fill:var(--hc-now)}.halo{fill:var(--hc-now-soft)}
 .label{font-size:12.5px;font-weight:600;fill:var(--primary-text-color);paint-order:stroke;stroke:var(--hc-surface);stroke-width:4px;stroke-linejoin:round}
 .label .sub{font-weight:400;fill:var(--hc-muted)}.leader{stroke:var(--hc-muted);stroke-width:1}
 .cross{stroke:var(--primary-text-color);stroke-opacity:.35;stroke-width:1;shape-rendering:crispEdges}.hit{fill:transparent;cursor:crosshair}
@@ -108,7 +125,7 @@ background:var(--hc-surface);color:var(--primary-text-color);border:1px solid va
 .tip-head{color:var(--hc-muted);margin-bottom:2px;white-space:nowrap}.tip-row{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .tip-row b{font-weight:600;font-variant-numeric:tabular-nums}.tip-row span{color:var(--hc-muted)}
 .caption{margin:8px 0 0;color:var(--hc-muted);font-size:.9rem}.note{margin:6px 0 0;font-size:.9rem}
-.slope{margin:8px 0 0;font-size:var(--ot-text-m);line-height:var(--ot-line-m)}
+.slope{margin:8px 0 0;font-size:var(--ot-text-m);line-height:var(--ot-line-m)}.why{margin:8px 0 0;font-size:var(--ot-text-m);line-height:var(--ot-line-m)}.why[hidden]{display:none}
 details{margin:8px 0 0}summary{cursor:pointer;color:var(--primary-color);font-size:.9rem;padding:6px 0;min-height:24px}
 table{border-collapse:collapse;color:inherit;font-size:.875rem;font-variant-numeric:tabular-nums;margin-top:4px}th,td{padding:4px 12px 4px 0;text-align:right;vertical-align:bottom;overflow-wrap:normal}td{white-space:nowrap}
 th{font-weight:500;color:var(--hc-muted)}th:first-child,td:first-child{text-align:left}tr+tr td{border-top:1px solid var(--hc-grid)}
@@ -175,31 +192,80 @@ function drawCurve(host, data, t, n, keep = {at: null, focus: false}) {
   grid.append(make('svg:text', {class: 'tick', x: px(v), y: M.top + plotH + 18, 'text-anchor': 'middle'}, n(v)));
  grid.append(make('svg:text', {class: 'axis-title', x: (M.left + width - M.right) / 2, y: height - 4, 'text-anchor': 'middle'}, t('outdoor')),
   make('svg:text', {class: 'axis-title', x: M.left - 30, y: 12}, t('water')));
- const standard = data.standardSlope !== null ? water(data.standardSlope, data.room, data.low, data.high) : null;
- const own = data.learned ? water(data.slope, data.room, data.low, data.high) : null;
+ // CURVE-1: a Hub that sends the lowest water temperature in effect (lowest_flow_c): the line of the house is drawn without it,
+ // and what the Hub asks is the highest of the two, never above the highest water temperature. A Hub that does not send it
+ // is drawn as before (the lines within the plan's limits).
+ const modern = data.lowest !== null;
+ const standard = data.standardSlope !== null ? water(data.standardSlope, data.room, modern ? null : data.low, data.high) : null;
+ const own = data.learned ? water(data.slope, data.room, modern ? null : data.low, data.high) : null;
+ const house = own || standard;
+ const askLine = modern ? v => Math.min(data.high ?? Infinity, Math.max(house(v), data.lowest)) : null;
+ // INFO-2 (T5): a figure of a line is what the Hub asks there: the engine rounds the line UP (FlowPolicy: (base + 99) / 100, base to
+ // 0.01 °C), before the lowest and the highest; the drawn lines stay exact.
+ const up = v => Math.ceil(v - 0.005), lineAt = f => v => modern ? up(f(v)) : Math.min(data.high ?? Infinity, Math.max(data.low ?? -Infinity, up(f(v))));
+ const askAt = modern ? v => Math.min(data.high ?? Infinity, Math.max(up(house(v)), data.lowest)) : null;
  const sample = f => { const out = []; for (let v = x0; v <= x1 + 1e-9; v += 0.25) out.push([px(v), py(f(v))]); return out; };
  const path = points => 'M' + points.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L');
  const lines = [];
  if (standard && own) marks.append(make('svg:path', {class: 'band', d: path([...sample(own), ...sample(standard).reverse()]) + 'Z'}));
+ if (askLine) { const s = sample(askLine); lines.push(s); marks.append(make('svg:path', {class: 'line asks', 'data-line': 'asks', d: path(s)})); }
  if (standard) { const s = sample(standard); lines.push(s); marks.append(make('svg:path', {class: 'line standard', 'data-line': 'standard', d: path(s)})); }
  if (own) { const s = sample(own); lines.push(s); marks.append(make('svg:path', {class: 'line learned', 'data-line': 'learned', d: path(s)})); }
- // The hard-frost point of the line in use (the learned one once there is one), and the gain over the standard.
- const used = own || standard, frost = Math.round(used(FROST)), gain = own && standard ? Math.round(standard(FROST) - own(FROST)) : 0;
+ // The hard-frost point of what the Hub asks (the line in use without a lowest), and the gain over the standard, told only
+ // where the line of the house is what the Hub asks.
+ const used = askLine || house, usedAt = askAt || lineAt(house), frost = usedAt(FROST);
+ const gain = own && standard && (!modern || usedAt(FROST) === up(own(FROST))) ? Math.round(standard(FROST) - own(FROST)) : 0;
+ // INFO-2 (T1, T2): "Now" is what the Hub asks the boiler now (asks_c: what it is sent), else what it would ask: with heat its request
+ // with the lowest (would_c), without heat the thick line here (the line's own value base_c, rounded up, within the lowest and the
+ // highest). The point stands on the line itself; its figure is rounded up as the Hub asks.
+ // INFO-3 (S2): from the line itself (as the table and the crosshair), never from base_c, which is published to 0.1 °C while the
+ // engine rounds its base in 0.01 °C up.
+ const idleAt = round => data.outdoor === null || !modern ? null
+  : Math.min(data.high ?? Infinity, Math.max(round(house(data.outdoor)), data.lowest));
+ const asking = modern && data.asks !== null, would = modern && !asking && data.would !== null ? data.would : null;
+ // CURVE-1 (C4): one sentence why, when the lowest water temperature decides somewhere in the drawn range and is news: the
+ // boiler's own lowest or the user's setting, not the plan's built-in one.
+ let why = '';
+ const quiet = modern ? !asking : data.trial === true, wouldKey = key => quiet && WOULD[key] ? WOULD[key] : key;
+ if (modern && data.lowest <= (data.high ?? Infinity)
+  && (data.lowestSource === 'boiler' || data.lowestSource === 'steady' || (data.lowestSource === 'plan' && data.lowestAutomatic === false))) {
+  let below = 0, count = 0, cross = null;
+  for (let v = x0; v <= x1 + 1e-9; v += 0.25) {
+   count++;
+   if (house(v) < data.lowest - 1e-9) { below++; if (cross === null && v > x0) cross = v - 0.25 + 0.25 * (house(v - 0.25) - data.lowest) / (house(v - 0.25) - house(v)); }
+  }
+  const floor = n(Math.round(data.lowest));
+  // INFO-2 (T4): "does not ask for less" is not said while what the Hub sends lies under the lowest (a hard floor limit).
+  const less = asking && data.asks < data.lowest - 0.5;
+  if (below) why = t(data.lowestSource === 'plan' ? 'why_set' : data.lowestSource === 'boiler' ? 'why_start' : 'why_boiler', {floor})
+   + (less ? '' : ' ' + (below === count ? t(wouldKey('why_whole'), {floor}) : t(wouldKey('why_part'), {floor, x: n(Math.ceil(cross - 1e-9) || 0)})));
+ }
  const solid = data.house ? 'house' : 'learned'; // the solid line's words: learned, or estimated from the house
  marks.append(make('svg:circle', {class: 'point ' + (own ? 'learned' : 'standard'), 'data-point': 'frost', cx: px(FROST), cy: py(used(FROST)), r: 4.5}));
  // "Now" sits on the line: the E32's own value of it (base_c), else the line here at the outdoor temperature now;
  // what weather compensation asks with the room correction (flow_c) is told beside it when it differs.
- const base = data.outdoor === null ? null
+ // CURVE-1 (C3): with the lowest, "Now" stands on what the Hub asks now: its own request while it heats (asks_c), else what it
+ // would ask now; a source other than the line (smart warm-up, room control, the plan) is named under it.
+ const idle = idleAt(up);
+ const base = data.outdoor === null ? null : modern ? (asking ? data.asks : would ?? idle)
   : data.base !== null ? Math.min(data.high ?? Infinity, Math.max(data.low ?? -Infinity, data.base)) : used(data.outdoor);
+ const nowAt = data.outdoor === null ? null : modern && !asking && would === null ? idleAt(v => v) : base;
  const showNow = base !== null;
- const nowRows = showNow ? [t('now_point', {outdoor: n(data.outdoor, 1), flow: n(Math.round(base))})] : [];
+ const nowRows = showNow ? [t(!modern || asking ? 'now_point' : 'now_would', {outdoor: n(data.outdoor, 1), flow: n(Math.round(base))})] : [];
  // 1.4.3 (design 4.3): what the rooms add on top of the line, in the same words as the Learning view's story.
- const added = data.now !== null && showNow ? Math.round(data.now) - Math.round(base) : 0;
- if (showNow && data.now !== null && added !== 0)
+ const added = !modern && data.now !== null && showNow ? Math.round(data.now) - Math.round(base) : 0;
+ if (showNow && !modern && data.now !== null && added !== 0)
   nowRows.push(t('asks', {flow: n(data.now)}), ...(added > 0 ? [t('rooms_add', {n: n(added)})] : []));
+ if (showNow && modern && (asking || would !== null) && SOURCE_TEXT[data.source]) nowRows.push(t('source:' + data.source));
+ else if (showNow && modern && (asking || would !== null) && idle !== null) {
+  // INFO-2 (T4): a request of the line 1 °C or more off the thick line here: the rooms' correction above it, the learned ceiling under it.
+  const off = Math.round(base) - idle;
+  if (off >= 1) nowRows.push(t('rooms_add', {n: n(off)}));
+  else if (off <= -1 && data.held !== null && Math.round(base) <= data.held) nowRows.push(t('ceiling_held'));
+ }
  if (showNow) {
-  marks.append(make('svg:circle', {class: 'halo', cx: px(data.outdoor), cy: py(base), r: 12}),
-   make('svg:circle', {class: 'point now', 'data-point': 'now', cx: px(data.outdoor), cy: py(base), r: 5}));
+  marks.append(make('svg:circle', {class: 'halo', cx: px(data.outdoor), cy: py(nowAt), r: 12}),
+   make('svg:circle', {class: 'point now', 'data-point': 'now', cx: px(data.outdoor), cy: py(nowAt), r: 5}));
  }
  // Labels, most important first; each takes the first of its places that overlaps no line, mark or earlier label
  // and stays inside the plot. An optional one that finds none is left out (the legend, tooltip and table still
@@ -249,17 +315,17 @@ function drawCurve(host, data, t, n, keep = {at: null, focus: false}) {
  };
  const dot = (x, y, r) => taken.push({l: x - r, r: x + r, t: y - r, b: y + r});
  dot(px(FROST), py(used(FROST)), 6);
- if (showNow) dot(px(data.outdoor), py(base), 12);
+ if (showNow) dot(px(data.outdoor), py(nowAt), 12);
  const around = (x, y, gapX, gapY) => [[x + gapX, y - gapY, 'start'], [x + gapX, y + gapY + 12, 'start'], [x - gapX, y - gapY, 'end'],
   [x - gapX, y + gapY + 12, 'end'], [x, y - gapY - 6, 'middle'], [x, y + gapY + 18, 'middle']];
  if (showNow) {
-  const x = px(data.outdoor), y = py(base);
+  const x = px(data.outdoor), y = py(nowAt);
   const box = place({'data-label': 'now'}, nowRows, [...around(x, y, 14, 12), ...around(x, y, 14, 28)], true, [x, y]);
   if (box) leader(x, y, 6, box);
  }
  // The hard-frost point is the line at −10 °C for the room temperature the curve starts from (WeatherCurve), so it
- // names that room temperature: the setting "water temperature in hard frost" is for a 20 °C room.
- const frostAt = flow => t('frost', {room: n(data.room, 1), flow: n(flow)});
+ // names that room temperature, to half a degree (the line itself is drawn with the unrounded one): the setting "water temperature in hard frost" is for a 20 °C room.
+ const frostAt = flow => t('frost', {room: n(Math.round(data.room * 2) / 2, 1), flow: n(flow)});
  const frostRows = [frostAt(frost)];
  if (Math.abs(gain) >= 1) frostRows.push(t(gain > 0 ? 'lower' : 'higher', {n: n(Math.abs(gain))}));
  const fx = px(FROST), fy = py(used(FROST)), upper = Math.min(fy, standard ? py(standard(FROST)) : fy, own ? py(own(FROST)) : fy);
@@ -274,7 +340,7 @@ function drawCurve(host, data, t, n, keep = {at: null, focus: false}) {
  }
  // The crosshair: the nearest half degree under the pointer, or the arrow keys.
  const hair = make('svg:line', {class: 'cross', y1: M.top, y2: M.top + plotH, visibility: 'hidden'});
- const marksAt = [own && ['learned', own], standard && ['standard', standard]].filter(Boolean);
+ const marksAt = [askLine && ['asks', askLine], own && ['learned', own], standard && ['standard', standard]].filter(Boolean);
  const dots = marksAt.map(([key]) => make('svg:circle', {class: 'point ' + key, r: 4, visibility: 'hidden'}));
  cross.append(hair, ...dots, make('svg:rect', {class: 'hit', x: M.left, y: M.top, width: width - M.left - M.right, height: plotH}));
  let at = null;
@@ -284,10 +350,10 @@ function drawCurve(host, data, t, n, keep = {at: null, focus: false}) {
   hair.setAttribute('x1', x); hair.setAttribute('x2', x); hair.setAttribute('visibility', 'visible');
   const rows = marksAt.map(([key, f], i) => {
    dots[i].setAttribute('cx', x); dots[i].setAttribute('cy', py(f(at))); dots[i].setAttribute('visibility', 'visible');
-   return [key, Math.round(f(at))];
+   return [key, key === 'asks' ? askAt(at) : lineAt(f)(at)]; // INFO-2 (T5): rounded up, as the Hub asks
   });
   const head = make('div', {class: 'tip-head'}, t('at', {outdoor: n(at, 1)}));
-  const words = key => t(key === 'learned' ? solid : key);
+  const words = key => key === 'asks' ? t(wouldKey('hub_asks')) : t(key === 'learned' ? solid : key);
   tip.replaceChildren(head, ...rows.map(([key, value]) => {
    const row = make('div', {class: 'tip-row'});
    row.append(make('i', {class: 'key ' + key}), make('b', {}, n(value) + ' °C'), make('span', {}, words(key)));
@@ -314,14 +380,15 @@ function drawCurve(host, data, t, n, keep = {at: null, focus: false}) {
  });
  // The chart's accessible name: what it shows, in one sentence per line.
  const name = [t('title')];
- if (standard) name.push(t('standard') + ': ' + frostAt(Math.round(standard(FROST))));
- if (own) name.push(t(solid) + ': ' + frostAt(Math.round(own(FROST))));
+ if (askLine) name.push(t(wouldKey('hub_asks')) + ': ' + frostAt(frost));
+ if (standard) name.push(t('standard') + ': ' + frostAt(lineAt(standard)(FROST)));
+ if (own) name.push(t(solid) + ': ' + frostAt(lineAt(own)(FROST)));
  if (showNow) name.push(t('now') + ': ' + nowRows.join(', '));
  svg.setAttribute('aria-label', name.join('. '));
  // A redraw keeps what the viewer had: the crosshair where it was, the keyboard focus on the chart.
  if (refocus) svg.focus({preventScroll: true});
  if (was !== null) show(was);
- return {standard, own, frost, gain, x0, x1, solid};
+ return {standard, own, frost, gain, x0, x1, solid, house, askLine, askAt, lineAt, why, asksWord: wouldKey('hub_asks')};
 }
 
 function table(model, t, n) {
@@ -329,17 +396,24 @@ function table(model, t, n) {
  box.append(make('summary', {}, t('values')), body);
  const head = make('tr');
  head.append(make('th', {scope: 'col'}, t('outside')));
- for (const key of ['standard', 'learned']) if (model[key === 'learned' ? 'own' : 'standard']) head.append(make('th', {scope: 'col'}, t(key === 'learned' ? model.solid : key)));
+ // CURVE-1 (C5): with the lowest, both columns: the line of the house and what the Hub asks.
+ if (model.askLine) head.append(make('th', {scope: 'col'}, t('line')), make('th', {scope: 'col'}, t(model.asksWord)));
+ else for (const key of ['standard', 'learned']) if (model[key === 'learned' ? 'own' : 'standard']) head.append(make('th', {scope: 'col'}, t(key === 'learned' ? model.solid : key)));
  body.append(head);
  for (let v = Math.ceil(model.x0 / 5) * 5; v <= model.x1; v += 5) {
   const row = make('tr');
   row.append(make('td', {}, n(v) + ' °C'));
-  for (const f of [model.standard, model.own]) if (f) row.append(make('td', {}, n(Math.round(f(v))) + ' °C'));
+  // INFO-2 (T5): rounded up, as the Hub asks
+  for (const f of model.askLine ? [model.lineAt(model.house), model.askAt] : [model.standard && model.lineAt(model.standard), model.own && model.lineAt(model.own)])
+   if (f) row.append(make('td', {}, n(f(v)) + ' °C'));
   body.append(row);
  }
  return box;
 }
 
+// A number as text with a true minus sign; one that rounds to zero is "0", never "−0" (−0.04 °C at no decimals).
+const plainNumber = (value, lang, digits) => value.toLocaleString(lang, {maximumFractionDigits: digits, minimumFractionDigits: 0, useGrouping: false})
+ .replace(/^-(?=0(?:[.,]0*)?$)/, '').replace('-', '−');
 class OpenThermostatCard extends HTMLElement {
  constructor() { super(); this.attachShadow({mode: 'open'}); this._key = null; }
  setConfig(config) {
@@ -369,7 +443,7 @@ class OpenThermostatCard extends HTMLElement {
  }
  // A number in the viewer's language, with a real minus sign.
  number(value, digits = 0) {
-  return value.toLocaleString(locale(this._hass), {maximumFractionDigits: digits, minimumFractionDigits: 0, useGrouping: false}).replace('-', '−');
+  return plainNumber(value, locale(this._hass), digits);
  }
  frame(style) {
   theme(this, this._hass);
@@ -394,8 +468,9 @@ class OpenThermostatHeatingCurve extends OpenThermostatCard {
   const hass = this._hass, config = this._config;
   if (!hass || !config) return;
   const trial = this.trial();
-  const t = (key, values) => this.text('flow_curve.state_attributes.chart.state.', CURVE_TEXT,
-   trial && key === 'asks' ? 'would_ask' : key, values);
+  let quiet = trial; // INFO-3 (M3, S5): the Hub asks the boiler nothing (set from what is sent below, once the attributes are read)
+  const t = (key, values) => key.startsWith('source:') ? this.text('flow_source.state.', SOURCE_TEXT, key.slice(7), values)
+   : this.text('flow_curve.state_attributes.chart.state.', CURVE_TEXT, quiet && key === 'asks' ? WOULD.asks : key, values);
   const n = (v, d) => this.number(v, d);
   const card = this.frame(CURVE_STYLE), st = hass.states?.[config.entity];
   // show_name: false where a heading above the card already says it (the Learning view's own section, rc.5).
@@ -406,15 +481,30 @@ class OpenThermostatHeatingCurve extends OpenThermostatCard {
   const data = {standardSlope: numeric(a.standard_slope) ?? (a.slope_source === 'design' && usable ? slope : null), slope,
    room: numeric(a.room_c) ?? 20, low: numeric(a.minimum_flow_c), high: numeric(a.maximum_flow_c), outdoor: numeric(a.outdoor_c),
    base: numeric(a.base_c), now: numeric(a.flow_c), house: a.slope_source === 'house',
+   // CURVE-1: the lowest water temperature in effect and what the Hub asks (null from a Hub that does not send them)
+   lowest: numeric(a.lowest_flow_c), lowestSource: typeof a.lowest_flow_source === 'string' ? a.lowest_flow_source : null,
+   lowestAutomatic: typeof a.lowest_flow_automatic === 'boolean' ? a.lowest_flow_automatic : null,
+   asks: numeric(a.asks_c), source: typeof a.asks_source === 'string' ? a.asks_source : null,
+   // INFO-2: what the Hub would ask while it asks the boiler nothing, the learned ceiling that holds the request; the trial run
+   would: numeric(a.would_c), held: numeric(a.held_c), trial,
    learned: (a.slope_source === 'learned' || a.slope_source === 'house') && usable};
   if (data.standardSlope === null && !data.learned) { card.append(make('p', {class: 'muted'}, t('waiting'))); return; }
+  if (data.lowest !== null) quiet = data.asks === null;
   const legend = make('ul', {class: 'legend'});
   const key = (cls, label) => { const li = make('li', {'data-key': cls}); li.append(make('i', {class: 'key ' + cls}), label); legend.append(li); };
-  if (data.standardSlope !== null) key('standard', t('standard'));
-  if (data.learned) key('learned', t(data.house ? 'house' : 'learned'));
+  if (data.lowest !== null) {
+   // C2: the legend names both lines: what the Hub asks (thick) and the line of the house (thin), with the word behind it.
+   key('asks', t(quiet ? WOULD.hub_asks : 'hub_asks'));
+   key(data.learned ? 'learned' : 'standard', t(data.learned ? (data.house ? 'line_house' : 'line_learned') : 'line_standard'));
+   if (data.learned && data.standardSlope !== null) key('standard', t('standard'));
+  } else {
+   if (data.standardSlope !== null) key('standard', t('standard'));
+   if (data.learned) key('learned', t(data.house ? 'house' : 'learned'));
+  }
   if (data.outdoor !== null) key('now', t('now'));
   const plot = make('div', {class: 'plot'});
-  card.append(legend, plot);
+  const whyBox = make('p', {class: 'why', 'data-why': '', hidden: ''});
+  card.append(legend, plot, whyBox);
   // 1.4.3: the steepness of the line in use in one sentence (learned, estimated from the house, or the standard one).
   const steep = data.learned ? data.slope : data.standardSlope;
   if (steep !== null && steep > 0)
@@ -425,6 +515,7 @@ class OpenThermostatHeatingCurve extends OpenThermostatCard {
   const draw = () => {
    this._width = plot.clientWidth;
    const model = drawCurve(plot, data, t, n, this._keep), old = card.querySelector('details.values'), values = table(model, t, n);
+   whyBox.textContent = model.why; whyBox.hidden = !model.why;
    values.open = !!old?.open; // an open table stays open over a new width
    old?.remove();
    card.append(values);
@@ -523,7 +614,7 @@ class OpenThermostatBoilerLearned extends HTMLElement {
   return String(table[key] ?? BOILER_TEXT.en[key]).replace(/\{(\w+)\}/g, (all, k) => k in values ? values[k] : all);
  }
  number(value, digits = 0) {
-  return value.toLocaleString(locale(this._hass), {maximumFractionDigits: digits, minimumFractionDigits: 0, useGrouping: false}).replace('-', '−');
+  return plainNumber(value, locale(this._hass), digits);
  }
  render() {
   const hass = this._hass, c = this._config;

@@ -146,6 +146,11 @@ async def async_setup_entry(
         await async_setup_heating_link(hass,entry,async_add_entities)
         from .v1_boiler_fields import async_setup_boiler_fields
         await _optional_step("boiler values", async_setup_boiler_fields, hass, entry, async_add_entities)
+        # What the boiler reported that was not normal operation (boiler_history.py, BOILER-HISTORY-1): for every
+        # installation whose dashboard can show its card; information only, so nothing else waits on it.
+        from .boiler_history import async_setup_boiler_history
+        await _optional_step("boiler message history", async_setup_boiler_history, hass, entry,
+                             entry.data[CONF_TOPIC_PREFIX])
         if product:
             from .v1_ot_fields import async_setup_sensors as async_setup_ot_sensors
             # An OpenTherm boiler (boiler.fields.v3): the values with no counterpart in the boiler values above
@@ -160,7 +165,7 @@ async def async_setup_entry(
             await _optional_step("old MQTT discovery entities", async_setup_legacy_discovery_retirement, hass, entry)
             from .ems_devices import async_setup_ems_devices
             # The devices on the EMS bus (fw/config/ems_devices), beta.23.
-            await _optional_step("EMS bus devices", async_setup_ems_devices, hass, entry)
+            await _optional_step("EMS devices", async_setup_ems_devices, hass, entry)
             from .boiler_capabilities import async_setup_boiler_capabilities
             from .heating_link import add_options
             # Which boiler the E32 recognised (fw/config/boiler_capabilities, E4): the sensor and its Repair.

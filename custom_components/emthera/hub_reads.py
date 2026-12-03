@@ -34,18 +34,18 @@ TAKEOVER_ENDED_TEXT = {
         "owner": "You handed control back, so the Hub does not control the boiler.",
         "other_thermostat": "Another thermostat asked the boiler for heat, so the Hub stopped controlling it. "
                             "Disconnect that thermostat before you confirm the takeover again.",
-        "trial_run": "The Hub went back to the trial run: it watches and learns but does not control the boiler "
+        "trial_run": "The Hub went back to watching only: it watches and learns but does not control the boiler "
                      "until you confirm the takeover again.",
-        "never_reached_guard": "The Hub's safety check did not accept the confirmation, so the takeover ended "
+        "never_reached_guard": "The Hub's own check did not accept the confirmation, so the takeover ended "
                                "and the Hub does not control the boiler. Confirm the takeover again.",
     },
     "nl": {
         "owner": "Je hebt de regeling teruggegeven, dus de Hub regelt de ketel niet.",
         "other_thermostat": "Een andere thermostaat vroeg de ketel om warmte, dus de Hub is gestopt met regelen. "
                             "Koppel die thermostaat los voordat je de overname opnieuw bevestigt.",
-        "trial_run": "De Hub is teruggegaan naar de proefperiode: hij kijkt en leert, maar regelt de ketel niet "
+        "trial_run": "De Hub is teruggegaan naar meekijken: hij kijkt en leert, maar regelt de ketel niet "
                      "totdat je de overname opnieuw bevestigt.",
-        "never_reached_guard": "De veiligheidscontrole van de Hub accepteerde de bevestiging niet, dus de overname "
+        "never_reached_guard": "De eigen controle van de Hub accepteerde de bevestiging niet, dus de overname "
                                "is beëindigd en de Hub regelt de ketel niet. Bevestig de overname opnieuw.",
     },
 }
@@ -146,6 +146,16 @@ class HubReads:
                     out["names"] = await client.async_shelly_status()
                 except ControllerLinkError as err:
                     out["names_error"] = str(err)
+                if type(out.get("names")) is dict and callable(getattr(client, "async_shelly", None)):
+                    try:  # F-2a (G1): the Shelly record names the manifolds; one more read, in the same sign-in
+                        out["record"] = await client.async_shelly()
+                    except ControllerLinkError:
+                        pass  # the old words stay until a screen reads the record
+            if names or end:
+                try:  # F-2a: the firmware version decides which words the floor sentences use; same sign-in
+                    out["version"] = await client.async_read("/status/version")
+                except ControllerLinkError:
+                    pass  # the record decides, as before
             if end:
                 try:
                     out["end"] = await client.async_read("/status")
@@ -161,10 +171,14 @@ class HubReads:
                 if wanted:
                     self._settle(key, "unreachable")
             return
+        self._version_read(out.get("version"))
         if names:
             if type(out.get("names")) is dict:
                 from .e32_devices import remember_names
                 remember_names(self.hub, out["names"])
+                if type(out.get("record")) is dict:
+                    from .floor_circuits import remember_record
+                    remember_record(self.hub, out["record"])
                 self._names_wanted = False
             else:
                 self._settle("names", out.get("names_error"))
@@ -179,6 +193,13 @@ class HubReads:
                 self._settle("end", out.get("end_error"))
         if self._names_wanted or self._end_wanted:
             self._failed_at = self.hub.clock()
+
+    def _version_read(self, answer):
+        """The firmware version of this read: kept on the hub (a Hub with the room form is told from the old gateway by it)."""
+        version = answer.get("version") if type(answer) is dict else None
+        if type(version) is str and 0 < len(version) <= 64 and version != getattr(self.hub, "firmware_version", None):
+            self.hub.firmware_version = version
+            self.hub.notify()
 
     def _settle(self, key, error):
         """One read of ``key`` failed: firmware without the route is asked once per reconnect, others a few times."""

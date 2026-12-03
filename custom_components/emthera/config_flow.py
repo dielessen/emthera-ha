@@ -1,5 +1,8 @@
 """Configure OpenThermostat rooms from MQTT discovery or a topic prefix."""
 
+import asyncio
+import contextlib
+import functools
 import json
 
 import voluptuous as vol
@@ -11,6 +14,29 @@ from homeassistant.helpers.service_info.mqtt import MqttServiceInfo
 
 from .const import CONF_CREATE_DASHBOARD, CONF_TOPIC_PREFIX, DOMAIN
 from .v1_config_flow import V1FlowMixin, ShadowOptionsFlow
+
+
+# Seconds the move form waits for the move's answer before it shows its progress step. A move without old code to stop
+# (situation A) answers within it, as before; one that stops the previous version first waits its 12 s settle and longer.
+MOVE_ANSWER_WAIT = 5
+
+
+async def _move_finished(task: asyncio.Task) -> None:
+    """The flow's progress task: done when the move is. Cancelling it (the dialog was closed) leaves the move running;
+    the move's own result or exception is read in async_step_move_done."""
+    with contextlib.suppress(Exception):
+        await asyncio.shield(task)
+
+
+def _tell_when_it_fails(hass, task: asyncio.Task) -> None:
+    """F1: a move the user started that fails or is blocked gets the same notice as the automatic path, whether or not
+    anybody still reads the form's answer (the dialog may have been closed). One per move: this is its only caller."""
+    if task.cancelled() or task.exception() is not None:
+        return
+    result = task.result()
+    if result.status in ("failed", "blocked"):
+        from . import domain_move
+        domain_move.notify_failed(hass, result.detail, result.reason == "restart", result.reason == "half", result.reason)
 
 
 def valid_prefix(value: str) -> str:
@@ -55,20 +81,47 @@ class OpenThermostatConfigFlow(V1FlowMixin, config_entries.ConfigFlow, domain=DO
         return await V1FlowMixin.async_step_user(self, user_input)
 
     async def async_step_move_old(self, user_input: dict | None = None) -> FlowResult:
-        """Move the installation of the old name (open_thermostat) to this integration: nothing is lost."""
+        """Move the installation of the old name (open_thermostat) to this integration: nothing is lost.
+
+        A move that answers within MOVE_ANSWER_WAIT seconds is answered at once, as before. One that takes longer (the
+        previous version is being stopped, its delayed saves are waited out) shows a progress step: Home Assistant calls this
+        step again when the move is done, and the answer follows in async_step_move_done."""
         from . import domain_move
+        task = getattr(self, "_move_task", None)
+        if task is not None:  # called again by Home Assistant while the progress step is shown
+            if not task.done():
+                return self.async_show_progress(step_id="move_old", progress_action="move", progress_task=self._move_progress)
+            return self.async_show_progress_done(next_step_id="move_done")
         if user_input is None:
             names = ", ".join(entry.title for entry in domain_move.old_entries(self.hass))
             return self.async_show_form(step_id="move_old", data_schema=vol.Schema({}),
                                         description_placeholders={"installations": names})
-        result = await domain_move.async_move(self.hass, "user")
+        task = self.hass.async_create_task(domain_move.async_move(self.hass, "user"), "emthera: the move to the new name")
+        task.add_done_callback(functools.partial(_tell_when_it_fails, self.hass))
+        done, _ = await asyncio.wait({task}, timeout=MOVE_ANSWER_WAIT)
+        if done:
+            return self._move_answer(task.result())
+        # Home Assistant cancels a progress task when the dialog is closed (data_entry_flow.py _async_remove_flow_progress):
+        # the move itself is shielded from that and always runs to its end, as it does today behind a long Submit.
+        self._move_task = task
+        self._move_progress = self.hass.async_create_task(_move_finished(task), "emthera: the progress of the move")
+        return self.async_show_progress(step_id="move_old", progress_action="move", progress_task=self._move_progress)
+
+    async def async_step_move_done(self, user_input: dict | None = None) -> FlowResult:
+        """The answer of a move that showed the progress step (the same answers as a quick one)."""
+        task, self._move_task = self._move_task, None  # a Submit on the form that may follow starts a new move
+        return self._move_answer(task.result())
+
+    def _move_answer(self, result) -> FlowResult:
+        """What the flow says about the move's result."""
+        from . import domain_move
         if result.status == "moved":
             return self.async_abort(reason="moved_to_emthera")
         if result.status == "nothing":
             return self.async_abort(reason="nothing_to_move")
         if result.reason == "restart":  # the old code is stuck: only a restart of Home Assistant helps
             return self.async_abort(reason="move_restart")
-        if result.reason in ("notstarted", "rollback"):  # put back but not started again / the putting back failed too
+        if result.reason in ("notstarted", "slowstart", "rollback", "unreadable"):  # not (yet) started again / putting back failed / no record
             return self.async_abort(reason=f"move_{result.reason}")
         if result.reason == "half":  # an earlier move was left halfway: not "nothing was changed, runs as before"
             return self.async_abort(reason="move_half")

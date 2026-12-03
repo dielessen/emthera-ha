@@ -471,7 +471,7 @@ def validate_away_temperature(user_input, current):
 # -- the house settings without the form (1.4): shared by the options steps and the settings panel (settings_house.py)
 
 async def async_save_presence(hass, entry, house, user_input, shown_away):
-    """Store the people of the house, the away delay and the away temperature (Configure → House → Presence).
+    """Store the people of the house, the away delay and the away temperature (Settings → House → Presence and away temperature on the Emthera dashboard).
 
     ``house``: the E32's house state (None: no away temperature to send); ``shown_away``: the away temperature the
     form showed, so one changed on the E32 meanwhile stays unless the user changed it too. The temperature goes to

@@ -9,7 +9,7 @@ a bad file is refused with a clear reason before an upload, and the Hub checks e
 3. the policy: target ``esp32c6``, this Hub's board, the link protocol range the Hub speaks, the lowest Hub version
    (an unknown Hub version fails closed),
 4. the ECDSA P-256 signature over ``"emthera-radio-image-v1" NUL + manifest`` with key slot 0 or 1 (standard
-   ``cryptography``; the key table is the update list's, all zero until the owner provisions it: a zero slot fails closed),
+   ``cryptography``; the key table is the update list's, the owner's two public points; a zero slot would fail closed),
 5. the bytes after the prefix: zero padding, every part's SHA-256, nothing after the end.
 
 All numbers are little endian. Nothing is allocated from a length the file states before that length is bounded. The

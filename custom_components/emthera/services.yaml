@@ -30,7 +30,7 @@ source_bench_start:
         text:
     transaction:
       required: true
-      description: Fresh unique transaction for the single separately reviewed native options request.
+      description: Fresh transaction id, never reused, for the single separately reviewed native options request.
       selector:
         text:
     duration_s:
@@ -129,7 +129,7 @@ set_comfort:
         text:
 set_room_override:
   name: Temporary temperature for a room
-  description: "A temporary target temperature for a room. Boost heats to the room's maximum (one hour unless you choose a duration). The Hub ends the temporary temperature itself, also after a restart, and the room returns to its week program or its temperature without a week program. Only the room's target temperature changes, never its state: a room that is off stays off and refuses it; the water temperature limits and frost protection stay."
+  description: "A temporary target temperature for a room. Boost heats to the room's maximum (one hour unless you choose a duration). The Hub ends the temporary temperature itself, also after a restart, and the room returns to its week program or its temperature without a week program. Only the room's target temperature changes, never its state: a room that is off stays off and refuses it; the water temperature limits stay, and a room below 8 °C still asks for heat."
   target:
     entity:
       domain: climate

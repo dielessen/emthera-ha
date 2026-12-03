@@ -67,6 +67,9 @@ async def async_setup_entry(
                 await async_setup_circuit_pumps(hass, entry, async_add_entities)  # E32 1.1: the floor pump runs
             except Exception:  # noqa: BLE001 - optional; the room demand stays
                 _LOGGER.exception("Emthera: setting up the heating circuit pumps failed")
+        else:
+            from .notifications import notifier_check
+            notifier_check(hass, entry, "no_control_route")  # no notifier without the Hub's route: say so
         from .product_telemetry import async_setup_binary_sensors
         await async_setup_binary_sensors(hass, entry, async_add_entities)
         return

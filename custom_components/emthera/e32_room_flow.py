@@ -53,6 +53,7 @@ from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
+from . import floor_circuits as floors
 from .const import CONF_TOPIC_PREFIX, DOMAIN
 from .e32_comfort import (DELAY_LIMITS, ComfortError, comfort_options, contact_delay_text, contact_selector,
                           own_contact_delay, persons_selector, room_contact_delay, room_contacts, room_door_delay,
@@ -94,7 +95,11 @@ REJECTIONS = {"invalid_sources": "e32_rejected_sources", "invalid_room_name": "e
               "invalid_schedule_limits": "e32_rejected_schedule", "invalid_room_away": "e32_away_invalid",
               # E32 1.4: the room's reset times
               "invalid_reset": "e32_rejected_resets", "invalid_reset_limits": "e32_rejected_resets",
-              "too_many_resets": "e32_resets_too_many"}
+              "too_many_resets": "e32_resets_too_many",
+              # FLOOR-2A (G7): the Hub's refusals of a room's manifold (the one table, floor_circuits.REFUSALS)
+              **floors.refusals("plan")}
+# FLOOR-2A (G7): the Hub's refusals of a room's radiator valves that a manifold holds (the Hub's own sentences).
+VALVE_REFUSALS = floors.refusals("valves")
 # The one sentence about the boiler's own maximum in the flow-limits form.
 BOILER_MAXIMUM_TEXT = {
     "en": "Boiler maximum: {maximum} (set on the boiler); the Hub never asks for more. A lower limit here is "
@@ -187,6 +192,10 @@ class FlowError(Exception):
     def __init__(self, key, field="base", **placeholders):
         super().__init__(key)
         self.key, self.field, self.placeholders = key, field, placeholders
+
+
+class LeavingToTell(Exception):
+    """Configure only (F-2a G9): the room leaves its manifold; the sentence is read first, then the same save goes."""
 
 
 def unique_room_id(name, taken):
@@ -1081,6 +1090,8 @@ class E32RoomFlow:
         if link is None:
             return self.async_abort(reason="e32_rooms_unavailable")
         valve_state = getattr(self, "_e32_valve_state", None)
+        if user_input is None:
+            self._e32_leave_told = None  # the sentence before a room leaves its manifold is read again for each form
         if user_input is None or valve_state is None or valve_state[0] != room_id:
             # Read when the form opens: the valves section shows what the E32 stores now.
             config, gateway = await self._e32_read_valves()
@@ -1103,11 +1114,16 @@ class E32RoomFlow:
                 if not models_chosen and self._e32_wants_models(user_input, valve_ctx):
                     self._e32_pending = user_input  # Advanced: the models first, then this same save
                     return await self.async_step_e32_room_valve_models()
+                await self._e32_read_record_again(room, values, room_id)
+                self._e32_tell_leaving(room, values, room_id)  # F-2a (G9): said once, before the save
                 if room is not None and not room_edits(room, values) and parts.unchanged(self.config_entry, room_id):
                     return self.async_abort(reason="e32_room_unchanged")
                 # Shared with the settings panel (settings_rooms.py): the plan (only the changed fields, on top of the
                 # plan the E32 holds now; a new room gets its id there), then the valves, the contacts and the persons.
                 await save_room(self.hass, self.config_entry, link, room, values, parts)
+            except LeavingToTell as told:  # not an error of a save: the form comes back once with the sentence (G9)
+                errors["base"] = "e32_room_leaves"
+                placeholders["leaves"] = str(told)
             except FlowError as err:
                 if getattr(err, "saved", None) is not None:
                     # The room is stored, its valves refused: the same form now edits it, so saving again only retries
@@ -1131,12 +1147,46 @@ class E32RoomFlow:
                                                        program=self._e32_saved_program(values))
         if getattr(self, "_e32_room_id", None) != room_id:  # a new room stored, its valves refused: edit it now
             room = plan_room(self._e32_plan, self._e32_room_id)
-        placeholders["setting_hint"] = self._e32_setting_hint(room, user_input)
+        placeholders["setting_hint"] = self._e32_setting_hint(room, user_input) + self._e32_floor_line(room_id)
         # The title says which room (or that it is a new one).
         placeholders["room_name"] = room.get("name", room_id) if room else NEW_ROOM_TITLE[self._e32_language()]
         return self.async_show_form(step_id="e32_room", data_schema=retained_input_schema(
             self, self._e32_room_schema(room, ble_options, valve_ctx), user_input),
             errors=errors, description_placeholders=placeholders)
+
+    def _e32_floor_facts(self, room_id):
+        """F-2a: (record, language) on a Hub with the room form, else None (the old gateway's form gets nothing added);
+        the record is the last one read (no request here), as the panel's room screen takes it."""
+        from . import floor_circuits as floors
+        hub = heating_hub(self.hass, self.config_entry)
+        record = floors.known_record(hub)
+        if not room_id or record is None or not floors.new_place(getattr(hub, "firmware_version", None), record):
+            return None
+        return record, self._e32_language()
+
+    def _e32_floor_line(self, room_id):
+        """G10: under the form's text, where the room's manifold is set, read only (the panel's line)."""
+        from . import floor_circuits as floors
+        found = self._e32_floor_facts(room_id)
+        return "" if found is None else "\n\n" + floors.room_line(found[0], room_id, found[1])
+
+    async def _e32_read_record_again(self, room, values, room_id):
+        """F-2a (S2): before the sentence of G9 is judged, the Shelly record is read again (the valve read's own sign-in;
+        its answer is not used: the valves of the form stay as the form opened them). A failed read changes nothing."""
+        if room is not None and room.get("emitter") == "floor" and values.get("emitter") == "radiator"                 and self._e32_floor_facts(room_id) is not None and getattr(self, "_e32_leave_told", None) != room_id:
+            await self._e32_read_valves()
+
+    def _e32_tell_leaving(self, room, values, room_id):
+        """G9: a room that goes from floor heating to radiators and leaves its manifold reads the Hub's own sentence
+        first: the form comes back once with it; the same save then goes through (the panel shows it before Save)."""
+        from . import floor_circuits as floors
+        found = self._e32_floor_facts(room_id)
+        if room is None or found is None or room.get("emitter") != "floor" or values.get("emitter") != "radiator":
+            return
+        text = floors.leaving(found[0], room_id, found[1])
+        if text and getattr(self, "_e32_leave_told", None) != room_id:
+            self._e32_leave_told = room_id
+            raise LeavingToTell(text)
 
     def _e32_setting_hint(self, room, user_input):
         """A climate source that could set this room, as a question; never a pre-selection."""
@@ -1469,7 +1519,10 @@ def valve_context(hass, entry, config, room_id, room, gateway=None):
     # The BLU Gateway valves: this room's stored ones (also when the gateway no longer lists them, so they
     # can be kept or let go) and the gateway's valves no other room has.
     labels = {v["name"]: v for v in gateway or []}
-    others_named = {v["name"] for v in others}
+    # FLOOR-2A (G8): a valve a manifold holds is not a radiator valve; the Hub would refuse it (from the last record read).
+    from .floor_circuits import known_record, manifold_valves
+    hub = ((getattr(hass, "data", None) or {}).get(DOMAIN, {}).get(getattr(entry, "entry_id", None)) or {}).get("heating_hub")
+    others_named = {v["name"] for v in others} | manifold_valves(known_record(hub) or {})
     gateway_stored = [gateway_route(v["name"], (labels.get(v["name"]) or {}).get("label"), v.get("role"),
                                     v.get("keep_open")) for v in current["valves"] if v["model"] == GATEWAY_MODEL]
     options = [r.name for r in gateway_stored] + [v["name"] for v in gateway or []
@@ -1578,7 +1631,7 @@ async def save_valves(hass, entry, room_id, routes, control, ctx=None, pins=None
     except HomeAssistantError as err:
         error = (getattr(err, "translation_placeholders", None) or {}).get("error") or \
             getattr(err, "translation_key", None) or "unknown"
-        raise FlowError("e32_valves_rejected", error=error) from None
+        raise FlowError(VALVE_REFUSALS.get(error, "e32_valves_rejected"), error=error) from None
     if pins is not None:
         if ctx is not None:  # 1.4.2 (HC-02): a valve that left the room leaves no "Through Home Assistant" choice
             from .valve_routes import kept_pins

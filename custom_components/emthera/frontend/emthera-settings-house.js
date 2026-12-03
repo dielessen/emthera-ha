@@ -7,8 +7,8 @@
    is gone (a manual change lasts until the next switch time). */
 const TEXTS = {
  nl: {
-  'Summer': 'Zomer',
-  'Summer mode: the heating stays off until you switch this off; hot water and frost protection stay.': 'Zomerstand: de verwarming staat uit tot je dit uitzet; warm water en vorstbeveiliging blijven.',
+  'Summer mode': 'Zomerstand',
+  'Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.': 'Zomerstand: de verwarming staat uit tot je dit uitzet; warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.',
   'House': 'Huis',
   'Presence and away temperature': 'Aanwezigheid en afwezigheidstemperatuur',
   'Room defaults': 'Standaardwaarden voor ruimtes',
@@ -27,13 +27,13 @@ const TEXTS = {
   'Away after': 'Afwezig na',
   'Minutes everyone must be away before the house counts as away, so a short errand does not cool the house. 0: at once.': 'Minuten dat iedereen weg moet zijn voordat het huis als afwezig telt, zodat een korte boodschap het huis niet laat afkoelen. 0: meteen.',
   'Temperature when nobody is home': 'Temperatuur als niemand thuis is',
-  'Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; frost protection always stays on).': 'Elke ruimte wordt hoogstens zo warm zolang iedereen weg is, in huismodus Afwezig en op vakantie (5–25 °C; vorstbeveiliging blijft altijd aan).',
+  'Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; a room below 8 °C always asks for heat).': 'Elke ruimte wordt hoogstens zo warm zolang iedereen weg is, in huismodus Afwezig en op vakantie (5–25 °C; een ruimte onder 8 °C vraagt altijd warmte).',
   'Comfort without a week program': 'Comfort zonder weekprogramma',
   'Comfort for a room without a week program. With a week program, Comfort is its warmest temperature.': 'Comfort van een ruimte zonder weekprogramma. Met een weekprogramma is Comfort de warmste temperatuur daarvan.',
   'Night without a week program': 'Nacht zonder weekprogramma',
   'Night for a room without a week program. With a week program, Night is its coolest temperature.': 'Nacht van een ruimte zonder weekprogramma. Met een weekprogramma is Nacht de koelste temperatuur daarvan.',
   'Pause after a window opens': 'Pauze nadat een raam opengaat',
-  'Minutes a window must stay open before a room pauses, so airing briefly does not stop the heating. A paused room still protects against frost.': 'Minuten dat een raam open moet blijven voordat een ruimte pauzeert, zodat kort luchten de verwarming niet stopt. Een gepauzeerde ruimte blijft beschermd tegen vorst.',
+  'Minutes a window must stay open before a room pauses, so airing briefly does not stop the heating. A paused room still asks for heat below 8 °C.': 'Minuten dat een raam open moet blijven voordat een ruimte pauzeert, zodat kort luchten de verwarming niet stopt. Een gepauzeerde ruimte vraagt nog steeds warmte onder 8 °C.',
   'Pause after a door opens': 'Pauze nadat een deur opengaat',
   'The same for doors, usually longer, so letting the dog out or walking through the front door does not stop the heating. Default 5 minutes.': 'Hetzelfde voor deuren, meestal langer, zodat de hond uitlaten of door de voordeur lopen de verwarming niet stopt. Standaard 5 minuten.',
   'House mode': 'Huismodus',
@@ -56,7 +56,7 @@ const TEXTS = {
   'Ends (back home)': 'Eindigt (weer thuis)',
   'At most 8 holidays can be planned.': 'Er kunnen hoogstens 8 vakanties gepland worden.',
   'Temperature on holiday': 'Temperatuur op vakantie',
-  'Every room stays at most this warm during a holiday (5–25 °C; frost protection always stays on). Until you change it, it is the temperature when nobody is home.': 'Elke ruimte blijft tijdens een vakantie hoogstens zo warm (5–25 °C; de vorstbeveiliging blijft altijd aan). Tot je hem verandert, is dit de temperatuur als niemand thuis is.',
+  'Every room stays at most this warm during a holiday (5–25 °C; a room below 8 °C always asks for heat). Until you change it, it is the temperature when nobody is home.': 'Elke ruimte blijft tijdens een vakantie hoogstens zo warm (5–25 °C; een ruimte onder 8 °C vraagt altijd warmte). Tot je hem verandert, is dit de temperatuur als niemand thuis is.',
   'Search by name': 'Zoek op naam',
   'Choose a person, group, zone or switch that exists.': 'Kies een bestaande persoon, groep, zone of schakelaar.',
   'Enter a whole number within the limits.': 'Vul een heel getal binnen de grenzen in.',
@@ -123,7 +123,7 @@ const ERRORS = {
 const PARTS = [['presence', 'Presence and away temperature', 'account'], ['mode', 'House mode and holiday', 'calendar'], ['defaults', 'Room defaults', 'home']];
 const MODES = {auto: ['Automatic', 'The people you set under Presence decide.'], home: ['At home', 'Always the week programs.'],
  away: ['Away', 'Every room at most the away temperature.'], holiday: ['Holiday', 'From now until the day and time below.'],
- summer: ['Summer', 'Summer mode: the heating stays off until you switch this off; hot water and frost protection stay.']};
+ summer: ['Summer mode', 'Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.']};
 // The values each screen edits, by the name its model gives (model.screen, CONTRACT-1.4.2 §2), never by a field it has.
 const FIELDS = {presence: ['presence_entities', 'away_delay', 'away_temperature'],
  defaults: ['comfort_temperature', 'eco_temperature', 'contact_delay', 'door_delay'],
@@ -217,7 +217,7 @@ function presence(ctx) {
    help: t('Minutes everyone must be away before the house counts as away, so a short errand does not cool the house. 0: at once.')}),
   ctx.model.has_away ? ctx.field('stepper', 'away_temperature', {label: t('Temperature when nobody is home'), unit: unitOf(ctx.model), step: 0.5, min: 5, max: 25,
    help: t('Every room stays at most this warm while everyone is away.'),
-   more: t('Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; frost protection always stays on).')}) : null);
+   more: t('Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; a room below 8 °C always asks for heat).')}) : null);
 }
 
 function defaults(ctx) {
@@ -229,7 +229,7 @@ function defaults(ctx) {
   field('eco_temperature', t('Night without a week program'), {unit: unitOf(ctx.model), step: 0.5, min: 5, max: 30,
    more: t('Night for a room without a week program. With a week program, Night is its coolest temperature.')}),
   field('contact_delay', t('Pause after a window opens'), {unit: 'min', step: 0.5, min: 0, max: 30,
-   more: t('Minutes a window must stay open before a room pauses, so airing briefly does not stop the heating. A paused room still protects against frost.')}),
+   more: t('Minutes a window must stay open before a room pauses, so airing briefly does not stop the heating. A paused room still asks for heat below 8 °C.')}),
   field('door_delay', t('Pause after a door opens'), {unit: 'min', step: 0.5, min: 0, max: 30,
    more: t('The same for doors, usually longer, so letting the dog out or walking through the front door does not stop the heating. Default 5 minutes.')}));
 }
@@ -255,7 +255,7 @@ function mode(ctx) {
    more: t('On holiday every room stays at most the temperature on holiday and the house is warm again when you are back; then the house mode is as before. Holidays that overlap become one.')}));
   parts.push(ctx.field('stepper', 'holiday_temperature', {label: t('Temperature on holiday'), unit: unitOf(m), step: 0.5, min: 5, max: 25,
    help: t('Every room stays at most this warm during a holiday.'),
-   more: t('Every room stays at most this warm during a holiday (5–25 °C; frost protection always stays on). Until you change it, it is the temperature when nobody is home.')}));
+   more: t('Every room stays at most this warm during a holiday (5–25 °C; a room below 8 °C always asks for heat). Until you change it, it is the temperature when nobody is home.')}));
  }
  return h('div', {class: 'fields'}, ...parts);
 }

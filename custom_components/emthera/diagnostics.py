@@ -15,10 +15,14 @@ async def async_get_config_entry_diagnostics(hass, entry):
     from .support_diagnostics import async_product_diagnostics, ble_aliases, scrub
     result = await _async_native_diagnostics(hass, entry)
     state = hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
+    from .notifications import diagnostics as notifications
+    result["notifications"] = notifications(hass, entry)  # is the notifier running, what waits and why (no names)
     if is_product(entry):
         result["e32"] = await async_product_diagnostics(hass, entry)
         from .ems_devices import diagnostics as ems_devices
         result["e32"]["ems_devices"] = ems_devices(hass, entry)  # who is on the bus; identities once read
+        recorder = state.get("boiler_history")
+        result["e32"]["boiler_history"] = recorder.diagnostics() if recorder is not None else None  # the last 50 messages
         from .last_restart import diagnostics as last_restart
         result["e32"]["last_restart"] = last_restart(hass, entry)  # fw/state/boot (E32 1.1.1), None before
     return scrub(result, ble_aliases(state.get("heating_hub")))

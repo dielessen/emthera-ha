@@ -12,7 +12,7 @@ def validation_error(error):
 
 STATUS={
     "native_plan_horizon_readback_required":"Refreshing the unchanged local week; waiting for exact device readback",
-    "native_plan_horizon_review_required":"The schedule horizon could not be safely renewed; review the saved plan",
+    "native_plan_horizon_review_required":"The schedule horizon could not be renewed; review the saved plan",
     "native_plan_profile_review_required":"Previous profile configuration read back in quarantine; explicitly review and apply the new profile plan",
     "native_profile_evolution_capability_required":"Device does not support the reviewed profile migration; control blocked",
     "native_plan_legacy_review_required":"Old configuration read back in quarantine; explicitly review the new plan",

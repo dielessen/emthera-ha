@@ -256,14 +256,20 @@ class ValveLink:
         async def read(client):
             value = decode_config(await client.async_valves())
             if value is None:
-                return None, None  # no valve record: no gateway valves either
+                return None, None, None  # no valve record: no gateway valves either
             try:
                 status = await client.async_shelly_status()
             except ControllerLinkError:
                 status = None  # firmware without Shelly, or its status not readable now: no gateway valves
-            return value, status
+            record = None
+            if status is not None and callable(getattr(client, "async_shelly", None)):
+                try:  # F-2a (S2): the Shelly record the room screens judge a manifold by, read in this same sign-in
+                    record = await client.async_shelly()
+                except ControllerLinkError:
+                    pass  # a failed read: the screen is what it was without it (the last record read stays)
+            return value, status, record
         try:
-            value, status = await self.plan.async_call(read)
+            value, status, record = await self.plan.async_call(read)
         except ControllerLinkError as err:
             raise valve_error(err) from None
         if value is None:
@@ -271,6 +277,9 @@ class ValveLink:
         self.config = value
         from .e32_devices import remember_names
         remember_names(self.hub, status)
+        if type(record) is dict:
+            from .floor_circuits import remember_record
+            remember_record(self.hub, record)
         return value, gateway_valves(status, language(self.hass)) if status is not None else None
 
 
@@ -374,8 +383,8 @@ SELF_REGULATING_NOTE = {"en": "Regulates itself to the target; the position cann
                         "nl": "Regelt zichzelf naar het doel; de stand is niet uit te lezen"}
 # 1.3 (NEXT-RELEASE 1f): the temperature the E32 gave such valves, and in a mixed room how many there are, as
 # sentences the dashboard's valve tile shows (state_content).
-SET_TO_TEXT = {"en": ("Set to {t} °C", "Set to {t} °C (frost protection)"),
-               "nl": ("Ingesteld op {t} °C", "Ingesteld op {t} °C (vorstbeveiliging)")}
+SET_TO_TEXT = {"en": ("Set to {t} °C", "Set to {t} °C (lowest setting)"),
+               "nl": ("Ingesteld op {t} °C", "Ingesteld op {t} °C (laagste stand)")}
 DRIVEN_TEXT = {"en": ("{n} valve driven by temperature", "{n} valves driven by temperature"),
                "nl": ("{n} kraan op temperatuur gestuurd", "{n} kranen op temperatuur gestuurd")}
 

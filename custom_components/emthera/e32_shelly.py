@@ -41,6 +41,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir, selector
 from homeassistant.helpers.device_registry import DeviceInfo
 
+from . import floor_circuits as floors
 from .const import DOMAIN
 from .failure_log import coded_error
 from .heating_link import CIRCUIT_ID, PROBE_ROLES, HubEntity, add_options, heating_hub, plan_circuits, track_entities
@@ -61,6 +62,13 @@ PUMP_MODES = ("automatic", "on", "off")
 MAX_SUPPLY_C = (30, 70, 50)
 RUN_ON_MAX_MINUTES = (0, 120, 30)
 MANUAL_MINUTES = 60
+# FLOOR-2A (G7): the Hub's refusals of a pump setting (the Hub's own sentences), by the Hub's code.
+PUMP_REFUSALS = floors.refusals("pump")
+
+
+def refusal_code(err):
+    """The Hub's code of a refused change (the ``error`` placeholder of shelly_error's error), else None."""
+    return (getattr(err, "translation_placeholders", None) or {}).get("error")
 # A changed select shows its new state until the E32's telemetry agrees (at most this long).
 PENDING_SECONDS = 30
 # Per circuit: (entity key, platform); the unique id is <prefix>_e32_circuit_<id>_<key>.
@@ -77,6 +85,22 @@ FAULT_ISSUES = {"unreachable": "circuit_pump_unreachable", "device_error": "circ
 TOO_HOT_ISSUE = "circuit_too_hot"
 PROBE_ISSUE = "probe_no_reading"
 ISSUES = (*FAULT_ISSUES.values(), TOO_HOT_ISSUE, PROBE_ISSUE)
+# F-2a (G6): the words of the same Repair (same id) for the plug that rests OFF, and for a Smart manifold, which are
+# the Hub's own sentences (floor.js partProblems).
+VARIANT_ISSUES = ("circuit_pump_unreachable_off", "circuit_probe_missing_manifold", "circuit_too_hot_manifold",
+                  "circuit_too_hot_manifold_hard")
+
+
+def issue_words(key, circuit, hard=False):
+    """The translation key of a circuit Repair: ``key`` itself, or its F-2a variant (the issue's id stays ``key``'s)."""
+    if key == "circuit_pump_unreachable" and (pump_of(circuit) or {}).get("rest") == "off":
+        return "circuit_pump_unreachable_off"
+    if floors.telemetry_kind(circuit) == "slim":
+        # Too hot: only a circuit whose limit is hard follows the Hub's hold-off (within 1 degC, back after 5 minutes);
+        # every other circuit keeps rule 7 (more than 5 degC above for 2 minutes).
+        return {"circuit_probe_missing": "circuit_probe_missing_manifold",
+                "circuit_too_hot": "circuit_too_hot_manifold_hard" if hard else "circuit_too_hot_manifold"}.get(key, key)
+    return key
 
 # Names in a Repairs sentence (placeholders are not translated): the circuit's device and the probe roles.
 CIRCUIT_NAMES = {"en": {"floor": "Floor circuit", "radiators": "Radiator circuit"},
@@ -143,8 +167,9 @@ def shelly_error(err):
 class ShellyLink:
     """The pump override and the Shelly record over the stored E32 connection (the room plan's sign-in and lock)."""
 
-    def __init__(self, plan):
+    def __init__(self, plan, hub=None):
         self.plan = plan
+        self.hub = hub  # F-2a: keeps the last record read (names of the manifolds), see floor_circuits.remember_record
 
     async def async_pump(self, circuit_id, mode, minutes=MANUAL_MINUTES):
         """POST the owner's pump override of one circuit: automatic, or on/off for minutes."""
@@ -168,6 +193,7 @@ class ShellyLink:
             raise shelly_error(err) from None
         if type(record) is not dict or type(record.get("devices")) is not list:
             raise shelly_error(ControllerLinkError("controller_response_invalid"))
+        floors.remember_record(self.hub, record)
         return record
 
     async def async_pump_control(self, circuit_id, control):
@@ -279,6 +305,19 @@ def with_pump_control(record, circuit_id, control):
     return with_pump_settings(record, circuit_id, {"control": control})
 
 
+def manifold_label(hub, circuit_id, lang):
+    """The label of a circuit that is a manifold (floor_circuits.labels), or None for a circuit of before.
+
+    From the last record read; a Smart manifold that the record has not told yet (its document says ``limited_by``
+    "hub") carries the Hub's default word until it has."""
+    record = floors.known_record(hub)
+    found = floors.labels(floors.circuits_of(record), lang) if record is not None else {}
+    if circuit_id in found:
+        return found[circuit_id]
+    document = (getattr(hub, "circuits", None) or {}).get(circuit_id) or {}
+    return floors.WORDS[lang]["manifold"] if floors.telemetry_kind(document) == "slim" else None
+
+
 def shelly_link(hass, entry):
     """The entry's one link; None without a stored controller connection."""
     state = hass.data[DOMAIN][entry.entry_id]
@@ -287,7 +326,7 @@ def shelly_link(hass, entry):
         hub = heating_hub(hass, entry)
         if hub.plan is None:
             return None
-        link = state[KEY] = ShellyLink(hub.plan)
+        link = state[KEY] = ShellyLink(hub.plan, hub)
     return link
 
 
@@ -316,8 +355,32 @@ class CircuitEntity(HubEntity):
     def available(self):
         return self.hub.fresh and self.circuit is not None
 
+    def _manifold_label(self):
+        """F-2a (G1): the manifold's name on the Hub (else the Hub's own word), or None for a circuit of before."""
+        return manifold_label(self.hub, self.circuit_id, floors.lang_of(getattr(self, "hass", None)))
+
     def _write_token(self):
-        return self.hub.fresh, json.dumps(self.circuit, sort_keys=True)
+        return self.hub.fresh, json.dumps(self.circuit, sort_keys=True), self._manifold_label()
+
+    @property
+    def device_info(self):
+        info = super().device_info
+        label = self._manifold_label()
+        if label is None:
+            return info
+        # A manifold's device carries its own name (never the translated "Floor circuit"); a name the user gave the
+        # device in Home Assistant stays (name_by_user is not ours to touch).
+        return DeviceInfo(**{**{k: v for k, v in info.items() if k != "translation_key"}, "name": label})
+
+    @callback
+    def _follow_name(self):
+        label, device = self._manifold_label(), getattr(self, "device_entry", None)
+        if label is None or device is None:
+            return
+        registry = dr.async_get(self.hass)
+        current = registry.async_get(device.id)
+        if current is not None and current.name != label:
+            registry.async_update_device(current.id, name=label)
 
 
 class PumpEntity(CircuitEntity):
@@ -605,12 +668,13 @@ def sync_issues(hass, entry, hub, raised):
         return  # an offline E32 says nothing about its circuits; "E32 offline" is its own problem
     lang, wanted = language(hass), {}
     for circuit_id, circuit in hub.circuits.items():
-        name = CIRCUIT_NAMES[lang].get(circuit["kind"], circuit_id)
+        name = manifold_label(hub, circuit_id, lang) or CIRCUIT_NAMES[lang].get(circuit["kind"], circuit_id)
         found = problem(circuit)
         key = TOO_HOT_ISSUE if found == "too_hot" else FAULT_ISSUES.get(found)
         if key is not None:
             severity = ir.IssueSeverity.ERROR if key == TOO_HOT_ISSUE else ir.IssueSeverity.WARNING
-            wanted[f"{key}_{entry.entry_id}_{circuit_id}"] = (key, severity, {"circuit": name})
+            hard = floors.is_hard(floors.known_record(hub), circuit_id)
+            wanted[f"{key}_{entry.entry_id}_{circuit_id}"] = (issue_words(key, circuit, hard), severity, {"circuit": name})
     silent = [PROBE_NAMES[lang][role] for role, probe in (hub.probes or {}).items()
               if probe.get("health") in ("no_reading", "missing")]
     if silent:
@@ -748,12 +812,23 @@ async def async_setup_selects(hass, entry, async_add_entities):
 # -- Configure → Heating and boiler → Heating circuits ------------------------------------------------
 
 
-def circuits_offered(hass, entry):
-    """Configure offers the heating circuits once the E32 reports one with a pump (and its connection is stored)."""
+def circuits_menu_key(hass, entry):
+    """F-2a (G2): the Configure menu row for the heating circuits and the step it opens: "heating_circuits" (old circuits
+    only: today's words), "heating_manifolds" (Smart manifolds only) or "heating_circuits_manifolds" (both), from the
+    circuits the Hub publishes with a pump; None when there is none. The row's words are true for what it opens."""
     state = hass.data.get(DOMAIN, {}).get(entry.entry_id) or {}
     hub = state.get("heating_hub")
-    return (hub is not None and hub.plan is not None
-            and any(pump_of(c) is not None for c in hub.circuits.values()))
+    if hub is None or hub.plan is None:
+        return None
+    return circuits_step([floors.telemetry_kind(c) for c in hub.circuits.values() if pump_of(c) is not None])
+
+
+def circuits_step(kinds):
+    """The step that fits a list of circuit kinds ("slim" or anything else): see circuits_menu_key."""
+    if not kinds:
+        return None
+    manifolds = sum(kind == "slim" for kind in kinds)
+    return "heating_circuits" if manifolds == 0 else "heating_manifolds" if manifolds == len(kinds) else "heating_circuits_manifolds"
 
 
 def pump_changes(current, control, max_supply_c, run_on_max_minutes):
@@ -791,9 +866,12 @@ class CircuitOptionsSteps:
         except HomeAssistantError as err:
             return self._e32_abort_failure(err)
         lang = language(self.hass)
-        pumps = [c for c in record_circuits(record) if pump_control(record, c["id"]) is not None]
+        # A manifold that is not yet mounted is not offered here (G4): the Hub does nothing with its plug.
+        pumps = [c for c in record_circuits(record) if pump_control(record, c["id"]) is not None
+                 and floors.kind(c) != "not_mounted"]
         if not pumps:
-            return self.async_abort(reason="heating_circuits_none")
+            return self.async_abort(reason="heating_circuits_none",
+                                    description_placeholders=floors.place_words(self.hass, self.config_entry, record))
         self._circuit_record = record
         if user_input is not None and user_input.get("circuit") in {c["id"] for c in pumps}:
             self._circuit_id = user_input["circuit"]
@@ -801,9 +879,39 @@ class CircuitOptionsSteps:
         if len(pumps) == 1:
             self._circuit_id = pumps[0]["id"]
             return await self.async_step_heating_circuit()
-        options = [{"value": c["id"], "label": CIRCUIT_NAMES[lang].get(c.get("kind"), c["id"])} for c in pumps]
-        return self.async_show_form(step_id="heating_circuits", data_schema=vol.Schema({
-            vol.Required("circuit", default=pumps[0]["id"]): selector.SelectSelector({"options": options})}))
+        manifolds = floors.labels(record_circuits(record), lang)  # G1: its name; two labels are never alike
+        options = [{"value": c["id"], "label": manifolds.get(c["id"]) or CIRCUIT_NAMES[lang].get(c.get("kind"), c["id"])}
+                   for c in pumps]
+        return self.async_show_form(step_id=circuits_step([floors.kind(c) for c in pumps]), data_schema=vol.Schema({
+            vol.Required("circuit", default=pumps[0]["id"]): selector.SelectSelector({"options": options})}),
+            description_placeholders=floors.place_words(self.hass, self.config_entry, record))
+
+    async def async_step_heating_manifolds(self, user_input=None):
+        """The same question with the words of Smart manifolds (the menu row and the question say what is on offer)."""
+        return await self.async_step_heating_circuits(user_input)
+
+    async def async_step_heating_circuits_manifolds(self, user_input=None):
+        """The same question with the words of manifolds and heating circuits together."""
+        return await self.async_step_heating_circuits(user_input)
+
+    async def async_step_heating_manifold(self, user_input=None):
+        """G3: a Smart manifold is set on the Hub, at its room; here it is only shown (no field, nothing to save)."""
+        if user_input is not None:
+            return self.async_abort(reason="heating_manifold_shown", description_placeholders=self._manifold_facts()[1])
+        return self.async_show_form(step_id="heating_manifold", data_schema=vol.Schema({}),
+                                    description_placeholders=self._manifold_facts()[1])
+
+    def _manifold_facts(self):
+        """(circuit, description placeholders) of the manifold shown read only: name, rooms, highest temperature, state
+        and the place on the Hub where it is changed, all in the Hub's words."""
+        record, lang = self._circuit_record, language(self.hass)
+        circuit = next(c for c in record_circuits(record) if c["id"] == self._circuit_id)
+        hub = heating_hub(self.hass, self.config_entry)
+        settings = pump_settings(record, circuit["id"]) or {}
+        return circuit, {"circuit": floors.labels(record_circuits(record), lang)[circuit["id"]],
+                         "rooms": floors.room_names(circuit, getattr(hub, "rooms", None) or {}),
+                         "highest": str(settings.get("max_supply_c", MAX_SUPPLY_C[2])),
+                         "state": floors.state_word(circuit, lang), "place": floors.WORDS[lang]["place"], "error": ""}
 
     async def async_step_heating_circuit(self, user_input=None):
         """One circuit's pump: "Pump control by the E32" (on: the E32 switches the pump while it controls the boiler),
@@ -811,9 +919,13 @@ class CircuitOptionsSteps:
         record, circuit_id = getattr(self, "_circuit_record", None), getattr(self, "_circuit_id", None)
         current = pump_settings(record, circuit_id) if record is not None else None
         if current is None:
-            return self.async_abort(reason="heating_circuits_none")
+            return self.async_abort(reason="heating_circuits_none",
+                                    description_placeholders=floors.place_words(self.hass, self.config_entry, record))
         circuit = next(c for c in record_circuits(record) if c["id"] == circuit_id)
-        placeholders = {"circuit": CIRCUIT_NAMES[language(self.hass)].get(circuit.get("kind"), circuit_id), "error": ""}
+        if floors.kind(circuit) == "slim":
+            return await self.async_step_heating_manifold(None)
+        placeholders = {"circuit": CIRCUIT_NAMES[language(self.hass)].get(circuit.get("kind"), circuit_id), "error": "",
+                        **floors.place_words(self.hass, self.config_entry, record)}
         errors = {}
         shown = dict(current)
         if user_input is not None:
@@ -826,7 +938,7 @@ class CircuitOptionsSteps:
                 try:
                     await shelly_link(self.hass, self.config_entry).async_pump_settings(circuit_id, changes)
                 except HomeAssistantError as err:
-                    errors["base"] = "heating_circuit_failed"
+                    errors["base"] = PUMP_REFUSALS.get(refusal_code(err), "heating_circuit_failed")
                     placeholders["error"] = (getattr(err, "translation_placeholders", None) or {}).get("error") or \
                         getattr(err, "translation_key", None) or "unknown"
                 else:

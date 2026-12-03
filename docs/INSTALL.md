@@ -829,7 +829,7 @@ On the dashboard's **Settings** tab (without the dashboard: the same items under
   makes the water warmer when it is colder outside. The Hub learns both for
   your house.
   *In the first days:* Smart warm-up starts early at once, as an **estimate**
-  (the pages say "starts at 07:40 (estimate; it learns from every morning)"),
+  (the pages say "starts at 07:40 (estimate; it learns from the mornings)"),
   and every morning it checks whether the room was warm on time. A morning
   within 10 minutes teaches it nothing; after a later or earlier one the next
   start moves by 30 per cent of the part beyond 10 minutes, at most 15 minutes
@@ -1100,6 +1100,7 @@ are tested one step at a time, from one version to the next.
 
 | You have | Next release | Read |
 | --- | --- | --- |
+| 1.4.8 | 1.4.9 | From 1.4.8 to 1.4.9 |
 | 1.4.7 | 1.4.8 | From 1.4.7 to 1.4.8 |
 | 1.4.6 | 1.4.7 | From 1.4.6 to 1.4.7 |
 | 1.4.5 | 1.4.6 | From 1.4.5 to 1.4.6 |
@@ -1112,6 +1113,13 @@ are tested one step at a time, from one version to the next.
 | 1.2.0 | 1.3.0 | From 1.2.0 to 1.3.0 |
 | 1.1.0 | 1.2.0 | From 1.1.0 to 1.2.0 |
 | 1.0.0 | 1.1.0 | From 1.0.0 to 1.1.0 |
+
+**From 1.4.8 to 1.4.9** (Home Assistant integration 1.4.9; a BBQKees Gateway keeps firmware 1.4.6; the first firmware of the Hub is 1.4.9-rc.1). Update
+Emthera in the Marketplace and restart Home Assistant. Nothing else is needed. If the cards look
+as before, reload the page in your browser once. Automations that read the attributes of the
+boiler's display-code sensor: for a code without a service number `severity`, `severity_text`,
+`meaning`, `advice` and `code_table` can now have a value where they said unknown. Nothing was
+renamed or removed.
 
 **From 1.4.7 to 1.4.8** (Home Assistant integration 1.4.8; the firmware stays 1.4.6). This
 release only repairs the move to Emthera. Update the integration in the Marketplace and restart

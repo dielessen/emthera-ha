@@ -31,8 +31,8 @@ const failedSentence = e => { const m = String(e?.message || '').trim(); return 
 // The reason in one word and its sentence: the English last resorts, key for key as strings.json (as room-status-card.js).
 const CHIP = {off: 'Off', window_open: 'Paused', window_pending: 'Pausing soon', no_measurement: 'No measurement', hot_water: 'Waiting',
  boiler_pause: 'Waiting', warm_up: 'Warming up', away_return: 'Warming up', holiday: 'Holiday', away: 'Away', room_away: 'Away',
- house_away: 'Away', boost: 'Boost', temporary: 'Temporary', follow: 'Heats along', heating: 'Heating', wants_heat: 'Wants heat', warm_enough: 'At temperature', summer: 'Summer'};
-const LINE = {off: 'Frost protection only (room off)', off_until: 'Off until {until}, then on again',
+ house_away: 'Away', boost: 'Boost', temporary: 'Temporary', follow: 'Heats along', heating: 'Heating', wants_heat: 'Wants heat', warm_enough: 'At temperature', summer: 'Summer mode'};
+const LINE = {off: 'Off: asks for heat below 8 °C', off_until: 'Off until {until}, then on again',
  off_until_follow: 'Off until {until}, then heating along again', window_open: 'Paused: a window or door is open',
  window_open_contact: 'Paused: {contact} open since {since}', window_open_window: 'Paused: a window is open',
  window_open_door: 'Paused: a door is open', window_pending: 'A window or door is open: the room pauses soon',
@@ -47,14 +47,14 @@ const LINE = {off: 'Frost protection only (room off)', off_until: 'Off until {un
  heating: 'Heating: {temperature} → {target} °C', wants_heat: 'Wants heat: {temperature} → {target} °C',
  warm_enough: 'Warm enough: {temperature} °C (target {target} °C)', no_heat_needed: 'No heat needed',
  warm_up: 'Smart warm-up: heating early for {time} ({target} °C)', warm_up_for: 'Warming up for {time}',
- summer: 'Summer mode: the heating stays off until you switch this off; hot water and frost protection stay.'};
+ summer: 'Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.'};
 const PROGRAM = {comfort: 'Comfort', eco: 'Eco', night: 'Night', holiday: 'Holiday', step: '{level} until {time}, then {next}'};
 const RESTATED = new Set(['heating', 'wants_heat', 'warm_enough']);
 const PAUSED = new Set(['window_open', 'window_pending']);
 const AWAY = new Set(['away', 'room_away', 'house_away', 'holiday', 'away_return']);
 // The card's own words (1.4.3, glossary block 1.4.3 ROOM-CARD), EN/NL; the room states as the room's settings say them.
 const TEXT = {
- en: {on: 'On', follow: 'Heat along only', off: 'Off', summer: 'Summer', smart_off: 'Smart warm-up off', smart_on: 'Smart warm-up on',
+ en: {on: 'On', follow: 'Heat along only', off: 'Off', summer: 'Summer mode', smart_off: 'Smart warm-up off', smart_on: 'Smart warm-up on',
   window_open: 'Window open', door_open: 'Door open', valve_problem: 'Valve needs attention', target: 'Target', along_to: 'Heat along up to',
   again_window: 'Heats again once the window is closed', again_door: 'Heats again once the door is closed',
   again_contact: 'Heats again once it is closed', none: 'Program', comfort: 'Comfort', eco: 'Eco', sleep: 'Night', boost: 'Boost',
@@ -73,7 +73,7 @@ const TEXT = {
   unknown: 'The Hub reports something this card does not know yet',
   no_source: 'This room has no working temperature source. Choose a source to use it again, or remove the room if you no longer need it.',
   choose: 'Choose a source', remove: 'Remove room'},
- nl: {on: 'Aan', follow: 'Alleen meeverwarmen', off: 'Uit', summer: 'Zomer', smart_off: 'Slim opwarmen uit', smart_on: 'Slim opwarmen aan',
+ nl: {on: 'Aan', follow: 'Alleen meeverwarmen', off: 'Uit', summer: 'Zomerstand', smart_off: 'Slim opwarmen uit', smart_on: 'Slim opwarmen aan',
   window_open: 'Raam open', door_open: 'Deur open', valve_problem: 'Kraan met probleem', target: 'Doel', along_to: 'Meeverwarmen tot',
   again_window: 'Verwarmt weer zodra het raam dicht is', again_door: 'Verwarmt weer zodra de deur dicht is',
   again_contact: 'Verwarmt weer zodra het dicht is', none: 'Programma', comfort: 'Comfort', eco: 'Eco', sleep: 'Nacht', boost: 'Boost',

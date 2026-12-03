@@ -1,3 +1,77 @@
+# HA 1.4.9 — a list of your boiler's messages, a heating-curve card that matches the device, quiet messages after a restart, and linking to a Hub
+<!-- user-release-notes:v2:en -->
+
+This version adds a list of the last boiler messages, reads boiler codes better, repairs the heating-curve card, stops
+repeating messages after a restart and links to an Emthera Hub without a detour. It works with firmware 1.4.6 on the
+BBQKees Gateway E32 V2 and with the first firmware of the Emthera Hub (1.4.9-rc.1). No firmware is part of this
+release. Needs Home Assistant 2026.10.0 or newer.
+
+## New
+
+- **Recent boiler messages.** A card on the Boiler tab with the last 50 faults, lockouts, maintenance messages and
+  service modes: what each means, what to do, when it started and how long it was seen. Repeated ignition tries show as
+  one message. Each message is also in the Logbook.
+- **Unknown codes have their own block** under the messages: how often each was seen and for how long. Often such a
+  code is normal; if it stays long or the house stays cold, look it up in your boiler's manual.
+- **Boilers that give no service number** (a boiler behind an adapter). A code that is a fault in every case the lists
+  know now reads as a fault, and one that is always normal running as normal running, instead of "Unknown code". **For
+  such a boiler you can now get a fault message on your phone where none came before.**
+- **Linking to another Hub.** Connecting asks one question and says what happens to your rooms: rooms the Hub also has
+  stay as they are, a room it does not have disappears from Home Assistant. If the Hub replaces an older device,
+  switch the older one off first.
+- **The Hub is called "Emthera Hub"** on its device line instead of "E32 V2", after the next start.
+- **A Smart floor manifold of the Hub** shows under its name, with its rooms, highest temperature and state. You change
+  it on the Hub; a manifold whose parts are not mounted yet is not offered.
+- **Heating-curve card.** The line is drawn for the room temperature the device counts with, so the "Now" point lies on
+  it. The card shows the water temperature the Hub really asks of the boiler, and "would ask" while it only watches.
+- **Texts about learning.** A room that is still learning says "It learns each time this room warms up." A morning
+  counts as on time from 20 minutes early up to and including 10 minutes late.
+- **The update list is checked against the maker's two public keys.** Version 1.4.8 held none and could verify no list.
+- **The Emthera mark** shows in the Marketplace and the sidebar.
+- **A notice that Home Assistant lost comes back.** Home Assistant forgets its notifications at a restart; one whose
+  cause is still present is put back, without a new message to a phone.
+
+## Fixed
+
+- **A restart is no longer news.** After a restart, a reload, the move or an update, a message that was already sent
+  and is still true is not sent again. A short loss of the connection no longer keeps a message back, nor does one
+  message that cannot be sent hold back the others.
+- **Another fault code is its own message**; each code is sent at most once in two hours, and one ignition try does
+  not end a fault.
+- **A device that is heard but sends no values** now gets a message; the Heating problem sensor says the same.
+- **The heating-curve line was too high in some houses** (a room that only heats along, or Smart warm-up running). A
+  reading just under zero no longer shows as "−0".
+- **The move to Emthera.** A move that fails after its window was closed always leaves a notice, a blocked move says
+  what is in the way, and the undo puts back every HomeKit number the move carried. The undo also works in a house that
+  kept a Repair of the old name; before, it stopped and said nothing was changed.
+
+## Updating
+
+- Update Emthera in the Marketplace and restart Home Assistant. If the cards look as before, reload the page once.
+- **The Firmware entity.** While `updates.emthera.nl` has no update list yet, it says "The update list could not be
+  reached." (or "...could not be refreshed since <date>." if it read one before) and keeps your installed version as
+  the latest. This is no fault: no Repair, nothing becomes Unavailable.
+- Automations that read the display-code sensor's attributes: for a code without a service number `severity`,
+  `severity_text`, `meaning`, `advice` and `code_table` can now have a value where they said unknown. Nothing was
+  renamed or removed.
+
+## Limitations
+
+- No firmware comes with this release, and the Hub's firmware is a release candidate. An update of a Hub through the
+  update list is not proven yet: the website's certificate chain, and Home Assistant offering and installing it.
+- Not tried on a real boiler with a fault (recorded and made-up data, a trial Home Assistant with a pretended device),
+  nor on a real floor manifold.
+- At the first start after this update only, with a boiler fault message open: a different fault code is not reported
+  as new, and without a phone the notice stays away until that fault has ended.
+- A code that is normal running for some EMS boiler stays "Unknown code" without a service number, also where it is a
+  fault for yours. Low water pressure is still reported from the pressure reading.
+- The messages card counts only time in which the boiler was watched; after a crash or a power cut that time can be up
+  to ten minutes short.
+- The heating-curve card was not tried with several heating circuits; for up to five minutes after the outdoor
+  temperature jumps, the "Now" point can lie off the line.
+- Carrying the HomeKit numbers in the move was confirmed on one real installation with Apple Home; a started HomeKit
+  bridge was not part of our own tests.
+
 # HA 1.4.8 — the move to Emthera, made sturdy
 <!-- user-release-notes:v2:en -->
 

@@ -93,7 +93,7 @@ devices, Dashboard and name, Advanced and diagnostics).
 | Gas meter, gas price, outdoor temperature, weather forecast, boiler power, water meter (all optional) | — | Settings → Energy and outdoor temperature |
 | Messages on your phone: per person the phone, the house's problems and maintenance, per room its messages | — | Settings → Notifications |
 | Pairing Bluetooth sensors (address, profile, encryption key) | Hub: System → Devices → Bluetooth sensors | Settings → Devices → Bluetooth sensors → Pair a sensor (also rename and forget) |
-| The devices the Hub hears on the boiler bus (nothing to set) | Hub: System → Devices → On the boiler bus, and Boiler → All boiler data | Settings → Devices (On the boiler bus); each as a device via the Hub |
+| The devices the Hub hears on EMS (nothing to set) | Hub: System → Devices → On EMS, and Boiler → All boiler data | Settings → Devices (On EMS); each as a device via the Hub |
 | Boiler model (name, picture and the display code table) | Hub: Boiler → My boiler → Boiler model and picture | Settings → Heating and boiler → Boiler model (name and display codes); the picture on the Hub page |
 | Letting the Hub change a few boiler settings (preview, off by default) | Hub: Boiler → Boiler settings | Settings → Heating and boiler → Boiler settings (preview) |
 | Which boiler the Hub recognised, and whether it may control it (nothing to set) | Hub: Boiler → My boiler | The sensor Boiler recognition; Settings → Heating and boiler → Boiler model shows it too |
@@ -620,7 +620,8 @@ protection stay." with the button **Switch summer mode off**, which asks once
        06:30", with "(estimate)" in the first days, "No early start: window
        open", or why none is needed.
      - **Warm on time, last 7 mornings**: seven dots, green when the room was
-       warm on time, amber when late or early, an empty ring for a morning
+       warm on time (from 20 minutes early up to and including 10 minutes
+       late), amber when it was earlier or later than that, an empty ring for a morning
        without a check, a weekday letter under each; the line under them says
        how yesterday went ("Yesterday warm at 06:34 (4 min late)").
      - **The room model** as a bar ("predictions 2 of 3 days good", or
@@ -690,9 +691,9 @@ protection stay." with the button **Switch summer mode off**, which asks once
   Hub cannot read; a grey "shortened" beside a room's name (firmware 1.4.5) means
   the Hub left some of that room's valve details out to keep the room within
   its size limit; it shows while the Hub reports valves),
-  **Thermostat on the bus** (what a
-  thermostat on the boiler bus asks, as the Hub hears it; mostly of use in the
-  trial run), the energy and hot water counters, the raw boiler data and the
+  **Thermostat on EMS** (what a
+  thermostat on EMS asks, as the Hub hears it; mostly of use while watching
+  only), the energy and hot water counters, the raw boiler data and the
   hot water capability.
 
 - **Settings** (last): every setting of the installation, on seven screens;
@@ -1002,7 +1003,7 @@ explained at the room's temperature sources). This is the complete list.
 |---|---|---|
 | The Hub still uses the default password | The Hub still has its starting password; it accepts no changes until you choose one | Fix |
 | Confirm the new identity of the Hub | The Hub (or Hub) at a secure https address shows another key than the one you confirmed: it was reset or replaced, or someone is in between. Home Assistant sends nothing to it meanwhile; the heating keeps running | Fix (compare the fingerprint with the Hub's own page first) |
-| The Hub no longer offers the safer sign-in | A device that offered the sign-in that never sends the password stopped offering it. Home Assistant sends no password to it | Fix, only if you put an older firmware back on purpose |
+| The Hub no longer offers the stronger sign-in | A device that offered the sign-in that never sends the password stopped offering it. Home Assistant sends no password to it | Fix, only if you put an older firmware back on purpose |
 | The Hub has no free web session | A change could not be sent: all 4 web sessions of the Hub stayed in use for two minutes | With the next change that reaches the Hub |
 | The Hub uses another time zone | The Hub and Home Assistant use different time zones, so week programs would switch at the wrong time | Fix (the Hub restarts once) |
 | No recent backup of the Hub settings | No backup of the Hub settings succeeded for 3 days | After the next backup |
@@ -1034,9 +1035,10 @@ explained at the room's temperature sources). This is the complete list.
 | *circuit*: the Plug refuses the Hub's password | The Plug refuses the password the Hub has for it | By itself |
 | *circuit*: the pump takes no power | The Plug is on, but the pump took almost no power for 2 minutes | By itself |
 | *circuit*: the supply probe gives no reading | The supply probe gave no reading for 5 minutes | By itself |
+| *circuit*: the probe in the manifold gives no reading | The probe in a Smart manifold gave no reading for 5 minutes (the same item as the line above, in the Hub's words for a manifold) | By itself |
 | *circuit*: water too hot, pump off | The water stayed more than 5 °C above the circuit's maximum for 2 minutes | By itself |
 | Temperature probe gives no reading | A probe at The Pill gave no reading for 5 minutes | By itself |
-| The Hub cannot make a bus recording | The tester program is on, but the Hub has no memory free for a bus recording | By itself, or switch the tester program off |
+| The Hub cannot make a recording of the EMS messages | The tester program is on, but the Hub has no memory free for a recording of the EMS messages | By itself, or switch the tester program off |
 
 ### A room with a Home Assistant thermostat and a Bluetooth fallback
 
@@ -1740,7 +1742,7 @@ the program time. The Hub starts early at once, as an **estimate**: 2 hours
 per °C that the room is still below its coming target for floor heating, 45
 minutes per °C for radiators, and at most 3 hours (floor) or 90 minutes
 (radiators) ahead. The pages say so: "starts at 07:40 (estimate; it learns from
-every morning)". The warm-up time counts as learned after one water
+the mornings)". The warm-up time counts as learned after one water
 temperature; until the coolest water is learned too, the pages say "The
 warm-up time is learned; the coolest water is still being learned."
 
@@ -1836,7 +1838,7 @@ learned" and Home Assistant (the learned overview, and the attribute
 
 - "Smart warm-up: starts at 07:20 so it is 21 °C at 09:00." (learned)
 - "Smart warm-up: starts at 07:40 so it is 21 °C at 08:50 (estimate; it learns
-  from every morning)." (an estimate)
+  from the mornings)." (an estimate)
 - "Smart warm-up: heating early for 08:00 (21 °C)" (the room's reason line
   while it heats early)
 - "Yesterday warm at 09:12 (12 min late); tomorrow 10 % earlier." (the morning
@@ -1952,7 +1954,7 @@ During the trial run nothing is sent to the boiler either way.
 | Sensor | Meaning |
 | --- | --- |
 | Learning status | Collecting data, Learning or Learned. Learning uses stable heating periods without hot water and with fresh readings, so it takes several heating periods. With firmware that keeps a model of the room, its attributes also show the model: its state, how many of the needed days were good, its prediction error 3 and 6 hours ahead, the heat loss in kW per degree, the house's time constant in hours, how long before heat shows (minutes), hours per degree at 50 °C water and the heating type it uses. |
-| Recommended water temperature (1 °C) | The coolest water (flow temperature) that warms the room by 1 °C in an acceptable time. Unknown until learned. Its attributes show what the room control asks now, for comparison. |
+| Recommended water temperature (1 °C) | The coolest water (flow temperature) that warms the room by 1 °C in an acceptable time. Once the room is learned, this is the learned value; the attribute `source` then says `learned`. A room that has not learned yet shows the water temperature the Hub's own rule gives (`source`: `rule`), or an estimate (`source`: `estimate`); it is only Unknown while the Hub does not report the room. Its attributes show what the room control asks now, for comparison. |
 | Smart warm-up start | When the Hub starts heating to reach the next higher week-program temperature on time. Its attributes compare night strategies (holding a night temperature versus letting it drop) in kWh, m³ and €. |
 
 What the Hub has learned is kept when it restarts, loses power or gets a
@@ -2610,7 +2612,7 @@ learned, gas, its own diagnostics, backup and firmware), the boiler, named after
 the model you chose ("Nefit EcomLine HRC 22"; **Boiler** without a choice), with
 all its values (water to heating, pressure, burner power, display code) and its
 settings, **Boiler recognition** and **Changing boiler settings**, and
-**Thermostat on the boiler bus** for another thermostat the Hub hears on the bus.
+**Thermostat on EMS** for another thermostat the Hub hears on EMS.
 The bus address and product number are the boiler's model and model ID, no longer
 part of its name. Entity IDs and history stay; only the device changes. The
 seven "Old: ..." energy counters are gone (their history stays in the recorder):

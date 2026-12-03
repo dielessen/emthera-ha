@@ -154,7 +154,7 @@
         "program_export_failed": "Een begrensd 15-daags programma kan niet worden samengesteld: controleer tijdzone, ruimtegrenzen en maximaal 128 overgangen.",
         "room_mode_actuator_conflict": "Climate-TRV-ruimtes vereisen radiatorkranen; ruimtes met alleen een verwarmingsschema mogen geen climate-radiatorkranen hebben.",
         "unsupported_room_binding_mode": "Niet-ondersteunde uitgangsconfiguratie van de ruimte.",
-        "graph_room_runtime_off_required": "Zet eerst de proefperiode uit en wijzig daarna deze ruimte.",
+        "graph_room_runtime_off_required": "Zet eerst meekijken uit en wijzig daarna deze ruimte.",
         "confirm_room_mode_change": "Expliciete bevestiging is vereist om de uitgangsconfiguratie van de ruimte te wijzigen.",
         "invalid_name": "Gebruik een ruimtenaam van 1 tot en met 80 tekens.",
         "select_radiators": "Kies één tot en met acht radiatorkranen.",
@@ -173,12 +173,12 @@
       },
       "abort": {
         "room_limit": "Er kunnen maximaal acht ruimtes worden ingesteld.",
-        "shadow_mode_required": "Kies eerst de proefperiode.",
+        "shadow_mode_required": "Schakel eerst over naar meekijken.",
         "program_cancelled": "Programma bewerken geannuleerd; niets opgeslagen.",
         "program_changed": "De ruimte is tijdens bewerken gewijzigd of verwijderd; open opnieuw.",
         "program_not_started": "Open eerst de weekeditor via de ruimtekoppelingen.",
         "room_changed": "De ruimte is tijdens bewerken gewijzigd. Open opnieuw voordat je opslaat.",
-        "setup_runtime_off": "Zet de proefperiode uit in de instellingen van de integratie voordat je ruimtes wijzigt. Er is niets gewijzigd.",
+        "setup_runtime_off": "Zet meekijken uit in de instellingen van de integratie voordat je ruimtes wijzigt. Er is niets gewijzigd.",
         "setup_changed": "De installatie is tijdens het bewerken gewijzigd. Open de ruimte-instelling opnieuw.",
         "advanced_room_required": "Deze ruimte heeft geavanceerde comfort-, vloer-, meng- of groepsinstellingen. Gebruik Geavanceerde ruimte-instellingen om die te behouden. Er is niets aangepast.",
         "room_saved": "Ruimte en radiatorgroep opgeslagen. De regeling blijft uit.",
@@ -212,7 +212,7 @@
             "confirm_binding_mode_change": "Wijziging van de ruimte-uitgangsconfiguratie bevestigen",
             "comfort_enabled": "Begrensd comfortbeleid inschakelen (alleen schaduwmodus)",
             "away_temperature": "Afwezigheids- / vakantiedoel",
-            "frost_temperature": "Expliciet vorstdoel (geen fysieke beveiliging)",
+            "frost_temperature": "Laagste gewenste temperatuur",
             "override_minutes": "Duur tijdelijke afwijking (minuten)",
             "window_entity": "Raamcontact zone (optioneel; onbekend pauzeert)",
             "presence_entity": "Persoon (optioneel; onbekend is niet afwezig)"
@@ -229,13 +229,13 @@
             "program_action": "Sla koppelingen op, bewerk lokale tijdblokken of verwijder het lokale programma expliciet. Een Home Assistant Schedule-helper is een alternatief, geen tweede programmabron.",
             "binding_mode": "Climate-radiatorkranen gebruiken het bestaande schaduwprofiel. Ruimtes met alleen een verwarmingsschema vereisen geen radiatorkraan en blijven een niet-toegepast concept; uitvoering en transport zijn geblokkeerd in afwachting van het firmwarecontract.",
             "confirm_binding_mode_change": "Alleen verplicht bij moduswijziging. Controleer en wis of selecteer de radiatorkraankoppelingen expliciet. Ruimte-ID, grenzen en weekprogramma blijven behouden.",
-            "window_entity": "Alleen schaduwcontext. De standaardvoorvertoning verloopt na 2 minuten; alleen een expliciet gekwalificeerd bronrapportprofiel kan zijn eigen contexttermijn verlengen. Gecachte of ongewijzigde waarden alleen kwalificeren nooit beschikbaarheid of fysieke beveiliging.",
+            "window_entity": "Alleen schaduwcontext. De standaardvoorvertoning verloopt na 2 minuten; alleen een expliciet gekwalificeerd bronrapportprofiel kan zijn eigen contexttermijn verlengen. Gecachte of ongewijzigde waarden alleen tellen nooit als beschikbaar.",
             "presence_entity": "Alleen schaduwcontext. Onbekend is niet afwezig. De standaardvoorvertoning verloopt na 2 minuten; alleen een expliciet gekwalificeerd bronrapportprofiel kan zijn eigen contexttermijn verlengen.",
             "room_id": "Een vaste ID voor deze ruimte op de Hub; die kan later niet meer veranderen.",
             "name": "De naam van de ruimte, bijvoorbeeld Woonkamer.",
             "comfort_enabled": "Voegt afwezig- en vorststanden toe aan deze ruimte (alleen schaduwmodus).",
             "away_temperature": "De gewenste temperatuur als je weg of op vakantie bent.",
-            "frost_temperature": "De laagste gewenste temperatuur tegen bevriezen; geen fysieke beveiliging.",
+            "frost_temperature": "De laagste gewenste temperatuur die de ruimte mag krijgen.",
             "override_minutes": "Hoe lang een tijdelijke temperatuur geldt.",
             "room": "Kies een bestaande ruimte, of voeg een nieuwe toe."
           }
@@ -340,7 +340,7 @@
         },
         "room": {
           "title": "Je ruimte · 1 van 3",
-          "description": "Kies een naam en het verwarmingstype. Deze oudere ruimte-instelling maakt alleen radiatorruimtes. Vloerverwarming stel je in bij de Hub-ruimtes: verbind de Hub onder Configureren → Hub-verbinding en voeg de ruimte daarna toe onder Configureren → Ruimtes.",
+          "description": "Kies een naam en het verwarmingstype. Deze oudere ruimte-instelling maakt alleen radiatorruimtes. Vloerverwarming stel je in bij de Hub-ruimtes: verbind de Hub onder Configureren → Hub-verbinding en voeg de ruimte daarna toe onder Instellen → Ruimtes op het Emthera-dashboard.",
           "data": {
             "name": "Naam ruimte",
             "emitter": "Verwarming in deze ruimte"
@@ -440,7 +440,7 @@
             "confirm_binding_mode_change": "Wijziging van de ruimte-uitgangsconfiguratie bevestigen",
             "comfort_enabled": "Begrensd comfortbeleid inschakelen (alleen schaduwmodus)",
             "away_temperature": "Afwezigheids- / vakantiedoel",
-            "frost_temperature": "Expliciet vorstdoel (geen fysieke beveiliging)",
+            "frost_temperature": "Laagste gewenste temperatuur",
             "override_minutes": "Duur tijdelijke afwijking (minuten)",
             "window_entity": "Raamcontact zone (optioneel; onbekend pauzeert)",
             "presence_entity": "Persoon (optioneel; onbekend is niet afwezig)"
@@ -457,12 +457,12 @@
             "program_action": "Sla koppelingen op, bewerk lokale tijdblokken of verwijder het lokale programma expliciet. Een Home Assistant Schedule-helper is een alternatief, geen tweede programmabron.",
             "binding_mode": "Climate-radiatorkranen gebruiken het bestaande schaduwprofiel. Ruimtes met alleen een verwarmingsschema vereisen geen radiatorkraan en blijven een niet-toegepast concept; uitvoering en transport zijn geblokkeerd in afwachting van het firmwarecontract.",
             "confirm_binding_mode_change": "Alleen verplicht bij moduswijziging. Controleer en wis of selecteer de radiatorkraankoppelingen expliciet. Ruimte-ID, grenzen en weekprogramma blijven behouden.",
-            "window_entity": "Alleen schaduwcontext. De standaardvoorvertoning verloopt na 2 minuten; alleen een expliciet gekwalificeerd bronrapportprofiel kan zijn eigen contexttermijn verlengen. Gecachte of ongewijzigde waarden alleen kwalificeren nooit beschikbaarheid of fysieke beveiliging.",
+            "window_entity": "Alleen schaduwcontext. De standaardvoorvertoning verloopt na 2 minuten; alleen een expliciet gekwalificeerd bronrapportprofiel kan zijn eigen contexttermijn verlengen. Gecachte of ongewijzigde waarden alleen tellen nooit als beschikbaar.",
             "presence_entity": "Alleen schaduwcontext. Onbekend is niet afwezig. De standaardvoorvertoning verloopt na 2 minuten; alleen een expliciet gekwalificeerd bronrapportprofiel kan zijn eigen contexttermijn verlengen.",
             "name": "De naam van de ruimte, bijvoorbeeld Woonkamer.",
             "comfort_enabled": "Voegt afwezig- en vorststanden toe aan deze ruimte (alleen schaduwmodus).",
             "away_temperature": "De gewenste temperatuur als je weg of op vakantie bent.",
-            "frost_temperature": "De laagste gewenste temperatuur tegen bevriezen; geen fysieke beveiliging.",
+            "frost_temperature": "De laagste gewenste temperatuur die de ruimte mag krijgen.",
             "override_minutes": "Hoe lang een tijdelijke temperatuur geldt."
           },
           "description": "Voeg een ruimte toe of kies een bestaande ruimte. Er verandert niets totdat je Ruimte opslaan bevestigt."
@@ -486,32 +486,32 @@
         "program_export_failed": "Een begrensd 15-daags programma kan niet worden samengesteld: controleer tijdzone, ruimtegrenzen en maximaal 128 overgangen.",
         "room_mode_actuator_conflict": "Climate-TRV-ruimtes vereisen radiatorkranen; ruimtes met alleen een verwarmingsschema mogen geen climate-radiatorkranen hebben.",
         "unsupported_room_binding_mode": "Niet-ondersteunde uitgangsconfiguratie van de ruimte.",
-        "graph_room_runtime_off_required": "Zet eerst de proefperiode uit en wijzig daarna deze ruimte.",
+        "graph_room_runtime_off_required": "Zet eerst meekijken uit en wijzig daarna deze ruimte.",
         "confirm_room_mode_change": "Expliciete bevestiging is vereist om de uitgangsconfiguratie van de ruimte te wijzigen.",
         "invalid_name": "Gebruik een ruimtenaam van 1 tot en met 80 tekens.",
         "select_radiators": "Kies één tot en met acht radiatorkranen.",
         "output_has_multiple_owners": "Een gekozen kraan wordt al door een andere ruimte of een ander apparaat gebruikt. Kies een andere kraan of corrigeer de toewijzing in de geavanceerde instellingen.",
         "input_output_loop": "Een radiatorkraan kan niet tegelijk de bron voor de gewenste temperatuur zijn.",
         "setup_invalid": "De ruimte kon niet worden voorbereid. Controleer de apparaten en bestaande koppelingen; er is niets opgeslagen.",
-        "emitter_not_available": "Deze oudere ruimte-instelling maakt alleen radiatorruimtes. Er is niets opgeslagen. Kies radiatoren, of stel vloerverwarming in bij de Hub-ruimtes (Configureren → Ruimtes, na Configureren → Hub-verbinding).",
+        "emitter_not_available": "Deze oudere ruimte-instelling maakt alleen radiatorruimtes. Er is niets opgeslagen. Kies radiatoren, of stel vloerverwarming in bij de Hub-ruimtes (Instellen → Ruimtes op het Emthera-dashboard, na Configureren → Hub-verbinding).",
         "runtime_active": "De regeling is actief. Instellingen zijn niet gewijzigd.",
         "advanced_room_required": "Dit ruimteprofiel kan hier nog niet worden gewijzigd. Alle gegevens blijven behouden.",
         "confirm_program_source_change": "Bevestig de wijziging van de programmabron."
       },
       "abort": {
         "room_limit": "Er kunnen maximaal acht ruimtes worden ingesteld.",
-        "shadow_mode_required": "Kies eerst de proefperiode.",
+        "shadow_mode_required": "Schakel eerst over naar meekijken.",
         "program_cancelled": "Programma bewerken geannuleerd; niets opgeslagen.",
         "program_changed": "De ruimte is tijdens bewerken gewijzigd of verwijderd; open opnieuw.",
         "program_not_started": "Open eerst de weekeditor via de ruimtekoppelingen.",
         "room_changed": "De ruimte is tijdens bewerken gewijzigd. Open opnieuw voordat je opslaat.",
-        "setup_runtime_off": "Zet de proefperiode uit in de instellingen van de integratie voordat je ruimtes wijzigt. Er is niets gewijzigd.",
+        "setup_runtime_off": "Zet meekijken uit in de instellingen van de integratie voordat je ruimtes wijzigt. Er is niets gewijzigd.",
         "setup_changed": "De inrichting is intussen gewijzigd. Sluit dit formulier en open de ruimte opnieuw.",
         "advanced_room_required": "Deze ruimte heeft aanvullende regelinstellingen die deze eenvoudige route nog niet kan aanpassen. De bestaande inrichting is behouden.",
         "room_saved": "Ruimte en koppelingen opgeslagen. De regeling is niet ingeschakeld.",
         "setup_save_uncertain": "Opslaan kon niet worden bevestigd. Open de ruimte-instelling opnieuw en controleer de opgeslagen ruimte en groep voordat je opnieuw probeert.",
         "setup_platform_unsupported": "Hiervoor is Home Assistant 2026.10.0 of nieuwer nodig, en jouw versie wordt door deze integratieversie niet ondersteund. Er is niets aangepast. Werk Home Assistant bij, of kijk of er een integratie-update is.",
-        "e32_rooms_elsewhere": "De ruimtes van deze installatie staan nu op de Hub: open Emthera → Configureren → Ruimtes. De oudere ruimterecords in Home Assistant blijven alleen ter naslag bewaard.",
+        "e32_rooms_elsewhere": "De ruimtes van deze installatie staan nu op de Hub: open het Emthera-dashboard → Instellen → Ruimtes. De oudere ruimterecords in Home Assistant blijven alleen ter naslag bewaard.",
         "e32_connect_first": "Koppel eerst je Hub: Emthera → Configureren → Hub-verbinding. Daarna voeg je de ruimtes daar toe onder Ruimtes; ze worden op de Hub bewaard."
       }
     },
@@ -526,8 +526,8 @@
           "title": "Centrale verwarmingsinstellingen — alleen concept",
           "description": "Alleen gewenste HA-configuratie: NIET op de Hub toegepast. Het bestaande schaduwcontract ondersteunt deze configuratie nog niet. Geen bron wordt gekwalificeerd, geen actuator ingeschakeld en geen verwarmingsopdracht verzonden. Ruimtedoelen en weekprogramma’s blijven apart.",
           "data": {
-            "weather_enabled": "Weersafhankelijke regeling (gewenste instelling)",
-            "outdoor_source": "Buitentemperatuurbron (optioneel zonder weersafhankelijke regeling)",
+            "weather_enabled": "Weerafhankelijke regeling (gewenste instelling)",
+            "outdoor_source": "Buitentemperatuurbron (optioneel zonder weerafhankelijke regeling)",
             "outdoor_maximum_age_ms": "Maximale ouderdom gekwalificeerde buitenmeting (ms)",
             "stale_policy": "Gedrag bij oude buitenmeting",
             "minimum_supply_temperature": "Minimale aanvoertemperatuur",
@@ -545,12 +545,12 @@
             "draft_action": "Configuratieonderdeel"
           },
           "data_description": {
-            "weather_enabled": "Alleen een configuratieconcept. De Hub blijft de regelaar; opslaan schakelt geen weersafhankelijke regeling in en verandert de verwarming niet.",
+            "weather_enabled": "Alleen een configuratieconcept. De Hub blijft de regelaar; opslaan schakelt geen weerafhankelijke regeling in en verandert de verwarming niet.",
             "outdoor_source": "Kies een bestaande buitensensor of weather-entiteit. Een weather-entiteit levert het temperatuurattribuut, niet de weertekst. Selectie of HA-cache kwalificeert geen meting.",
             "outdoor_maximum_age_ms": "Ouderdomsgrens voor een gekwalificeerde bronwaarneming, geen opvraagfrequentie. Beschikbaarheid of last_reported alleen is geen fysieke temperatuurmeting.",
             "stale_policy": "Kies expliciet: normale warmtevraag blokkeren of een vaste aanvoertemperatuur binnen de centrale grenzen. Geen kunstmatige terugval op -20 °C buitentemperatuur.",
-            "minimum_supply_temperature": "Centrale watertemperatuurgrens, geen ruimtedoel. Voorgestelde technische grenzen zijn geen veiligheidsgoedkeuring van de installatie.",
-            "maximum_supply_temperature": "Centrale watertemperatuurgrens. Vloergroepen vereisen eigen mengregeling en onafhankelijke fysieke temperatuurbeveiliging.",
+            "minimum_supply_temperature": "Centrale watertemperatuurgrens, geen ruimtedoel. Voorgestelde technische grenzen zijn geen goedkeuring van de installatie.",
+            "maximum_supply_temperature": "Centrale watertemperatuurgrens. Vloergroepen vereisen eigen mengregeling en een eigen temperatuurbegrenzer.",
             "fixed_fallback_temperature": "Laat leeg als normale warmtevraag wordt geblokkeerd. Kies voor vaste terugval een doel binnen de centrale aanvoergrenzen.",
             "curve_0": "Negenpuntsstooklijn op de bestaande Hub-buitenas: +20, +15, +10, +5, 0, -5, -10, -15, -20 °C. Doelen mogen bij kouder weer niet dalen. Dit concept wordt niet uitgevoerd.",
             "curve_1": "Negenpuntsstooklijn op de bestaande Hub-buitenas: +20, +15, +10, +5, 0, -5, -10, -15, -20 °C. Doelen mogen bij kouder weer niet dalen. Dit concept wordt niet uitgevoerd.",
@@ -568,8 +568,8 @@
           "title": "Centrale verwarmingsinstellingen — alleen concept",
           "description": "Alleen gewenste HA-configuratie: NIET op de Hub toegepast. Het bestaande schaduwcontract ondersteunt deze configuratie nog niet. Geen bron wordt gekwalificeerd, geen actuator ingeschakeld en geen verwarmingsopdracht verzonden. Ruimtedoelen en weekprogramma’s blijven apart.",
           "data": {
-            "weather_enabled": "Weersafhankelijke regeling (gewenste instelling)",
-            "outdoor_source": "Buitentemperatuurbron (optioneel zonder weersafhankelijke regeling)",
+            "weather_enabled": "Weerafhankelijke regeling (gewenste instelling)",
+            "outdoor_source": "Buitentemperatuurbron (optioneel zonder weerafhankelijke regeling)",
             "outdoor_maximum_age_ms": "Maximale ouderdom gekwalificeerde buitenmeting (ms)",
             "stale_policy": "Gedrag bij oude buitenmeting",
             "minimum_supply_temperature": "Minimale aanvoertemperatuur",
@@ -587,12 +587,12 @@
             "draft_action": "Configuratieonderdeel"
           },
           "data_description": {
-            "weather_enabled": "Alleen een configuratieconcept. De Hub blijft de regelaar; opslaan schakelt geen weersafhankelijke regeling in en verandert de verwarming niet.",
+            "weather_enabled": "Alleen een configuratieconcept. De Hub blijft de regelaar; opslaan schakelt geen weerafhankelijke regeling in en verandert de verwarming niet.",
             "outdoor_source": "Kies een bestaande buitensensor of weather-entiteit. Een weather-entiteit levert het temperatuurattribuut, niet de weertekst. Selectie of HA-cache kwalificeert geen meting.",
             "outdoor_maximum_age_ms": "Ouderdomsgrens voor een gekwalificeerde bronwaarneming, geen opvraagfrequentie. Beschikbaarheid of last_reported alleen is geen fysieke temperatuurmeting.",
             "stale_policy": "Kies expliciet: normale warmtevraag blokkeren of een vaste aanvoertemperatuur binnen de centrale grenzen. Geen kunstmatige terugval op -20 °C buitentemperatuur.",
-            "minimum_supply_temperature": "Centrale watertemperatuurgrens, geen ruimtedoel. Voorgestelde technische grenzen zijn geen veiligheidsgoedkeuring van de installatie.",
-            "maximum_supply_temperature": "Centrale watertemperatuurgrens. Vloergroepen vereisen eigen mengregeling en onafhankelijke fysieke temperatuurbeveiliging.",
+            "minimum_supply_temperature": "Centrale watertemperatuurgrens, geen ruimtedoel. Voorgestelde technische grenzen zijn geen goedkeuring van de installatie.",
+            "maximum_supply_temperature": "Centrale watertemperatuurgrens. Vloergroepen vereisen eigen mengregeling en een eigen temperatuurbegrenzer.",
             "fixed_fallback_temperature": "Laat leeg als normale warmtevraag wordt geblokkeerd. Kies voor vaste terugval een doel binnen de centrale aanvoergrenzen.",
             "curve_0": "Negenpuntsstooklijn op de bestaande Hub-buitenas: +20, +15, +10, +5, 0, -5, -10, -15, -20 °C. Doelen mogen bij kouder weer niet dalen. Dit concept wordt niet uitgevoerd.",
             "curve_1": "Negenpuntsstooklijn op de bestaande Hub-buitenas: +20, +15, +10, +5, 0, -5, -10, -15, -20 °C. Doelen mogen bij kouder weer niet dalen. Dit concept wordt niet uitgevoerd.",
@@ -645,8 +645,8 @@
           },
           "data_description": {
             "emitter": "Een vloer is een trage warmteafgever. Vloertemperatuur en onafhankelijke hardwaregrenzen moeten nog per installatie worden gevalideerd.",
-            "minimum_supply_temperature": "Watertemperatuurgrens van de groep, geen ruimtetemperatuur. Een structureel geldige waarde is geen veiligheidsgoedkeuring van de installatie.",
-            "maximum_supply_temperature": "Een vloer zonder vastgelegde mengregeling vereist een gedeelde centrale bovengrens binnen deze limiet. Een gesloten vloerklep is geen onafhankelijke oververhittingsbeveiliging.",
+            "minimum_supply_temperature": "Watertemperatuurgrens van de groep, geen ruimtetemperatuur. Een structureel geldige waarde is geen goedkeuring van de installatie.",
+            "maximum_supply_temperature": "Een vloer zonder vastgelegde mengregeling vereist een gedeelde centrale bovengrens binnen deze limiet. Een gesloten vloerklep begrenst de watertemperatuur niet.",
             "pump": "Optionele bestaande schakelaar voor de groepspomp. Bij verwijderen moeten beide pomptijden nul zijn. Selectie bedient nooit een pomp.",
             "mixing_kind": "Alleen een verklaring. Een mengklep is geen ruimteklep. Mengregeling, uitgangsvergrendeling, referentiebeweging en analoge kalibratie worden NIET door deze editor uitgevoerd.",
             "name": "Een naam voor deze groep, bijvoorbeeld Begane grond.",
@@ -718,7 +718,7 @@
             "control": "Alleen opgeslagen als plan. TPI schakelt aan en uit in een traag, vast ritme; het zet geen kraan half open en is geen snel pulseren.",
             "travel_time_s": "Hoe lang de actuator nodig heeft van dicht tot helemaal open, volgens de fabrikant. Tijdens het instellen beweegt er niets.",
             "cycle_s": "Alleen voor TPI (aan en uit in een traag, vast ritme); laat leeg voor gewoon aan/uit rond het doel (hysterese). De kortste aan-tijd moet de openingstijd dekken, en de kortste aan-tijd plus de rusttijd moeten in de cyclus passen.",
-            "minimum_percent": "Gevraagde stand, geen gemeten doorstroming of ketelvermogen. Interfacerichting, terugmelding, veilige terugval en apparaatondersteuning zijn nog onbewezen.",
+            "minimum_percent": "Gevraagde stand, geen gemeten doorstroming of ketelvermogen. Interfacerichting, terugmelding, terugval en apparaatondersteuning zijn nog onbewezen.",
             "maximum_percent": "Moet boven het minimum liggen. Een procentuele uitgang is niet automatisch een mengklep of een 0–10 V-interface.",
             "minimum_on_s": "Eenmaal aangezet blijft de actuator minstens zo lang aan, zodat hij niet te vaak aan en uit gaat.",
             "minimum_off_s": "Eenmaal uitgezet blijft de actuator minstens zo lang uit voordat hij weer aangaat, zodat hij minder vaak schakelt en langer meegaat."
@@ -755,7 +755,7 @@
         "binding_missing": "Een geselecteerde entiteit ontbreekt of is uitgeschakeld.",
         "loop_binding": "Een geselecteerde entiteit heeft al een conflicterende rol.",
         "not_temperature": "Kies een temperatuursensor.",
-        "weather_requires_outdoor_source": "Kies een buitenbron wanneer weersafhankelijke regeling is geselecteerd.",
+        "weather_requires_outdoor_source": "Kies een buitenbron wanneer weerafhankelijke regeling is geselecteerd.",
         "curve_must_not_fall_towards_cold_outdoors": "Aanvoerdoelen mogen bij kouder weer niet dalen.",
         "unused_fallback_must_be_null": "Wis het vaste doel bij gebruik van het beleid dat warmtevraag blokkeert.",
         "minimum_must_be_below_maximum": "De minimale aanvoertemperatuur moet onder de maximale liggen.",
@@ -771,15 +771,15 @@
         "group_count": "Maximaal 8 gewenste groepen. Dit bewijst geen firmwarecapaciteit.",
         "actuator_count": "Maximaal 64 kranen en andere aangestuurde apparaten in totaal. Haal er een paar weg en sla opnieuw op.",
         "room_actuator_limit": "Maximaal 8 gewenste actuatorverklaringen per ruimte.",
-        "duplicate_actuator_or_missing_reference": "Gebruik unieke actuator-ID’s en bestaande ruimte-/groepverwijzingen.",
+        "duplicate_actuator_or_missing_reference": "Gebruik voor elke actuator een ander ID en bestaande ruimte-/groepverwijzingen.",
         "confirm_group_cascade": "Bevestig verwijderen van de actuatorverklaringen van deze groep, of annuleer.",
         "confirm_delete": "Verwijderen uit het concept bevestigen.",
         "invalid_heating_graph": "Het gewenste verwarmingsschema is ongeldig of een koppeling ontbreekt. Niets opgeslagen.",
         "room_required": "Stel een ruimte in voordat je actuatorverklaringen toevoegt."
       },
       "abort": {
-        "shadow_mode_required": "Dit concept werkt alleen in de proefperiode.",
-        "disable_runtime_before_draft": "Zet de proefperiode uit om dit concept te bewerken.",
+        "shadow_mode_required": "Dit concept werkt alleen zolang meekijken aan staat.",
+        "disable_runtime_before_draft": "Zet meekijken uit om dit concept te bewerken.",
         "single_central_owner": "Deze Hub heeft al een concept voor de centrale verwarming. Wijzig dat concept.",
         "graph_not_started": "Open het verwarmingsschema via de centrale verwarmingsinstellingen.",
         "graph_changed": "Het centrale concept of de ruimtelijst is tijdens bewerken gewijzigd. Open het concept opnieuw; niets opgeslagen.",
@@ -980,7 +980,7 @@
         "home": "Thuis",
         "away": "Afwezig",
         "holiday": "Vakantie",
-        "summer": "Zomer"
+        "summer": "Zomerstand"
       }
     },
     "flow_design_choice": {
@@ -1138,9 +1138,9 @@
         "a_setting": "een ketelinstelling",
         "reason_busy": "er loopt al een andere wijziging",
         "reason_unreachable": "de Hub was niet bereikbaar",
-        "reason_not_verified": "hij is niet meer bevestigd op deze ketel; wijzig hem in Configureren terwijl je naar de ketel kijkt",
+        "reason_not_verified": "hij is niet meer bevestigd op deze ketel; wijzig hem in Instellen → Verwarming en ketel → Ketelinstellingen op het Emthera-dashboard terwijl je naar de ketel kijkt",
         "reason_pending": "de Hub is er nog mee bezig",
-        "refusal_persistent_writes_off": "ketelinstellingen wijzigen staat uit (Configureren → Verwarming en ketel → Ketelinstellingen)",
+        "refusal_persistent_writes_off": "ketelinstellingen wijzigen staat uit (Instellen → Verwarming en ketel → Ketelinstellingen op het Emthera-dashboard)",
         "refusal_too_soon_for_this_setting": "wacht een halve minuut voor je hem weer wijzigt",
         "refusal_daily_limit_reached": "de Hub wijzigt hoogstens 12 ketelinstellingen per dag",
         "refusal_check_boiler_first": "een instelling kon niet worden teruggezet: controleer eerst de ketel (Instellingen → Reparaties)",
@@ -1172,7 +1172,7 @@
         "boiler_fault": "Ketelstoring",
         "e32_offline": "De Hub meldt zich 10 minuten niet, en als hij er weer is",
         "awaiting_confirmation": "De Hub wacht op je bevestiging om de ketel te regelen",
-        "frost": "Vorstbeveiliging aan",
+        "frost": "Een ruimte is onder 8 °C",
         "pressure_low": "Waterdruk te laag",
         "maintenance": "Ketel vraagt om onderhoud (H-code)",
         "update": "Nieuwe versie van de Hub-firmware of van deze integratie",
@@ -1214,6 +1214,22 @@
         "menu": "Kies wat je wilt instellen. De Hub bewaart deze instellingen en regelt de verwarming, ook zonder Home Assistant.",
         "settings_page": "Alle instellingen staan op het tabblad Instellen van het Emthera-dashboard. Hier verbind je de Hub.",
         "advanced_menu": "De tijdzone en het systeemlogboek van de Hub, een back-up terugzetten, entiteits-ID's opruimen en controles. Dagelijkse instellingen, ook Dashboard en naam, staan in het hoofdmenu."
+      }
+    },
+    "date_text": {
+      "options": {
+        "month_1": "januari",
+        "month_2": "februari",
+        "month_3": "maart",
+        "month_4": "april",
+        "month_5": "mei",
+        "month_6": "juni",
+        "month_7": "juli",
+        "month_8": "augustus",
+        "month_9": "september",
+        "month_10": "oktober",
+        "month_11": "november",
+        "month_12": "december"
       }
     }
   },
@@ -1284,13 +1300,18 @@
       "invalid_topic": "De MQTT-topicprefix is ongeldig.",
       "reauth_successful": "Het nieuwe Hub-wachtwoord is opgeslagen. Home Assistant maakt nu opnieuw verbinding.",
       "reauth_no_e32": "Deze installatie heeft nog geen Hub-verbinding. Gebruik Configureren → Hub-verbinding.",
-      "moved_to_emthera": "Je installatie is naar Emthera verplaatst. Ze start nu op; er is verder niets nodig.",
+      "moved_to_emthera": "Je installatie is naar Emthera verplaatst. Ze start nu op.",
       "nothing_to_move": "Er is niets om te verplaatsen.",
       "move_restart": "De installatie is niet verplaatst, omdat de vorige versie niet netjes stopte. Er is niets van jou veranderd of verloren gegaan en de verwarming blijft op het apparaat zelf doorlopen. Start Home Assistant opnieuw op en probeer het daarna opnieuw.",
       "move_half": "Emthera vond een installatie die maar half is verplaatst (bijvoorbeeld door een stroomstoring) en kon dat niet zelf afmaken. Emthera wordt niet gestart, zodat er niets erger wordt; de verwarming blijft op het apparaat zelf doorlopen. Zet de back-up van Home Assistant terug die je vóór het verplaatsen hebt gemaakt, of open een issue en voeg het logboek toe.",
-      "move_notstarted": "Emthera kon je installatie niet verplaatsen en heeft alles teruggezet zoals het was, maar de vorige versie startte niet opnieuw. Er is niets van jou verloren gegaan en de verwarming blijft op het apparaat zelf doorlopen. Start Home Assistant opnieuw op en probeer het daarna opnieuw.",
-      "move_rollback": "Emthera kon je installatie niet verplaatsen en kon ook niet alles terugzetten. De verwarming blijft op het apparaat zelf doorlopen. Start Home Assistant opnieuw op: bij de volgende start zet Emthera de oude namen terug vanuit de bewaarde momentopname, en meldt het als dat niet lukt.",
+      "move_notstarted": "Emthera kon je installatie niet verplaatsen en heeft alles teruggezet zoals het was, maar de vorige versie startte niet opnieuw. Er is niets van jou verloren gegaan en de verwarming blijft op het apparaat zelf doorlopen. Start Home Assistant opnieuw op en probeer het daarna opnieuw via Instellingen → Apparaten en diensten → Integratie toevoegen → Emthera.",
+      "move_slowstart": "Emthera kon je installatie nu niet verplaatsen: Home Assistant is de vorige versie nog aan het starten of stoppen, en alles is zoals het vóór het verplaatsen was. Er is niets van jou verloren gegaan en de verwarming blijft op het apparaat zelf doorlopen. Probeer het verplaatsen opnieuw via Instellingen → Apparaten en diensten → Integratie toevoegen → Emthera zodra hij draait; draait hij na een paar minuten nog niet, start Home Assistant dan eerst opnieuw op.",
+      "move_rollback": "Emthera kon je installatie niet verplaatsen en kon ook niet alles terugzetten. De verwarming blijft op het apparaat zelf doorlopen. Start Home Assistant opnieuw op: bij de volgende start zet Emthera de oude namen terug vanuit zijn bewaarde verslag, en meldt het als dat niet lukt.",
+      "move_unreadable": "Emthera kon zijn eigen verslag van het verplaatsen niet lezen. Om niets erger te maken heeft het niets veranderd, en Emthera draait niet tot dit is opgelost; de verwarming blijft op het apparaat zelf doorlopen. Komt deze melding na de volgende start van Home Assistant terug, open dan een issue en voeg het logboek toe.",
       "move_blocked": "De installatie kon niet worden verplaatst omdat er onder de nieuwe naam al iets staat. Er is niets veranderd."
+    },
+    "progress": {
+      "move": "Emthera verplaatst je installatie. Dat duurt meestal ongeveer een halve minuut, soms een paar minuten."
     },
     "error": {
       "invalid_topic": "Gebruik 1 tot 32 letters, cijfers, - of _.",
@@ -1332,12 +1353,12 @@
         "data_description": {
           "presence_entities": "Optioneel. De mensen van het huis (persoonentiteiten), of een groep, zone (bijvoorbeeld zone.home), apparaattracker of schakelaar die aan is als er iemand thuis is.",
           "away_delay": "Minuten dat iedereen weg moet zijn voordat het huis als afwezig telt, zodat een korte boodschap het huis niet laat afkoelen. 0: meteen.",
-          "away_temperature": "Elke ruimte wordt hoogstens zo warm zolang iedereen weg is, in huismodus Afwezig en op vakantie (5–25 °C; vorstbeveiliging blijft altijd aan). Dezelfde instelling als \"Temperatuur als niemand thuis is\" op het Hub-apparaat en op de Huis-pagina van de Hub."
+          "away_temperature": "Elke ruimte wordt hoogstens zo warm zolang iedereen weg is, in huismodus Afwezig en op vakantie (5–25 °C; een ruimte onder 8 °C vraagt altijd warmte). Dezelfde instelling als \"Temperatuur als niemand thuis is\" op het Hub-apparaat en op de Huis-pagina van de Hub."
         }
       },
       "comfort_settings": {
         "title": "Standaardwaarden voor ruimtes",
-        "description": "Voor elke ruimte: de temperaturen van een ruimte zonder weekprogramma en hoe lang een raam of deur open mag staan voordat de ruimte pauzeert. De eigen instellingen van een ruimte (Configureren → Ruimtes) gaan voor.",
+        "description": "Voor elke ruimte: de temperaturen van een ruimte zonder weekprogramma en hoe lang een raam of deur open mag staan voordat de ruimte pauzeert. De eigen instellingen van een ruimte (Instellen → Ruimtes op het Emthera-dashboard) gaan voor.",
         "data": {
           "comfort_temperature": "Comfort zonder weekprogramma",
           "eco_temperature": "Nacht zonder weekprogramma",
@@ -1347,13 +1368,13 @@
         "data_description": {
           "comfort_temperature": "Comfort van een ruimte zonder weekprogramma. Met een weekprogramma is Comfort de warmste temperatuur daarvan.",
           "eco_temperature": "Nacht van een ruimte zonder weekprogramma. Met een weekprogramma is Nacht de koelste temperatuur daarvan.",
-          "contact_delay": "Minuten dat een raam open moet blijven voordat een ruimte pauzeert, zodat kort luchten de verwarming niet stopt. De eigen \"Pauze na (ramen)\" van een ruimte (Configureren → Ruimtes) gaat voor. Een gepauzeerde ruimte blijft beschermd tegen vorst.",
+          "contact_delay": "Minuten dat een raam open moet blijven voordat een ruimte pauzeert, zodat kort luchten de verwarming niet stopt. De eigen \"Pauze na (ramen)\" van een ruimte (Instellen → Ruimtes op het Emthera-dashboard) gaat voor. Een gepauzeerde ruimte vraagt nog steeds warmte onder 8 °C.",
           "door_delay": "Hetzelfde voor deuren, meestal langer, zodat de hond uitlaten of door de voordeur lopen de verwarming niet stopt. Standaard 5 minuten. De eigen \"Pauze na (deuren)\" van een ruimte gaat voor."
         }
       },
       "comfort_contacts": {
         "title": "Raam- en deurcontacten",
-        "description": "Kies de ruimte waarvan je de raam- en deurcontacten wilt wijzigen. Dat kan ook in de ruimte zelf, onder Configureren → Ruimtes.\n\nContacten nu:\n{rooms}",
+        "description": "Kies de ruimte waarvan je de raam- en deurcontacten wilt wijzigen. Dat kan ook in de ruimte zelf, onder Instellen → Ruimtes op het Emthera-dashboard.\n\nContacten nu:\n{rooms}",
         "data": {
           "room": "Ruimte"
         },
@@ -1363,7 +1384,7 @@
       },
       "comfort_contacts_room": {
         "title": "Raam- en deurcontacten",
-        "description": "Ruimte: {room}. Staat een raam {delay} open, of een deur {door_delay}, dan pauzeert de ruimte: ze zakt naar vorstbeveiliging (8 °C) en vraagt geen warmte. Zijn ze allemaal weer dicht, dan volgt ze haar programma. Haal alle sensoren weg om dit voor de ruimte uit te zetten.",
+        "description": "Ruimte: {room}. Staat een raam {delay} open, of een deur {door_delay}, dan pauzeert de ruimte: ze vraagt geen warmte, behalve onder 8 °C. Zijn ze allemaal weer dicht, dan volgt ze haar programma. Haal alle sensoren weg om dit voor de ruimte uit te zetten.",
         "data": {
           "contacts": "Raamcontacten",
           "door_contacts": "Deurcontacten"
@@ -1435,7 +1456,7 @@
       },
       "installation_source": {
         "title": "Geavanceerd: ruimte-instellingen van de Hub controleren",
-        "description": "Houd berekeningen uit tijdens deze controle. Dit controleert welke ruimtes, apparaten en grenzen bij deze Hub horen. De verwarming gaat er niet van aan. De instellingen in Home Assistant en op de Hub moeten gelijk zijn; Home Assistant controleert daarna het ruimteplan dat de Hub teruggeeft. Metingen, kranen en veilig stoppen worden apart getest.",
+        "description": "Houd berekeningen uit tijdens deze controle. Dit controleert welke ruimtes, apparaten en grenzen bij deze Hub horen. De verwarming gaat er niet van aan. De instellingen in Home Assistant en op de Hub moeten gelijk zijn; Home Assistant controleert daarna het ruimteplan dat de Hub teruggeeft. Metingen, kranen en stoppen worden apart getest.",
         "data": {
           "controller_id": "Hub-ID (zie de apparaatinstellingen van de Hub)",
           "legacy_readback": "Bekende oudere gegevens toestaan (alleen lezen)",
@@ -1449,7 +1470,7 @@
       },
       "installation_source_review": {
         "title": "Bevestig de ruimte-instellingen van deze Hub",
-        "description": "Ruimtes: {rooms}\nGrenzen (een controle in Home Assistant, geen beveiliging):\n{limits}\nHub: {controller}\nHome Assistant-ID: {owner}\n\nControleer of dit jouw installatie is. Kopieer daarna de tekst onder Technische details naar de lokale netwerkinstellingen van de Hub en sla hem daar op. Een eerste keuze of een netwerkwijziging vraagt om een herstart die je zelf start. Dit scherm verstuurt niets en start niets opnieuw op.\n\n{scope}\n\nTechnische details\nCode: {fingerprint}\n{descriptor}",
+        "description": "Ruimtes: {rooms}\nGrenzen (alleen gecontroleerd in Home Assistant):\n{limits}\nHub: {controller}\nHome Assistant-ID: {owner}\n\nControleer of dit jouw installatie is. Kopieer daarna de tekst onder Technische details naar de lokale netwerkinstellingen van de Hub en sla hem daar op. Een eerste keuze of een netwerkwijziging vraagt om een herstart die je zelf start. Dit scherm verstuurt niets en start niets opnieuw op.\n\n{scope}\n\nTechnische details\nCode: {fingerprint}\n{descriptor}",
         "data": {
           "confirm_source": "Sla deze keuze op in Home Assistant (er wordt niets verstuurd)",
           "confirm_replacement": "Ik heb de vorige instellingen gecontroleerd die hierdoor worden vervangen"
@@ -1465,7 +1486,7 @@
         "data": {
           "name": "Naam installatie",
           "create_dashboard": "Emthera-dashboard tonen",
-          "weather_enabled": "Weersafhankelijk regelen",
+          "weather_enabled": "Weerafhankelijk regelen",
           "outdoor_source": "Buitentemperatuurbron"
         },
         "data_description": {
@@ -1515,7 +1536,7 @@
       },
       "room": {
         "title": "Je ruimte · 1 van 3",
-        "description": "Kies een naam en het verwarmingstype. Deze oudere ruimte-instelling maakt alleen radiatorruimtes. Vloerverwarming stel je in bij de Hub-ruimtes: verbind de Hub onder Configureren → Hub-verbinding en voeg de ruimte daarna toe onder Configureren → Ruimtes.",
+        "description": "Kies een naam en het verwarmingstype. Deze oudere ruimte-instelling maakt alleen radiatorruimtes. Vloerverwarming stel je in bij de Hub-ruimtes: verbind de Hub onder Configureren → Hub-verbinding en voeg de ruimte daarna toe onder Instellen → Ruimtes op het Emthera-dashboard.",
         "data": {
           "name": "Naam ruimte",
           "emitter": "Verwarming in deze ruimte"
@@ -1697,7 +1718,7 @@
       },
       "e32_devices": {
         "title": "Hub-apparaten",
-        "description": "{saved}De sensoren en apparaten waar de Hub zelf mee praat, ook zonder Home Assistant: hetzelfde als op de pagina Systeem → Apparaten van de Hub.\n\n**Op de ketelbus:** {bus}",
+        "description": "{saved}De sensoren en apparaten waar de Hub zelf mee praat, ook zonder Home Assistant: hetzelfde als op de pagina Systeem → Apparaten van de Hub.\n\n**Op EMS:** {bus}",
         "menu_options": {
           "ble_sensors": "Bluetooth-sensoren",
           "shelly_devices": "Shelly-apparaten",
@@ -1728,23 +1749,43 @@
       },
       "controller_connection": {
         "title": "Hub-verbinding",
-        "description": "Koppel deze installatie aan je Hub. Je hebt eerst twee dingen nodig:\n\n1. Een brokerlogin voor de Hub. Met de Mosquitto broker-add-on werkt elke Home Assistant-gebruiker: maak er een aan via Instellingen → Personen → Gebruikers → Gebruiker toevoegen (Gebruikers zie je als Geavanceerde modus aan staat in je gebruikersprofiel), bijvoorbeeld openthermostat met een eigen wachtwoord.\n2. De Hub op de broker: open op de webpagina van de Hub Systeem → Instellingen → Home Assistant → MQTT-broker, vink “Verbinding met de MQTT-broker” aan, vul het brokeradres in (meestal het adres van Home Assistant), poort 1883 en die gebruikersnaam en dat wachtwoord, sla op en laat de Hub herstarten.\n\nIn Home Assistant is geen ruimte nodig: na het koppelen voeg je de ruimtes toe onder Configureren → Ruimtes, de eerste meteen hier. Een eerste koppeling kan de Hub eenmaal herstarten.\n\nHet Hub-wachtwoord wordt bij deze Home Assistant-integratie bewaard. Wijzig je het later op de Hub, dan vraagt Home Assistant om het nieuwe. Koppelen schakelt de verwarmingsaansturing niet in.",
+        "description": "Koppel deze installatie aan je Hub. Je hebt eerst twee dingen nodig:\n\n1. Een gebruikersnaam en wachtwoord voor de Hub op de Mosquitto-add-on (de berichtenserver van Home Assistant). Elke Home Assistant-gebruiker werkt: voeg er een toe via Instellingen → Personen → Gebruikers (Gebruikers zie je als Geavanceerde modus aan staat in je gebruikersprofiel).\n2. De Hub op die server: open op de webpagina van de Hub Systeem → Instellingen → Home Assistant → MQTT-broker, vink “Verbinding met de MQTT-broker” aan, vul het adres van Home Assistant in, poort 1883 en die gebruikersnaam en dat wachtwoord, sla op en laat de Hub herstarten.\n\nVervangt deze Hub een ouder apparaat? Zet het oude apparaat dan eerst uit: twee apparaten met dezelfde naam verstoren elkaar.\n\nIn Home Assistant is nog geen ruimte nodig: voeg de ruimtes daarna toe op het tabblad Instellen van het Emthera-dashboard. Een eerste koppeling kan de Hub eenmaal herstarten. Het Hub-wachtwoord wordt bij deze integratie bewaard; wijzig je het later op de Hub, dan vraagt Home Assistant om het nieuwe. Koppelen verandert niets aan hoe de Hub je huis verwarmt.",
         "data": {
           "address": "Webadres van de Hub",
           "password": "Hub-wachtwoord"
         },
         "data_description": {
-          "address": "Het adres van de Hub in je netwerk, bijvoorbeeld http://192.168.1.50. Voor een beveiligde verbinding voert u het https-adres van de Hub in; Home Assistant vraagt dan om de vingerafdruk te bevestigen. Een verbinding die u eerder maakte blijft zoals ze is tot u dat doet.",
-          "password": "Het wachtwoord waarmee je op de webpagina van de Hub inlogt (gebruiker admin). Een nieuwe Hub begint met admin; wijzig het daar onder Systeem → Wachtwoord. Laat leeg om het bewaarde wachtwoord te houden."
+          "address": "Het adres waarmee je de webpagina van de Hub opent. Voor een versleutelde verbinding (https) voer je het https-adres van de Hub in; Home Assistant vraagt dan om de vingerafdruk te bevestigen. Een verbinding die je eerder maakte blijft zoals ze is tot je dat doet.",
+          "password": "Het wachtwoord dat je bij het eerste gebruik van de Hub koos (gebruikersnaam admin; wijzigen kan op de Hub onder Systeem → Wachtwoord). Laat leeg om het bewaarde wachtwoord te houden."
         }
       },
       "controller_connecting": {
         "title": "Hub en ruimteplan controleren",
         "description": "De Hub wordt gecontroleerd en Home Assistant wacht op het eerste bericht via MQTT. Dit kan tot twee minuten duren."
       },
+      "controller_other_hub": {
+        "title": "Deze Hub voortaan gebruiken?",
+        "description": "De Hub op {address} is een andere Hub dan die deze installatie gebruikte. Hij heeft de instellingen van deze installatie al, dus er hoeft niets teruggezet te worden. Gebruik je deze Hub voortaan? Home Assistant bewaart dan zijn adres en wachtwoord en maakt verbinding met hem. Ruimtes die deze Hub ook heeft, blijven in Home Assistant zoals ze zijn; een ruimte die deze Hub niet heeft, verdwijnt uit Home Assistant.\n\nZet het oude apparaat eerst uit: twee apparaten met dezelfde instellingen verstoren elkaar. Wil je alles laten zoals het is, sluit dan dit venster.",
+        "data": {
+          "old_device_off": "Het oude apparaat staat uit."
+        },
+        "data_description": {
+          "old_device_off": "Er verandert niets tot je dit aanvinkt."
+        }
+      },
+      "controller_new_hub": {
+        "title": "De instellingen van deze installatie op deze Hub zetten?",
+        "description": "De Hub op {address} is een andere Hub dan die deze installatie gebruikte, en hij is niet gekoppeld aan een Emthera-installatie. Home Assistant kan de instellingen van deze installatie erop zetten uit een back-up die het bewaart (de nieuwste is van {created}). Dat vervangt de ruimtes en instellingen die de Hub nu heeft. Daarna kies je de back-up; de Hub controleert hem en laat zien wat er verandert, en er verandert niets op de Hub voordat je bevestigt.\n\nZet het oude apparaat eerst uit: twee apparaten met dezelfde instellingen verstoren elkaar.",
+        "data": {
+          "old_device_off": "Het oude apparaat staat uit."
+        },
+        "data_description": {
+          "old_device_off": "Er verandert niets tot je dit aanvinkt."
+        }
+      },
       "controller_connected": {
         "title": "Hub verbonden",
-        "description": "De Hub is verbonden ({rooms} ruimte(s)). Ruimtes voeg je toe of wijzig je onder Configureren → Ruimtes. Home Assistant schakelt geen verwarmingsuitgangen in."
+        "description": "De Hub is verbonden ({rooms} ruimte(s)). Ruimtes voeg je toe of wijzig je onder Instellen → Ruimtes op het Emthera-dashboard. Home Assistant schakelt geen verwarmingsuitgangen in."
       },
       "installation_connected": {
         "title": "Grenzen watertemperatuur van de oude ruimtes",
@@ -1813,7 +1854,7 @@
         },
         "data_description": {
           "name": "De naam die je in Home Assistant en op de Hub ziet. Maximaal 40 tekens (minder met accenten of emoji); hernoemen behoudt de ruimte en haar geschiedenis.",
-          "state": "Aan: de ruimte kan warmte vragen. Alleen meeverwarmen: de ruimte houdt de gewenste temperatuur en de radiatorkranen gaan ervoor open, maar ze vraagt nooit warmte; ze warmt mee zolang de ketel voor andere ruimtes stookt. Uit: de ruimte vraagt geen warmte. Voor een tijdelijke stop vult u hieronder \"Uit tot\" in.",
+          "state": "Aan: de ruimte kan warmte vragen. Alleen meeverwarmen: de ruimte houdt de gewenste temperatuur en de radiatorkranen gaan ervoor open, maar ze vraagt nooit warmte; ze warmt mee zolang de ketel voor andere ruimtes stookt. Uit: de ruimte vraagt geen warmte. Voor een tijdelijke stop vul je hieronder \"Uit tot\" in.",
           "emitter": "Radiatoren of vloerverwarming. Vloerverwarming warmt langzaam op en wil koeler water, dus elk type krijgt een eigen watertemperatuur.",
           "ha_sources": "Thermostaten of temperatuursensoren (°C of °F) in Home Assistant die deze ruimte meten. De eerste met een actuele waarde wordt gebruikt; de andere zijn reserve. Sleep om de volgorde te wijzigen. Met één bron: valt die weg, dan vraagt de ruimte na 30 minuten geen warmte meer. Een tweede bron, bijvoorbeeld een Bluetooth-sensor, vangt dat op.",
           "ble_sources": "Sensoren die aan de Hub zelf gekoppeld zijn; ze blijven werken zonder Home Assistant.",
@@ -1822,8 +1863,8 @@
           "fallback_temperature": "De temperatuur die de ruimte aanhoudt als ze geen weekprogramma heeft, en zolang de klok van de Hub nog niet gezet is. Zonder weekprogramma wordt een handmatige wijziging deze temperatuur. Bij een ruimte op Alleen meeverwarmen is dit \"Meeverwarmen tot\": de kraan gaat open tot deze temperatuur en de ruimte vraagt zelf geen warmte.",
           "program": "Het makkelijkst: de visuele planner onder Weekprogramma op het Emthera-dashboard. Deze tekst is de geavanceerde weergave van hetzelfde programma: één regel per groep dagen, bijvoorbeeld ma-vr: 06:30 20,5; 22:30 18 en za-zo: 08:00 20,5; 23:00 18. Temperaturen in de eenheid van je Home Assistant. Een regel zonder dagen geldt voor elke dag. Maximaal 6 schakelpunten per dag; elke temperatuur geldt tot het volgende punt. Leeg: geen weekprogramma; de ruimte houdt haar temperatuur zonder weekprogramma. Een nieuwe ruimte begint met het standaardprogramma \"Werkdagen en weekend\" (overdag 20 °C, 18 °C als je op werkdagen weg bent, 's nachts 16 °C); maak het veld leeg als de ruimte er geen nodig heeft.{resets_note}",
           "resets": "Op dat moment eindigt een handmatige wijziging en krijgt de ruimte deze waarde; de Hub werkt er niet naartoe. Hoogstens vier. Eén per regel: de dagen, de tijd en een temperatuur of een stand (aan, meeverwarmen, uit), bijvoorbeeld ma-vr 22:00 14 of dag 09:00 meeverwarmen. Geef in een ruimte zonder weekprogramma het avondmoment de temperatuur zonder weekprogramma: dan geldt die ook na een herstart.",
-          "inactive_until": "Alleen bij Verwarming uit: het moment waarop de ruimte vanzelf weer verwarmt. Leeg: uit tot u het weer aanzet.",
-          "smart_warm_up": "Als het huis: volgt Slim opwarmen van het huis (Configureren → Verwarming en ketel). Aan: deze ruimte is warm op haar schakeltijden. Uit: deze ruimte begint pas op haar schakeltijden met verwarmen."
+          "inactive_until": "Alleen bij Verwarming uit: het moment waarop de ruimte vanzelf weer verwarmt. Leeg: uit tot je het weer aanzet.",
+          "smart_warm_up": "Als het huis: volgt Slim opwarmen van het huis (Instellen → Verwarming en ketel op het Emthera-dashboard). Aan: deze ruimte is warm op haar schakeltijden. Uit: deze ruimte begint pas op haar schakeltijden met verwarmen."
         },
         "sections": {
           "window": {
@@ -1836,7 +1877,7 @@
               "door_delay": "Pauze na (deuren)"
             },
             "data_description": {
-              "contacts": "Als een ervan {delay} open is, pauzeert de ruimte: ze zakt naar vorstbeveiliging (8 °C) en vraagt geen warmte. Zijn alle ramen en deuren weer dicht, dan volgt ze haar programma. Eerder gekozen contacten staan hier. Je kunt er meerdere kiezen, tot 8 ramen en deuren samen: na de eerste verschijnt eronder een leeg veld voor de volgende.",
+              "contacts": "Als een ervan {delay} open is, pauzeert de ruimte: ze vraagt geen warmte, behalve onder 8 °C. Zijn alle ramen en deuren weer dicht, dan volgt ze haar programma. Eerder gekozen contacten staan hier. Je kunt er meerdere kiezen, tot 8 ramen en deuren samen: na de eerste verschijnt eronder een leeg veld voor de volgende.",
               "contact_delay": "Als een raam zo lang open is, pauzeert de ruimte. Standaard 2 minuten, zodat even luchten de ruimte niet pauzeert.",
               "door_contacts": "Deuren die je vaak even opendoet, zoals de voordeur of de deur naar de tuin. Als een ervan {door_delay} open is, pauzeert de ruimte. Een sensor is een raam of een deur, niet allebei: verplaats een deur hierheen uit de raamcontacten.",
               "door_delay": "Als een deur zo lang open is, pauzeert de ruimte. Standaard 5 minuten, zodat de hond uitlaten of even doorlopen de ruimte niet pauzeert."
@@ -1856,7 +1897,7 @@
           },
           "persons": {
             "name": "Personen",
-            "description": "Optioneel. Wie deze ruimte gebruikt. Zijn ze allemaal weg, dan gaat de ruimte naar haar eigen afwezigheidstemperatuur (of die van het huis), ook als anderen thuis zijn. Leeg: de ruimte volgt het huis (Configureren → Huis → Aanwezigheid).",
+            "description": "Optioneel. Wie deze ruimte gebruikt. Zijn ze allemaal weg, dan gaat de ruimte naar haar eigen afwezigheidstemperatuur (of die van het huis), ook als anderen thuis zijn. Leeg: de ruimte volgt het huis (Instellen → Huis → Aanwezigheid en afwezigheidstemperatuur op het Emthera-dashboard).",
             "data": {
               "persons": "Personen van deze ruimte",
               "away_temperature": "Temperatuur als de mensen van deze ruimte weg zijn"
@@ -1960,7 +2001,7 @@
       },
       "legacy_rooms": {
         "title": "Oude Home Assistant-ruimtes verwijderen",
-        "description": "Je ruimtes staan nu in het ruimteplan van de Hub (Configureren → Ruimtes). Deze oudere Home Assistant-ruimtes waren alleen nodig om de Hub te koppelen en worden niet meer gebruikt: {rooms}.\n\nWat er gebeurt:\n{changes}\n\nBij verwijderen verdwijnen hun ruimteapparaten en entiteiten van deze integratie. Je sensoren, thermostaten en radiatorkranen van andere integraties blijven zoals ze zijn. De Hub blijft verbonden; hij kan eenmaal herstarten (ongeveer 30 seconden)."
+        "description": "Je ruimtes staan nu in het ruimteplan van de Hub (Instellen → Ruimtes op het Emthera-dashboard). Deze oudere Home Assistant-ruimtes waren alleen nodig om de Hub te koppelen en worden niet meer gebruikt: {rooms}.\n\nWat er gebeurt:\n{changes}\n\nBij verwijderen verdwijnen hun ruimteapparaten en entiteiten van deze integratie. Je sensoren, thermostaten en radiatorkranen van andere integraties blijven zoals ze zijn. De Hub blijft verbonden; hij kan eenmaal herstarten (ongeveer 30 seconden)."
       },
       "legacy_rooms_finish": {
         "title": "Verwijderen van de oude ruimte afronden",
@@ -1995,7 +2036,7 @@
           "confirm": "Ik heb de lijst gelezen en wil deze entiteiten hernoemen"
         },
         "data_description": {
-          "scope": "De ongebruikte zijn de veilige keuze: niets verwijst ernaar. Alle hernoemt ook de gebruikte uit de lijst hierboven; pas die plekken daarna zelf aan.",
+          "scope": "Kies de ongebruikte als je twijfelt: niets verwijst ernaar. Alle hernoemt ook de gebruikte uit de lijst hierboven; pas die plekken daarna zelf aan.",
           "confirm": "Er wordt niets hernoemd tot je dit aanvinkt."
         }
       },
@@ -2019,8 +2060,8 @@
         },
         "data_description": {
           "backup": "Wanneer de back-up is gemaakt. Dagelijkse back-ups maakt Home Assistant zelf; handmatige met de knop Nu een back-up van de Hub maken.",
-          "address": "Het adres van de Hub die je terugzet, bijvoorbeeld http://192.168.1.50. Laat het staan voor deze Hub; vul voor een vervangende Hub het nieuwe adres in.",
-          "password": "Het wachtwoord waarmee je inlogt op de webpagina van die Hub (gebruiker admin). Laat leeg om het opgeslagen wachtwoord te gebruiken; nodig als het adres een ander is."
+          "address": "Het webadres van de Hub die je terugzet, waarmee je zijn pagina in je browser opent. Laat het staan voor deze Hub; vul voor een vervangende Hub het nieuwe adres in.",
+          "password": "Het wachtwoord waarmee je inlogt op de webpagina van die Hub (gebruiker admin). Laat leeg om het wachtwoord te gebruiken dat Home Assistant al heeft voor dit adres; typ bij een ander adres het wachtwoord van die Hub."
         }
       },
       "e32_restore_checking": {
@@ -2029,7 +2070,7 @@
       },
       "e32_restore_confirm": {
         "title": "Deze instellingen terugzetten?",
-        "description": "Back-up van {created}, zoals de Hub hem heeft gecontroleerd:\n\n{summary}\n\nDe ruimtes houden de modus uit de back-up. De overname van de ketel zit niet in een back-up: een nieuwe of gewiste Hub stuurt niets naar de ketel tot je de overname bevestigt op zijn pagina (Ruimtes → Actieve regeling). Vóór het terugzetten bewaart Home Assistant ook een back-up van de Hub zoals hij nu is.",
+        "description": "Back-up van {created}, zoals de Hub hem heeft gecontroleerd:\n\n{summary}\n\nDe ruimtes houden de modus uit de back-up. De overname van de ketel zit niet in een back-up: een nieuwe of gewiste Hub stuurt niets naar de ketel tot je de overname bevestigt op zijn pagina (op een Hub: Systeem → Installatie; bij de oude gateway: de pagina Ruimtes). Vóór het terugzetten bewaart Home Assistant ook een back-up van de Hub zoals hij nu is.",
         "data": {
           "confirm": "Deze instellingen op deze Hub terugzetten"
         },
@@ -2139,7 +2180,7 @@
           "port": "UDP-poort",
           "syslog_level": "Sturen tot en met niveau",
           "syslog_esp": "Eigen berichten van de Hub sturen",
-          "syslog_ems": "Berichten van de ketelbus sturen",
+          "syslog_ems": "EMS-logs naar syslog sturen",
           "web_level": "Op de Hub bewaren tot en met niveau",
           "mark_interval_s": "Bericht ‘draait nog’ elke"
         },
@@ -2149,7 +2190,7 @@
           "port": "Meestal 514.",
           "syslog_level": "Fout is genoeg voor normaal gebruik; Debug en Trace sturen veel.",
           "syslog_esp": "Berichten van de Hub zelf: netwerk, verwarming, updates.",
-          "syslog_ems": "De berichten die de Hub op de ketelbus hoort; handig om een probleem met de ketel uit te zoeken.",
+          "syslog_ems": "De EMS-berichten die de Hub hoort; handig om een probleem met de ketel uit te zoeken.",
           "web_level": "Het meest gedetailleerde niveau dat de Hub voor zijn eigen logpagina bewaart.",
           "mark_interval_s": "Seconden tussen korte berichten ‘draait nog’; 0 is uit."
         }
@@ -2170,6 +2211,8 @@
         "menu_options": {
           "heating_boiler_limits": "Grenzen van de watertemperatuur",
           "heating_circuits": "Verwarmingscircuits (pomp)",
+          "heating_manifolds": "Verdelers (pomp)",
+          "heating_circuits_manifolds": "Verdelers en verwarmingscircuits (pomp)",
           "boiler_model": "Ketelmodel",
           "back": "← Terug",
           "done": "Klaar",
@@ -2271,7 +2314,7 @@
       },
       "shelly_remove": {
         "title": "Apparaat verwijderen",
-        "description": "De Hub leest en schakelt het apparaat niet meer. De kranen van een BLU Gateway blijven in hun ruimtes tot je ze onder Ruimtes verwijdert. Een plug die de pomp van een verwarmingscircuit schakelt, kan pas weg als de pomp uit het circuit is gehaald (op de Hub: Huis → Verwarming).",
+        "description": "De Hub leest en schakelt het apparaat niet meer. De kranen van een BLU Gateway blijven in hun ruimtes tot je ze onder Ruimtes verwijdert. Een plug die de pomp van een verwarmingscircuit schakelt, kan pas weg als de pomp uit het circuit is gehaald{on_hub}.",
         "data": {
           "device": "Apparaat",
           "confirm": "Dit apparaat verwijderen"
@@ -2315,13 +2358,13 @@
           "holiday_until": "Vakantie eindigt"
         },
         "data_description": {
-          "house_mode": "Automatisch: de mensen die je bij Aanwezigheid instelt, bepalen het. Thuis: altijd de weekprogramma's. Afwezig: elke ruimte hoogstens de afwezigheidstemperatuur. Vakantie: afwezig tot de datum hieronder. Zomerstand: de verwarming staat uit tot je dit uitzet; warm water en vorstbeveiliging blijven.",
+          "house_mode": "Automatisch: de mensen die je bij Aanwezigheid instelt, bepalen het. Thuis: altijd de weekprogramma's. Afwezig: elke ruimte hoogstens de afwezigheidstemperatuur. Vakantie: afwezig tot de datum hieronder. Zomerstand: de verwarming staat uit tot je dit uitzet; warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.",
           "holiday_until": "Alleen voor Vakantie: dag en tijd waarop je terug bent. Hoogstens een jaar vooruit."
         }
       },
       "heating_warm_up": {
         "title": "Slim opwarmen",
-        "description": "De Hub begint eerder met verwarmen, zodat een ruimte warm is op de tijd in het weekprogramma, met het koelste water dat dat nog haalt. Uit: verwarmen begint pas op de programmatijd, dus een ruimte kan een tijdje koel blijven (vloerverwarming een uur of langer).",
+        "description": "De Hub begint eerder met verwarmen, zodat een ruimte warm is op de tijd in het weekprogramma, met de laagste watertemperatuur die dat nog haalt. Uit: verwarmen begint pas op de programmatijd, dus een ruimte kan een tijdje koel blijven (vloerverwarming een uur of langer).",
         "data": {
           "smart_warm_up": "Slim opwarmen",
           "comfort_style": "Comfortstijl"
@@ -2372,7 +2415,7 @@
           "holiday_until": "Vakantie eindigt"
         },
         "data_description": {
-          "house_mode": "Automatisch: de mensen die je bij Aanwezigheid instelt, bepalen het. Thuis: altijd de weekprogramma's. Afwezig: elke ruimte hoogstens de afwezigheidstemperatuur. Vakantie: vanaf nu tot de datum hieronder. Zomerstand: de verwarming staat uit tot je dit uitzet; warm water en vorstbeveiliging blijven.",
+          "house_mode": "Automatisch: de mensen die je bij Aanwezigheid instelt, bepalen het. Thuis: altijd de weekprogramma's. Afwezig: elke ruimte hoogstens de afwezigheidstemperatuur. Vakantie: vanaf nu tot de datum hieronder. Zomerstand: de verwarming staat uit tot je dit uitzet; warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.",
           "holiday_until": "Alleen voor Vakantie: dag en tijd waarop je terug bent. Hoogstens een jaar vooruit."
         }
       },
@@ -2414,7 +2457,7 @@
       },
       "house_holiday_temperature": {
         "title": "Temperatuur op vakantie",
-        "description": "Elke ruimte blijft tijdens een vakantie hoogstens zo warm (5–25 °C; de vorstbeveiliging blijft altijd aan). Tot je hem verandert, is dit de temperatuur als niemand thuis is.",
+        "description": "Elke ruimte blijft tijdens een vakantie hoogstens zo warm (5–25 °C; een ruimte onder 8 °C vraagt altijd warmte). Tot je hem verandert, is dit de temperatuur als niemand thuis is.",
         "data": {
           "holiday_temperature": "Temperatuur op vakantie"
         },
@@ -2502,8 +2545,32 @@
           "circuit": "Verwarmingscircuit"
         },
         "data_description": {
-          "circuit": "De circuits stel je in op de pagina Huis → Verwarming van de Hub."
+          "circuit": "{circuits_set}"
         }
+      },
+      "heating_manifolds": {
+        "title": "Verdelers",
+        "description": "De Hub heeft meer dan één verdeler met een pomp. Welke?",
+        "data": {
+          "circuit": "Verdeler"
+        },
+        "data_description": {
+          "circuit": "Een verdeler stel je in op de Hub, bij zijn ruimte: {place}."
+        }
+      },
+      "heating_circuits_manifolds": {
+        "title": "Verdelers en verwarmingscircuits",
+        "description": "De Hub heeft meer dan één verdeler of verwarmingscircuit met een pomp. Welke?",
+        "data": {
+          "circuit": "Verdeler of circuit"
+        },
+        "data_description": {
+          "circuit": "Verdelers stel je in op de Hub, bij hun ruimte: {place}. Circuits van vóór de verdelers wijzig je hier."
+        }
+      },
+      "heating_manifold": {
+        "title": "{circuit}",
+        "description": "Ruimtes: {rooms}\nHoogste temperatuur in de verdeler: {highest} °C\nStatus: {state}\n\nDeze verdeler stel je in op de Hub, bij zijn ruimte: {place}. Hier is niets te wijzigen."
       },
       "heating_circuit": {
         "title": "{circuit}: pomp",
@@ -2514,8 +2581,8 @@
           "run_on_max_minutes": "Hoogstens nalopen (minuten)"
         },
         "data_description": {
-          "pump_control": "Aan: de Hub zet de pomp zelf aan en uit, maar alleen zolang hij de ketel regelt. Uit: hij laat alleen zien wat hij zou doen. Dezelfde schakelaar als op de pagina Huis → Verwarming van de Hub.",
-          "max_supply_c": "Blijft het water naar de vloer 2 minuten lang 5 °C boven deze waarde, dan zet de Hub de pomp uit: de mengklep laat te heet water door. 50 °C is gebruikelijk voor een vloer. Dezelfde instelling als op de Home-pagina van de Hub, Verwarmingscircuits.",
+          "pump_control": "Aan: de Hub zet de pomp zelf aan en uit, maar alleen zolang hij de ketel regelt. Uit: hij laat alleen zien wat hij zou doen.{same_switch}",
+          "max_supply_c": "Blijft het water naar de vloer 2 minuten lang 5 °C boven deze waarde, dan zet de Hub de pomp uit: de mengklep laat te heet water door. 50 °C is gebruikelijk voor een vloer.{same_setting}",
           "run_on_max_minutes": "Na de warmte loopt de pomp door zolang het water naar de vloer nog minstens 2 °C warmer is dan het water terug, zodat de vloer de restwarmte opneemt. Hij stopt eerder zodra dat verschil weg is of een ruimte warm genoeg is; dit is het langst dat hij naloopt. 30 minuten is gebruikelijk. Daarvoor zijn beide watersondes nodig."
         }
       },
@@ -2609,7 +2676,7 @@
       },
       "heating_flow": {
         "title": "Slim opwarmen en weerafhankelijke regeling",
-        "description": "De Hub begint eerder met verwarmen, zodat een ruimte warm is op de tijd in het weekprogramma, met het koelste water dat dat nog haalt. Uit: verwarmen begint pas op de programmatijd, dus een ruimte kan een tijdje koel blijven (vloerverwarming een uur of langer).\n\nHoe kouder het buiten is, hoe warmer het water naar je verwarming wordt, nog voordat de ruimtes afkoelen. De ruimtetemperatuur stuurt nog bij. Zonder buitentemperatuur geldt de gewone ruimteregeling.",
+        "description": "De Hub begint eerder met verwarmen, zodat een ruimte warm is op de tijd in het weekprogramma, met de laagste watertemperatuur die dat nog haalt. Uit: verwarmen begint pas op de programmatijd, dus een ruimte kan een tijdje koel blijven (vloerverwarming een uur of langer).\n\nHoe kouder het buiten is, hoe warmer het water naar je verwarming wordt, nog voordat de ruimtes afkoelen. De ruimtetemperatuur stuurt nog bij. Zonder buitentemperatuur geldt de gewone ruimteregeling.",
         "data": {
           "smart_warm_up": "Slim opwarmen",
           "weather_compensation": "Weerafhankelijke regeling",
@@ -2633,13 +2700,13 @@
         }
       },
       "controller_pin": {
-        "title": "Beveiligde verbinding bevestigen",
-        "description": "Home Assistant heeft een beveiligde verbinding met {address} geopend zonder iets te versturen, en het apparaat toonde deze sleutel:\n\nVingerafdruk: {fingerprint}\nNamen: {names}\nGeldig tot: {valid_until}\n\nOpen de eigen pagina van de Hub (Instellingen → Beveiliging) en vergelijk de vingerafdruk. Bevestig alleen als die precies gelijk is. Vanaf dan praat Home Assistant alleen nog met dit adres als het apparaat deze sleutel toont, en een andere sleutel wordt nooit stilzwijgend geaccepteerd.\n\nDit is de eerste verbinding, dus het beschermt tegen iedereen die zich nu nog niet tussen Home Assistant en het apparaat bevindt: de vingerafdruk vergelijken dicht dat gat. Gewone http-verbindingen met dit apparaat, bijvoorbeeld vanuit een browser, blijven zoals ze zijn.",
+        "title": "Versleutelde verbinding bevestigen",
+        "description": "Home Assistant heeft een versleutelde verbinding met {address} geopend zonder iets te versturen, en het apparaat toonde deze sleutel:\n\nVingerafdruk: {fingerprint}\nNamen: {names}\nGeldig tot: {valid_until}\n\nOpen de eigen pagina van de Hub (Instellingen → Beveiliging) en vergelijk de vingerafdruk. Bevestig alleen als die precies gelijk is. Vanaf dan praat Home Assistant alleen nog met dit adres als het apparaat deze sleutel toont, en een andere sleutel wordt nooit stilzwijgend geaccepteerd.\n\nDit is de eerste verbinding, dus alleen het vergelijken van de vingerafdruk laat zien dat er nu niemand tussen Home Assistant en het apparaat zit. Gewone http-verbindingen met dit apparaat, bijvoorbeeld vanuit een browser, blijven zoals ze zijn.",
         "data": {
           "confirm": "De vingerafdruk is gelijk aan die op de pagina van de Hub"
         },
         "data_description": {
-          "confirm": "Zet dit alleen aan nadat u de vingerafdruk hierboven met die op de eigen pagina van de Hub hebt vergeleken."
+          "confirm": "Zet dit alleen aan nadat je de vingerafdruk hierboven met die op de eigen pagina van de Hub hebt vergeleken."
         }
       }
     },
@@ -2674,15 +2741,15 @@
       "program_export_failed": "Een begrensd 15-daags programma kan niet worden samengesteld: controleer tijdzone, ruimtegrenzen en maximaal 128 overgangen.",
       "room_mode_actuator_conflict": "Climate-TRV-ruimtes vereisen radiatorkranen; ruimtes met alleen een verwarmingsschema mogen geen climate-radiatorkranen hebben.",
       "unsupported_room_binding_mode": "Niet-ondersteunde uitgangsconfiguratie van de ruimte.",
-      "graph_room_runtime_off_required": "Zet eerst de proefperiode uit en wijzig daarna deze ruimte.",
+      "graph_room_runtime_off_required": "Zet eerst meekijken uit en wijzig daarna deze ruimte.",
       "confirm_room_mode_change": "Expliciete bevestiging is vereist om de uitgangsconfiguratie van de ruimte te wijzigen.",
       "invalid_name": "Gebruik een ruimtenaam van 1 tot en met 80 tekens.",
       "select_radiators": "Kies één tot en met acht radiatorkranen.",
       "output_has_multiple_owners": "Deze uitgang wordt al door een andere ruimte of een ander apparaat gebruikt.",
       "input_output_loop": "Een radiatorkraan kan niet tegelijk de bron voor de gewenste temperatuur zijn.",
       "setup_invalid": "De ruimte kon niet worden voorbereid. Controleer de apparaten en bestaande koppelingen; er is niets opgeslagen.",
-      "emitter_not_available": "Deze oudere ruimte-instelling maakt alleen radiatorruimtes. Er is niets opgeslagen. Kies radiatoren, of stel vloerverwarming in bij de Hub-ruimtes (Configureren → Ruimtes, na Configureren → Hub-verbinding).",
-      "weather_requires_outdoor_source": "Kies een buitenbron wanneer weersafhankelijke regeling is geselecteerd.",
+      "emitter_not_available": "Deze oudere ruimte-instelling maakt alleen radiatorruimtes. Er is niets opgeslagen. Kies radiatoren, of stel vloerverwarming in bij de Hub-ruimtes (Instellen → Ruimtes op het Emthera-dashboard, na Configureren → Hub-verbinding).",
+      "weather_requires_outdoor_source": "Kies een buitenbron wanneer weerafhankelijke regeling is geselecteerd.",
       "curve_must_not_fall_towards_cold_outdoors": "Aanvoerdoelen mogen bij kouder weer niet dalen.",
       "unused_fallback_must_be_null": "Wis het vaste doel bij gebruik van het beleid dat warmtevraag blokkeert.",
       "minimum_must_be_below_maximum": "De minimale aanvoertemperatuur moet onder de maximale liggen.",
@@ -2696,7 +2763,7 @@
       "group_count": "Maximaal 8 gewenste groepen. Dit bewijst geen firmwarecapaciteit.",
       "actuator_count": "Maximaal 64 kranen en andere aangestuurde apparaten in totaal. Haal er een paar weg en sla opnieuw op.",
       "room_actuator_limit": "Maximaal 8 gewenste actuatorverklaringen per ruimte.",
-      "duplicate_actuator_or_missing_reference": "Gebruik unieke actuator-ID’s en bestaande ruimte-/groepverwijzingen.",
+      "duplicate_actuator_or_missing_reference": "Gebruik voor elke actuator een ander ID en bestaande ruimte-/groepverwijzingen.",
       "confirm_group_cascade": "Bevestig verwijderen van de actuatorverklaringen van deze groep, of annuleer.",
       "confirm_delete": "Verwijderen uit het concept bevestigen.",
       "invalid_heating_graph": "Het gewenste verwarmingsschema is ongeldig of een koppeling ontbreekt. Niets opgeslagen.",
@@ -2704,14 +2771,21 @@
       "runtime_active": "De regeling is actief. Instellingen zijn niet gewijzigd.",
       "advanced_room_required": "Dit ruimteprofiel kan hier nog niet worden gewijzigd. Alle gegevens blijven behouden.",
       "confirm_program_source_change": "Bevestig de wijziging van de programmabron.",
-      "controller_address_invalid": "Vul het lokale webadres van de Hub in: een lokaal IP-adres of een naam in je thuisnetwerk, bijvoorbeeld http://192.168.1.50, http://e32.local of http://e32.fritz.box. Zet geen pad of inloggegevens in het adres.",
+      "controller_address_invalid": "Vul het lokale webadres van de Hub in, het adres waarmee je zijn webpagina opent. Zet geen pad of inloggegevens in het adres.",
       "controller_password_required": "Vul het beheerderswachtwoord van de Hub in. Een bewaard wachtwoord wordt alleen voor hetzelfde adres hergebruikt.",
       "controller_auth_failed": "De Hub accepteert dit wachtwoord niet. Gebruik het wachtwoord van de webpagina van de Hub (gebruiker admin).",
       "controller_unreachable": "De Hub is niet bereikbaar. Controleer het adres en de netwerkverbinding.",
       "controller_update_required": "De firmware op deze Hub is te oud voor deze versie van de integratie. Werk de Hub eerst bij: open op zijn webpagina Systeem → Firmware bijwerken en installeer de nieuwste release; verbind daarna opnieuw.",
       "controller_busy_or_conflict": "De Hub wordt bijgewerkt of herstart, of wacht op een herstart. Wacht tot zijn webpagina weer normaal opent (herstart hem daar via Systeem → Apparaat herstarten als hij daarom vraagt) en probeer het opnieuw.",
       "controller_broker_setup_required": "De Hub heeft eerst een eigen MQTT-login nodig. Open op de Hub Systeem → Instellingen → Home Assistant → MQTT-broker, vink “Verbinding met de MQTT-broker” aan, vul het adres en de poort van de broker en een gebruikersnaam en wachtwoord voor de broker in, sla op en laat de Hub herstarten. Zonder login maakt de Hub via een broker geen verbinding met Home Assistant.",
-      "controller_source_conflict": "Deze Hub is al gekoppeld aan een andere Emthera-installatie, of deze installatie was eerder aan een andere Hub gekoppeld. Controleer eerst of het adres bij de juiste Hub hoort. Om deze Hub naar deze installatie te verhuizen: open op zijn webpagina Systeem → Instellingen, onderdeel Home Assistant: haal het vinkje weg bij “Koppeling met Home Assistant”, maak het installatieprofiel onder “Installatiekoppeling en regelgrenzen (geavanceerd)” leeg als dat er staat, kies Instellingen opslaan en laat de Hub herstarten; verbind daarna opnieuw.",
+      "controller_source_conflict": "Deze Hub is gekoppeld aan een andere Emthera-installatie, dus Home Assistant heeft niets veranderd. Wil je hem in plaats daarvan aan deze installatie koppelen: open op de pagina van de Hub Systeem → Instellingen, onderdeel Home Assistant, haal het vinkje weg bij “Koppeling met Home Assistant”, maak het installatieprofiel onder “Installatiekoppeling en regelgrenzen (geavanceerd)” leeg als dat er staat, kies Instellingen opslaan, laat de Hub herstarten en verbind hier opnieuw.",
+      "controller_hub_other_base": "Deze Hub heeft de koppeling van deze installatie, maar met een andere MQTT-basis (het eerste deel van zijn MQTT-onderwerpen), dus Home Assistant heeft niets veranderd. Zet de instellingen van deze installatie erop: Instellen → Installatie → Onderhoud → Instellingen terugzetten op deze Hub op het Emthera-dashboard.",
+      "controller_old_rooms_profile_changed": "Het ruimteprofiel van de oude Home Assistant-ruimtes van deze installatie past niet meer bij deze Hub, dus Home Assistant heeft niets veranderd. Zet de ruimtes over naar het ruimteplan van de Hub: Instellen → Installatie → Onderhoud → Oude Home Assistant-ruimtes verwijderen op het Emthera-dashboard.",
+      "controller_built_in_source": "Deze kopie van de Emthera-integratie is aangepast: er zit een vaste koppeling voor deze installatie in, dus Home Assistant heeft niets veranderd. Installeer de uitgebrachte Emthera-integratie opnieuw en verbind daarna hier nog een keer.",
+      "controller_other_hub_old_rooms": "Dit is een andere Hub dan die deze installatie gebruikte, en deze installatie heeft nog oude Home Assistant-ruimtes die bij het vorige apparaat horen, dus er is niets veranderd. Verwijder eerst de oude ruimtes terwijl het oude apparaat nog verbonden is (Instellen → Installatie → Onderhoud → Oude Home Assistant-ruimtes verwijderen op het Emthera-dashboard) en verbind daarna hier deze Hub.",
+      "controller_hub_of_other_entry": "Deze Hub wordt al gebruikt door een andere Emthera-installatie in deze Home Assistant, dus er is niets veranderd. Vul het adres in van de eigen Hub van deze installatie.",
+      "controller_new_hub_no_backup": "De Hub op dit adres is een andere Hub dan die deze installatie gebruikte, en hij is niet gekoppeld aan een Emthera-installatie. Home Assistant heeft geen back-up van deze installatie om erop te zetten, dus er is niets veranderd. Zet de instellingen van het oude apparaat erop met een back-upbestand op de pagina van de Hub (Systeem → Back-up en terugzetten) en verbind daarna hier opnieuw.",
+      "controller_old_device_off_required": "Zet het oude apparaat eerst uit en vink dan het vakje aan.",
       "controller_settings_too_large": "De configuratie overschrijdt de opslagruimte van de Hub. Er wordt niet automatisch opnieuw geprobeerd.",
       "controller_response_invalid": "De Hub geeft een onverwacht antwoord. Controleer de firmware en verbinding.",
       "controller_response_too_large": "Het antwoord van de Hub is te groot. Controleer de firmware.",
@@ -2719,7 +2793,7 @@
       "controller_readback_invalid": "Home Assistant kon de Hub-instellingen niet teruglezen. Wacht tot de webpagina van de Hub weer normaal opent en verstuur dan opnieuw.",
       "controller_settings_changed": "De Hub-instellingen werden elders gewijzigd (bijvoorbeeld op zijn webpagina) tijdens het verbinden. Verstuur opnieuw om met de huidige instellingen te verbinden.",
       "controller_changed": "Tijdens het verbinden antwoordde een andere Hub of andere firmware op dit adres (bijvoorbeeld na een update). Controleer het adres en verstuur opnieuw.",
-      "controller_room_configuration_invalid": "De ruimtes die in Home Assistant bewaard zijn passen niet bij deze Hub-verbinding. Biedt Configureren → Geavanceerd en diagnose Oude Home Assistant-ruimtes verwijderen aan, doe dat dan eerst; verbind daarna opnieuw.",
+      "controller_room_configuration_invalid": "De ruimtes die in Home Assistant bewaard zijn passen niet bij deze Hub-verbinding. Biedt Instellen → Installatie → Onderhoud op het Emthera-dashboard Oude Home Assistant-ruimtes verwijderen aan (zonder dashboard: Configureren → Geavanceerd en diagnose), doe dat dan eerst; verbind daarna opnieuw.",
       "controller_runtime_off_required": "De vorige verbinding wordt nog gestopt. Wacht een minuut en verstuur opnieuw.",
       "controller_boot_unconfirmed": "De Hub kwam na zijn herstart niet op tijd terug. Wacht tot zijn webpagina weer opent en verstuur dan opnieuw.",
       "controller_connection_failed": "De verbinding kon niet worden afgerond. Controleer of de Hub aan staat en zijn webpagina opent, wacht een minuut en verstuur opnieuw. Blijft het misgaan, dan staat de reden op de webpagina van de Hub onder Systeem → Diagnose en systeemlog.",
@@ -2789,10 +2863,15 @@
       "e32_valve_entity_invalid": "Kies de climate-entiteit van een radiatorkraan (geen Emthera-thermostaat of temperatuurbron van deze ruimte), met een entiteits-ID van hoogstens 64 tekens.",
       "e32_valve_room_limit": "Een ruimte heeft hoogstens 8 radiatorkranen, en hoogstens 4 die niet aan de BLU Gateway hangen.",
       "e32_valves_rejected": "De Hub weigerde de radiatorkranen.",
+      "e32_manifold_not_stored": "De Hub kon de verdeler van een ruimte niet opslaan en heeft daarom niets opgeslagen. Probeer het opnieuw.",
+      "e32_manifold_no_room": "De Hub heeft geen ruimte voor deze verdeler. Gebruik kortere namen, of haal een Shelly-apparaat weg dat je niet meer gebruikt.",
+      "e32_valve_is_manifold_valve": "Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (Ruimtes → zijn ruimte → Verwarmingstype).",
+      "e32_manifold_valve_in_room": "Een ruimte gebruikt deze kraan als radiatorkraan. Kies een andere kraan of haal hem eerst uit die ruimte.",
+      "e32_room_leaves": "{leaves} Kies nog een keer Verzenden om op te slaan.",
       "entity_ids_confirm": "Vink het vakje aan om te bevestigen.",
       "water_meter_unit": "Kies een waterdebietsensor (L/min, L/h, m³/h) of een watermeterstand (m³, L).",
       "water_meter_not_total": "Kies een watermeterstand (state class total of total increasing), of een debietsensor in L/min.",
-      "e32_restore_boiler_owned": "De Hub weigert terug te zetten zolang hij de ketel regelt of er een keteltest of ketelinstelling loopt. Geef de regeling terug op de Hub-pagina (Ruimtes → Actieve regeling) of wacht tot de test klaar is, en probeer het opnieuw.",
+      "e32_restore_boiler_owned": "De Hub regelt de ketel, of er loopt een keteltest of ketelinstelling, dus er is niets teruggezet. Geef eerst de regeling terug op de pagina van de Hub: Systeem → Installatie (bij de oude gateway: de pagina Ruimtes), of laat die aflopen. Wacht een minuut en probeer het opnieuw.",
       "e32_restore_busy": "De Hub is bezig (een firmware-update, of hij heeft te weinig geheugen). Wacht een minuut en probeer het opnieuw.",
       "e32_restore_settings_changed": "De instellingen op de Hub zijn na de controle veranderd. Kies de back-up opnieuw, zodat de Hub hem nog een keer controleert.",
       "e32_restore_wrong_passphrase": "De Hub kon de wachtwoorden en sleutels in deze back-up niet openen. Kies een andere back-up.",
@@ -2867,6 +2946,8 @@
       "boiler_setting_store_failed": "De Hub kon dit niet opslaan. Probeer het opnieuw.",
       "boiler_setting_refused": "De Hub weigerde de wijziging.",
       "heating_circuit_failed": "De Hub heeft de wijziging niet opgeslagen. Probeer het over een minuut opnieuw.",
+      "heating_manifold_above_limit": "De hoogste temperatuur in de verdeler is hoogstens 50 °C.",
+      "heating_pump_not_switched": "Bij een verdeler op Slim die in gebruik is, schakelt de Hub de pomp. Wil je dat niet, kies dan Standaard voor zijn ruimtes.",
       "heating_circuit_unreadable": "De Hub gaf geen antwoord, dus de verwarmingscircuits kunnen niet worden getoond. Er is niets gewijzigd. Probeer het over een minuut opnieuw.",
       "e32_valve_keep_open_loop": "Een kraan van een vloergroep kan niet open blijven als weg voor het water: kies hem in maar één van de twee lijsten.",
       "notification_person_invalid": "Kies een van de personen in de lijst.",
@@ -2884,27 +2965,31 @@
       "shelly_probe_busy": "Er loopt al een test. Probeer het zo opnieuw.",
       "shelly_duplicate_device": "Dit apparaat staat al in de lijst.",
       "shelly_full": "De Hub heeft geen ruimte voor dit apparaat: hij neemt hoogstens 6 Shelly-apparaten. Verwijder een apparaat of gebruik kortere namen.",
+      "shelly_record_too_large": "De Hub heeft geen ruimte voor meer Shelly-instellingen. Verwijder een apparaat of gebruik kortere namen.",
+      "manifold_valve_taken": "Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (Ruimtes → zijn ruimte → Verwarmingstype).",
       "shelly_label_invalid": "Gebruik een naam van hoogstens 32 bytes. Letters met een accent tellen voor twee.",
       "shelly_password_invalid": "Gebruik een wachtwoord van hoogstens 64 tekens, zonder accenten.",
       "shelly_password_needed": "Het apparaat heeft een wachtwoord: vul het in, zodat de Hub ermee kan praten.",
-      "shelly_pump_in_use": "Een verwarmingscircuit gebruikt deze plug voor zijn pomp. Haal de pomp eerst uit het circuit (op de Hub: Huis → Verwarming).",
-      "shelly_probe_in_use": "Een verwarmingscircuit gebruikt een sonde van dit apparaat. Pas eerst het circuit aan (op de Hub: Huis → Verwarming).",
+      "shelly_pump_in_use": "Een verwarmingscircuit gebruikt deze plug voor zijn pomp. Haal de pomp eerst uit het circuit{on_hub}.",
+      "shelly_probe_in_use": "Een verwarmingscircuit gebruikt een sonde van dit apparaat. Pas eerst het circuit aan{on_hub}.",
+      "shelly_pump_in_manifold": "Een verdeler gebruikt deze plug voor zijn pomp. Wijzig eerst de verdeler (Ruimtes → zijn ruimte → Verwarmingstype).",
+      "shelly_probe_in_manifold": "Een verdeler gebruikt deze sonde. Wijzig eerst de verdeler (Ruimtes → zijn ruimte → Verwarmingstype).",
       "shelly_valve_invalid": "Gebruik het nummer van de kraan, van 200 tot 299.",
       "shelly_valve_duplicate": "Dit kraannummer staat al in de lijst.",
       "shelly_valve_name_invalid": "Gebruik een kraannaam van hoogstens 32 bytes (letters met een accent tellen voor twee), zonder aanhalingstekens of backslashes.",
       "shelly_valves_full": "Een gateway neemt hoogstens 5 kranen.",
       "shelly_rejected": "De Hub weigerde dit. Er is niets opgeslagen.",
-      "controller_pin_required": "Dit beveiligde adres heeft nog geen bevestigde sleutel. Voer het https-adres opnieuw in onder Configureren om de vingerafdruk te bevestigen.",
-      "controller_pin_mismatch": "Het apparaat op dit adres toont een andere sleutel dan die u bevestigde, dus Home Assistant heeft er niets naartoe gestuurd. Hebt u de sleutel van de Hub teruggezet of de Hub vervangen, bevestig dan de nieuwe identiteit onder Instellingen → Reparaties.",
-      "controller_probe_failed": "Home Assistant kon geen beveiligde verbinding met dit adres openen. Controleer het adres en of de beveiligde verbinding van de Hub aanstaat.",
+      "controller_pin_required": "Dit versleutelde adres heeft nog geen bevestigde sleutel. Voer het https-adres opnieuw in onder Configureren om de vingerafdruk te bevestigen.",
+      "controller_pin_mismatch": "Het apparaat op dit adres toont een andere sleutel dan die je bevestigde, dus Home Assistant heeft er niets naartoe gestuurd. Heb je de sleutel van de Hub teruggezet of de Hub vervangen, bevestig dan de nieuwe identiteit onder Instellingen → Reparaties.",
+      "controller_probe_failed": "Home Assistant kon geen versleutelde verbinding met dit adres openen. Controleer het adres en of de versleutelde verbinding (https) van de Hub aanstaat.",
       "controller_signature_invalid": "Het apparaat bewees niet dat het het wachtwoord kent, dus Home Assistant is gestopt. Controleer of het adres bij het juiste apparaat hoort.",
-      "controller_sign_in_downgrade": "Dit apparaat bood eerder de veiligere aanmelding aan en nu niet meer, dus Home Assistant heeft geen wachtwoord gestuurd. Hebt u een oudere firmware teruggezet, bevestig dat dan onder Instellingen → Reparaties.",
+      "controller_sign_in_downgrade": "Dit apparaat bood eerder de sterkere aanmelding aan en nu niet meer, dus Home Assistant heeft geen wachtwoord gestuurd. Heb je een oudere firmware teruggezet, bevestig dat dan onder Instellingen → Reparaties.",
       "confirm_required": "Zet het vinkje om te bevestigen."
     },
     "abort": {
       "comfort_saved": "De comfortinstellingen zijn opgeslagen en gelden meteen.",
       "presence_saved": "Aanwezigheid opgeslagen.",
-      "comfort_no_rooms": "De Hub heeft nog geen ruimtes gemeld. Voeg ruimtes toe onder Configureren → Ruimtes, wacht even en probeer het opnieuw.",
+      "comfort_no_rooms": "De Hub heeft nog geen ruimtes gemeld. Voeg ruimtes toe onder Instellen → Ruimtes op het Emthera-dashboard, wacht even en probeer het opnieuw.",
       "graph_review_unavailable": "Er is geen ruimteplan van de oudere opzet om te bekijken. Er is niets gewijzigd.",
       "graph_review_cancelled": "Er is niets gewijzigd.",
       "graph_review_changed": "Er is iets gewijzigd terwijl je keek. Er is niets goedgekeurd; open de controle opnieuw.",
@@ -2915,19 +3000,19 @@
       "native_plan_config_limit": "Het volledige opgeslagen ruimteplan overschrijdt de huidige apparaatlimiet van 4096 bytes. Vereenvoudig het programma en probeer opnieuw. Opgeslagen ruimte-instellingen en bestaande plannen blijven behouden; niets verstuurd.",
       "native_plan_prepare_failed": "Het opgeslagen ruimteplan kon niet worden gecontroleerd. Controleer verbinding, gekozen profiel en configuratiestatus en bereid opnieuw voor. Er is niets automatisch toegepast.",
       "hot_water_information_complete": "Alleen-lezenwarmwaterinformatie gesloten; geen instellingen gewijzigd.",
-      "native_source_runtime_off_required": "Zet eerst de proefperiode uit en controleer daarna de ruimte-instellingen.",
+      "native_source_runtime_off_required": "Zet eerst meekijken uit en controleer daarna de ruimte-instellingen.",
       "native_source_review_changed": "De instellingen zijn intussen gewijzigd. Er is niets nieuws opgeslagen.",
       "native_source_review_cancelled": "Geannuleerd; de instellingen zijn ongewijzigd.",
       "native_source_owner_conflict": "Er is voor deze installatie al een andere bron voor het ruimteplan in gebruik. Er is niets opgeslagen.",
       "native_source_replacement_unsupported": "De bron van het ruimteplan zo wijzigen kan nog niet. De huidige instellingen en gegevens blijven.",
       "native_source_plan_apply_required": "De eerdere wijziging van het ruimteplan is niet klaar of niet te lezen. Kijk eerst op de Hub wat is opgeslagen. Er is niets kwijtgeraakt.",
       "room_limit": "Er kunnen maximaal acht ruimtes worden ingesteld.",
-      "shadow_mode_required": "Kies eerst de proefperiode.",
+      "shadow_mode_required": "Schakel eerst over naar meekijken.",
       "program_cancelled": "Programma bewerken geannuleerd; niets opgeslagen.",
       "program_changed": "De ruimte is tijdens bewerken gewijzigd of verwijderd; open opnieuw.",
       "program_not_started": "Open eerst de weekeditor via de ruimtekoppelingen.",
       "room_changed": "De ruimte is tijdens bewerken gewijzigd. Open opnieuw voordat je opslaat.",
-      "setup_runtime_off": "Zet de proefperiode uit in de instellingen van de integratie voordat je ruimtes wijzigt. Er is niets gewijzigd.",
+      "setup_runtime_off": "Zet meekijken uit in de instellingen van de integratie voordat je ruimtes wijzigt. Er is niets gewijzigd.",
       "setup_changed": "De inrichting is intussen gewijzigd. Sluit dit formulier en open de ruimte opnieuw.",
       "advanced_room_required": "Deze ruimte heeft aanvullende regelinstellingen die deze eenvoudige route nog niet kan aanpassen. De bestaande inrichting is behouden.",
       "room_saved": "Ruimte en koppelingen opgeslagen. De regeling is niet ingeschakeld.",
@@ -2963,10 +3048,10 @@
       "e32_restore_no_backups": "Home Assistant heeft nog geen back-up van de Hub. Maak er een met de knop Nu een back-up van de Hub maken op het Hub-apparaat.",
       "e32_restore_nothing": "Niets terug te zetten: deze Hub heeft precies deze instellingen al.",
       "e32_restore_cancelled": "Het terugzetten is afgebroken; er is niets veranderd.",
-      "e32_restore_done_online": "Instellingen teruggezet. De Hub is opnieuw opgestart en antwoordt weer. De ruimtes houden de modus uit de back-up; een nieuwe of gewiste Hub regelt de ketel pas nadat je de overname bevestigt op zijn pagina Ruimtes.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
-      "e32_restore_done_waiting": "Instellingen teruggezet. De Hub start opnieuw op en antwoordt nog niet; Home Assistant maakt vanzelf weer verbinding zodra hij terug is. De ruimtes houden de modus uit de back-up; een nieuwe of gewiste Hub regelt de ketel pas nadat je de overname bevestigt op zijn pagina Ruimtes.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
-      "e32_restore_done_restart": "Instellingen teruggezet. Start de Hub opnieuw op (Systeem → Apparaat herstarten op zijn pagina) om ze allemaal te gebruiken. De ruimtes houden de modus uit de back-up; een nieuwe of gewiste Hub regelt de ketel pas nadat je de overname bevestigt op zijn pagina Ruimtes.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
-      "e32_restore_done": "Instellingen teruggezet. De ruimtes houden de modus uit de back-up; een nieuwe of gewiste Hub regelt de ketel pas nadat je de overname bevestigt op zijn pagina Ruimtes.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
+      "e32_restore_done_online": "Instellingen teruggezet. De Hub is opnieuw opgestart en antwoordt weer. De ruimtes houden de modus uit de back-up; een nieuwe of gewiste Hub regelt de ketel pas nadat je de overname bevestigt op zijn pagina Systeem → Installatie.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
+      "e32_restore_done_waiting": "Instellingen teruggezet. De Hub start opnieuw op en antwoordt nog niet; Home Assistant maakt vanzelf weer verbinding zodra hij terug is. De ruimtes houden de modus uit de back-up; een nieuwe of gewiste Hub regelt de ketel pas nadat je de overname bevestigt op zijn pagina Systeem → Installatie.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
+      "e32_restore_done_restart": "Instellingen teruggezet. Start de Hub opnieuw op (Systeem → Apparaat herstarten op zijn pagina) om ze allemaal te gebruiken. De ruimtes houden de modus uit de back-up; een nieuwe of gewiste Hub regelt de ketel pas nadat je de overname bevestigt op zijn pagina Systeem → Installatie.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
+      "e32_restore_done": "Instellingen teruggezet. De ruimtes houden de modus uit de back-up; een nieuwe of gewiste Hub regelt de ketel pas nadat je de overname bevestigt op zijn pagina Systeem → Installatie.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
       "e32_restore_adopted": "Klaar: Home Assistant gebruikt voortaan deze Hub. Er is niets teruggezet; hij had deze instellingen al.",
       "care_unreachable": "De Hub was niet bereikbaar. Probeer het later opnieuw.",
       "care_rejected": "De Hub weigerde het verzoek.",
@@ -3003,15 +3088,16 @@
       "boiler_setting_pending": "De Hub is nog bezig met {setting}. Kijk over een minuut weer bij Ketelinstellingen.",
       "boiler_setting_unchanged": "Niets veranderd: {setting} is al {value}.",
       "boiler_setting_failed": "Terugzetten niet bevestigd: controleer de ketel. {setting} hoort weer {before} te zijn, maar de ketel bevestigde het niet. Kijk het na op de ketel; Instellingen → Reparaties zegt wat je daarna doet.",
-      "heating_circuits_none": "De Hub meldt geen verwarmingscircuit met een pomp. Stel er eerst een in op de pagina Huis → Verwarming van de Hub.",
+      "heating_circuits_none": "De Hub meldt geen verwarmingscircuit met een pomp. Stel er eerst een in op de pagina {place} van de Hub.",
       "heating_circuit_saved": "Opgeslagen op de Hub.",
+      "heating_manifold_shown": "Hier valt niets op te slaan. Wijzig deze verdeler op de Hub: {place}.",
       "tester_unchanged": "Niets veranderd.",
       "tester_switched_off": "Het testerprogramma staat uit. De run en zijn bestanden zijn uit Home Assistant verwijderd.",
       "notifications_saved": "Meldingen opgeslagen.",
       "notifications_unchanged": "Niets veranderd.",
       "notifications_no_people": "Er zijn nog geen personen in Home Assistant. Voeg een persoon toe onder Instellingen → Personen en kies daarna hier de telefoon.",
-      "notifications_no_rooms": "De Hub heeft nog geen ruimtes gemeld. Voeg ruimtes toe onder Configureren → Ruimtes, wacht even en probeer het opnieuw.",
-      "shelly_unsupported": "Deze Hub ondersteunt geen Shelly. Shelly-apparaten hebben een Hub met firmware 1.1 of nieuwer nodig.",
+      "notifications_no_rooms": "De Hub heeft nog geen ruimtes gemeld. Voeg ruimtes toe onder Instellen → Ruimtes op het Emthera-dashboard, wacht even en probeer het opnieuw.",
+      "shelly_unsupported": "De software van deze Hub ondersteunt Shelly-apparaten nog niet. Werk de Hub bij (Instellingen → Updates → Emthera Hub Firmware) en probeer het opnieuw.",
       "shelly_device_added": "{name} toegevoegd.",
       "shelly_device_removed": "{name} verwijderd.",
       "shelly_valve_added": "{name} toegevoegd.",
@@ -3057,7 +3143,7 @@
           "reason": {
             "name": "Reden",
             "state": {
-              "summer": "Zomer"
+              "summer": "Zomerstand"
             }
           },
           "levels_from": {
@@ -3182,8 +3268,8 @@
       "room_reason": {
         "name": "Reden",
         "state": {
-          "off": "Alleen vorstbeveiliging (ruimte uit)",
-          "summer": "Zomer",
+          "off": "Uit: vraagt warmte onder 8 °C",
+          "summer": "Zomerstand",
           "window_open": "Gepauzeerd: raam of deur open",
           "window_pending": "Raam of deur open, pauzeert zo",
           "no_measurement": "Geen meting",
@@ -3206,10 +3292,10 @@
           "line": {
             "name": "Zin",
             "state": {
-              "off": "Alleen vorstbeveiliging (ruimte uit)",
+              "off": "Uit: vraagt warmte onder 8 °C",
               "off_until": "Uit tot {until}, daarna weer aan",
               "off_until_follow": "Uit tot {until}, daarna weer meeverwarmen",
-              "summer": "Zomerstand: de verwarming staat uit tot je dit uitzet; warm water en vorstbeveiliging blijven.",
+              "summer": "Zomerstand: de verwarming staat uit tot je dit uitzet; warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.",
               "window_open": "Gepauzeerd: er staat een raam of deur open",
               "window_open_contact": "Gepauzeerd: {contact} open sinds {since}",
               "window_open_window": "Gepauzeerd: er staat een raam open",
@@ -3271,7 +3357,7 @@
             "name": "Statuswoord",
             "state": {
               "off": "Uit",
-              "summer": "Zomer",
+              "summer": "Zomerstand",
               "window_open": "Gepauzeerd",
               "window_pending": "Pauzeert zo",
               "no_measurement": "Geen meting",
@@ -3334,16 +3420,16 @@
         "name": "Batterij"
       },
       "shadow_e32_heating_time_today": {
-        "name": "Eigen verwarmingstijd vandaag (proefperiode)"
+        "name": "Eigen verwarmingstijd vandaag (meekijken)"
       },
       "shadow_tado_heating_time_today": {
-        "name": "Thermostaat-verwarmingstijd (proefperiode)"
+        "name": "Thermostaat-verwarmingstijd (meekijken)"
       },
       "shadow_e32_starts_today": {
-        "name": "Eigen branderstarts vandaag (proefperiode)"
+        "name": "Eigen branderstarts vandaag (meekijken)"
       },
       "shadow_tado_starts_today": {
-        "name": "Thermostaat-branderstarts (proefperiode)"
+        "name": "Thermostaat-branderstarts (meekijken)"
       },
       "shadow_agreement_today": {
         "name": "Overeenstemming met thermostaat vandaag"
@@ -4188,7 +4274,7 @@
           "rule": "Ruimteregeling",
           "curve": "Weerafhankelijke regeling",
           "learned": "Geleerde watertemperatuur",
-          "optimum_start": "Op tijd warm (vroege start)",
+          "optimum_start": "Slim opwarmen (vroege start)",
           "plan": "Het verwarmingsplan"
         }
       },
@@ -4220,7 +4306,22 @@
               "slope_learned": "Geleerd voor je huis: het water wordt ongeveer {s} °C warmer voor elke graad kouder buiten.",
               "slope_house": "Geschat uit je huis: het water wordt ongeveer {s} °C warmer voor elke graad kouder buiten.",
               "slope_standard": "Voorlopig de standaardlijn: het water wordt ongeveer {s} °C warmer voor elke graad kouder buiten.",
-              "rooms_add": "+{n} °C voor de ruimtes"
+              "rooms_add": "+{n} °C voor de ruimtes",
+              "hub_asks": "Wat de Hub vraagt",
+              "line": "De lijn van je huis",
+              "line_learned": "De lijn van je huis (geleerd)",
+              "line_house": "De lijn van je huis (geschat)",
+              "line_standard": "De lijn van je huis (standaard)",
+              "why_boiler": "Je ketel brandt pas rustig door vanaf {floor} °C.",
+              "why_start": "Je ketel begint pas te verwarmen vanaf {floor} °C.",
+              "why_set": "De laagste watertemperatuur staat op {floor} °C.",
+              "why_part": "Minder vraagt de Hub niet; daarom blijft het water boven {x} °C buiten op {floor} °C.",
+              "why_whole": "Minder vraagt de Hub niet; daarom vraagt hij nu bij elke buitentemperatuur {floor} °C. De lijn van je huis telt weer mee zodra ze daarboven komt.",
+              "now_would": "{outdoor} °C buiten → zou {flow} °C vragen",
+              "hub_would_ask": "Wat de Hub zou vragen",
+              "why_part_would": "Minder zou de Hub niet vragen; daarom zou het water boven {x} °C buiten op {floor} °C blijven.",
+              "why_whole_would": "Minder zou de Hub niet vragen; daarom zou hij nu bij elke buitentemperatuur {floor} °C vragen. De lijn van je huis telt weer mee zodra ze daarboven komt.",
+              "ceiling_held": "Vraagt hoogstens (geleerd van je ketel)"
             }
           },
           "design_flow_c": {
@@ -4491,7 +4592,7 @@
           "idle": "Niet nodig",
           "demand": "Warmte gevraagd",
           "run_on": "Nalopen (restwarmte)",
-          "frost": "Vorstbeveiliging",
+          "frost": "Te koud",
           "exercise": "Even draaien tegen vastzitten",
           "manual_on": "Met de hand aan",
           "manual_off": "Met de hand uit",
@@ -4530,7 +4631,7 @@
           "idle": "Niet nodig",
           "demand": "Warmte gevraagd",
           "run_on": "Nalopen (restwarmte)",
-          "frost": "Vorstbeveiliging",
+          "frost": "Te koud",
           "exercise": "Even draaien tegen vastzitten",
           "manual_on": "Met de hand aan",
           "manual_off": "Met de hand uit",
@@ -4928,7 +5029,7 @@
           "home": "Thuis",
           "away": "Afwezig",
           "holiday": "Vakantie",
-          "summer": "Zomer"
+          "summer": "Zomerstand"
         }
       },
       "boiler_setting": {
@@ -5014,12 +5115,12 @@
         "step": {
           "reconfirm_takeover": {
             "title": "Bevestig opnieuw dat de Hub de ketel mag regelen",
-            "description": "De Hub regelde je ketel voordat zijn firmware werd bijgewerkt. De overnameregels van de nieuwe firmware zijn niet de regels die je hebt bevestigd; daarom neemt de nieuwe firmware voor de veiligheid de regeling pas weer over als je nog een keer bevestigt dat er geen andere thermostaat op de ketel is aangesloten. Tot dan houdt de Hub alleen de vorstbeveiliging aan, en alleen zolang er geen andere thermostaat op de ketelbus te horen is.\n\nBevestig alleen als er geen andere thermostaat is aangesloten: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Ruimtes → Actieve regeling."
+            "description": "De Hub regelde je ketel voordat zijn firmware werd bijgewerkt. De overnameregels van de nieuwe firmware zijn niet de regels die je hebt bevestigd; daarom neemt de nieuwe firmware de regeling pas weer over als je nog een keer bevestigt dat er geen andere thermostaat op de ketel is aangesloten. Tot dan vraagt de Hub alleen warmte als een ruimte onder 8 °C komt, en alleen zolang er geen andere thermostaat op EMS te horen is.\n\nBevestig alleen als er geen andere thermostaat is aangesloten: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Systeem → Installatie."
           }
         },
         "error": {
           "reconfirm_not_released": "Deze Hub-firmware laat de Hub de ketel niet regelen. Er is niets gewijzigd.",
-          "reconfirm_unconfirmed": "De Hub heeft het niet bevestigd. Kijk op de Hub bij Ruimtes → Actieve regeling.",
+          "reconfirm_unconfirmed": "De Hub heeft het niet bevestigd. Kijk op de Hub bij Systeem → Installatie.",
           "e32_unreachable": "De Hub is nu niet bereikbaar. Probeer het zo opnieuw.",
           "e32_password_change_required": "De Hub gebruikt nog het standaardwachtwoord en accepteert geen wijzigingen. Kies eerst een nieuw Hub-wachtwoord (Instellingen → Reparaties → “De Hub gebruikt nog het standaardwachtwoord”) en bevestig dan hier."
         },
@@ -5029,7 +5130,7 @@
           "e32_rooms_unavailable": "De ruimtes zijn nu niet van de Hub te lezen. Probeer het zo opnieuw."
         }
       },
-      "description": "De Hub stuurde je ketel aan vóór de firmware-update. De overnameregels van de nieuwe firmware zijn niet de regels die je hebt bevestigd, dus hij wacht nu op jou voordat hij het weer overneemt; zo sturen nooit twee thermostaten tegelijk de ketel. Tot dan houdt hij alleen vorstbeveiliging aan. Kies Oplossen en bevestig dat er geen andere thermostaat op de ketel is aangesloten, of bevestig op de Hub bij Ketel → Keteltest en overname."
+      "description": "De Hub stuurde je ketel aan vóór de firmware-update. De overnameregels van de nieuwe firmware zijn niet de regels die je hebt bevestigd, dus hij wacht nu op jou voordat hij het weer overneemt; zo sturen nooit twee thermostaten tegelijk de ketel. Tot dan vraagt hij alleen warmte als een ruimte onder 8 °C komt. Kies Oplossen en bevestig dat er geen andere thermostaat op de ketel is aangesloten, of bevestig op de Hub bij Ketel → Keteltest en overname."
     },
     "reconfirm_takeover_thermostat": {
       "title": "Bevestig opnieuw dat de Hub de ketel mag regelen",
@@ -5037,12 +5138,12 @@
         "step": {
           "reconfirm_takeover": {
             "title": "Bevestig opnieuw dat de Hub de ketel mag regelen",
-            "description": "De Hub regelde je ketel voordat zijn firmware werd bijgewerkt. De overnameregels van de nieuwe firmware zijn niet de regels die je hebt bevestigd; daarom neemt de nieuwe firmware voor de veiligheid de regeling pas weer over als je nog een keer bevestigt dat je oude thermostaat nog steeds van de ketel is losgekoppeld. Tot dan houdt de Hub alleen de vorstbeveiliging aan, en alleen zolang er geen andere thermostaat op de ketelbus te horen is.\n\nBevestig alleen als de oude thermostaat is losgekoppeld: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Ruimtes → Actieve regeling → Regeling teruggeven aan mijn thermostaat."
+            "description": "De Hub regelde je ketel voordat zijn firmware werd bijgewerkt. De overnameregels van de nieuwe firmware zijn niet de regels die je hebt bevestigd; daarom neemt de nieuwe firmware de regeling pas weer over als je nog een keer bevestigt dat je oude thermostaat nog steeds van de ketel is losgekoppeld. Tot dan vraagt de Hub alleen warmte als een ruimte onder 8 °C komt, en alleen zolang er geen andere thermostaat op EMS te horen is.\n\nBevestig alleen als de oude thermostaat is losgekoppeld: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Systeem → Installatie en druk op “Regeling teruggeven aan mijn thermostaat”."
           }
         },
         "error": {
           "reconfirm_not_released": "Deze Hub-firmware laat de Hub de ketel niet regelen. Er is niets gewijzigd.",
-          "reconfirm_unconfirmed": "De Hub heeft het niet bevestigd. Kijk op de Hub bij Ruimtes → Actieve regeling.",
+          "reconfirm_unconfirmed": "De Hub heeft het niet bevestigd. Kijk op de Hub bij Systeem → Installatie.",
           "e32_unreachable": "De Hub is nu niet bereikbaar. Probeer het zo opnieuw.",
           "e32_password_change_required": "De Hub gebruikt nog het standaardwachtwoord en accepteert geen wijzigingen. Kies eerst een nieuw Hub-wachtwoord (Instellingen → Reparaties → “De Hub gebruikt nog het standaardwachtwoord”) en bevestig dan hier."
         },
@@ -5052,7 +5153,7 @@
           "e32_rooms_unavailable": "De ruimtes zijn nu niet van de Hub te lezen. Probeer het zo opnieuw."
         }
       },
-      "description": "De Hub stuurde je ketel aan vóór de firmware-update. De overnameregels van de nieuwe firmware zijn niet de regels die je hebt bevestigd, dus hij wacht nu op jou voordat hij het weer overneemt; zo sturen nooit twee thermostaten tegelijk de ketel. Tot dan houdt hij alleen vorstbeveiliging aan. Kies Oplossen en bevestig dat je oude thermostaat nog van de ketel is losgekoppeld, of bevestig op de Hub bij Ketel → Keteltest en overname."
+      "description": "De Hub stuurde je ketel aan vóór de firmware-update. De overnameregels van de nieuwe firmware zijn niet de regels die je hebt bevestigd, dus hij wacht nu op jou voordat hij het weer overneemt; zo sturen nooit twee thermostaten tegelijk de ketel. Tot dan vraagt hij alleen warmte als een ruimte onder 8 °C komt. Kies Oplossen en bevestig dat je oude thermostaat nog van de ketel is losgekoppeld, of bevestig op de Hub bij Ketel → Keteltest en overname."
     },
     "reconfirm_takeover_boiler": {
       "title": "Andere ketel: bevestig de overname opnieuw",
@@ -5060,12 +5161,12 @@
         "step": {
           "reconfirm_takeover": {
             "title": "Andere ketel: bevestig de overname opnieuw",
-            "description": "De Hub hoort een andere ketel dan de ketel waarvoor je de overname bevestigde (een ander model of een andere versie), bijvoorbeeld nadat de ketel of zijn regelprint is vervangen. Voor de veiligheid regelt hij deze ketel pas als je bevestigt dat er geen andere thermostaat op is aangesloten. Tot dan houdt de Hub alleen de vorstbeveiliging aan, en alleen zolang er geen andere thermostaat op de ketelbus te horen is.\n\nBevestig alleen als er geen andere thermostaat is aangesloten: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Ruimtes → Actieve regeling."
+            "description": "De Hub hoort een andere ketel dan de ketel waarvoor je de overname bevestigde (een ander model of een andere versie), bijvoorbeeld nadat de ketel of zijn regelprint is vervangen. Hij regelt deze ketel pas als je bevestigt dat er geen andere thermostaat op is aangesloten. Tot dan vraagt de Hub alleen warmte als een ruimte onder 8 °C komt, en alleen zolang er geen andere thermostaat op EMS te horen is.\n\nBevestig alleen als er geen andere thermostaat is aangesloten: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Systeem → Installatie."
           }
         },
         "error": {
           "reconfirm_not_released": "Deze Hub-firmware laat de Hub de ketel niet regelen. Er is niets gewijzigd.",
-          "reconfirm_unconfirmed": "De Hub heeft het niet bevestigd. Kijk op de Hub bij Ruimtes → Actieve regeling.",
+          "reconfirm_unconfirmed": "De Hub heeft het niet bevestigd. Kijk op de Hub bij Systeem → Installatie.",
           "e32_unreachable": "De Hub is nu niet bereikbaar. Probeer het zo opnieuw.",
           "e32_password_change_required": "De Hub gebruikt nog het standaardwachtwoord en accepteert geen wijzigingen. Kies eerst een nieuw Hub-wachtwoord (Instellingen → Reparaties → “De Hub gebruikt nog het standaardwachtwoord”) en bevestig dan hier."
         },
@@ -5075,7 +5176,7 @@
           "e32_rooms_unavailable": "De ruimtes zijn nu niet van de Hub te lezen. Probeer het zo opnieuw."
         }
       },
-      "description": "De Hub stuurde je ketel aan, maar na zijn herstart hoort hij een andere ketel (een ander model of een andere versie) dan de ketel waarvoor je de overname bevestigde. Hij regelt deze ketel pas als je opnieuw bevestigt. Tot dan houdt hij alleen vorstbeveiliging aan. Controleer dat er geen andere thermostaat op de ketel is aangesloten en kies Oplossen, of bevestig op de Hub bij Ketel → Keteltest en overname."
+      "description": "De Hub stuurde je ketel aan, maar na zijn herstart hoort hij een andere ketel (een ander model of een andere versie) dan de ketel waarvoor je de overname bevestigde. Hij regelt deze ketel pas als je opnieuw bevestigt. Tot dan vraagt hij alleen warmte als een ruimte onder 8 °C komt. Controleer dat er geen andere thermostaat op de ketel is aangesloten en kies Oplossen, of bevestig op de Hub bij Ketel → Keteltest en overname."
     },
     "reconfirm_takeover_route": {
       "title": "De Hub praat anders met de ketel: bevestig de overname opnieuw",
@@ -5083,12 +5184,12 @@
         "step": {
           "reconfirm_takeover": {
             "title": "De Hub praat anders met de ketel: bevestig de overname opnieuw",
-            "description": "De Hub praat nu op een andere manier met je ketel dan toen je de overname bevestigde: de ketel meldt zich in een ander protocol, of deze firmware vraagt hem op een andere manier om warmte. Voor de veiligheid regelt hij de ketel zo pas als je opnieuw bevestigt dat er geen andere thermostaat is aangesloten. Tot dan houdt de Hub alleen de vorstbeveiliging aan, en alleen zolang er geen andere thermostaat op de ketelbus te horen is.\n\nBevestig alleen als er geen andere thermostaat is aangesloten: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Ruimtes → Actieve regeling."
+            "description": "De Hub praat nu op een andere manier met je ketel dan toen je de overname bevestigde: de ketel meldt zich in een ander protocol, of deze firmware vraagt hem op een andere manier om warmte. Hij regelt de ketel zo pas als je opnieuw bevestigt dat er geen andere thermostaat is aangesloten. Tot dan vraagt de Hub alleen warmte als een ruimte onder 8 °C komt, en alleen zolang er geen andere thermostaat op EMS te horen is.\n\nBevestig alleen als er geen andere thermostaat is aangesloten: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Systeem → Installatie."
           }
         },
         "error": {
           "reconfirm_not_released": "Deze Hub-firmware laat de Hub de ketel niet regelen. Er is niets gewijzigd.",
-          "reconfirm_unconfirmed": "De Hub heeft het niet bevestigd. Kijk op de Hub bij Ruimtes → Actieve regeling.",
+          "reconfirm_unconfirmed": "De Hub heeft het niet bevestigd. Kijk op de Hub bij Systeem → Installatie.",
           "e32_unreachable": "De Hub is nu niet bereikbaar. Probeer het zo opnieuw.",
           "e32_password_change_required": "De Hub gebruikt nog het standaardwachtwoord en accepteert geen wijzigingen. Kies eerst een nieuw Hub-wachtwoord (Instellingen → Reparaties → “De Hub gebruikt nog het standaardwachtwoord”) en bevestig dan hier."
         },
@@ -5098,7 +5199,7 @@
           "e32_rooms_unavailable": "De ruimtes zijn nu niet van de Hub te lezen. Probeer het zo opnieuw."
         }
       },
-      "description": "De Hub stuurde je ketel aan, maar hij praat nu op een andere manier met de ketel dan toen je de overname bevestigde. Hij regelt de ketel zo pas als je opnieuw bevestigt. Tot dan houdt hij alleen vorstbeveiliging aan. Controleer dat er geen andere thermostaat op de ketel is aangesloten en kies Oplossen, of bevestig op de Hub bij Ketel → Keteltest en overname."
+      "description": "De Hub stuurde je ketel aan, maar hij praat nu op een andere manier met de ketel dan toen je de overname bevestigde. Hij regelt de ketel zo pas als je opnieuw bevestigt. Tot dan vraagt hij alleen warmte als een ruimte onder 8 °C komt. Controleer dat er geen andere thermostaat op de ketel is aangesloten en kies Oplossen, of bevestig op de Hub bij Ketel → Keteltest en overname."
     },
     "reconfirm_takeover_unchecked": {
       "title": "De Hub kon de ketel niet controleren: bevestig de overname opnieuw",
@@ -5106,12 +5207,12 @@
         "step": {
           "reconfirm_takeover": {
             "title": "De Hub kon de ketel niet controleren: bevestig de overname opnieuw",
-            "description": "Na zijn herstart kon de Hub niet nagaan of het nog dezelfde ketel is als die waarvoor je de overname bevestigde: de ketel gaf zijn model en versie niet door, of de bewaarde bevestiging was niet te lezen. Voor de veiligheid regelt hij de ketel pas als je opnieuw bevestigt dat er geen andere thermostaat is aangesloten. Tot dan houdt de Hub alleen de vorstbeveiliging aan, en alleen zolang er geen andere thermostaat op de ketelbus te horen is.\n\nBevestig alleen als er geen andere thermostaat is aangesloten: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Ruimtes → Actieve regeling."
+            "description": "Na zijn herstart kon de Hub niet nagaan of het nog dezelfde ketel is als die waarvoor je de overname bevestigde: de ketel gaf zijn model en versie niet door, of de bewaarde bevestiging was niet te lezen. Hij regelt de ketel pas als je opnieuw bevestigt dat er geen andere thermostaat is aangesloten. Tot dan vraagt de Hub alleen warmte als een ruimte onder 8 °C komt, en alleen zolang er geen andere thermostaat op EMS te horen is.\n\nBevestig alleen als er geen andere thermostaat is aangesloten: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Systeem → Installatie."
           }
         },
         "error": {
           "reconfirm_not_released": "Deze Hub-firmware laat de Hub de ketel niet regelen. Er is niets gewijzigd.",
-          "reconfirm_unconfirmed": "De Hub heeft het niet bevestigd. Kijk op de Hub bij Ruimtes → Actieve regeling.",
+          "reconfirm_unconfirmed": "De Hub heeft het niet bevestigd. Kijk op de Hub bij Systeem → Installatie.",
           "e32_unreachable": "De Hub is nu niet bereikbaar. Probeer het zo opnieuw.",
           "e32_password_change_required": "De Hub gebruikt nog het standaardwachtwoord en accepteert geen wijzigingen. Kies eerst een nieuw Hub-wachtwoord (Instellingen → Reparaties → “De Hub gebruikt nog het standaardwachtwoord”) en bevestig dan hier."
         },
@@ -5121,7 +5222,7 @@
           "e32_rooms_unavailable": "De ruimtes zijn nu niet van de Hub te lezen. Probeer het zo opnieuw."
         }
       },
-      "description": "De Hub stuurde je ketel aan, maar na zijn herstart kon hij niet nagaan of het nog de ketel is waarvoor je de overname bevestigde. Hij regelt de ketel pas als je opnieuw bevestigt. Tot dan houdt hij alleen vorstbeveiliging aan. Controleer dat er geen andere thermostaat op de ketel is aangesloten en kies Oplossen, of bevestig op de Hub bij Ketel → Keteltest en overname."
+      "description": "De Hub stuurde je ketel aan, maar na zijn herstart kon hij niet nagaan of het nog de ketel is waarvoor je de overname bevestigde. Hij regelt de ketel pas als je opnieuw bevestigt. Tot dan vraagt hij alleen warmte als een ruimte onder 8 °C komt. Controleer dat er geen andere thermostaat op de ketel is aangesloten en kies Oplossen, of bevestig op de Hub bij Ketel → Keteltest en overname."
     },
     "device_own_schedule": {
       "title": "{device} lijkt een eigen programma te draaien",
@@ -5129,11 +5230,11 @@
     },
     "valve_two_roles": {
       "title": "{device} was instelapparaat én aangestuurde kraan",
-      "description": "{device} was het instelapparaat van {setting_room} en ook een radiatorkraan die de Hub aanstuurt in {room}. Een apparaat kan het instelapparaat van de ruimte zijn óf een kraan die de Hub aanstuurt, niet allebei: de eigen instellingen van de Hub (8 °C tijdens een pauze, het opwarmdoel) zouden terugkomen als een draai aan de knop. Radiatorkranen aansturen staat voor {room} nu uit, dus de kraan opent en sluit op zijn eigen voeler en volgt wat je erop instelt.\n\nKies op het scherm van de ruimte wat je wilt: Instellen → Ruimtes → {room} op het Emthera-dashboard (zonder dashboard: Configureren → Ruimtes). Houd hem als instelapparaat, of kies een ander instelapparaat (of geen) en zet Radiatorkranen aansturen weer aan. Deze melding verdwijnt als je de ruimte opslaat."
+      "description": "{device} was het instelapparaat van {setting_room} en ook een radiatorkraan die de Hub aanstuurt in {room}. Een apparaat kan het instelapparaat van de ruimte zijn óf een kraan die de Hub aanstuurt, niet allebei: de eigen instellingen van de Hub (8 °C tijdens een pauze, het opwarmdoel) zouden terugkomen als een draai aan de knop. Radiatorkranen aansturen staat voor {room} nu uit, dus de kraan opent en sluit op zijn eigen sonde en volgt wat je erop instelt.\n\nKies op het scherm van de ruimte wat je wilt: Instellen → Ruimtes → {room} op het Emthera-dashboard. Houd hem als instelapparaat, of kies een ander instelapparaat (of geen) en zet Radiatorkranen aansturen weer aan. Deze melding verdwijnt als je de ruimte opslaat."
     },
     "setting_device_write_failed": {
       "title": "{device} neemt de temperatuur van de ruimte niet aan",
-      "description": "Home Assistant kon {device}, het instelapparaat van {room}, drie keer achter elkaar niet instellen.\n\nKijk of het apparaat aan staat en op verwarmen, of het een gewenste temperatuur aanneemt (een thermostaat met alleen een bereik krijgt de onderste waarde) en of het nog bestaat onder Instellingen → Apparaten en diensten → Entiteiten. Deze melding verdwijnt vanzelf zodra het instellen weer lukt. Een ander apparaat kies je bij Instelapparaat in de instellingen van de ruimte (Instellen → Ruimtes → {room} op het Emthera-dashboard; zonder het dashboard: Configureren → Ruimtes)."
+      "description": "Home Assistant kon {device}, het instelapparaat van {room}, drie keer achter elkaar niet instellen.\n\nKijk of het apparaat aan staat en op verwarmen, of het een gewenste temperatuur aanneemt (een thermostaat met alleen een bereik krijgt de onderste waarde) en of het nog bestaat onder Instellingen → Apparaten en diensten → Entiteiten. Deze melding verdwijnt vanzelf zodra het instellen weer lukt. Een ander apparaat kies je bij Instelapparaat in de instellingen van de ruimte (Instellen → Ruimtes → {room} op het Emthera-dashboard)."
     },
     "measurement_clock": {
       "title": "Ruimtemetingen gepauzeerd: de klok van Home Assistant sprong",
@@ -5149,7 +5250,7 @@
         "step": {
           "choose_password": {
             "title": "Kies een nieuw Hub-wachtwoord",
-            "description": "{name}: de Hub gebruikt nog het standaardwachtwoord admin, dus iedereen op je netwerk kan je verwarming wijzigen. Tot je een nieuw wachtwoord kiest, accepteert de Hub geen wijzigingen: Home Assistant kan hem nog wel uitlezen en de verwarming blijft op het huidige plan werken, maar wijzigingen van ruimtes, doelen en instellingen en firmware-updates wachten. Regeling teruggeven op de pagina Ruimtes van de Hub (Actieve regeling) werkt altijd.\n\nKies een nieuw wachtwoord van 8 tot 64 tekens. Home Assistant wijzigt het op de Hub en bewaart het voor deze verbinding. Meld je er voortaan mee aan op de Hub-webpagina (gebruikersnaam admin).",
+            "description": "{name}: de Hub gebruikt nog het standaardwachtwoord admin, dus iedereen op je netwerk kan je verwarming wijzigen. Tot je een nieuw wachtwoord kiest, accepteert de Hub geen wijzigingen: Home Assistant kan hem nog wel uitlezen en de verwarming blijft op het huidige plan werken, maar wijzigingen van ruimtes, doelen en instellingen en firmware-updates wachten. Regeling teruggeven op de pagina Systeem → Installatie van de Hub werkt altijd.\n\nKies een nieuw wachtwoord van 8 tot 64 tekens. Home Assistant wijzigt het op de Hub en bewaart het voor deze verbinding. Meld je er voortaan mee aan op de Hub-webpagina (gebruikersnaam admin).",
             "data": {
               "new_password": "Nieuw Hub-wachtwoord",
               "repeat_password": "Herhaal het nieuwe wachtwoord"
@@ -5187,7 +5288,7 @@
         "step": {
           "legacy_rooms": {
             "title": "Oude Home Assistant-ruimtes verwijderen",
-            "description": "Je ruimtes staan nu in het ruimteplan van de Hub (Instellen → Ruimtes op het Emthera-dashboard; zonder het dashboard: Configureren → Ruimtes). Deze oudere Home Assistant-ruimtes waren alleen nodig om de Hub te koppelen en worden niet meer gebruikt: {rooms}.\n\nWat er gebeurt:\n{changes}\n\nBij verwijderen verdwijnen hun ruimteapparaten en entiteiten van deze integratie. Je sensoren, thermostaten en radiatorkranen van andere integraties blijven zoals ze zijn. De Hub blijft verbonden; hij kan eenmaal herstarten (ongeveer 30 seconden)."
+            "description": "Je ruimtes staan nu in het ruimteplan van de Hub (Instellen → Ruimtes op het Emthera-dashboard). Deze oudere Home Assistant-ruimtes waren alleen nodig om de Hub te koppelen en worden niet meer gebruikt: {rooms}.\n\nWat er gebeurt:\n{changes}\n\nBij verwijderen verdwijnen hun ruimteapparaten en entiteiten van deze integratie. Je sensoren, thermostaten en radiatorkranen van andere integraties blijven zoals ze zijn. De Hub blijft verbonden; hij kan eenmaal herstarten (ongeveer 30 seconden)."
           },
           "legacy_rooms_finish": {
             "title": "Verwijderen van de oude ruimte afronden",
@@ -5230,7 +5331,7 @@
         "step": {
           "legacy_rooms": {
             "title": "Oude Home Assistant-ruimtes verwijderen",
-            "description": "Je ruimtes staan nu in het ruimteplan van de Hub (Instellen → Ruimtes op het Emthera-dashboard; zonder het dashboard: Configureren → Ruimtes). Deze oudere Home Assistant-ruimtes waren alleen nodig om de Hub te koppelen en worden niet meer gebruikt: {rooms}.\n\nWat er gebeurt:\n{changes}\n\nBij verwijderen verdwijnen hun ruimteapparaten en entiteiten van deze integratie. Je sensoren, thermostaten en radiatorkranen van andere integraties blijven zoals ze zijn. De Hub blijft verbonden; hij kan eenmaal herstarten (ongeveer 30 seconden)."
+            "description": "Je ruimtes staan nu in het ruimteplan van de Hub (Instellen → Ruimtes op het Emthera-dashboard). Deze oudere Home Assistant-ruimtes waren alleen nodig om de Hub te koppelen en worden niet meer gebruikt: {rooms}.\n\nWat er gebeurt:\n{changes}\n\nBij verwijderen verdwijnen hun ruimteapparaten en entiteiten van deze integratie. Je sensoren, thermostaten en radiatorkranen van andere integraties blijven zoals ze zijn. De Hub blijft verbonden; hij kan eenmaal herstarten (ongeveer 30 seconden)."
           },
           "legacy_rooms_finish": {
             "title": "Verwijderen van de oude ruimte afronden",
@@ -5269,7 +5370,7 @@
     },
     "e32_room_choose_source": {
       "title": "Kies een temperatuurbron voor {room}",
-      "description": "{room} op de Hub gebruikte een thermostaat van een oude Home Assistant-ruimte als temperatuurbron. Die oude ruimte is verwijderd en had niets om die bron te vervangen. {room} blijft zoals hij was (ook als hij inactief is), maar heeft geen werkende temperatuurbron tot je er een kiest.\n\nKies Repareren om een thermostaat of temperatuursensor te kiezen, of open Instellen → Ruimtes → {room} op het Emthera-dashboard (zonder het dashboard: Configureren → Ruimtes → {room}).",
+      "description": "{room} op de Hub gebruikte een thermostaat van een oude Home Assistant-ruimte als temperatuurbron. Die oude ruimte is verwijderd en had niets om die bron te vervangen. {room} blijft zoals hij was (ook als hij inactief is), maar heeft geen werkende temperatuurbron tot je er een kiest.\n\nKies Oplossen om een thermostaat of temperatuursensor te kiezen, of open Instellen → Ruimtes → {room} op het Emthera-dashboard.",
       "fix_flow": {
         "step": {
           "choose_source": {
@@ -5347,7 +5448,7 @@
     },
     "e32_room_source_missing": {
       "title": "Kies een nieuwe temperatuurbron voor {room}",
-      "description": "{room} leest zijn temperatuur van {source}, en die bestaat niet meer in Home Assistant: hij is hernoemd of verwijderd. Tot je een andere kiest, gebruikt {room} zijn andere temperatuurbronnen, als hij die heeft; zonder bron vraagt hij geen warmte.\n\nKies Repareren om een thermostaat of temperatuursensor te kiezen, of open Instellen → Ruimtes → {room} op het Emthera-dashboard (zonder het dashboard: Configureren → Ruimtes → {room}). Deze melding verdwijnt vanzelf als {source} terugkomt.",
+      "description": "{room} leest zijn temperatuur van {source}, en die bestaat niet meer in Home Assistant: hij is hernoemd of verwijderd. Tot je een andere kiest, gebruikt {room} zijn andere temperatuurbronnen, als hij die heeft; zonder bron vraagt hij geen warmte.\n\nKies Oplossen om een thermostaat of temperatuursensor te kiezen, of open Instellen → Ruimtes → {room} op het Emthera-dashboard. Deze melding verdwijnt vanzelf als {source} terugkomt.",
       "fix_flow": {
         "step": {
           "choose_source": {
@@ -5407,6 +5508,10 @@
       "title": "{circuit}: de Plug van de pomp antwoordt niet",
       "description": "De Hub krijgt al meer dan 3 minuten geen antwoord van de Shelly Plug van de pomp. De ruimtes blijven warmte vragen, en de Plug zet de pomp binnen 30 minuten vanzelf weer aan. Controleer of de Plug stroom en wifi heeft en zijn vaste adres in je router houdt. Deze melding verdwijnt vanzelf zodra de Plug weer antwoordt."
     },
+    "circuit_pump_unreachable_off": {
+      "title": "{circuit}: de Plug van de pomp antwoordt niet",
+      "description": "De Hub krijgt al meer dan 3 minuten geen antwoord van de Shelly Plug van de pomp. De ruimtes blijven warmte vragen, en de Plug zet de pomp binnen een half uur vanzelf uit. Controleer of de Plug stroom en wifi heeft en zijn vaste adres in je router houdt. Deze melding verdwijnt vanzelf zodra de Plug weer antwoordt."
+    },
     "circuit_pump_error": {
       "title": "{circuit}: de Plug van de pomp meldt een fout",
       "description": "De Shelly Plug van de pomp antwoordt met een fout. Haal hem 10 seconden uit het stopcontact; blijft deze melding, werk dan de firmware van de Plug bij in de Shelly-app."
@@ -5427,9 +5532,21 @@
       "title": "{circuit}: de aanvoersonde geeft geen meting",
       "description": "De sonde op de aanvoerleiding geeft al 5 minuten geen meting. Controleer de kabel bij The Pill en of de sonde stevig op de leiding zit. De Hub blijft de pomp schakelen zonder sonde, maar intussen let niemand op te heet water."
     },
+    "circuit_probe_missing_manifold": {
+      "title": "{circuit}: de sonde in de verdeler geeft geen meting",
+      "description": "De sonde in de verdeler geeft al 5 minuten geen meting. Controleer de kabel bij The Pill en of de sonde stevig zit. De Hub blijft de pomp schakelen zonder sonde, maar tot hij weer meet, ziet de Hub niet hoe warm het water in de verdeler is."
+    },
     "circuit_too_hot": {
       "title": "{circuit}: water te heet, pomp uit",
       "description": "Het water naar dit circuit bleef 2 minuten meer dan 5 °C boven zijn maximum, dus de Hub heeft de pomp uitgezet. Controleer de mengklep. De pomp start vanzelf weer zodra het water onder zijn maximum is."
+    },
+    "circuit_too_hot_manifold": {
+      "title": "{circuit}: water te heet, pomp uit",
+      "description": "Het water naar de vloer bleef 2 minuten meer dan 5 °C boven de hoogste temperatuur in de verdeler, dus de Hub heeft de pomp uitgezet. De pomp start vanzelf weer zodra het water onder die temperatuur is."
+    },
+    "circuit_too_hot_manifold_hard": {
+      "title": "{circuit}: water te heet, pomp uit",
+      "description": "Het water in de verdeler kwam binnen 1 °C van de hoogste temperatuur, dus de Hub heeft de pomp uitgezet. Hij zet de pomp vanzelf weer aan na minstens 5 minuten, zodra het water 4 °C onder die temperatuur is."
     },
     "probe_no_reading": {
       "title": "Temperatuursonde geeft geen meting",
@@ -5466,11 +5583,11 @@
           "boiler_confirmed": "Deze ketel is al bevestigd op de Hub. Je hoeft verder niets te doen."
         }
       },
-      "description": "{name}: de Hub ziet een andere ketel op de bus: {boiler}. Tot je hem bevestigt, stuurt de Hub een EMS+-ketel niet aan; een EMS Classic-ketel blijft hij op de Classic-manier aansturen. Heb je de ketel vervangen? Kies Oplossen om hem te bevestigen. Zo niet, controleer dan de kabel tussen de Hub en de ketel."
+      "description": "{name}: de Hub ziet een andere ketel op EMS: {boiler}. Tot je hem bevestigt, stuurt de Hub een EMS+-ketel niet aan; een EMS Classic-ketel blijft hij op de Classic-manier aansturen. Heb je de ketel vervangen? Kies Oplossen om hem te bevestigen. Zo niet, controleer dan de kabel tussen de Hub en de ketel."
     },
     "tester_recording_unavailable": {
-      "title": "De Hub kan geen busopname maken",
-      "description": "{name}: het testerprogramma staat aan, maar deze Hub heeft geen ruimte in zijn geheugen voor een busopname. Herstart de Hub en start de opname opnieuw. Je kunt het resultaat ook zonder opname delen, of het testerprogramma uitzetten: Instellen → Installatie → Testerprogramma op het Emthera-dashboard (zonder het dashboard: Configureren → Geavanceerd en diagnose → Testerprogramma)."
+      "title": "De Hub kan geen opname van de EMS-berichten maken",
+      "description": "{name}: het testerprogramma staat aan, maar deze Hub heeft geen ruimte in zijn geheugen voor een opname van de EMS-berichten. Herstart de Hub en start de opname opnieuw. Je kunt het resultaat ook zonder opname delen, of het testerprogramma uitzetten: Instellen → Installatie → Testerprogramma op het Emthera-dashboard (zonder het dashboard: Configureren → Geavanceerd en diagnose → Testerprogramma)."
     },
     "learned_not_saved": {
       "title": "De Hub kon niet opslaan wat hij geleerd heeft",
@@ -5490,33 +5607,33 @@
         "step": {
           "confirm_identity": {
             "title": "Bevestig de nieuwe identiteit van de Hub",
-            "description": "{name}: het apparaat op het beveiligde adres toont nu een andere sleutel dan die u bevestigde, dus Home Assistant gebruikt de verbinding niet meer en heeft er niets naartoe gestuurd. Dit gebeurt nadat u de sleutel van de Hub terugzette of de Hub verving. Deed u dat niet, bevestig dan niet: misschien zit iemand tussen Home Assistant en de Hub.\n\nEerder bevestigd: {old}\nNu getoond: {new}\n\nOpen de eigen pagina van de Hub (Instellingen → Beveiliging) en vergelijk de vingerafdruk. De verwarming zelf blijft gewoon werken; alleen de webverbinding (instellingen, back-ups, updates) wacht.",
+            "description": "{name}: het apparaat op het versleutelde adres toont nu een andere sleutel dan die je bevestigde, dus Home Assistant gebruikt de verbinding niet meer en heeft er niets naartoe gestuurd. Dit gebeurt nadat je de sleutel van de Hub terugzette of de Hub verving. Deed je dat niet, bevestig dan niet: misschien zit iemand tussen Home Assistant en de Hub.\n\nEerder bevestigd: {old}\nNu getoond: {new}\n\nOpen de eigen pagina van de Hub (Instellingen → Beveiliging) en vergelijk de vingerafdruk. De verwarming zelf blijft gewoon werken; alleen de webverbinding (instellingen, back-ups, updates) wacht.",
             "data": {
               "confirm": "De getoonde vingerafdruk is gelijk aan die op de pagina van de Hub"
             },
             "data_description": {
-              "confirm": "Zet dit alleen aan nadat u de vingerafdruk hierboven met die op de eigen pagina van de Hub hebt vergeleken."
+              "confirm": "Zet dit alleen aan nadat je de vingerafdruk hierboven met die op de eigen pagina van de Hub hebt vergeleken."
             }
           }
         },
         "error": {
           "confirm_required": "Zet het vinkje om te bevestigen.",
-          "controller_probe_failed": "Home Assistant kon geen beveiligde verbinding met de Hub openen. Probeer het opnieuw.",
+          "controller_probe_failed": "Home Assistant kon geen versleutelde verbinding met de Hub openen. Probeer het opnieuw.",
           "identity_changed_again": "De Hub toonde net weer een andere sleutel. Vergelijk de vingerafdruk hierboven opnieuw."
         },
         "abort": {
-          "controller_no_secure_connection": "Deze installatie gebruikt geen beveiligde verbinding meer."
+          "controller_no_secure_connection": "Deze installatie gebruikt geen versleutelde verbinding meer."
         }
       },
-      "description": "{name}: het apparaat op het beveiligde adres toont een andere sleutel dan die u bevestigde, dus Home Assistant stuurt er niets naartoe. Kies Oplossen, vergelijk de vingerafdruk met de eigen pagina van de Hub en bevestig alleen als die gelijk is."
+      "description": "{name}: het apparaat op het versleutelde adres toont een andere sleutel dan die je bevestigde, dus Home Assistant stuurt er niets naartoe. Kies Oplossen, vergelijk de vingerafdruk met de eigen pagina van de Hub en bevestig alleen als die gelijk is."
     },
     "controller_sign_in_downgrade": {
-      "title": "De Hub biedt de veiligere aanmelding niet meer aan",
+      "title": "De Hub biedt de sterkere aanmelding niet meer aan",
       "fix_flow": {
         "step": {
           "confirm_downgrade": {
-            "title": "De Hub biedt de veiligere aanmelding niet meer aan",
-            "description": "{name}: dit apparaat bood een aanmelding aan die het wachtwoord nooit verstuurt en nu niet meer. Home Assistant heeft geen wachtwoord gestuurd. Bevestig alleen als u bewust een oudere firmware hebt teruggezet; anders stoort misschien iemand op uw netwerk. Na uw bevestiging meldt Home Assistant zich aan op de manier die het apparaat nu aanbiedt.",
+            "title": "De Hub biedt de sterkere aanmelding niet meer aan",
+            "description": "{name}: dit apparaat bood een aanmelding aan die het wachtwoord nooit verstuurt en nu niet meer. Home Assistant heeft geen wachtwoord gestuurd. Bevestig alleen als je bewust een oudere firmware hebt teruggezet; anders stoort misschien iemand op je netwerk. Na je bevestiging meldt Home Assistant zich aan op de manier die het apparaat nu aanbiedt.",
             "data": {
               "confirm": "Ik heb bewust een oudere firmware teruggezet"
             },
@@ -5532,13 +5649,13 @@
           "controller_no_secure_connection": "Deze installatie is niet meer aan dit apparaat gekoppeld."
         }
       },
-      "description": "{name}: dit apparaat bood een aanmelding aan die het wachtwoord nooit verstuurt en nu niet meer, dus Home Assistant stuurt geen wachtwoord. Kies Oplossen alleen als u bewust een oudere firmware hebt teruggezet."
+      "description": "{name}: dit apparaat bood een aanmelding aan die het wachtwoord nooit verstuurt en nu niet meer, dus Home Assistant stuurt geen wachtwoord. Kies Oplossen alleen als je bewust een oudere firmware hebt teruggezet."
     }
   },
   "services": {
     "set_room_override": {
       "name": "Tijdelijke temperatuur voor een ruimte",
-      "description": "Een tijdelijke gewenste temperatuur voor een ruimte. Boost verwarmt tot het maximum van de ruimte (een uur, tenzij je een duur kiest). De Hub beëindigt de tijdelijke temperatuur zelf, ook na een herstart, en de ruimte volgt daarna weer haar weekprogramma of haar temperatuur zonder weekprogramma. Alleen de gewenste temperatuur van de ruimte verandert, nooit haar stand: een ruimte die uit staat blijft uit en weigert hem; de grenzen van de watertemperatuur en de vorstbeveiliging blijven.",
+      "description": "Een tijdelijke gewenste temperatuur voor een ruimte. Boost verwarmt tot het maximum van de ruimte (een uur, tenzij je een duur kiest). De Hub beëindigt de tijdelijke temperatuur zelf, ook na een herstart, en de ruimte volgt daarna weer haar weekprogramma of haar temperatuur zonder weekprogramma. Alleen de gewenste temperatuur van de ruimte verandert, nooit haar stand: een ruimte die uit staat blijft uit en weigert hem; de grenzen van de watertemperatuur blijven, en een ruimte onder 8 °C vraagt nog steeds warmte.",
       "fields": {
         "mode": {
           "name": "Soort",
@@ -5837,7 +5954,7 @@
       "name": "Ketel"
     },
     "ems_thermostat": {
-      "name": "Thermostaat op de ketelbus"
+      "name": "Thermostaat op EMS"
     },
     "ems_device": {
       "name": "EMS-apparaat {address} (product {product})"
@@ -5849,7 +5966,7 @@
       "name": "Radiatorcircuit"
     },
     "ems_thermostat_address": {
-      "name": "Thermostaat op de ketelbus ({address})"
+      "name": "Thermostaat op EMS ({address})"
     }
   }
 }

@@ -556,8 +556,11 @@ class E32Backups:
             save_password(self.hass, entry, check.password)
             return True
         try:
-            # Another address or another E32: the entry reloads and links it.
-            commit_configuration(self.hass, entry, configuration_snapshot(entry), data={**entry.data, **wanted})
+            # Another address or another E32: the entry reloads and links it. An https address keeps the key confirmed for
+            # it (in Hub connection, HA-LINK-1's L2), and never the previous address's key (with_pin).
+            from .controller_security import with_pin
+            commit_configuration(self.hass, entry, configuration_snapshot(entry),
+                                 data=with_pin({**entry.data, **wanted}, check.address))
         except ValueError:
             _LOGGER.warning("Hub settings restored; the new Hub address could not be saved in Home Assistant")
             return False
@@ -599,25 +602,36 @@ def other_e32(entry, check):
             or entry.data.get(CONTROLLER_ID) not in (None, check.identity))
 
 
+def entry_holding(hass, entry, identity, address):
+    """True when another Emthera installation in this Home Assistant has this device: its id, or its address."""
+    from .controller_link import controller_address
+    from .controller_setup_flow import CONTROLLER_ADDRESS, CONTROLLER_ID
+    for other in hass.config_entries.async_entries(DOMAIN):
+        if other.entry_id == entry.entry_id:
+            continue
+        if identity is not None and other.data.get(CONTROLLER_ID) == identity:
+            return True
+        try:
+            if controller_address(other.data.get(CONTROLLER_ADDRESS)) == address:
+                return True
+        except ControllerLinkError:
+            pass  # no (valid) stored address
+    return False
+
+
 def other_installation(hass, entry, check):
     """True when check's E32 belongs to another OpenThermostat installation in this Home Assistant.
 
-    The same E32 identity or address as another entry, or a restore that
-    would move the E32's Home Assistant link away from another entry's adapter.
+    The same E32 identity or address as another entry (entry_holding, also
+    Hub connection's), or a restore that would move the E32's Home Assistant
+    link away from another entry's adapter.
     """
-    from .controller_link import controller_address
-    from .controller_setup_flow import CONTROLLER_ADDRESS, CONTROLLER_ID
+    if entry_holding(hass, entry, check.identity, check.address):
+        return True
     adapters = set()
     for other in hass.config_entries.async_entries(DOMAIN):
         if other.entry_id == entry.entry_id:
             continue
-        if check.identity is not None and other.data.get(CONTROLLER_ID) == check.identity:
-            return True
-        try:
-            if controller_address(other.data.get(CONTROLLER_ADDRESS)) == check.address:
-                return True
-        except ControllerLinkError:
-            pass  # no (valid) stored address
         adapter = other.options.get("adapter_id", other.data.get("adapter_id"))
         if type(adapter) is str and adapter:
             adapters.add(adapter)
@@ -658,12 +672,13 @@ _SECTIONS = {
     "flow": ("Water temperature", "Watertemperatuur"),
     "boiler_display": ("Boiler model", "Ketelmodel"),
     "learned": ("What the Hub has learned", "Wat de Hub heeft geleerd"),
+    "learned_boiler": ("What the Hub learned about the boiler", "Wat de Hub over de ketel leerde"),
 }
 _FIELDS = {
     "hostname": ("Device name", "Apparaatnaam"),
     "interface_mode": ("Connection", "Verbinding"),
     "listenPort": ("Web page port", "Poort van de webpagina"),
-    "emsEnabled": ("EMS bus", "EMS-bus"),
+    "emsEnabled": ("EMS", "EMS"),
     "emsForwarderEnabled": ("EMS forwarder", "EMS-doorsturing"),
     "rtcEnabled": ("Clock chip", "Klokchip"),
     "ntpEnabled": ("Time from the internet", "Tijd van internet"),
@@ -677,7 +692,7 @@ _FIELDS = {
     "loggerTimeoutMs": ("Debugging over socket", "Foutopsporing via socket"),
     "mqtt.enabled": ("MQTT", "MQTT"),
     "mqtt.modern_shadow": ("Home Assistant link", "Koppeling met Home Assistant"),
-    "mqtt.adapter_id": ("Home Assistant adapter ID", "Adapter-ID van Home Assistant"),
+    "mqtt.adapter_id": ("Code of the Home Assistant link", "Code van de Home Assistant-koppeling"),
     "mqtt.publishHomeAssistantDiscovery": ("MQTT discovery", "MQTT-discovery"),
     "mqtt.brokerAddress": ("MQTT broker", "MQTT-broker"),
     "mqtt.brokerPort": ("MQTT port", "MQTT-poort"),
@@ -707,6 +722,7 @@ _FIELDS = {
     "tuning": ("Comfort and boiler care", "Comfort en zorg voor de ketel"),
     "tuning_manual": ("Comfort and boiler care: set by you", "Comfort en zorg voor de ketel: door jou ingesteld"),
     "learned": ("What the Hub has learned", "Wat de Hub heeft geleerd"),
+    "learned_boiler": ("What the Hub learned about the boiler", "Wat de Hub over de ketel leerde"),
 }
 _REENTER = {
     "wifi_password": ("Wi-Fi password", "Wifi-wachtwoord"),
@@ -717,6 +733,7 @@ _REENTER = {
     "bluetooth_key": ("Bluetooth key for {v}", "Bluetooth-sleutel van {v}"),
     # A backup made on the other kind of device keeps the status light of this one.
     "status_light": ("Status light", "Statuslampje"),
+    "learned_boiler": ("What the Hub learned about the boiler", "Wat de Hub over de ketel leerde"),
 }
 _WARNINGS = {
     "other_firmware": ("Made with firmware {v}.", "Gemaakt met firmware {v}."),
@@ -733,18 +750,18 @@ _WARNINGS = {
     "weather_managed_kept": ("Weather settings are managed by Home Assistant and stay as they are.",
                              "De weerinstellingen worden door Home Assistant beheerd en blijven zoals ze zijn."),
     # E32 before rc.2: the rooms always came back in the trial run.
-    "plan_mode_shadow": ("The rooms are restored in the trial run.", "De ruimtes worden teruggezet in de proefperiode."),
+    "plan_mode_shadow": ("The rooms are restored in watching only.", "De ruimtes worden teruggezet in meekijken."),
     # rc.2: an active plan stays active; the takeover is confirmed on the E32 itself.
-    "plan_takeover_confirm": ("The rooms keep Hub control from the backup. A new or reset Hub sends nothing to the boiler "
-                              "until you confirm the takeover on its Rooms page.",
+    "plan_takeover_confirm": ("The rooms keep control by the Hub from the backup. A new or reset Hub sends nothing to the boiler "
+                              "until you confirm the takeover.",
                               "De ruimtes houden de regeling door de Hub uit de back-up. Een nieuwe of gewiste Hub stuurt "
-                              "niets naar de ketel tot je de overname bevestigt op zijn pagina Ruimtes."),
+                              "niets naar de ketel tot je de overname bevestigt."),
     # A backup made on the other board of the product (the gateway or the new board): the status light is not taken over.
     "from_other_board": ("This backup was made on a different device ({v}). The status light stays as this device has it.",
                          "Deze back-up is gemaakt op een ander apparaat ({v}). Het statuslampje blijft zoals dit apparaat het heeft."),
     # A device that may not control the boiler yet (the new board) puts an active plan back in the trial run.
-    "plan_kept_shadow": ("The rooms come back in the trial run: this device may not control the boiler yet.",
-                         "De ruimtes komen terug in de proefperiode: dit apparaat mag de ketel nog niet aansturen."),
+    "plan_kept_shadow": ("This device does not control the boiler yet: the rooms go back to watching only (nothing is sent to the boiler).",
+                         "Dit apparaat regelt de ketel nog niet: de ruimtes gaan terug naar meekijken (er gaat niets naar de ketel)."),
     "wifi_not_restored": ("Wi-Fi is not changed by a restore.", "Terugzetten verandert de wifi niet."),
     "secrets_skipped": ("Passwords and keys in the backup are skipped.",
                         "Wachtwoorden en sleutels in de back-up worden overgeslagen."),
@@ -753,6 +770,25 @@ _WARNINGS = {
                         "Deze back-up is van vóór 1.0 rc.2; maak na het terugzetten een nieuwe back-up."),
     "unknown_boiler_model": ("Unknown boiler model skipped: {v}", "Onbekend ketelmodel overgeslagen: {v}"),
     "unknown_language": ("Unknown language skipped.", "Onbekende taal overgeslagen."),
+    # The boiler part of a Hub's backup (the Hub's own sentences, data/html/backup.js); a part that stays out says why.
+    "learned_boiler_type": ("What the Hub learned about the boiler comes along. The Hub checks only the type of boiler, not the house: "
+                            "if this backup comes from another house, choose Learn again under Home → Learned afterwards.",
+                            "Wat de Hub over de ketel leerde, komt mee. De Hub herkent alleen het type ketel, niet het huis: komt deze "
+                            "back-up uit een ander huis, kies daarna Opnieuw leren onder Huis → Geleerd."),
+    "learned_boiler_new": ("The Hub still has to get to know your boiler. The first time it heats, your boiler may switch on and off "
+                           "more often. As soon as the Hub sees at which water temperature your boiler keeps burning steadily (after "
+                           "half an hour of heating at the earliest), it asks for that. You need not do anything.",
+                           "De Hub moet je ketel nog leren kennen. De eerste keer dat de Hub stookt, kan je ketel vaker aan- en "
+                           "uitgaan. Zodra de Hub ziet bij welke watertemperatuur je ketel rustig blijft branden (op zijn vroegst na "
+                           "een half uur stoken), vraagt hij die. Je hoeft niets te doen."),
+    "learned_boiler_skipped": ("What the Hub learned about the boiler stays out: it could not be read from this backup.",
+                               "Wat de Hub over de ketel leerde, blijft weg: het kon niet uit deze back-up gelezen worden."),
+    "learned_boiler_skipped:other_boiler": ("What the Hub learned about the boiler stays out: this backup comes from another boiler.",
+                                            "Wat de Hub over de ketel leerde, blijft weg: deze back-up komt van een andere ketel."),
+    "learned_boiler_skipped:unknown_boiler": ("What the Hub learned about the boiler stays out: this backup does not say which boiler it comes from.",
+                                              "Wat de Hub over de ketel leerde, blijft weg: deze back-up zegt niet van welke ketel het komt."),
+    "learned_boiler_skipped:unreadable": ("What the Hub learned about the boiler stays out: it could not be read from this backup.",
+                                          "Wat de Hub over de ketel leerde, blijft weg: het kon niet uit deze back-up gelezen worden."),
     "heating": ("Rooms: {v}", "Ruimtes: {v}"),
     "bluetooth": ("Bluetooth sensors: {v}", "Bluetooth-sensoren: {v}"),
 }
@@ -779,6 +815,8 @@ def _text(table, key, language, detail=""):
 
 
 def _coded(table, item, language):
+    if str(item) in table:  # a note whose sentence depends on its reason ("learned_boiler_skipped:other_boiler")
+        return _text(table, str(item), language)
     code, _, detail = str(item).partition(":")
     return _text(table, code, language, detail) if code in table else str(item)
 
@@ -851,17 +889,20 @@ def reenter_text(items, language):
     return "\n".join(f"- {_coded(_REENTER, item, language)}" for item in items) or "-"
 
 
-def record_label(record, language):
+async def async_created_text(hass, record):
+    """When a stored backup was made, as a person reads a date: in Home Assistant's language and time zone ("1 December
+    2026, 22:15"), by the helper of the Hub connection's move (async_date_words)."""
+    from .controller_setup_flow import async_date_words
+    return await async_date_words(hass, _created(record))
+
+
+async def async_record_label(hass, record, language):
     """One stored backup as the restore form lists it: when, which kind and its size."""
-    when = dt_util.as_local(_created(record)).strftime("%Y-%m-%d %H:%M")
-    parts = [when, _text(_WORDS, record["kind"], language), f"{max(1, round(record['size'] / 1024))} kB"]
+    parts = [await async_created_text(hass, record), _text(_WORDS, record["kind"], language),
+             f"{max(1, round(record['size'] / 1024))} kB"]
     if record.get("secrets"):
         parts.append(_text(_WORDS, "secrets", language))
     return " · ".join(parts)
-
-
-def created_text(record):
-    return dt_util.as_local(_created(record)).strftime("%Y-%m-%d %H:%M")
 
 
 def last_backup(manager):

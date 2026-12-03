@@ -5,7 +5,7 @@
 > integration is installed and updated through the Marketplace as described. A few references to pages that are
 > not public have no link. Questions or problems: [open an issue](https://github.com/dielessen/emthera-ha/issues).
 
-Any OpenTherm boiler can be read by the Hub, because an OpenTherm boiler describes itself over the line. This list adds what the boiler does not say: its brand and family, how OpenTherm is reached on it and what its fault codes mean. The Hub does not control OpenTherm boilers yet.
+Any OpenTherm boiler can be read by the Hub, because an OpenTherm boiler describes itself over the line. This list adds what the boiler does not say: its brand and family, how OpenTherm is reached on it and what its fault codes mean. The Hub is built to control OpenTherm boilers; this has not been tested on a real boiler yet.
 
 *Generated from the boiler profiles by `scripts/generate_boiler_list.py`; do not edit by hand.*
 
@@ -29,13 +29,16 @@ Each row comes from the maker's own documents. "Fault codes" is the number of co
 | ATAG | QR-Serie | Q25SR, Q38SR, Q51SR, Q60SR, Q25CR, Q38CR, Q42CR, Q51CR | Terminals on the boiler | The maker says it has OpenTherm | 87 |
 | ATAG | i Zone | i20CZ, i22ECZ, i24SZ, i30CZ, i32ECZ, i35SZ | Terminals on the boiler | The maker says it has OpenTherm | 17 |
 | ATAG | i-Serie | i32S, i20C, i28C, i36C, i20EC, i28EC, i36EC | A module of the maker is needed | The maker says it has OpenTherm | 19 |
+| ATAG | iQ-Serie | iQ-25S, iQ-38S, iQ-28C, iQ-36C, iQ-28EC, iQ-36EC | Terminals on the boiler | The maker says it has OpenTherm | 13 |
 | AWB | ThermoElegance 6 | ThermoElegance 6 | Terminals on the boiler | The maker says it has OpenTherm | 25 |
 | AWB | ThermoMaster VR | ThermoMaster VR 24, ThermoMaster VR 24T | Terminals on the boiler | The maker says it has OpenTherm | 22 |
-| AWB | ThermoSystem HRM/3 | ThermoSystem HRM 120/3, ThermoSystem HRM 160/3, ThermoSystem HRM 200/3, ThermoSystem HRM 240/3, ThermoSystem HRM 280/3 | Not available (only the maker's own bus) | The maker's manual names no OpenTherm connection | 29 |
-| Bulex | IsoTwin Condens | IsoTwin Condens 25/30-B (E-BE), IsoTwin Condens 30/35-B (E-BE), IsoTwin Condens 30/35-B (P-BE) | Not available (only the maker's own bus) | The maker's manual names no OpenTherm connection | 43 |
-| Bulex | Thema Condens AS / A | Thema Condens AS 12 A (H-BE), Thema Condens AS 25 A (H-BE), Thema Condens 25/30 A (H-BE), Thema Condens 30/35 A (E-BE) | Not available (only the maker's own bus) | The maker's manual names no OpenTherm connection | 43 |
+| AWB | ThermoSystem HRM/3 | ThermoSystem HRM 120/3, ThermoSystem HRM 160/3, ThermoSystem HRM 200/3, ThermoSystem HRM 240/3, ThermoSystem HRM 280/3 | Not available (only the maker's own connection) | The maker's manual names no OpenTherm connection | 29 |
+| Baxi | Platinum+ Combi | Platinum+ 40 Combi | Terminals on the boiler | The maker says it has OpenTherm | 10 |
+| Bulex | IsoTwin Condens | IsoTwin Condens 25/30-B (E-BE), IsoTwin Condens 30/35-B (E-BE), IsoTwin Condens 30/35-B (P-BE) | Not available (only the maker's own connection) | The maker's manual names no OpenTherm connection | 43 |
+| Bulex | Thema Condens AS / A | Thema Condens AS 12 A (H-BE), Thema Condens AS 25 A (H-BE), Thema Condens 25/30 A (H-BE), Thema Condens 30/35 A (E-BE) | Not available (only the maker's own connection) | The maker's manual names no OpenTherm connection | 43 |
 | Bulex | Thema Condens F | Thema Condens F 24/30 | Terminals on the boiler | The maker says it has OpenTherm | 30 |
 | Ferroli | BlueHelix Tech RRT | BlueHelix Tech RRT 34 C | Terminals on the boiler | The maker says it has OpenTherm | 27 |
+| Glow-worm | Essential | Essential 24c, Essential 28c | Not available (only the maker's own connection) | The maker's manual names no OpenTherm connection | 38 |
 | Ideal | Logic Combi ESP1 | Logic Combi ESP1 24, Logic Combi ESP1 30, Logic Combi ESP1 35 | Terminals on the boiler | The maker says it has OpenTherm | 20 |
 | Intergas | Kombi Kompakt HRE | Kombi Kompakt HRE 24/18 A, Kombi Kompakt HRE 28/24 A, Kombi Kompakt HRE 36/30 A, Kombi Kompakt HRE 36/48 A | Terminals on the boiler | The maker says it has OpenTherm | 20 |
 | Intergas | Kombi Kompakt HReco | Kombi Kompakt HReco 24, Kombi Kompakt HReco 30, Kombi Kompakt HReco 36 | Terminals on the boiler | The maker says it has OpenTherm | 20 |
@@ -44,7 +47,7 @@ Each row comes from the maker's own documents. "Fault codes" is the number of co
 | Intergas | Xtreme | Xtreme 24, Xtreme 30, Xtreme 36 | Terminals on the boiler | The maker says it has OpenTherm | 21 |
 | Itho Daalderop | Comfort Classic | Comfort Classic | Terminals on the boiler | The maker says it has OpenTherm | 26 |
 | Itho Daalderop | Kli-Max 2 | Kli-Max 2 HR24 CW4, Kli-Max 2 HR24 CW4 VKK, Kli-Max 2 HR30 CW5, Kli-Max 2 HR30 CW5 VKK | Terminals on the boiler | The maker says it has OpenTherm | 10 |
-| Nefit | EcomLine Excellent | EcomLine Excellent HR, EcomLine Excellent HRC | Not available (only the maker's own bus) | The maker's manual names no OpenTherm connection | 54 |
+| Nefit | EcomLine Excellent | EcomLine Excellent HR, EcomLine Excellent HRC | Not available (only the maker's own connection) | The maker's manual names no OpenTherm connection | 54 |
 | Nefit | ProLine | ProLine HRC 24/CW3, ProLine HRC 24/CW4, ProLine HRC 30/CW5 | A module of the maker is needed | The maker says it has OpenTherm | 94 |
 | Nefit | TrendLine II | TrendLine HRC25 CW4 II, TrendLine HRC30 CW5 II | A module of the maker is needed | The maker says it has OpenTherm | 124 |
 | Remeha | Avanta | Avanta 24c, Avanta 28c, Avanta 35c | Terminals on the boiler | The maker says it has OpenTherm | 17 |
@@ -53,16 +56,19 @@ Each row comes from the maker's own documents. "Fault codes" is the number of co
 | Remeha | Calenta 25s/28c/35s/40c | Calenta 25s, Calenta 28c, Calenta 35s, Calenta 40c | Terminals on the boiler | The maker says it has OpenTherm | 23 |
 | Remeha | Calenta 40L | Calenta 40L | Terminals on the boiler | The maker says it has OpenTherm | 23 |
 | Remeha | Calenta Ace | Calenta Ace 25ds, Calenta Ace 28c, Calenta Ace 35ds, Calenta Ace 40c | Terminals on the boiler | The maker says it has OpenTherm | 85 |
+| Remeha | Quinta Ace | Quinta Ace 45, Quinta Ace 65, Quinta Ace 90, Quinta Ace 115 | Terminals on the boiler | The maker says it has OpenTherm | 75 |
 | Remeha | Tzerra Ace | Tzerra Ace 24C, Tzerra Ace 28C, Tzerra Ace 39C | Terminals on the boiler | The maker says it has OpenTherm | 66 |
 | Remeha | Tzerra M | Tzerra M 24c CW3, Tzerra M 28c CW4, Tzerra M 39c CW5 | Terminals on the boiler | The maker says it has OpenTherm | 24 |
+| Remeha | Tzerra M Plus | Tzerra M 15s Plus, Tzerra M 25s Plus, Tzerra M 35s Plus, Tzerra M 24/28c Plus, Tzerra M 35/40c Plus | Terminals on the boiler | The maker says it has OpenTherm | 42 |
 | Vaillant | ecoTEC classic | ecoTEC classic VHR NL 18-24/53, ecoTEC classic VHR NL 23-28/53, ecoTEC classic VHR NL 28-34/53 | A module of the maker is needed | The maker says it has OpenTherm | 33 |
 | Vaillant | ecoTEC exclusive | ecoTEC exclusive VHR 25/36CF/1-7 (N-NL), ecoTEC exclusive VHR 34/43CF/1-7 (N-NL) | A module of the maker is needed | The maker says it has OpenTherm | 84 |
 | Vaillant | ecoTEC plus | ecoTEC plus VHR, ecoTEC plus VHR S | A module of the maker is needed | The maker says it has OpenTherm | 84 |
-| Vaillant | ecoTEC pure | ecoTEC pure VHR 18-24/7-2 (K-NL), ecoTEC pure VHR 23-28/7-2 (K-NL), ecoTEC pure VHR 28-34/7-2 (K-NL) | Not available (only the maker's own bus) | The maker's manual names no OpenTherm connection | 37 |
+| Vaillant | ecoTEC plus VHR I | ecoTEC plus VHR I 36CS/1-5 (N-NL) | A module of the maker is needed | The maker says it has OpenTherm | 84 |
+| Vaillant | ecoTEC pure | ecoTEC pure VHR 18-24/7-2 (K-NL), ecoTEC pure VHR 23-28/7-2 (K-NL), ecoTEC pure VHR 28-34/7-2 (K-NL) | Not available (only the maker's own connection) | The maker's manual names no OpenTherm connection | 37 |
 
 ## EMS boilers
 
-Boilers with the Bosch group's EMS bus. The status says whether anyone has tried the boiler with a Hub; the meaning of the display codes is checked against the maker's manuals.
+Boilers with the Bosch group's EMS. The status says whether anyone has tried the boiler with a Hub; the meaning of the display codes is checked against the maker's manuals.
 
 | Brand | Family | Link | Status | Display codes |
 |---|---|---|---|---|
@@ -169,6 +175,24 @@ Documents:
 
 - ATAG Verwarming, *Installatie- en servicemanual i-Serie*, 8A.51.36.03 / 01.18
 
+### ATAG iQ-Serie
+
+- Types: iQ-25S, iQ-38S, iQ-28C, iQ-36C, iQ-28EC, iQ-36EC
+- Status: The maker says it has OpenTherm
+- How OpenTherm is reached: Terminals on the boiler
+- Terminals: The connection block of the control box, position labelled "OT Bus or On / Off" (an OpenTherm thermostat or a potential-free on/off thermostat, with a two-wire connection; the screw connector on the block is used); the other positions are "Bus" for the ATAG zone bus, "DHW", "Out" and an external safety contact (page 51-52)
+- Fault codes in the profile: 13
+
+What the manual says about OpenTherm:
+
+- The control box carries a "GEEN 230 V AANSLUITEN" (do not connect 230 V) label above these connections. (page 52)
+- With an ATAG One zone connected the boiler runs in automatic mode; with an OpenTherm or on/off thermostat it runs in manual mode. (page 7)
+- The parameter list has an "OpenTherm gateway activation" entry (0 = off, 1 = on) and, under the network settings, a "Boiler OpenTherm Gateway" entry. (page 74, 76)
+
+Documents:
+
+- ATAG Verwarming Nederland, *Installatie- en servicemanual iQ-Serie*, 8A.51.46.00
+
 ### AWB ThermoElegance 6
 
 - Types: ThermoElegance 6
@@ -211,7 +235,7 @@ Documents:
 
 - Types: ThermoSystem HRM 120/3, ThermoSystem HRM 160/3, ThermoSystem HRM 200/3, ThermoSystem HRM 240/3, ThermoSystem HRM 280/3
 - Status: The maker's manual names no OpenTherm connection
-- How OpenTherm is reached: Not available (only the maker's own bus)
+- How OpenTherm is reached: Not available (only the maker's own connection)
 - Terminals: The wiring list names an option for an external or room thermostat on terminals 3-4 (contact), an option on terminals 7-8-9 (analogue), and a bus connection for a digital thermostat (the manual later says to check the "Bus" connection between thermostat and boiler, and shows an eBus plug). The manual names no OpenTherm connection (page 19-20, 42)
 - Fault codes in the profile: 29
 
@@ -224,11 +248,27 @@ Documents:
 
 - AWB cv-ketels, *Installatievoorschrift ThermoSystem HRM/3 (120/3, 160/3, 200/3, 240/3, 280/3)*, 0020076265_00
 
+### Baxi Platinum+ 40 Combi
+
+- Types: Platinum+ 40 Combi
+- Status: The maker says it has OpenTherm
+- How OpenTherm is reached: Terminals on the boiler
+- Terminals: Terminals 1 and 2 of the separate "Low Voltage Terminal" block (the outdoor sensor goes on 4 and 5); the manual says OpenTherm controls "can be connected" there (page 29)
+- Fault codes in the profile: 10
+
+What the manual says about OpenTherm:
+
+- A 230 V room thermostat, frost thermostat or timer is wired on the mains terminal block instead: the 230 V switched signal is taken from terminal 2, and the link between terminals 1 and 2 is removed when such a thermostat is connected. The manual gives this as a separate route from the OpenTherm one. (page 29)
+
+Documents:
+
+- Baxi Heating UK Ltd, *Platinum+ 40 Combi Installation and Service Manual (gas fired wall mounted condensing combination boiler)*
+
 ### Bulex IsoTwin Condens
 
 - Types: IsoTwin Condens 25/30-B (E-BE), IsoTwin Condens 30/35-B (E-BE), IsoTwin Condens 30/35-B (P-BE)
 - Status: The maker's manual names no OpenTherm connection
-- How OpenTherm is reached: Not available (only the maker's own bus)
+- How OpenTherm is reached: Not available (only the maker's own connection)
 - Terminals: Section 5.7.5 shows the thermostat connections of the electronics as "RT 24V" (a 24 V thermostat), "BUS" (an eBUS thermostat or receiver) and "T ext" (a wired outdoor sensor) on plug X17, and a "FLOOR" input for a floor heating safety thermostat on X18. The manual names no OpenTherm connection (page 14)
 - Fault codes in the profile: 43
 
@@ -244,7 +284,7 @@ Documents:
 
 - Types: Thema Condens AS 12 A (H-BE), Thema Condens AS 25 A (H-BE), Thema Condens 25/30 A (H-BE), Thema Condens 30/35 A (E-BE)
 - Status: The maker's manual names no OpenTherm connection
-- How OpenTherm is reached: Not available (only the maker's own bus)
+- How OpenTherm is reached: Not available (only the maker's own connection)
 - Terminals: Section 5.7.5 shows the thermostat connections of the electronics as "RT 24V" (a 24 V thermostat), "BUS" (an eBUS thermostat or receiver) and "T ext" (a wired outdoor sensor) on plug X17, and a "FLOOR" input for a floor heating safety thermostat on X18. The manual names no OpenTherm connection (page 15)
 - Fault codes in the profile: 43
 
@@ -289,6 +329,22 @@ What the manual says about OpenTherm:
 Documents:
 
 - Ferroli, *Instructions for use, installation and maintenance BLUEHELIX TECH RRT 34 C*, cod. 3541O990
+
+### Glow-worm Essential
+
+- Types: Essential 24c, Essential 28c
+- Status: The maker's manual names no OpenTherm connection
+- How OpenTherm is reached: Not available (only the maker's own connection)
+- Terminals: Section 5.7.5 shows the controller connections as a "24 V controller" (terminals 24V=/RT, with a bridge to remove), an "eBUS controller or radio receiver unit" (BUS), a "Burner off" input for a floor heating safety thermostat and a wired outdoor sensor on plug X41, and a 230 V controller on the mains plug X1 (RT). The manual names no OpenTherm connection (page 14)
+- Fault codes in the profile: 38
+
+What the manual says about OpenTherm:
+
+- Section 5.7.5 (connecting controllers to the electronic system): a 24 V controller, an eBUS controller or radio receiver unit, a safety thermostat for floor heating, a wired outdoor sensor and a 230 V controller; no OpenTherm connection and no module for one is named. (page 14)
+
+Documents:
+
+- Glow-worm, *Installation and maintenance instructions Essential 24c, 28c (GB, IE)*, 0020206373_04
 
 ### Ideal Logic Combi ESP1
 
@@ -441,7 +497,7 @@ Documents:
 
 - Types: EcomLine Excellent HR, EcomLine Excellent HRC
 - Status: The maker's manual names no OpenTherm connection
-- How OpenTherm is reached: Not available (only the maker's own bus)
+- How OpenTherm is reached: Not available (only the maker's own connection)
 - Terminals: Terminals 1 and 2 of the appliance terminal block take an on/off room thermostat (after removing the dummy loop); terminals 3-4 take the digital modulating Nefit ModuLine room thermostat (not polarity sensitive). The manual names no OpenTherm connection (page 1-14)
 - Fault codes in the profile: 54
 
@@ -600,6 +656,24 @@ Documents:
 
 - Remeha (BDR Thermea Netherlands), *Installatie- en servicehandleiding Hoog rendement gaswandketel Calenta Ace 25ds - 28c - 35ds - 40c*, 7685807 v.11
 
+### Remeha Quinta Ace
+
+- Types: Quinta Ace 45, Quinta Ace 65, Quinta Ace 90, Quinta Ace 115
+- Status: The maker says it has OpenTherm
+- How OpenTherm is reached: Terminals on the boiler
+- Terminals: Terminals "R-Bus" of the connection connector X03; the boiler has an R-Bus connection as standard instead of an OT connector, and it takes an R-Bus thermostat (for example the eTwist), an OpenTherm thermostat (for example the iSense) or an on/off thermostat; the software recognises which type is connected; the two wires may go either way round (page 33-34)
+- Fault codes in the profile: 75
+
+What the manual says about OpenTherm:
+
+- With an OpenTherm thermostat no frost thermostat can be put in parallel on the R-Bus terminals; frost protection then has to be done with an outdoor sensor. (page 34)
+- An OpenTherm controller can also use the outdoor sensor on the terminals "Tout"; the wanted heating curve is then set on the controller (with an on/off thermostat the boiler uses its internal curve). (page 35)
+- The flow temperature is adjusted automatically when a weather-dependent controller, an OpenTherm controller or an eTwist modulating thermostat is used. (page 73)
+
+Documents:
+
+- Remeha (BDR Thermea Netherlands), *Installatie- en gebruikershandleiding Hoog rendement gaswandketel Quinta Ace 45 - 65 - 90 - 115 HMI S-control*, 7684353 v.14
+
 ### Remeha Tzerra Ace
 
 - Types: Tzerra Ace 24C, Tzerra Ace 28C, Tzerra Ace 39C
@@ -635,6 +709,25 @@ What the manual says about OpenTherm:
 Documents:
 
 - Remeha (BDR Thermea Netherlands), *Installatie- en servicehandleiding Hoog rendement gaswandketels Tzerra M 24c CW3, 28c CW4, 39c CW5*, 7600997-06
+
+### Remeha Tzerra M Plus
+
+- Types: Tzerra M 15s Plus, Tzerra M 25s Plus, Tzerra M 35s Plus, Tzerra M 24/28c Plus, Tzerra M 35/40c Plus
+- Status: The maker says it has OpenTherm
+- How OpenTherm is reached: Terminals on the boiler
+- Terminals: Terminals "On/off-OT" of the connection connector (the same pair takes an on/off thermostat); the two wires may go either way round (page 46)
+- Fault codes in the profile: 42
+
+What the manual says about OpenTherm:
+
+- The boiler has an OpenTherm connection as standard, so modulating OpenTherm thermostats can be connected without further changes; the boiler is also suitable for OpenTherm Smart Power. (page 46)
+- If the hot water temperature can be set on the OpenTherm thermostat, the boiler supplies that temperature, at most the value set in the boiler. (page 46)
+- An OpenTherm controller can also use the outdoor sensor on the terminals "Tout"; the wanted heating curve is then set on the controller. (page 46)
+- With an OpenTherm thermostat no frost thermostat can be connected in parallel on the On/off-OT terminals. (page 47)
+
+Documents:
+
+- Remeha (BDR Thermea Netherlands), *Installatie-, gebruikers- en servicehandleiding Hoog rendement gaswandketel Tzerra M 15s Plus, 25s Plus, 35s Plus, 24/28c Plus, 35/40c Plus (Belgie - Luxemburg)*, 7601052 v.13
 
 ### Vaillant ecoTEC classic VHR
 
@@ -691,11 +784,31 @@ Documents:
 
 - Vaillant, *Installatie- en onderhoudshandleiding ecoTEC plus VHR../VHR S..*, 0020282267_08
 
+### Vaillant ecoTEC plus VHR I
+
+- Types: ecoTEC plus VHR I 36CS/1-5 (N-NL)
+- Status: The maker says it has OpenTherm
+- How OpenTherm is reached: A module of the maker is needed
+- Terminals: The external thermostat is connected to the grey plug of the openTHERM module (the jumper on that plug is removed first); no terminals on the boiler's own board are named for OpenTherm (page 18)
+- Module: openTHERM module (article number not named in the manual; page 18)
+- Fault codes in the profile: 84
+
+What the manual says about OpenTherm:
+
+- Section 5.9.6 is titled "connect an external thermostat to the openTHERM module": remove the jumper on the grey plug, connect the thermostat there and mind the polarity of the connections. (page 18)
+- In this product the sensor cable of the integrated layered cylinder goes to plug X31 on the board of the openTHERM module (section 5.9.5.3). (page 17)
+- With the openTHERM module installed the standby energy use rises by 1 W. (page 80)
+- The thermostat connections the manual describes besides it are the BUS connection (eBUS thermostat) and the 24 V RT connection (X100, with a bridge to remove). (page 18)
+
+Documents:
+
+- Vaillant, *Installatie- en onderhoudshandleiding ecoTEC plus VHR I..*, 0020297502_06
+
 ### Vaillant ecoTEC pure
 
 - Types: ecoTEC pure VHR 18-24/7-2 (K-NL), ecoTEC pure VHR 23-28/7-2 (K-NL), ecoTEC pure VHR 28-34/7-2 (K-NL)
 - Status: The maker's manual names no OpenTherm connection
-- How OpenTherm is reached: Not available (only the maker's own bus)
+- How OpenTherm is reached: Not available (only the maker's own connection)
 - Terminals: The connection chapter names a 24 V thermostat connection (RT 24 V), an eBUS connection ("eBUS (+/-)") and a connection for a wired outdoor sensor; the wiring lists name a 24 V DC room thermostat and a bus connection for a thermostat or room thermostat. The manual names no OpenTherm connection and no openTHERM module (page 20-21, 45-46)
 - Fault codes in the profile: 37
 

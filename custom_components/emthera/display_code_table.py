@@ -895,7 +895,9 @@ TABLES = {
         (None, 2981): ('locking', 'reset', ('Lockout after repeated faults; unlock on the boiler (hold the up and down keys together)', 'Vergrendeld na herhaalde storingen; ontgrendel op de ketel (pijltoetsen omhoog en omlaag samen indrukken)')),
     },
 }
-# table: the table to use for a code it does not list (None: unknown, never guessed)
+# table: the table to look in for a code it does not list (None: no other table). With a service number
+# such a code is unknown. Without one, display_codes.py reads it as what the rows of that code in the tables
+# of all EMS boilers agree on, and never as a fault where one of them calls it normal running or waiting.
 FALLBACK = {'ems-generic': None, 'bosch-cerapur-zsb-5c': None, 'bosch-condens-7000i-w': None, 'buderus-logamax-plus-gb162': None, 'buderus-logamax-plus-gb172': None, 'nefit-ecomline-classic-hrc-22h': None, 'nefit-ecomline-excellent': None, 'nefit-proline-hrc': None, 'nefit-smartline-basic': None, 'nefit-topline-aquapower': None, 'nefit-trendline-ii': None, 'worcester-bosch-greenstar-4000': None}
 # boiler-model selection (E32 /config/boiler-display, public/boilers/catalog-v1.json): table
 MODELS = {'bosch-cerapur-zsb-zwb-5c': 'bosch-cerapur-zsb-5c', 'junkers-cerapur': 'bosch-cerapur-zsb-5c', 'bosch-condens-7000i-w': 'bosch-condens-7000i-w', 'buderus-gb162': 'buderus-logamax-plus-gb162', 'buderus-logamax-plus-gb172': 'buderus-logamax-plus-gb172', 'nefit-ecomline-classic': 'nefit-ecomline-classic-hrc-22h', 'nefit-ecomline-classic-hrc-22h': 'nefit-ecomline-classic-hrc-22h', 'nefit-ecomline-excellent': 'nefit-ecomline-excellent', 'nefit-proline': 'nefit-proline-hrc', 'nefit-smartline': 'nefit-smartline-basic', 'nefit-topline': 'nefit-topline-aquapower', 'nefit-trendline-ii': 'nefit-trendline-ii', 'worcester-bosch-greenstar-4000': 'worcester-bosch-greenstar-4000'}

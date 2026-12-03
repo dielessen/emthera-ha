@@ -356,7 +356,7 @@ TEXT = {
                           "the old room, and {room} keeps its other sources.",
         "source_kept": "{room} on the Hub used {old} as its temperature source, and the old room has nothing to "
                        "replace it with: {room} will have no temperature source until you choose one "
-                       "(Configure → Rooms, or the Repairs message \"Choose a temperature source for {room}\").",
+                       "(Settings → Rooms on the Emthera dashboard, or the Repairs message \"Choose a temperature source for {room}\").",
         "setpoint": "{room} on the Hub took its desired temperature from {old}; it will take it from {new} instead.",
         "setpoint_dropped": "{room} on the Hub took its desired temperature from {old}; it will follow its own week "
                             "program instead.",
@@ -374,8 +374,8 @@ TEXT = {
         "source_dropped": "{room} op de Hub gebruikte {old} als een van zijn temperatuurbronnen; die bron verdwijnt "
                           "met de oude ruimte en {room} houdt zijn andere bronnen.",
         "source_kept": "{room} op de Hub gebruikte {old} als temperatuurbron en de oude ruimte heeft niets om die "
-                       "te vervangen: {room} heeft geen temperatuurbron tot je er een kiest (Configureren → "
-                       "Ruimtes, of de melding \"Kies een temperatuurbron voor {room}\" onder Reparaties).",
+                       "te vervangen: {room} heeft geen temperatuurbron tot je er een kiest (Instellen → "
+                       "Ruimtes op het Emthera-dashboard, of de melding \"Kies een temperatuurbron voor {room}\" onder Reparaties).",
         "setpoint": "{room} op de Hub nam de gewenste temperatuur van {old}; dat wordt {new}.",
         "setpoint_dropped": "{room} op de Hub nam de gewenste temperatuur van {old}; voortaan volgt {room} zijn "
                             "eigen weekprogramma.",

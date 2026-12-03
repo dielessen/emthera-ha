@@ -21,7 +21,7 @@ What it does:
   (the Hub checks it all again and stores it), then follows ``GET /status/radio`` until the chip reports the new build or the
   deadline passes. The Hub's own orchestrator puts the stored container on the chip.
 
-The key table is the update list's, all zero until the owner provisions it: a normal installation is offered nothing and says so.
+The key table is the update list's, the owner's two public points; a list or container signed by another key is refused.
 """
 from __future__ import annotations
 

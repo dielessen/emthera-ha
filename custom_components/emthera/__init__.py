@@ -92,6 +92,13 @@ async def _cleanup_setup_bench(hass, entry_id, owner):
         await async_unregister_entry(hass, entry_id)
 
 
+def _device_model(registry, prefix, product, entry_id):
+    """The model line at setup: an existing device keeps it (the board read corrects it), a new product device shows the Hub."""
+    from .const import HUB_MODEL
+    known = registry.async_get_device_by_identifier((DOMAIN, prefix), entry_id)
+    return (known.model if known is not None and known.model else HUB_MODEL) if product else "Emthera"
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up the thermostat hub and its room entities."""
     prefix = entry.data[CONF_TOPIC_PREFIX]
@@ -472,6 +479,8 @@ async def async_setup_entry(hass, entry):
     if mode == MODE_LEGACY:
         result = await _legacy_setup_entry(hass, entry)
         if result:
+            from .notifications import notifier_check
+            notifier_check(hass, entry, "not_a_hub_installation")  # messages switched on here would never go out
             from .metrics_reports import async_register_entry, async_unregister_entry
             async_register_entry(hass, entry)
             entry.async_on_unload(lambda: async_unregister_entry(hass, entry.entry_id))
@@ -533,9 +542,13 @@ async def async_setup_entry(hass, entry):
         if product:
             from .installation_group import ensure_installation_group
             group_kwargs["config_subentry_id"] = ensure_installation_group(hass, entry)
-        dr.async_get(hass).async_get_or_create(
+        # The model line names the board (firmware_update reads it from /status and sets it); until then an existing
+        # device keeps its line, and a new one shows the Hub.
+        registry = dr.async_get(hass)
+        model = _device_model(registry, entry.data[CONF_TOPIC_PREFIX], product, entry.entry_id)
+        registry.async_get_or_create(
             config_entry_id=entry.entry_id, identifiers={(DOMAIN, entry.data[CONF_TOPIC_PREFIX])},
-            name=E32_DEVICE_NAME, manufacturer=MANUFACTURER, model="E32 V2" if product else "Emthera",
+            name=E32_DEVICE_NAME, manufacturer=MANUFACTURER, model=model,
             **group_kwargs)
         _rename_old_manufacturer(hass, entry)
         _adopt_brand_title(hass, entry)
@@ -596,6 +609,8 @@ async def async_setup_entry(hass, entry):
         cleanup.push_async_callback(hass.config_entries.async_unload_platforms, entry, platforms)
         cleanup.callback(_close_hub, state)  # before those platforms go (cleanup runs last in, first out)
         await hass.config_entries.async_forward_entry_setups(entry, platforms)
+        from .notifications import notifier_check
+        notifier_check(hass, entry, None if product else "not_a_hub_installation")  # switched on, not running: a WARNING
         if entry.options.get(CONF_CREATE_DASHBOARD,False):
             dashboard=hass.data.get(_RELOAD_DASHBOARDS, {}).pop(entry.entry_id, None)
             existing_dashboard = dashboard is not None
@@ -637,6 +652,9 @@ async def async_remove_entry(hass, entry):
     # What its notifications kept: the cooldowns and the open episodes (notifications.py).
     from .notifications import async_remove_notifications
     await async_remove_notifications(hass, entry.entry_id)
+    # Its history of boiler messages (boiler_history.py).
+    from .boiler_history import async_remove_boiler_history
+    await async_remove_boiler_history(hass, entry.entry_id)
     # Its active-control log (boiler_share.py, HA-SHARE 1.4.2): gone at once, the store file with the last entry.
     from .boiler_share import async_forget_active_control
     await async_forget_active_control(hass, entry.entry_id)

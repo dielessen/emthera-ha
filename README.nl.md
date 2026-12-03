@@ -64,7 +64,7 @@ De verwarming draait bij jou thuis en je hebt geen cloudaccount nodig.
   en jouw eigen bevestiging.
 - **EMS+-ketels** worden gelezen, niet geregeld, totdat hun model is gecontroleerd. Nu is dat nog bij geen enkel model
   het geval.
-- **OpenTherm-ketels** kunnen worden gelezen, want ze beschrijven zichzelf. De Hub regelt nog geen OpenTherm-ketels.
+- **OpenTherm-ketels** kunnen worden gelezen, want ze beschrijven zichzelf. De Hub is gebouwd om OpenTherm-ketels te regelen; dat is nog niet op een echte ketel getest.
 - De [ketelpagina](https://github.com/dielessen/emthera-ha/blob/main/docs/BOILERS.md) (Engels) noemt de families en zegt per familie wat bekend is: de maker zegt dat hij
   de aansluiting heeft, een Hub heeft hem gelezen, of hij is getest op een echte ketel.
 

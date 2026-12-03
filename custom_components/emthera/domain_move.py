@@ -27,6 +27,7 @@ there without code. Situation B (both folders exist): the old code started the o
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import hashlib
 import inspect
 import json
@@ -58,6 +59,9 @@ NOTICE_ID = f"{DOMAIN}_moved"
 ALIASES_UNTIL = "the whole 1.x line of releases; they are removed only in a later major release, announced one release before"
 OLD_EVENT = "open_thermostat_notification"
 UNLOAD_LIMIT = 180  # seconds for stopping (or starting again) all entries of one side together; then the move gives up
+# Seconds a FAILED move waits for the old entries to run again (C-10). Not cancelled after it: they go on by themselves. The
+# old code's set-up waits at most Home Assistant's 50 s for the MQTT client (components/mqtt/util.py AVAILABILITY_TIMEOUT).
+START_AGAIN_LIMIT = 60
 HOMEASSISTANT_DOMAIN = "homeassistant"
 
 IN_PROGRESS, MOVED, FAILED, UNDONE = "in_progress", "moved", "failed", "undone"
@@ -67,6 +71,7 @@ _LOCK = f"{DOMAIN}_move_lock"
 _ATTEMPTED = f"{DOMAIN}_move_attempted"
 _ALIASES = f"{DOMAIN}_move_aliases"
 _RECOVERED = f"{DOMAIN}_move_recovered"
+_STARTING_AGAIN = f"{DOMAIN}_move_starting_again"  # the set-up tasks of old entries after a failed move (C-10) still running
 _inject: tuple[str, int] | None = None  # tests only: raise before item N of a step (N = items done so far)
 
 
@@ -74,12 +79,36 @@ class MoveFailure(Exception):
     """A step failed; the installation is put back as it was. restart: Home Assistant itself has to be restarted before
     a new attempt can work (an entry that cannot be stopped, or an old state that could not be put back)."""
     restart = False
-    reason = ""  # "notstarted": put back completely, the old entries did not start again; "rollback": putting back failed too
+    reason = ""  # "notstarted": put back completely, the old entries did not start again ("slowstart": not within the minute, still starting; also a next move that waited for that set-up in vain); "rollback": putting back failed too
     half = False  # an earlier move was left halfway and cannot be finished by itself: nothing was changed now, but the state is not "as before"
 
 
 class FilesChanged(MoveFailure):
     """An old stored file changed while it was being copied (the old code of situation B was still saving)."""
+
+
+class _Plain(ValueError):
+    """An error of ours whose words are fixed: it may be said in the log as it is (see _err_kind)."""
+
+
+def _err_kind(err: BaseException) -> str:
+    """An error in words for the log and the record, without anything a person typed (a title, a room's name in a unique
+    id, a key) or a path: its kind, the system's own words for an OS error, and the message only of our own fixed ones.
+    Where Home Assistant sets up or stops a config entry for the move, only this is logged and never the traceback: its own
+    refusal (OperationNotAllowed) names the entry's title, and whatever the integration itself raised there Home Assistant
+    catches and logs itself (config_entries.py async_setup and async_unload)."""
+    why = type(err).__name__
+    if isinstance(err, OSError) and err.strerror:
+        why += f" ({err.strerror})"
+    elif isinstance(err, (MoveFailure, _Plain)):
+        why += f": {err}"
+    return why
+
+
+class RecordUnreadable(MoveFailure):
+    """The move's own record (its snapshot) is there but cannot be read: nothing was changed and nothing goes on, because
+    without it nobody can tell whether an earlier move was left halfway. Its text is a plain fact without a path."""
+    reason = "unreadable"
 
 
 # The old code (1.4.6) saves some of its domain-level stores after a delay of ten seconds (e32_comfort.py PresenceMemory,
@@ -98,7 +127,7 @@ class MoveResult:
     old_folder: bool = False
     steps: list[str] = field(default_factory=list)
     to_setup: list[str] = field(default_factory=list)
-    reason: str = ""  # "restart": the user has to restart Home Assistant (and try again); "notstarted", "rollback" (see MoveFailure); "unsaved": the commit did not reach the disk; "half": an earlier move was left halfway; the text says so
+    reason: str = ""  # "restart": the user has to restart Home Assistant (and try again); "notstarted", "rollback" (see MoveFailure); "unsaved": the commit did not reach the disk; "half": an earlier move was left halfway; "blocked": something under the new name is in the way; the text says so
 
 
 def inject_failure(step: str | None, after: int = 0) -> None:
@@ -133,6 +162,31 @@ def _plain(value: Any) -> Any:
 
 async def load_snapshot(hass: HomeAssistant) -> dict | None:
     doc = await _store(hass).async_load()
+    return doc if isinstance(doc, dict) else None
+
+
+def _why_unreadable(err: BaseException) -> str:
+    """Why the record could not be read, without its path: Home Assistant's own message names the file, and that path can
+    be under the user's home folder (helpers/storage.py re-raises, util/json.py 78-80 wraps the OSError with the file name)."""
+    why = type(err).__name__
+    cause = err.__cause__
+    if cause is not None:
+        why += f" from {type(cause).__name__}"
+        if isinstance(cause, OSError) and cause.strerror:
+            why += f" ({cause.strerror})"
+    if isinstance(getattr(err, "found_version", None), int):  # UnsupportedStorageVersionError: a newer version wrote it
+        why += f" (stored version {err.found_version}, this version reads {SNAPSHOT_VERSION})"
+    return why
+
+
+async def _read_record(store: Store) -> dict | None:
+    """The move's record, or None when there is none. A record that is there and cannot be read (a read error of the disk, a
+    record a newer version wrote: helpers/storage.py 428-475 and 490-493) is RecordUnreadable, never another exception.
+    Corrupt JSON is not among them: Home Assistant sets such a file aside itself and reads None (storage.py 429-474)."""
+    try:
+        doc = await store.async_load()
+    except Exception as err:  # noqa: BLE001 - whatever the reason, the record cannot be trusted
+        raise RecordUnreadable(f"its own record of the move could not be read: {_why_unreadable(err)}") from None
     return doc if isinstance(doc, dict) else None
 
 
@@ -428,6 +482,54 @@ def _hk_pairs(rows, frm: str, to: str) -> dict[str, str]:
             for row in rows if row.platform == frm and isinstance(row.unique_id, str)}
 
 
+def _hk_previous_pairs(rows, frm: str, to: str, pairs: dict[str, str]) -> dict[str, str]:
+    """Old key -> new key under each row's PREVIOUS unique id (second review C-14): HomeKit also finds an id kept under the
+    key of the previous unique id, built with the row's current platform, and moves it to the current key when it looks the
+    entity up (aidmanager.py 91-103 and 161-172, both versions). Keys the current unique ids already map are left out."""
+    found = {}
+    for row in rows:
+        previous = getattr(row, "previous_unique_id", None)
+        if row.platform == frm and isinstance(previous, str) and previous != row.unique_id:
+            old = f"{frm}.{row.domain}.{previous}"
+            if old not in pairs:
+                found[old] = f"{to}.{row.domain}.{previous}"
+    return found
+
+
+def _hk_current_of(rows, frm: str, to: str) -> dict[str, list[str]]:
+    """For each key under a previous unique id (old name): the row's CURRENT key under the old and the new name. HomeKit's
+    own next look-up moves an id from the previous key to the current one (aidmanager.py 161-172), so the way back (and
+    forward again) must also find it there (review F2)."""
+    return {f"{frm}.{row.domain}.{row.previous_unique_id}": [f"{frm}.{row.domain}.{row.unique_id}", f"{to}.{row.domain}.{row.unique_id}"]
+            for row in rows if row.platform == frm and isinstance(getattr(row, "previous_unique_id", None), str)
+            and isinstance(row.unique_id, str) and row.previous_unique_id != row.unique_id}
+
+
+def _hk_plan_previous(allocations: Any, mapping: dict[str, str], moves: list[tuple[str, str, int]],
+                      aids: dict[str, int] | None = None) -> list[tuple[str, str, int]]:
+    """The renames of keys under a previous unique id (or of their looked-up form) that can be made without a conflict. One
+    that cannot stays as it is (HomeKit then does what it would have done without the move) and is never a reason to leave
+    the bridge alone. aids: the id each key must hold (the way back and forward again: only the id the move carried)."""
+    taken = {new for _, new, _ in moves}
+    found = []
+    for old, new in mapping.items() if isinstance(allocations, dict) else ():
+        aid = allocations.get(old)
+        if type(aid) is not int or new in allocations or new in taken or (aids is not None and aids.get(old) != aid):
+            continue
+        found.append((old, new, aid))
+    return found
+
+
+def _hk_soft(items: list[dict], back: bool) -> tuple[dict[str, str], dict[str, int]] | None:
+    """(mapping, ids to expect) of the looked-up form of the carried keys under a previous unique id: the current key, under
+    the new name (back) or the old name (forward again), with the id the move carried. Planned without conflicts only.
+    None when the bridge has no such key (every installation without a previous unique id: nothing changes there)."""
+    a, b = (1, 0) if back else (0, 1)
+    pairs = [(i["current"][a], i["current"][b], i["aid"]) for i in items
+             if i.get("section", "allocations") == "allocations" and isinstance(i.get("current"), list) and len(i["current"]) == 2]
+    return ({src: dst for src, dst, _ in pairs}, {src: aid for src, _, aid in pairs}) if pairs else None
+
+
 def _hk_plan(allocations: dict, mapping: dict[str, str], aids: dict[str, int] | None = None) -> list[tuple[str, str, int]] | str:
     """The renames (old, new, id) to make in this allocations dict, or why they cannot be made (then none are)."""
     moves = []
@@ -459,7 +561,7 @@ def _hk_plan_types(types: Any, mapping: dict[str, str], values: dict[str, str] |
             continue
         if new in types:
             if types[new] != value:
-                _LOGGER.debug("HomeKit accessory type of %s left as it is: the new key holds another type", new)
+                _LOGGER.debug("HomeKit accessory type of an entity left as it is: the new key holds another type")
             continue
         moves.append((old, new, value))
     return moves
@@ -470,8 +572,13 @@ def _hk_maps(items: list[dict], back: bool) -> tuple[dict, dict | None, dict, di
     ids = [i for i in items if i.get("section", "allocations") == "allocations"]
     types = [i for i in items if i.get("section") == "accessory_types"]
     a, b = ("new", "old") if back else ("old", "new")
-    return ({i[a]: i[b] for i in ids}, {i[a]: i["aid"] for i in ids} if back else None,
-            {i[a]: i[b] for i in types}, {i[a]: i["value"] for i in types} if back else None)
+    tmap, tvalues = {i[a]: i[b] for i in types}, {i[a]: i["value"] for i in types}
+    for i in types:  # a type under a previous unique id also in its looked-up form (review F2); types are planned softly
+        if isinstance(i.get("current"), list) and len(i["current"]) == 2:
+            src, dst = (i["current"][1], i["current"][0]) if back else (i["current"][0], i["current"][1])
+            tmap.setdefault(src, dst)
+            tvalues.setdefault(src, i["value"])
+    return ({i[a]: i[b] for i in ids}, {i[a]: i["aid"] for i in ids} if back else None, tmap, tvalues if back else None)
 
 
 def _hk_mode(entry: ConfigEntry) -> tuple[str, Any]:
@@ -502,14 +609,19 @@ def _hk_type_item(entry_id: str, move_: tuple[str, str, str], route: str) -> dic
     return {"entry_id": entry_id, "old": move_[0], "new": move_[1], "value": move_[2], "route": route, "section": "accessory_types"}
 
 
-def _hk_not_carried(hk: dict, entry: ConfigEntry, why: str) -> None:
-    """Leave this bridge as it is, say so once, and remember it (the notice tells the user)."""
+def _hk_not_carried(hk: dict, entry: ConfigEntry, why: str, sure: bool = True) -> None:
+    """Leave this bridge as it is, say so once, and remember it (the notice tells the user). sure: False when the bridge
+    could not be read at all, so whether it shows ours is not known (review 2 C-10: the notice then says "if")."""
     if any(item["entry_id"] == entry.entry_id for item in hk["not_carried"]):
         return
     hk["carried"] = [item for item in hk["carried"] if item["entry_id"] != entry.entry_id]
-    hk["not_carried"].append({"entry_id": entry.entry_id, "reason": why})
-    _LOGGER.warning("HomeKit bridge %s was left as it was, so Apple Home will see the thermostats of this installation as "
-                    "new accessories: %s", entry.entry_id, why)
+    hk["not_carried"].append({"entry_id": entry.entry_id, "reason": why, "sure": sure})
+    if sure:
+        _LOGGER.warning("HomeKit bridge %s was left as it was, so Apple Home will see the thermostats of this installation as "
+                        "new accessories: %s", entry.entry_id, why)
+    else:
+        _LOGGER.warning("HomeKit bridge %s was left as it was: it could not be read, so if it shows thermostats of this "
+                        "installation, Apple Home will see them as new accessories: %s", entry.entry_id, why)
 
 
 def _hk_file_path(hass: HomeAssistant, entry_id: str) -> Path:
@@ -526,7 +638,7 @@ def _hk_read_file(path: Path) -> tuple[dict, bytes] | None:
     if not (isinstance(doc, dict) and doc.get("key") == path.name and doc.get("version") == _HK_VERSION
             and type(doc.get("minor_version", 1)) is int and isinstance(doc.get("data"), dict)
             and isinstance(doc["data"].get("allocations", {}), dict)):
-        raise ValueError("the aid file is not shaped as HomeKit writes it")
+        raise _Plain("the aid file is not shaped as HomeKit writes it")
     return doc, raw
 
 
@@ -536,9 +648,11 @@ def _hk_write_back(path: Path, raw: bytes) -> None:
 
 
 async def _hk_file_pass(hass: HomeAssistant, entry_id: str, mapping: dict[str, str], aids: dict[str, int] | None = None,
-                        tmapping: dict[str, str] | None = None, tvalues: dict[str, str] | None = None) -> str | None:
+                        tmapping: dict[str, str] | None = None, tvalues: dict[str, str] | None = None,
+                        soft: tuple[dict[str, str], dict[str, int]] | None = None) -> str | None:
     """Rename keys in the aid file of a bridge that is not loaded, through the Store HomeKit uses (same key and version),
-    read back and compared. None: done or nothing to do. Else why the file was left as it is (put back byte for byte)."""
+    read back and compared. None: done or nothing to do. Else why the file was left as it is (put back byte for byte).
+    soft: renames that are made only where they meet no conflict (_hk_soft)."""
     path = _hk_file_path(hass, entry_id)
     raw = b""
     try:
@@ -550,6 +664,8 @@ async def _hk_file_pass(hass: HomeAssistant, entry_id: str, mapping: dict[str, s
         moves = _hk_plan(allocations, mapping, aids)
         if isinstance(moves, str):
             return moves
+        if soft:
+            moves = moves + _hk_plan_previous(allocations, soft[0], moves, soft[1])
         tmoves = _hk_plan_types(doc["data"].get("accessory_types"), tmapping or {}, tvalues)
         if not moves and not tmoves:
             return None
@@ -562,7 +678,7 @@ async def _hk_file_pass(hass: HomeAssistant, entry_id: str, mapping: dict[str, s
         await store.async_save(data)
         again = await hass.async_add_executor_job(_hk_read_file, path)
         if again is None or again[0]["data"] != data or again[0].get("key") != path.name:
-            raise ValueError("the aid file could not be read back")
+            raise _Plain("the aid file could not be read back")
         return None
     except Exception as err:  # noqa: BLE001 - HomeKit is not ours: whatever happens, the file goes back as it was
         try:
@@ -570,16 +686,20 @@ async def _hk_file_pass(hass: HomeAssistant, entry_id: str, mapping: dict[str, s
                 await hass.async_add_executor_job(_hk_write_back, path, raw)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("the aid file of bridge %s could not be put back", entry_id, exc_info=True)
-        return f"{type(err).__name__}: {err}"
+        return _err_kind(err)
 
 
 def _hk_live_pass(storage: Any, mapping: dict[str, str], aids: dict[str, int] | None = None,
-                  tmapping: dict[str, str] | None = None, tvalues: dict[str, str] | None = None) -> str | None:
-    """Rename keys in the allocations of a loaded bridge and schedule HomeKit's own save (synchronous; all or nothing)."""
+                  tmapping: dict[str, str] | None = None, tvalues: dict[str, str] | None = None,
+                  soft: tuple[dict[str, str], dict[str, int]] | None = None) -> str | None:
+    """Rename keys in the allocations of a loaded bridge and schedule HomeKit's own save (synchronous; all or nothing).
+    soft: renames that are made only where they meet no conflict (_hk_soft)."""
     allocations = storage.allocations
     moves = _hk_plan(allocations, mapping, aids)
     if isinstance(moves, str):
         return moves
+    if soft:
+        moves = moves + _hk_plan_previous(allocations, soft[0], moves, soft[1])
     types = getattr(storage, "accessory_types", None)
     tmoves = _hk_plan_types(types, tmapping or {}, tvalues)
     done, tdone = [], []
@@ -597,7 +717,7 @@ def _hk_live_pass(storage: Any, mapping: dict[str, str], aids: dict[str, int] | 
             types[old] = types.pop(new)
         for old, new in reversed(done):
             allocations[old] = allocations.pop(new)
-        return f"{type(err).__name__}: {err}"
+        return _err_kind(err)
     return None
 
 
@@ -605,27 +725,37 @@ async def _homekit_plan(hass: HomeAssistant, snapshot: dict) -> None:
     """Before the registries change: which keys of which bridges are carried (read only; nothing is written). Never raises."""
     hk = snapshot["homekit"] = {"carried": [], "not_carried": []}
     try:
-        pairs = _hk_pairs(er.async_get(hass).entities.values(), OLD_DOMAIN, DOMAIN)
+        rows = list(er.async_get(hass).entities.values())
+        pairs = _hk_pairs(rows, OLD_DOMAIN, DOMAIN)
+        earlier = _hk_previous_pairs(rows, OLD_DOMAIN, DOMAIN, pairs)
+        current_of = _hk_current_of(rows, OLD_DOMAIN, DOMAIN)
         for entry in hass.config_entries.async_entries(HOMEKIT) if pairs else []:
             try:
                 mode, storage = _hk_mode(entry)
                 if mode.startswith("odd:"):
-                    _hk_not_carried(hk, entry, mode[4:])
+                    _hk_not_carried(hk, entry, mode[4:], sure=False)  # not looked into: whether it shows ours is not known
                     continue
                 if mode == "live":
-                    moves = _hk_plan(storage.allocations, pairs)
-                    tmoves = _hk_plan_types(getattr(storage, "accessory_types", None), pairs)
+                    allocations = storage.allocations
+                    moves = _hk_plan(allocations, pairs)
+                    tmoves = _hk_plan_types(getattr(storage, "accessory_types", None), {**pairs, **earlier})
                 else:
                     found = await hass.async_add_executor_job(_hk_read_file, _hk_file_path(hass, entry.entry_id))
-                    moves = [] if found is None else _hk_plan(found[0]["data"].get("allocations", {}), pairs)
-                    tmoves = [] if found is None else _hk_plan_types(found[0]["data"].get("accessory_types"), pairs)
+                    allocations = {} if found is None else found[0]["data"].get("allocations", {})
+                    moves = [] if found is None else _hk_plan(allocations, pairs)
+                    tmoves = [] if found is None else _hk_plan_types(found[0]["data"].get("accessory_types"), {**pairs, **earlier})
                 if isinstance(moves, str):
                     _hk_not_carried(hk, entry, moves)
                     continue
+                earlier_moves = _hk_plan_previous(allocations, earlier, moves)
                 hk["carried"] += [_hk_item(entry.entry_id, one, mode) for one in moves]
-                hk["carried"] += [_hk_type_item(entry.entry_id, one, mode) for one in tmoves]
-            except Exception as err:  # noqa: BLE001
-                _hk_not_carried(hk, entry, f"{type(err).__name__}: {err}")
+                # a key under a previous unique id also remembers its looked-up form (the current key), for the way back
+                hk["carried"] += [{**_hk_item(entry.entry_id, one, mode), **({"current": current_of[one[0]]}
+                                   if one[0] in current_of else {})} for one in earlier_moves]
+                hk["carried"] += [{**_hk_type_item(entry.entry_id, one, mode), **({"current": current_of[one[0]]}
+                                   if one[0] in current_of else {})} for one in tmoves]
+            except Exception as err:  # noqa: BLE001 - its file (or state) could not be read: whether it shows ours is not known
+                _hk_not_carried(hk, entry, _err_kind(err), sure=False)
     except Exception:  # noqa: BLE001
         _LOGGER.warning("HomeKit accessory ids could not be looked at; the move goes on", exc_info=True)
 
@@ -645,7 +775,7 @@ async def _homekit_write_files(hass: HomeAssistant, snapshot: dict) -> None:
             entry = hass.config_entries.async_get_entry(entry_id)
             if entry is None or items[0]["route"] != "file":
                 continue
-            why = await _hk_file_pass(hass, entry_id, *_hk_maps(items, False))
+            why = await _hk_file_pass(hass, entry_id, *_hk_maps(items, False), soft=_hk_soft(items, False))
             if why:
                 _hk_not_carried(hk, entry, why)
     except Exception:  # noqa: BLE001
@@ -665,7 +795,7 @@ def _homekit_live(hass: HomeAssistant, snapshot: dict, *, back: bool = False) ->
             mode, storage = _hk_mode(entry)
             planned_live = items[0]["route"] == "live"
             if mode == "live":
-                why = _hk_live_pass(storage, *_hk_maps(items, back))
+                why = _hk_live_pass(storage, *_hk_maps(items, back), soft=_hk_soft(items, back))
             elif back or not planned_live:
                 continue  # back: the file route handles it; forward: a file that was written is not undone by a bridge that started
             elif mode.startswith("odd:"):
@@ -688,7 +818,7 @@ async def _homekit_back_files(hass: HomeAssistant, snapshot: dict) -> None:
             entry = hass.config_entries.async_get_entry(entry_id)
             if entry is None or _hk_mode(entry)[0] != "file":
                 continue
-            why = await _hk_file_pass(hass, entry_id, *_hk_maps(items, True))
+            why = await _hk_file_pass(hass, entry_id, *_hk_maps(items, True), soft=_hk_soft(items, True))
             if why:
                 _LOGGER.warning("HomeKit bridge %s: the old accessory keys could not be put back: %s", entry_id, why)
     except Exception:  # noqa: BLE001
@@ -704,7 +834,7 @@ async def _homekit_forward_files(hass: HomeAssistant, snapshot: dict) -> None:
             entry = hass.config_entries.async_get_entry(entry_id)
             if entry is None or _hk_mode(entry)[0] != "file":
                 continue
-            why = await _hk_file_pass(hass, entry_id, *_hk_maps(items, False))
+            why = await _hk_file_pass(hass, entry_id, *_hk_maps(items, False), soft=_hk_soft(items, False))
             if why:
                 _LOGGER.warning("HomeKit bridge %s: the new accessory keys could not be put back: %s", entry_id, why)
     except Exception:  # noqa: BLE001
@@ -731,9 +861,9 @@ def _stored_form_problem(entries, domain: str) -> str | None:
         try:
             stored = json.loads(json_bytes(entry.as_storage_fragment))["domain"]
         except Exception as err:  # noqa: BLE001 - whatever way the form cannot be read, the move must not trust it
-            return f"the stored form of {entry.title!r} cannot be read ({type(err).__name__})"
+            return f"the stored form of entry {entry.entry_id} cannot be read ({type(err).__name__})"
         if stored != domain or entry.as_dict().get("domain") != domain or entry.domain != domain:
-            return f"the stored form of {entry.title!r} does not name {domain}"
+            return f"the stored form of entry {entry.entry_id} does not name {domain}"
     return None
 
 
@@ -811,21 +941,117 @@ def _issue_extras(doc: dict) -> dict:
     return extras
 
 
-def _recreate_issues(hass: HomeAssistant, documents: list[dict]) -> None:
+def _severity_of(doc: dict) -> str:
+    """The severity a record names for a Repair, spelled as IssueSeverity's values: "warning" when the record names none
+    (the default since the first version), "none" for a Repair that Home Assistant kept without one (_is_kept)."""
+    return str(doc.get("severity", "warning")).rsplit(".", 1)[-1].lower()
+
+
+def _is_kept(doc: dict) -> bool:
+    """A Repair as Home Assistant keeps one that was raised in an earlier run and not raised again in this one: its start
+    loads it from its store with only its id, its time and the user's "ignore" (issue_registry.py _async_load: active
+    False; severity, is_fixable and translation_key None) and does not show it under Repairs. The move records its severity
+    as "None" (str(None) in _issue_doc), as 1.4.7 and 1.4.8 did (HA-UNDO-1). A Repair that was shown has a translation key."""
+    return _severity_of(doc) == "none" and not doc.get("translation_key") and not doc.get("is_persistent")
+
+
+def _severity_value(doc: dict):
+    """The recorded severity as Home Assistant's load holds a persistent Repair's (the stored text, unchecked): an
+    IssueSeverity when this version knows it, None for "none", else the text as it was recorded."""
+    text = _severity_of(doc)
+    if text == "none":
+        return None
+    try:
+        return ir.IssueSeverity(text)
+    except ValueError:
+        return text
+
+
+def _put_back_entry(hass: HomeAssistant, doc: dict, *, persistent: bool) -> bool:
+    """A recorded Repair of the old name put into Home Assistant's Repairs the way its own start loads one from its store
+    (issue_registry.py _async_load), because Home Assistant has no public call that makes such an entry:
+    - persistent False (_is_kept, or a shown one that Home Assistant refused to make again): the kept form, not active, with
+      its id and the user's "ignore" (the other fields None). Not shown; when the old code raises it again Home Assistant
+      keeps that ignore (async_get_or_create replaces the entry and keeps dismissed_version).
+    - persistent True (a persistent one that Home Assistant refused to make again, HA-UNDO-1 review S1): active, with every
+      recorded field as it was (that load checks none of them), so it is shown with its text and data, and keeps them over a
+      restart, as Home Assistant keeps a persistent Repair.
+    config_entry_id (2026.11) as recorded: Home Assistant itself drops the entry at its next start when that entry is gone.
+    Its time is now (the record has none), as for every Repair the undo raises again. Before the entry goes in, its stored
+    form is made the way Home Assistant's save makes it (review S2), so a Core that needs another value fails here. False,
+    with nothing changed, when this Home Assistant's registry is not shaped so or refuses it."""
+    key = (OLD_DOMAIN, doc["issue_id"])
+    try:
+        registry = ir.async_get(hass)
+        names = {item.name for item in dataclasses.fields(ir.IssueEntry)}
+        ignored = doc.get("dismissed_version")
+        values = {"active": persistent, "created": dt_util.utcnow(), "domain": OLD_DOMAIN, "issue_id": doc["issue_id"],
+                  "is_persistent": persistent, "dismissed_version": ignored if isinstance(ignored, str) else None}
+        if persistent:
+            values |= {"is_fixable": bool(doc.get("is_fixable")), "severity": _severity_value(doc),
+                       **{name: doc.get(name) for name in ("translation_key", "translation_placeholders", "learn_more_url",
+                                                           "data", "issue_domain", "breaks_in_ha_version")}}
+        if "config_entry_id" in names:
+            values["config_entry_id"] = doc.get("config_entry_id")
+        if not set(values) <= names or not isinstance(registry.issues, dict):
+            raise _Plain("the Repairs registry of this Home Assistant is not shaped as expected")
+        entry = ir.IssueEntry(**(dict.fromkeys(names) | values))
+        json_bytes(entry.to_json())  # what the registry's own save writes: a value it cannot write fails here, not there
+        registry.issues[key] = entry
+        try:
+            registry.async_schedule_save()
+        except Exception:
+            if registry.issues.get(key) is entry:
+                registry.issues.pop(key)
+            raise
+    except Exception as err:  # noqa: BLE001 - the way back goes on; the caller says what was not put back
+        _LOGGER.warning("A Repair of the previous version could not be put back as Home Assistant keeps it: %s", _err_kind(err),
+                        exc_info=True)
+        return False
+    return True
+
+
+def _recreate_issues(hass: HomeAssistant, documents: list[dict], not_as_it_was: list[tuple[str, bool]] | None = None) -> None:
+    """The recorded Repairs of the old name, made again. A kept one (_is_kept) goes back as Home Assistant keeps it. One that
+    Home Assistant does not take back as it was (it refuses a recorded value: a severity it does not know, a version that is
+    no version, a config entry that is gone) never stops the way back (HA-UNDO-1): a persistent one goes back as Home
+    Assistant loads a persistent one (shown, with its text), any other as a kept one, with its id and the user's ignore, so
+    that the old code shows it again when it raises it again. Each Repair that is not back as it was is said in the log and
+    added to not_as_it_was as (its id, whether the old code shows it again by itself where it still applies: not so for a
+    persistent one, which the old code raises once), for the undo's notice."""
     for doc in documents:
-        severity = str(doc.get("severity", "warning")).rsplit(".", 1)[-1].lower()
-        ir.async_create_issue(
-            hass, OLD_DOMAIN, doc["issue_id"], is_fixable=bool(doc.get("is_fixable")),
-            is_persistent=bool(doc.get("is_persistent")), severity=ir.IssueSeverity(severity),
-            translation_key=doc.get("translation_key"), translation_placeholders=doc.get("translation_placeholders"),
-            learn_more_url=doc.get("learn_more_url"), data=doc.get("data"), **_issue_extras(doc))
+        if _is_kept(doc):
+            if not _put_back_entry(hass, doc, persistent=False) and not_as_it_was is not None:
+                not_as_it_was.append((doc["issue_id"], True))
+            continue
+        try:
+            ir.async_create_issue(
+                hass, OLD_DOMAIN, doc["issue_id"], is_fixable=bool(doc.get("is_fixable")),
+                is_persistent=bool(doc.get("is_persistent")), severity=ir.IssueSeverity(_severity_of(doc)),
+                translation_key=doc.get("translation_key"), translation_placeholders=doc.get("translation_placeholders"),
+                learn_more_url=doc.get("learn_more_url"), data=doc.get("data"), **_issue_extras(doc))
+        except Exception as err:  # noqa: BLE001 - Home Assistant refused a recorded value before it made anything
+            if doc.get("is_persistent"):
+                _LOGGER.warning("A persistent Repair of the previous version could not be made again as it was (%s); it is put "
+                                "back as Home Assistant keeps a persistent one, shown with its text", _err_kind(err), exc_info=True)
+                if not _put_back_entry(hass, doc, persistent=True) and not_as_it_was is not None:
+                    not_as_it_was.append((doc["issue_id"], False))
+                continue
+            _LOGGER.warning("A Repair of the previous version could not be shown again as it was (%s); it is kept without being "
+                            "shown, and the previous version shows it again when it raises it again", _err_kind(err), exc_info=True)
+            _put_back_entry(hass, doc, persistent=False)
+            if not_as_it_was is not None:
+                not_as_it_was.append((doc["issue_id"], True))
+            continue
         if doc.get("dismissed_version"):
             ir.async_ignore_issue(hass, OLD_DOMAIN, doc["issue_id"], True)
 
 
-def _restore_registries(hass: HomeAssistant, snapshot: dict, *, entry_ids: set[str], drop_new_issues: bool = False) -> str | None:
+def _restore_registries(hass: HomeAssistant, snapshot: dict, *, entry_ids: set[str], drop_new_issues: bool = False,
+                        not_as_it_was: list[tuple[str, bool]] | None = None) -> str | None:
     """Everything back to the old name. Idempotent: it sets the old state whatever part of the move happened.
-    Returns None, or why the stored form of an entry does not name the old domain after all."""
+    Returns None, or why the stored form of an entry does not name the old domain after all. not_as_it_was: see
+    _recreate_issues (the undo's notice)."""
     _homekit_live(hass, snapshot, back=True)  # the same synchronous stretch as the rows below
     originals = {doc["entry_id"]: doc for doc in snapshot.get("entries", [])}
     for entry_id in entry_ids:
@@ -835,9 +1061,11 @@ def _restore_registries(hass: HomeAssistant, snapshot: dict, *, entry_ids: set[s
         original = originals.get(entry_id)
         if original is not None:  # only what the move itself changed: the prefix its base step added; the rest stays as it is now
             before = original["data"].get(CONF_TOPIC_PREFIX)
-            if not isinstance(before, str) or not before:
+            # C-9: only while it is still the base the move wrote (a base the user set since is his), and back exactly as it
+            # was: absent stays absent, an explicit empty value comes back as that value.
+            if (not isinstance(before, str) or not before) and entry.data.get(CONF_TOPIC_PREFIX) == GATEWAY_TOPIC_PREFIX:
                 data = {key: value for key, value in entry.data.items() if key != CONF_TOPIC_PREFIX}
-                if before is not None:
+                if CONF_TOPIC_PREFIX in original["data"]:
                     data[CONF_TOPIC_PREFIX] = before
                 if data != dict(entry.data):
                     hass.config_entries.async_update_entry(entry, data=data)
@@ -847,7 +1075,7 @@ def _restore_registries(hass: HomeAssistant, snapshot: dict, *, entry_ids: set[s
     if drop_new_issues:
         _drop_issues(hass, DOMAIN)
     have = {issue_id for (domain, issue_id) in ir.async_get(hass).issues if domain == OLD_DOMAIN}
-    _recreate_issues(hass, [d for d in snapshot.get("issues", []) if d["issue_id"] not in have])
+    _recreate_issues(hass, [d for d in snapshot.get("issues", []) if d["issue_id"] not in have], not_as_it_was)
     problem = _stored_form_problem([e for e in (hass.config_entries.async_get_entry(i) for i in entry_ids) if e is not None], OLD_DOMAIN)
     if problem:
         _LOGGER.error("After putting the old names back: %s", problem)
@@ -859,15 +1087,23 @@ def _lock(hass: HomeAssistant) -> asyncio.Lock:
     return hass.data.setdefault(_LOCK, asyncio.Lock())
 
 
-async def async_move(hass: HomeAssistant, trigger: str = "user") -> MoveResult:
-    """Move every installation of the old name. Safe to call at any time and from several places at once."""
+async def async_move(hass: HomeAssistant, trigger: str = "user", *, gate=None) -> MoveResult:
+    """Move every installation of the old name. Safe to call at any time and from several places at once.
+
+    gate: the automatic path's own decision, made under the move's lock just before the move (an async callable; False:
+    nothing is moved and the result is "nothing"). The user's Submit has none."""
     async with _lock(hass):
+        if gate is not None and not await gate():
+            return MoveResult("nothing")
         try:
             result = await _move(hass, trigger)
         except MoveFailure as err:
             if err.half:  # nothing was changed now, and nothing was undone: the earlier move is still halfway
                 _LOGGER.error("An earlier move to Emthera was left halfway and cannot be finished by itself: %s", err)
                 return MoveResult("failed", detail=str(err), reason="half")
+            if isinstance(err, RecordUnreadable):  # before anything: nothing was changed, so nothing was undone either
+                _LOGGER.error("The move to Emthera did not start, because %s. Nothing was changed.", err)
+                return MoveResult("failed", detail=str(err), reason=err.reason)
             # With the traceback: a failure nobody foresaw must be findable from the log alone.
             _LOGGER.error("The move to Emthera did not complete and was undone: %s", err, exc_info=err.__cause__)  # None for a failure we named ourselves
             return MoveResult("failed", detail=str(err), reason=err.reason or ("restart" if err.restart else ""))
@@ -875,8 +1111,8 @@ async def async_move(hass: HomeAssistant, trigger: str = "user") -> MoveResult:
     for entry_id in result.to_setup:
         try:
             await hass.config_entries.async_setup(entry_id)
-        except Exception:  # noqa: BLE001
-            _LOGGER.exception("The moved installation %s could not be set up", entry_id)
+        except Exception as err:  # noqa: BLE001 - Home Assistant's own refusal: its kind only (see _err_kind)
+            _LOGGER.error("The moved installation %s could not be set up: %s", entry_id, _err_kind(err))
     return result
 
 
@@ -898,22 +1134,36 @@ def _undo_was_interrupted(doc: dict) -> bool:
 async def _recover(hass: HomeAssistant, doc: dict | None) -> str | None:
     """A snapshot that still says in_progress: Home Assistant stopped during a move or an undo; put the old names back
     (both end at the old names). Returns "move", "undo" or None. An interrupted move may be tried again by the automatic
-    path once (doc["retry"]); an interrupted undo is finished: the snapshot says undone and nothing moves again by itself."""
+    path once (doc["retry"]); an interrupted undo is finished: the snapshot says undone and nothing moves again by itself.
+    A snapshot that says undone while its own items are still under the new name is finished the same way ("undo")."""
     if doc and doc.get("status") == IN_PROGRESS:
         undo = _undo_was_interrupted(doc)
         _LOGGER.warning("An earlier %s was interrupted; putting the old names back first", "undo of the move to Emthera" if undo
                         else "move to Emthera")
         if undo:
             disable_aliases(hass)  # as the undo itself does first
-        if not undo and _finished_under_new_names(hass, doc):
+        all_new = not undo and _finished_under_new_names(hass, doc)
+        if all_new and not doc.get("put_back"):
             # The commit did not reach the disk (Home Assistant's Store swallows a write error) but every row, device and entry
-            # IS under the new name: the move ends moved, it is not put back.
+            # IS under the new name: the move ends moved, it is not put back. Not so for a move whose rollback failed
+            # ("put_back", C-4): it had failed, and its text promised the old names.
             _LOGGER.warning("A move to Emthera was complete but its snapshot still said in progress; it is marked moved now")
-            doc.update(status=MOVED, finished=dt_util.utcnow().isoformat())
-            await _store(hass).async_save(doc)
-            return "moved"
-        await _homekit_back_files(hass, doc)  # the HomeKit keys of a bridge that is not loaded go back with the rows (move and undo alike)
-        problem = _restore_registries(hass, doc, entry_ids=set(doc.get("entry_ids", [])), drop_new_issues=undo)
+            return await _recovered_as_moved(hass, doc)
+        try:
+            await _homekit_back_files(hass, doc)  # the HomeKit keys of a bridge that is not loaded go back with the rows (move and undo alike)
+            problem = _restore_registries(hass, doc, entry_ids=set(doc.get("entry_ids", [])), drop_new_issues=undo)
+        except Exception:  # noqa: BLE001 - which way it ends depends on what is under which name now
+            if not (all_new and _finished_under_new_names(hass, doc)):
+                raise  # something was put back: the state is mixed (half), as before
+            # N2: putting back raised again before it changed anything, so everything is still under the new name. Every
+            # later start would end "half" with Emthera not started; end it as the base did for this case (moved), and say so.
+            _LOGGER.warning("Putting the old names back after a failed move failed again before anything was changed; the "
+                            "installation stays under the new name, as the move had left it", exc_info=True)
+            await _homekit_forward_files(hass, doc)
+            _homekit_live(hass, doc)
+            for entry in [e for e in (hass.config_entries.async_get_entry(i) for i in doc.get("entry_ids", [])) if e is not None]:
+                _ensure_base(hass, entry)
+            return await _recovered_as_moved(hass, doc)
         if problem:  # the snapshot stays in progress: nothing says "failed" or "undone" over a state that is not put back
             failure = MoveFailure(problem)
             failure.half = True
@@ -923,9 +1173,21 @@ async def _recover(hass: HomeAssistant, doc: dict | None) -> str | None:
         else:
             doc["status"], doc["detail"] = FAILED, "interrupted; restored at the next start"
             doc["retry"] = not doc.get("auto_retried")
+            doc.pop("put_back", None)
         await _store(hass).async_save(doc)
         return "undo" if undo else "move"
+    if doc and doc.get("status") == UNDONE and await _finish_unsaved_undo(hass, doc):
+        return "undo"
     return None
+
+
+async def _recovered_as_moved(hass: HomeAssistant, doc: dict) -> str:
+    """An in-progress record whose installation is (and stays) completely under the new name: it says moved from now on."""
+    doc.pop("put_back", None)
+    doc.update(status=MOVED, finished=dt_util.utcnow().isoformat())
+    await _store(hass).async_save(doc)
+    _best_effort("the notice of an earlier failed attempt", _dismiss_failed_notice, hass)  # C-2
+    return "moved"
 
 
 async def async_ensure_recovered(hass: HomeAssistant) -> None:
@@ -938,11 +1200,12 @@ async def async_ensure_recovered(hass: HomeAssistant) -> None:
     async with _lock(hass):
         if hass.data.get(_RECOVERED):
             return
-        doc = await _store(hass).async_load()
-        doc = doc if isinstance(doc, dict) else None
         try:
+            doc = await _read_record(_store(hass))
             if kind := await _recover(hass, doc):
                 _after_recovery(hass, doc, kind)
+        except RecordUnreadable as err:  # the flow still opens; the move itself says so when it is asked for
+            _LOGGER.error("Emthera could not look for an earlier move, because %s. Nothing was changed.", err)
         except Exception:  # noqa: BLE001 - the flow must still open; the start of the component reports it
             _LOGGER.exception("An earlier move to Emthera could not be put right")
         hass.data[_RECOVERED] = True
@@ -950,16 +1213,19 @@ async def async_ensure_recovered(hass: HomeAssistant) -> None:
 
 def _after_recovery(hass: HomeAssistant, doc: dict, kind: str = "move") -> None:
     """The start found an interrupted move and put the old names back (B9). Nothing may stay silent: with the old code
-    present (situation B) its entries run again in this same run; without it (situation A) the user is told."""
+    present (situation B) its entries run again in this same run; without it (situation A) the user is told. kind "moved":
+    the start completed the move (its record had not been saved, or putting it back failed again): the user is told so."""
+    if kind == "moved":
+        _best_effort("the notice that the move was completed", _tell_completed, hass, doc)
+        return
     entries = [hass.config_entries.async_get_entry(i) for i in doc.get("entry_ids", [])]
     again = [e for e in entries if e is not None and e.domain == OLD_DOMAIN and e.disabled_by is None
              and e.state is ConfigEntryState.NOT_LOADED]
     if _old_folder(hass):
         for entry in again:
-            hass.async_create_task(hass.config_entries.async_setup(entry.entry_id), f"emthera: old entry {entry.title} runs again")
+            hass.async_create_task(hass.config_entries.async_setup(entry.entry_id), f"emthera: old entry {entry.entry_id} runs again")
     elif kind == "move":
         notify_failed(hass, doc.get("detail", ""))
-    # kind "moved": nothing to say; the moved snapshot goes on to the heal and the aliases
 
 
 async def _unload_all(hass: HomeAssistant, entry_ids: list[str], stopped: list[str]) -> None:
@@ -973,39 +1239,52 @@ async def _unload_all(hass: HomeAssistant, entry_ids: list[str], stopped: list[s
                 current = hass.config_entries.async_get_entry(entry_id)
                 try:
                     done = await hass.config_entries.async_unload(entry_id)
-                except Exception:  # noqa: BLE001 - Home Assistant refuses an unload (OperationNotAllowed) or the old code raised
-                    _LOGGER.exception("The old installation %s could not be stopped", current.title if current else entry_id)
+                except Exception as err:  # noqa: BLE001 - Home Assistant refuses an unload (OperationNotAllowed): its kind only (see _err_kind)
+                    _LOGGER.error("The old installation (entry %s) could not be stopped: %s", entry_id, _err_kind(err))
                     done = False
                 if not done:
-                    failure = MoveFailure(f"the old installation {current.title if current else entry_id!r} could not be stopped")
+                    failure = MoveFailure(f"the old installation (entry {entry_id}) could not be stopped")
                     failure.restart = current is not None and not current.state.recoverable
                     raise failure
                 stopped.append(entry_id)
     except TimeoutError:
-        failure = MoveFailure(f"the old installation {current.title if current else '?'!r} did not stop in time")
+        failure = MoveFailure(f"the old installation (entry {current.entry_id if current else '?'}) did not stop in time")
         failure.restart = True  # Home Assistant keeps such an entry in "unload in progress": only a restart frees it
         raise failure from None
 
 
-async def _start_again(hass: HomeAssistant, entry_ids: list[str]) -> bool:
-    """Set these entries up again (awaited, within UNLOAD_LIMIT seconds together). True when every one runs (or is waiting
-    to retry); False when one does not: then only a restart of Home Assistant helps and the user must be told so."""
-    ok = True
-    try:
-        async with asyncio.timeout(UNLOAD_LIMIT):
-            for entry_id in entry_ids:
-                entry = hass.config_entries.async_get_entry(entry_id)
-                try:
-                    good = bool(await hass.config_entries.async_setup(entry_id))
-                except Exception:  # noqa: BLE001
-                    _LOGGER.exception("The installation %s could not be set up again", entry.title if entry else entry_id)
-                    good = False
-                if not good and (entry is None or entry.state not in (ConfigEntryState.LOADED, ConfigEntryState.SETUP_RETRY)):
-                    ok = False
-    except TimeoutError:
-        _LOGGER.error("Setting the installations up again took longer than %s seconds", UNLOAD_LIMIT)
-        ok = False
-    return ok
+async def _start_again(hass: HomeAssistant, entry_ids: list[str], limit: float | None = None, late: list | None = None) -> bool:
+    """Set these entries up again, one after the other, and wait for them at most `limit` seconds together (UNLOAD_LIMIT when
+    not given). True when every one runs (or is waiting to retry); False when one does not, or they are not done in time:
+    then only a restart of Home Assistant helps and the user must be told so. A set-up that is not done in time is NOT
+    cancelled (C-10): it goes on by itself, because one cut off halfway can stay stuck until a restart."""
+    if not entry_ids:
+        return True
+    limit = UNLOAD_LIMIT if limit is None else limit
+
+    async def one_after_another() -> bool:
+        ok = True
+        for entry_id in entry_ids:
+            entry = hass.config_entries.async_get_entry(entry_id)
+            try:
+                good = bool(await hass.config_entries.async_setup(entry_id))
+            except Exception as err:  # noqa: BLE001 - Home Assistant's own refusal: its kind only (see _err_kind)
+                _LOGGER.error("The installation (entry %s) could not be set up again: %s", entry_id, _err_kind(err))
+                good = False
+            if not good and (entry is None or entry.state not in (ConfigEntryState.LOADED, ConfigEntryState.SETUP_RETRY)):
+                ok = False
+        return ok
+    task = hass.async_create_task(one_after_another(), "emthera: the previous version is set up again")
+    running = hass.data.setdefault(_STARTING_AGAIN, set())  # a next move waits for it (N1), also between two entries
+    running.add(task)
+    task.add_done_callback(running.discard)
+    done, _ = await asyncio.wait({task}, timeout=limit)
+    if not done:
+        _LOGGER.error("Setting the installations up again took longer than %s seconds; it goes on by itself", limit)
+        if late is not None:
+            late.append(True)  # not "did not start": still starting (N5)
+        return False
+    return task.result()
 
 
 def _best_effort(what: str, func, *args, **kwargs) -> bool:
@@ -1059,7 +1338,7 @@ async def _finish_move(hass: HomeAssistant, store: Store, snapshot: dict, entrie
 async def _move(hass: HomeAssistant, trigger: str) -> MoveResult:
     store = _store(hass)
     try:  # what runs before the move's own try: whatever it raises is the half state's, never an exception out of async_move
-        previous = await store.async_load()
+        previous = await _read_record(store)  # a record that cannot be read is said as such (RecordUnreadable), not as half
         if await _recover(hass, previous if isinstance(previous, dict) else None) == "undo" and trigger != "user":
             return MoveResult("nothing")  # the user's undo, finished now: nothing moves again by itself
         if isinstance(previous, dict) and previous.get("status") == MOVED:  # a commit whose registries were not all saved (B2)
@@ -1069,14 +1348,16 @@ async def _move(hass: HomeAssistant, trigger: str) -> MoveResult:
                 half.half = True
                 raise half
             if healed:
-                enable_aliases(hass)
+                # The old code may have run these entries in this run (situation B) and registered its actions: they go,
+                # and the old names call the new code, as after a move (second review C-6).
+                enable_aliases(hass, replace_old_code=True)
                 return MoveResult("moved", entries=len(healed), old_folder=_old_folder(hass), steps=["heal"],
                                   to_setup=[i for i in healed if (e := hass.config_entries.async_get_entry(i)) and e.disabled_by is None])
     except MoveFailure:
         raise
     except Exception as err:  # noqa: BLE001
         _LOGGER.exception("An earlier move to Emthera could not be put right before this one")
-        half = MoveFailure(f"{type(err).__name__}: {err}")
+        half = MoveFailure(_err_kind(err))
         half.half = True
         raise half from err
     entries = old_entries(hass)
@@ -1093,19 +1374,26 @@ async def _move(hass: HomeAssistant, trigger: str) -> MoveResult:
         # 1. stop what the old code started (situation B): it saves its stores when it stops, so the files are listed after
         _checkpoint("stop")
         for _ in range(90):  # an entry that Home Assistant is still starting (or unloading) is not touched: wait for it
-            if not any(entry.state in (ConfigEntryState.SETUP_IN_PROGRESS, ConfigEntryState.UNLOAD_IN_PROGRESS) for entry in entries):
-                break
+            if not any(entry.state in (ConfigEntryState.SETUP_IN_PROGRESS, ConfigEntryState.UNLOAD_IN_PROGRESS) for entry in entries) \
+                    and not any(not task.done() for task in hass.data.get(_STARTING_AGAIN, ())):  # N1: nor while a failed
+                break  # move's set-up of the old entries still runs (it sets them up one after the other)
             await asyncio.sleep(1)
         else:
-            raise MoveFailure("an old installation is still starting; try again in a minute")
+            busy = MoveFailure("an old installation is still starting; try again in a minute")
+            busy.reason = "slowstart"  # S3: what its notice and the form say (not "runs as before": it is still being started)
+            raise busy
         blocker = _blockers(hass, entries)
         if blocker:
-            return MoveResult("blocked", detail=blocker)
+            return MoveResult("blocked", reason="blocked", detail=blocker)  # its own notice (S2): a retry meets the same thing
         if stuck := [entry for entry in entries if entry.state is ConfigEntryState.FAILED_UNLOAD]:
             # Home Assistant refuses to unload such an entry (config_entries.py async_unload: a state that is not recoverable).
-            return MoveResult("blocked", reason="restart", detail=f"the old installation {stuck[0].title!r} is stuck in a failed stop")
+            return MoveResult("blocked", reason="restart", detail=f"the old installation (entry {stuck[0].entry_id}) is stuck in a failed stop")
         was_loaded = [entry.entry_id for entry in entries
                       if entry.state in (ConfigEntryState.LOADED, ConfigEntryState.SETUP_RETRY)]
+        if trigger == "mqtt":  # the log says when the move starts by itself, only when it really starts (a count, no name)
+            retry = isinstance(previous, dict) and previous.get("status") == FAILED and bool(previous.get("auto_retried"))
+            _LOGGER.info("Emthera found %d installation(s) under its old name and moves them to the new name now, by itself%s",
+                         len(entries), " (the one automatic retry of an earlier attempt)" if retry else "")
         await _unload_all(hass, was_loaded, stopped)
         steps.append("stop")
         # 2. the snapshot, written and read back before any registry or file of ours changes
@@ -1188,32 +1476,49 @@ async def _move(hass: HomeAssistant, trigger: str) -> MoveResult:
                 reason, restart_needed = "rollback", True
                 if snapshot:
                     snapshot.pop("finished", None)
-                    snapshot.update(status=IN_PROGRESS, detail=rollback_problem, steps=steps)
+                    snapshot.update(status=IN_PROGRESS, detail=rollback_problem, steps=steps, put_back=True)
                     await _store(hass).async_save(snapshot)
             elif snapshot:
                 snapshot.update(status=FAILED, detail=str(err) or type(err).__name__, steps=steps,
                                 retry=isinstance(err, FilesChanged) and not snapshot.get("auto_retried"))
                 await _store(hass).async_save(snapshot)
-            # The old code ran them: let it run them again (situation B), and know whether it does.
-            if stopped and not await _start_again(hass, stopped):
+            # The old code ran them: let it run them again (situation B), and know whether it does. Within START_AGAIN_LIMIT:
+            # the last wait of the longest failed Submit (C-10); a set-up that takes longer goes on by itself.
+            late: list = []
+            if stopped and not await _start_again(hass, stopped, START_AGAIN_LIMIT, late=late):
                 restart_needed = True
-                reason = reason or "notstarted"
+                reason = reason or ("slowstart" if late else "notstarted")
         except Exception:  # noqa: BLE001 - the original error is the one to report
             _LOGGER.exception("Putting the old names back after a failed move also failed. Restart Home Assistant: the snapshot "
                               "%s is kept, and at the next start it puts the old names back", SNAPSHOT_KEY)
             restart_needed, reason = True, "rollback"
+            await _mark_put_back(hass, snapshot, steps)
         if isinstance(err, MoveFailure):
             err.restart = err.restart or restart_needed
             err.reason = reason or err.reason
             raise
         if isinstance(err, Exception):
-            failure = MoveFailure(f"{type(err).__name__}: {err}")
+            failure = MoveFailure(_err_kind(err))
             failure.restart = restart_needed
             failure.reason = reason
             raise failure from err
         raise
     # 6. what the moved installation needs from now on (none of it can undo the move, and none of it may raise)
     return await _finish_move(hass, store, snapshot, entries, steps, saved)
+
+
+async def _mark_put_back(hass: HomeAssistant, snapshot: dict, steps: list[str]) -> None:
+    """C-4: putting back raised. The record says so ("put_back"), so that the next start puts the old names back as the
+    rollback text promises, also when the raise came before any row had changed (then every row is still under the new name,
+    which would otherwise read as a move whose commit was not saved, and end moved). Never raises."""
+    if not snapshot or snapshot.get("status") == FAILED:  # no record yet, or the restore held and its record is saved
+        return
+    snapshot.pop("finished", None)
+    snapshot.update(status=IN_PROGRESS, steps=steps, put_back=True)
+    try:
+        await _store(hass).async_save(snapshot)
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("The record of the failed move could not be marked to be put back")
 
 
 def _retag_one_device(hass: HomeAssistant, device: dr.DeviceEntry) -> None:
@@ -1235,25 +1540,26 @@ def _verify(hass: HomeAssistant, snapshot: dict) -> None:
 
 
 # -- B2: a commit whose registries were not all written before the process ended ----------------------------------------
-def _left_under_old_name(hass: HomeAssistant, doc: dict):
-    """What of a completed move's snapshot is still under the old name: (rows, devices, entries, gone)."""
+def _left_under_old_name(hass: HomeAssistant, doc: dict, name: str = OLD_DOMAIN):
+    """What of a completed move's snapshot is still under the old name: (rows, devices, entries, gone). name: the other name
+    to look for (an undo's record whose registries were not saved: what is still under the new one)."""
     registry, devices = er.async_get(hass), dr.async_get(hass)
     rows, gone = [], 0
     for item in doc.get("entities", []):
         row = registry.async_get(item["entity_id"])
         if row is None:
             gone += 1
-        elif row.platform == OLD_DOMAIN:
+        elif row.platform == name:
             rows.append(row)
     old_devices = []
     for item in doc.get("devices", []):
         device = devices.async_get(item["id"])
         if device is None:
             gone += 1
-        elif _has_domain(device, OLD_DOMAIN):
+        elif _has_domain(device, name):
             old_devices.append(device)
     entries = [e for i in doc.get("entry_ids", []) if (e := hass.config_entries.async_get_entry(i)) is not None
-               and e.domain == OLD_DOMAIN]
+               and e.domain == name]
     return rows, old_devices, entries, gone
 
 
@@ -1262,9 +1568,9 @@ def _heal_blocker(hass: HomeAssistant, doc: dict, rows, old_devices, entries, go
     if gone:
         return f"{gone} row(s) of the move's snapshot are no longer in the registries"
     registry, devices = er.async_get(hass), dr.async_get(hass)
-    for row in rows:
+    for row in rows:  # (no unique id, identifier or title in these lines: a room's name is in them, N7)
         if registry.async_get_entity_id(row.domain, DOMAIN, row.unique_id) is not None:
-            return f"an entity with unique id {row.unique_id} exists under both names"
+            return "an entity of the move exists under both names"
     entry_ids = set(doc.get("entry_ids", []))
     for entry_id in sorted(entry_ids):
         for device in dr.async_entries_for_config_entry(devices, entry_id):
@@ -1274,11 +1580,11 @@ def _heal_blocker(hass: HomeAssistant, doc: dict, rows, old_devices, entries, go
                 if _ident_domain(identifier) == OLD_DOMAIN and len(identifier) >= 2:
                     found = devices.async_get_device_by_identifier(_retag_identifier(identifier, OLD_DOMAIN, DOMAIN), entry_id)
                     if found is not None and found.id != device.id:
-                        return f"a device with identifier {identifier[1]} exists under both names"
+                        return f"a device of entry {entry_id} exists under both names"
     for entry in entries:
         for other in hass.config_entries.async_entries(DOMAIN):
             if other.entry_id != entry.entry_id and entry.unique_id is not None and other.unique_id == entry.unique_id:
-                return f"an installation under the new name already exists ({entry.unique_id})"
+                return f"an installation under the new name already exists (entry {other.entry_id})"
     return None
 
 
@@ -1302,7 +1608,7 @@ async def _heal_moved(hass: HomeAssistant, doc: dict) -> tuple[str | None, list[
         return problem, []
     for entry in entries:  # situation B: the old code may have started it in this run
         if entry.state in (ConfigEntryState.SETUP_IN_PROGRESS, ConfigEntryState.UNLOAD_IN_PROGRESS):
-            return f"the old installation {entry.title!r} is still starting", []
+            return f"the old installation (entry {entry.entry_id}) is still starting", []
     running = [e.entry_id for e in entries
                if e.state in (ConfigEntryState.LOADED, ConfigEntryState.SETUP_RETRY, ConfigEntryState.FAILED_UNLOAD)]
     try:
@@ -1325,12 +1631,98 @@ async def _heal_moved(hass: HomeAssistant, doc: dict) -> tuple[str | None, list[
         problem = _stored_form_problem(stored, DOMAIN)
     except Exception as err:  # noqa: BLE001 - the state is still idempotently healable at the next start
         _LOGGER.exception("Healing an interrupted move to Emthera failed")
-        return f"{type(err).__name__}: {err}", []
+        return _err_kind(err), []
     if problem:
         return problem, []
     _LOGGER.info("A move to Emthera was completed but not all of it was saved before Home Assistant stopped; put under the "
                  "new name now: %d entities, %d devices, %d config entries", len(rows), len(old_devices), len(entries))
+    _best_effort("the notice of an earlier failed attempt", _dismiss_failed_notice, hass)  # C-2: the state is moved now
     return None, [e.entry_id for e in entries]
+
+
+# -- the mirror of B2: an undo whose registries were not all written before the process ended (second review) ------------
+def _unsaved_undo_blocker(hass: HomeAssistant, doc: dict, rows, gone: int) -> str | None:
+    """Why the items of an undone record that are under the new name must be left as they are, or None. Only the record's own
+    installation may be put back: all its entries are there, every row under the new name still belongs to them (a new
+    installation of the same Hub reuses entity ids and unique ids, under other entries) and nothing collides."""
+    if gone:
+        return f"{gone} row(s) of the record are no longer in the registries"
+    entry_ids = set(doc.get("entry_ids", []))
+    if not entry_ids or any(hass.config_entries.async_get_entry(i) is None for i in entry_ids):
+        return "an installation of the record is no longer there"
+    recorded = {item["entity_id"]: item for item in doc.get("entities", [])}
+    registry, devices = er.async_get(hass), dr.async_get(hass)
+    for row in rows:  # (no entity ids or names in these lines: a user may have named an entity after a person)
+        item = recorded[row.entity_id]
+        if row.unique_id != item.get("unique_id") or row.config_entry_id != item.get("config_entry_id"):
+            return "an entity of the record belongs to another installation now"
+        if registry.async_get_entity_id(row.domain, OLD_DOMAIN, row.unique_id) is not None:
+            return "an entity of the record exists under both names"
+    for entry_id in sorted(entry_ids):
+        for device in dr.async_entries_for_config_entry(devices, entry_id):
+            for identifier in device.identifiers:
+                if _ident_domain(identifier) == DOMAIN and len(identifier) >= 2:
+                    found = devices.async_get_device_by_identifier(_retag_identifier(identifier, DOMAIN, OLD_DOMAIN), entry_id)
+                    if found is not None and found.id != device.id:
+                        return "a device of the record exists under both names"
+    return None
+
+
+async def _finish_unsaved_undo(hass: HomeAssistant, doc: dict) -> bool:
+    """The record says undone, but items of its own are still under the new name: Home Assistant saves the registries ten
+    seconds after a change and the entries one second after (helpers/registry.py SAVE_DELAY), the record at once, and the
+    process ended in between. The undo the user asked for is finished, with the steps of an interrupted undo. True when it
+    was; False for the ordinary state after an undo (nothing under the new name) and for one it must not touch (then nothing
+    changes, as before). Raises only what the restore raises (the caller's half state).
+
+    Only the provable case (N4): the entity and the device registry are each saved as one file, so a lost save leaves EVERY
+    row and EVERY device of the record under the new name (and the entries all new or all old). A record with only some of
+    them there (1.4.7's undo left the rows without a config entry under the new name, review 2 C1) is how that undo
+    ended: it is left exactly alone, whatever version wrote it. The record itself is never written here."""
+    try:
+        rows, devices, entries, gone = _left_under_old_name(hass, doc, name=DOMAIN)
+        if not (rows or devices or entries):
+            return False
+        if gone or len(rows) != len(doc.get("entities", [])) or len(devices) != len(doc.get("devices", [])) \
+                or not (rows or devices) or len(entries) not in (0, len(doc.get("entry_ids", []))):
+            _LOGGER.debug("An undone move's record with only some of its items under the new name is left as it is: that is "
+                          "not an undo whose saves were lost")
+            return False
+        why = _unsaved_undo_blocker(hass, doc, rows, gone)
+    except Exception:  # noqa: BLE001 - looking must never stop a start or a move
+        _LOGGER.exception("An undo of the move to Emthera could not be checked")
+        return False
+    if why:
+        _LOGGER.warning("An undo of the move to Emthera was not completely saved, and it is not finished by itself (%s); "
+                        "nothing was changed", why)
+        return False
+    _LOGGER.warning("An undo of the move to Emthera was not completely saved before Home Assistant stopped; the old names are "
+                    "put back now: %d entities, %d devices, %d config entries", len(rows), len(devices), len(entries))
+    disable_aliases(hass)
+    await _homekit_back_files(hass, doc)
+    problem = _restore_registries(hass, doc, entry_ids=set(doc.get("entry_ids", [])))
+    if problem:
+        failure = MoveFailure(problem)
+        failure.half = True
+        raise failure
+    _drop_issues_the_undo_dropped(hass, doc)
+    return True
+
+
+def _drop_issues_the_undo_dropped(hass: HomeAssistant, doc: dict) -> int:
+    """The repairs items the user's undo dropped (every item of Emthera that existed then) and that a lost save brought back:
+    those made before the undo (the record's "undone"). One made after it (another installation of Emthera) the undo never
+    dropped, so it stays; without a readable "undone" nothing is dropped."""
+    undone = dt_util.parse_datetime(str(doc.get("undone") or ""))
+    if undone is None:
+        return 0
+    count = 0
+    for (issue_domain, issue_id), issue in list(ir.async_get(hass).issues.items()):
+        created = getattr(issue, "created", None)
+        if issue_domain == DOMAIN and created is not None and created <= undone:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+            count += 1
+    return count
 
 
 # -- after the move: aliases, notice, the old code's leftovers --------------------------------------------------------
@@ -1343,14 +1735,47 @@ _TEXTS = {
                      "it there, or delete that folder if you copied it by hand.",
            "apple": " One thing could not be kept: Apple Home will show the thermostats of this installation as new accessories, "
                     "so their rooms, scenes and automations in Apple Home must be set up again.",
+           "plain_kept": "Your installation now runs under the new name Emthera. Your devices, entities, history, settings and "
+                         "automations in Home Assistant are the same.",
+           "left": " Files of the previous version that are not its stored data (for example a damaged copy that Home "
+                   "Assistant set aside) were left where they are; Emthera does not use them.",
+           "apple_maybe": " One thing could not be checked: Emthera could not read the list of accessories of a HomeKit bridge. "
+                          "If that bridge shows the thermostats of this installation in Apple Home, Apple Home will show them as "
+                          "new accessories, and their rooms, scenes and automations there must be set up again.",
            "failed_title": "Emthera: the move did not complete",
            "failed": "Emthera could not move your installation to its new name. Nothing was changed, and your installation "
                      "runs as before under its old name. You can try again under Settings → Devices & services → "
                      "Add integration → Emthera.",
-           "notstarted": "Emthera could not move your installation and put everything back as it was, but the previous version did not start again. Nothing of yours was lost, and the heating keeps running on the device itself. Restart Home Assistant, then try again.",
-           "rollback": "Emthera could not move your installation and could not put everything back either. The heating keeps running on the device itself. Restart Home Assistant: at its next start Emthera puts the old names back from its saved snapshot, and tells you if that does not work.",
-           "unsaved": " Emthera could not save its record of the move to disk. Your installation runs under the new name; if Home Assistant restarts before that is fixed, Emthera finishes the move by itself at the next start.",
-           "undo_unsaved": "Emthera undid the move, but could not save its record of the undo to disk. If Home Assistant restarts now, check under Settings → Devices & services that your installation still has the old name.",
+           "notstarted": "Emthera could not move your installation and put everything back as it was, but the previous version did not start again. Nothing of yours was lost, and the heating keeps running on the device itself. Restart Home Assistant, then try again under Settings → Devices & services → Add integration → Emthera.",
+           "slowstart": "Emthera could not move your installation now: Home Assistant is still starting or stopping the previous "
+                        "version, and everything is as it was before the move. Nothing of yours "
+                        "was lost, and the heating keeps running on the device itself. Try the move again under Settings → "
+                        "Devices & services → Add integration → Emthera once it runs; if it does not run within a few minutes, "
+                        "restart Home Assistant first.",
+           "rollback": "Emthera could not move your installation and could not put everything back either. The heating keeps running on the device itself. Restart Home Assistant: at its next start Emthera puts the old names back from its saved record, and tells you if that does not work.",
+           "unreadable": "Emthera could not read its own record of the move. So that nothing gets worse it changed nothing, and "
+                         "Emthera does not run until this is solved; the heating keeps running on the device itself. If this "
+                         "message comes back after the next start of Home Assistant, open an issue and add the log.",
+           "unsaved": " Emthera could not save its own record of the move. You need not do anything: Emthera completes that "
+                      "record by itself, at the latest at the next start of Home Assistant. Only if Home Assistant could not save "
+                      "the rest of the move either (for example because its disk is full), the old name comes back at that start "
+                      "instead; then move the installation again under Settings → Devices & services → Add integration → Emthera.",
+           "unsaved_folder": " Emthera could not save its own record of the move. Restart Home Assistant once more and keep the "
+                             "old integration until then: Emthera completes that record by itself, and at that start it says "
+                             "when the old integration can be removed. Only if Home Assistant could not save the rest of the "
+                             "move either (for example because its disk is full), the old name comes back at that start instead; "
+                             "then move the installation again under Settings → Devices & services → Add integration → Emthera.",
+           "undo_title": "Emthera: the move was undone",
+           "completed": "Emthera finished the move at this start of Home Assistant.",
+           "completed_folder": " The old integration can be removed now: uninstall OpenThermostat in the Marketplace if you installed "
+                               "it there, or delete the folder custom_components/open_thermostat if you copied it by hand.",
+           "undo_unsaved": "Emthera undid the move, but could not save its own record of the undo. You need not do anything: at the next start of Home Assistant Emthera completes that record by itself.",
+           "undo_repairs": "Emthera put everything else back, but one or more messages of the previous version under Settings → "
+                           "Repairs are not shown again yet: where such a message still applies, the previous version shows it "
+                           "there again by itself.",
+           "undo_repairs_gone": "Emthera put everything else back, but could not put back one or more messages of the previous "
+                                "version under Settings → Repairs: such a message comes back only if the previous version reports "
+                                "the same thing again.",
            "restart": "Emthera could not move your installation to its new name, because the previous version did not stop "
                       "cleanly. Nothing of yours was changed or lost, and the heating keeps running on the device itself. "
                       "Restart Home Assistant, then try again under Settings → Devices & services → Add integration → Emthera.",
@@ -1361,10 +1786,15 @@ _TEXTS = {
            "undo_failed": "Emthera could not undo the move. Nothing was changed: the installation stays under the name Emthera. "
                           "The log says why.",
            "undo_half": "Emthera could not finish the undo and could not take it back either. Restart Home Assistant: at its "
-                        "next start the old names are put back from the saved snapshot.",
+                        "next start the old names are put back from the saved record.",
            "half": "Emthera found an installation that was moved only halfway (for example after a power cut) and could not "
                    "finish it by itself. Emthera is not started, so that nothing gets worse; the heating keeps running on the "
                    "device itself. Put back the Home Assistant backup you made before the move, or open an issue and add the log.",
+           "blocked": "Emthera could not move your installation to its new name, because something under the new name is "
+                      "already there. Nothing was changed. If Settings → Devices & services → Emthera also shows this "
+                      "installation (for example because it was added there once more as a new one), delete it there; then "
+                      "move the old one under Settings → Devices & services → Add integration → Emthera. If it does not show "
+                      "there, open an issue and add the log.",
            "failed_not_running": "Emthera could not move your installation to its new name. Nothing of yours was changed "
                                  "or lost, but the integration is NOT running now: the previous version's folder is gone "
                                  "and the move did not complete. Try again under Settings → Devices & services → "
@@ -1378,14 +1808,52 @@ _TEXTS = {
                      "als je hem daar hebt geïnstalleerd, of verwijder de map als je hem met de hand hebt gekopieerd.",
            "apple": " Eén ding kon niet bewaard blijven: in de Woning-app van Apple (Apple Home) verschijnen de thermostaten van deze installatie "
                     "als nieuwe accessoires, dus hun kamers, scènes en automatiseringen in die app moet je opnieuw instellen.",
+           "plain_kept": "Je installatie draait nu onder de nieuwe naam Emthera. Je apparaten, entiteiten, geschiedenis, "
+                         "instellingen en automatiseringen in Home Assistant zijn dezelfde.",
+           "left": " Bestanden van de vorige versie die geen opgeslagen gegevens van die versie zijn (bijvoorbeeld een beschadigde "
+                   "kopie die Home Assistant apart heeft gezet), zijn blijven staan waar ze stonden; Emthera gebruikt ze niet.",
+           "apple_maybe": " Eén ding kon niet worden nagekeken: Emthera kon de lijst met accessoires van een HomeKit-brug niet "
+                          "lezen. Toont die brug de thermostaten van deze installatie in de Woning-app van Apple (Apple Home), dan "
+                          "verschijnen ze daar als nieuwe accessoires, en moet je hun kamers, scènes en automatiseringen in die app "
+                          "opnieuw instellen.",
            "failed_title": "Emthera: het verplaatsen is niet gelukt",
            "failed": "Emthera kon je installatie niet naar de nieuwe naam verplaatsen. Er is niets veranderd en je "
                      "installatie draait als voorheen onder de oude naam. Je kunt het opnieuw proberen via "
                      "Instellingen → Apparaten en diensten → Integratie toevoegen → Emthera.",
-           "notstarted": "Emthera kon je installatie niet verplaatsen en heeft alles teruggezet zoals het was, maar de vorige versie startte niet opnieuw. Er is niets van jou verloren gegaan en de verwarming blijft op het apparaat zelf doorlopen. Start Home Assistant opnieuw op en probeer het daarna opnieuw.",
-           "rollback": "Emthera kon je installatie niet verplaatsen en kon ook niet alles terugzetten. De verwarming blijft op het apparaat zelf doorlopen. Start Home Assistant opnieuw op: bij de volgende start zet Emthera de oude namen terug vanuit de bewaarde momentopname, en meldt het als dat niet lukt.",
-           "unsaved": " Emthera kon zijn vastlegging van het verplaatsen niet naar de schijf schrijven. Je installatie draait onder de nieuwe naam; als Home Assistant opnieuw opstart voordat dat is opgelost, maakt Emthera het verplaatsen bij de volgende start zelf af.",
-           "undo_unsaved": "Emthera heeft het verplaatsen ongedaan gemaakt, maar kon de vastlegging daarvan niet naar de schijf schrijven. Als Home Assistant nu opnieuw opstart, controleer dan onder Instellingen → Apparaten en diensten of je installatie nog de oude naam heeft.",
+           "notstarted": "Emthera kon je installatie niet verplaatsen en heeft alles teruggezet zoals het was, maar de vorige versie startte niet opnieuw. Er is niets van jou verloren gegaan en de verwarming blijft op het apparaat zelf doorlopen. Start Home Assistant opnieuw op en probeer het daarna opnieuw via Instellingen → Apparaten en diensten → Integratie toevoegen → Emthera.",
+           "slowstart": "Emthera kon je installatie nu niet verplaatsen: Home Assistant is de vorige versie nog aan het starten "
+                        "of stoppen, en alles is zoals het vóór het verplaatsen was. "
+                        "Er is niets van jou verloren gegaan en de verwarming blijft op het apparaat zelf doorlopen. "
+                        "Probeer het verplaatsen opnieuw via Instellingen → Apparaten en diensten → Integratie toevoegen → "
+                        "Emthera zodra hij draait; draait hij na een paar minuten nog niet, start Home Assistant dan eerst "
+                        "opnieuw op.",
+           "rollback": "Emthera kon je installatie niet verplaatsen en kon ook niet alles terugzetten. De verwarming blijft op het apparaat zelf doorlopen. Start Home Assistant opnieuw op: bij de volgende start zet Emthera de oude namen terug vanuit zijn bewaarde verslag, en meldt het als dat niet lukt.",
+           "unreadable": "Emthera kon zijn eigen verslag van het verplaatsen niet lezen. Om niets erger te maken heeft het niets "
+                         "veranderd, en Emthera draait niet tot dit is opgelost; de verwarming blijft op het apparaat zelf "
+                         "doorlopen. Komt deze melding na de volgende start van Home Assistant terug, open dan een issue en voeg "
+                         "het logboek toe.",
+           "unsaved": " Emthera kon zijn eigen verslag van het verplaatsen niet opslaan. Je hoeft niets te doen: Emthera maakt "
+                      "dat verslag zelf af, uiterlijk bij de volgende start van Home Assistant. Alleen als Home Assistant ook de "
+                      "rest van het verplaatsen niet kon opslaan (bijvoorbeeld door een volle schijf), komt bij die start in "
+                      "plaats daarvan de oude naam terug; verplaats de installatie dan opnieuw via Instellingen → Apparaten en "
+                      "diensten → Integratie toevoegen → Emthera.",
+           "unsaved_folder": " Emthera kon zijn eigen verslag van het verplaatsen niet opslaan. Start Home Assistant nog één keer "
+                             "opnieuw op en laat de oude integratie tot dan staan: Emthera maakt dat verslag zelf af, en bij "
+                             "die start zegt Emthera wanneer de oude integratie weg kan. Alleen als Home Assistant ook de rest van het "
+                             "verplaatsen niet kon opslaan (bijvoorbeeld door een volle schijf), komt bij die start in plaats "
+                             "daarvan de oude naam terug; verplaats de installatie dan opnieuw via Instellingen → Apparaten en "
+                             "diensten → Integratie toevoegen → Emthera.",
+           "undo_title": "Emthera: het verplaatsen is ongedaan gemaakt",
+           "completed": "Emthera heeft het verplaatsen bij deze start van Home Assistant afgemaakt.",
+           "completed_folder": " De oude integratie kan nu weg: verwijder OpenThermostat in de Marketplace als je hem daar hebt "
+                               "geïnstalleerd, of verwijder de map custom_components/open_thermostat als je hem met de hand hebt gekopieerd.",
+           "undo_unsaved": "Emthera heeft het verplaatsen ongedaan gemaakt, maar kon zijn eigen verslag daarvan niet opslaan. Je hoeft niets te doen: bij de volgende start van Home Assistant maakt Emthera dat verslag zelf af.",
+           "undo_repairs": "Emthera heeft verder alles teruggezet, maar een of meer meldingen van de vorige versie onder "
+                           "Instellingen → Reparaties worden nog niet opnieuw getoond: geldt zo'n melding nog, dan toont de vorige "
+                           "versie die daar vanzelf weer.",
+           "undo_repairs_gone": "Emthera heeft verder alles teruggezet, maar kon een of meer meldingen van de vorige versie onder "
+                                "Instellingen → Reparaties niet terugzetten: zo'n melding komt alleen terug als de vorige versie "
+                                "hetzelfde opnieuw meldt.",
            "restart": "Emthera kon je installatie niet naar de nieuwe naam verplaatsen, omdat de vorige versie niet netjes "
                       "stopte. Er is niets van jou veranderd of verloren gegaan en de verwarming blijft op het apparaat zelf "
                       "doorlopen. Start Home Assistant opnieuw op en probeer het daarna opnieuw via Instellingen → Apparaten en "
@@ -1397,11 +1865,16 @@ _TEXTS = {
            "undo_failed": "Emthera kon het verplaatsen niet ongedaan maken. Er is niets veranderd: de installatie blijft onder "
                           "de naam Emthera. In het logboek staat waarom.",
            "undo_half": "Emthera kon het ongedaan maken niet afmaken en ook niet terugdraaien. Start Home Assistant opnieuw op: "
-                        "bij de volgende start worden de oude namen teruggezet vanuit de bewaarde momentopname.",
+                        "bij de volgende start worden de oude namen teruggezet vanuit het bewaarde verslag.",
            "half": "Emthera vond een installatie die maar half is verplaatst (bijvoorbeeld door een stroomstoring) en kon dat "
                    "niet zelf afmaken. Emthera wordt niet gestart, zodat er niets erger wordt; de verwarming blijft op het "
                    "apparaat zelf doorlopen. Zet de back-up van Home Assistant terug die je vóór het verplaatsen hebt gemaakt, "
                    "of open een issue en voeg het logboek toe.",
+           "blocked": "Emthera kon je installatie niet naar de nieuwe naam verplaatsen, omdat er onder de nieuwe naam al iets "
+                      "staat. Er is niets veranderd. Staat deze installatie ook onder Instellingen → Apparaten en diensten → "
+                      "Emthera (bijvoorbeeld omdat ze daar nog een keer als nieuwe is toegevoegd), verwijder die daar dan; "
+                      "verplaats daarna de oude via Instellingen → Apparaten en diensten → Integratie toevoegen → Emthera. "
+                      "Staat ze daar niet, open dan een issue en voeg het logboek toe.",
            "failed_not_running": "Emthera kon je installatie niet naar de nieuwe naam verplaatsen. Er is niets van jou "
                                  "veranderd of verloren gegaan, maar de integratie draait nu NIET: de map van de vorige "
                                  "versie is weg en het verplaatsen is niet gelukt. Probeer het opnieuw via Instellingen → "
@@ -1420,20 +1893,88 @@ def _after_move(hass: HomeAssistant, snapshot: dict, result: MoveResult) -> bool
     _best_effort("clearing the old code's leftovers", _clear_old_code_leftovers, hass)
     _best_effort("removing Home Assistant's repair for the old name", _drop_not_found_repair, hass)
     _best_effort("the notice of an earlier failed attempt", _dismiss_failed_notice, hass)
-    apple = bool((snapshot.get("homekit") or {}).get("not_carried"))  # a bridge whose ids could not be carried: say so
+    apple = _apple_kind(snapshot)  # a bridge whose ids could not be carried (or could not be read): say so
     if snapshot.get("told") and not apple and result.reason != "unsaved":
         return False
 
     def tell() -> None:
         from homeassistant.components import persistent_notification
         text = _text(hass)
-        persistent_notification.async_create(hass, text["plain"] + (text["folder"] if result.old_folder else "") + (text["apple"] if apple else "")
-                                             + (text["unsaved"] if result.reason == "unsaved" else ""),
+        persistent_notification.async_create(hass, _moved_text(text, left=_left_files(snapshot), apple=apple, folder=result.old_folder,
+                                                               unsaved=result.reason == "unsaved"),
                                              title=text["title"], notification_id=NOTICE_ID)
     if _best_effort("the notice", tell):
         snapshot["told"] = True
+        if result.reason == "unsaved" and result.old_folder:
+            # unsaved_folder: the next start says when the old integration can be removed. When the save of the record that
+            # follows this notice reaches the disk, that start has nothing to complete: this mark makes it say so (S1).
+            snapshot["promised"] = True
         return True
     return False
+
+
+def _apple_kind(doc: dict) -> str:
+    """"apple" when a bridge that shows ours could not be carried, "apple_maybe" when only bridges that could not be read were
+    left as they were (they may show none of ours, review 2 C-10), "" when every bridge was carried."""
+    missed = (doc.get("homekit") or {}).get("not_carried") or []
+    if any(item.get("sure", True) for item in missed):
+        return "apple"
+    return "apple_maybe" if missed else ""
+
+
+def _left_files(doc: dict) -> bool:
+    """Files under the old name that are not stores of ours were left where they are (review 2 C-9)."""
+    return bool((doc.get("files") or {}).get("left"))
+
+
+def _moved_text(text: dict, *, left: bool, apple: str, folder: bool, unsaved: bool, completed: bool = False,
+                removable: bool = False) -> str:
+    """The one notice after a move (or after the start that completed it), composed so that it is true in every case and
+    gives one instruction: "Nothing was lost" only when nothing was left behind and Apple Home keeps everything; the old
+    folder's "restart once more, then remove it" and the unsaved record's "you need not do anything" never together.
+    removable: the start after an unsaved_folder notice whose record did reach the disk (S1): the old folder can go now."""
+    body = (text["completed"] + " " if completed else "") + text["plain_kept" if (left or apple) else "plain"]
+    if left:
+        body += text["left"]
+    if apple:
+        body += text[apple]
+    if completed or removable:
+        body += text["completed_folder"] if folder else ""  # this start loaded no old code: no restart is needed
+    elif unsaved:
+        body += text["unsaved_folder" if folder else "unsaved"]
+    elif folder:
+        body += text["folder"]
+    return body
+
+
+def _tell_completed(hass: HomeAssistant, doc: dict) -> None:
+    """A start completed the move (kind "moved" of the recovery): the one notice says so, and when the old folder can go."""
+    from homeassistant.components import persistent_notification
+    text = _text(hass)
+    persistent_notification.async_create(hass, _moved_text(text, left=_left_files(doc), apple=_apple_kind(doc), folder=_old_folder(hass),
+                                                           unsaved=False, completed=True),
+                                         title=text["title"], notification_id=NOTICE_ID)
+
+
+def _tell_removable(hass: HomeAssistant, doc: dict) -> None:
+    """S1: the start after an unsaved_folder notice whose record did reach the disk after all (the save that followed the
+    notice landed): this start had nothing to complete, so it says here what that notice promised, when the old integration
+    can be removed. Now, when no old code was loaded in this run; otherwise after one more restart (the ordinary text)."""
+    from homeassistant.components import persistent_notification
+    text = _text(hass)
+    persistent_notification.async_create(hass, _moved_text(text, left=_left_files(doc), apple=_apple_kind(doc), folder=_old_folder(hass),
+                                                           unsaved=False, removable=OLD_DOMAIN not in hass.config.components),
+                                         title=text["title"], notification_id=NOTICE_ID)
+
+
+async def _keep_the_promise(hass: HomeAssistant, doc: dict) -> None:
+    """The notice once, and the record without its mark (a save that is lost means one more such notice: still true)."""
+    _best_effort("the notice that the old integration can be removed", _tell_removable, hass, doc)
+    doc.pop("promised", None)
+    try:
+        await _store(hass).async_save(doc)
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("The record of the move could not be saved with its notice marked as shown")
 
 
 def _dismiss_failed_notice(hass: HomeAssistant) -> None:
@@ -1456,7 +1997,7 @@ def failed_text(hass: HomeAssistant) -> str:
 
 def notify_failed(hass: HomeAssistant, detail: str, restart: bool = False, half: bool = False, reason: str = "") -> None:
     from homeassistant.components import persistent_notification
-    key = "half" if half else reason if reason in ("notstarted", "rollback") else "restart" if restart else ""
+    key = "half" if half else reason if reason in ("notstarted", "slowstart", "rollback", "unreadable", "blocked") else "restart" if restart else ""
     persistent_notification.async_create(hass, _text(hass)[key] if key else failed_text(hass),
                                          title=_text(hass)["failed_title"], notification_id=f"{NOTICE_ID}_failed")
 
@@ -1577,11 +2118,18 @@ async def async_undo(hass: HomeAssistant) -> MoveResult:
             again = await _start_again(hass, stopped)
             restart = err.restart or not again
             return MoveResult("failed", detail=text["undo_stuck" if restart else "undo_failed"], reason="restart" if restart else "")
+        # B-2: before anything is put back the record says that an undo is under way, read back. A save lost later (its
+        # last one, "undone") then leaves this marker, which the next start finishes as an undo; without it the record would
+        # still say moved and the automatic path would move everything forward again, silently.
+        if not await _mark_undo_started(hass, store, doc):
+            again = await _start_again(hass, stopped)
+            return MoveResult("failed", detail=text["undo_failed" if again else "undo_stuck"], reason="" if again else "restart")
         disable_aliases(hass)
         data_before = {e.entry_id: dict(e.data) for e in entries}
         await _homekit_back_files(hass, doc)  # the keys of the bridges that are not loaded first; the loaded ones go back inside the restore
+        not_as_it_was: list[tuple[str, bool]] = []  # Repairs that are not back as they were (HA-UNDO-1): the notice says so
         try:
-            problem = _restore_registries(hass, doc, entry_ids=entry_ids, drop_new_issues=True)
+            problem = _restore_registries(hass, doc, entry_ids=entry_ids, drop_new_issues=True, not_as_it_was=not_as_it_was)
         except Exception:  # noqa: BLE001
             _LOGGER.exception("The undo of the move stopped halfway")
             problem = "the registries could not be put back"
@@ -1589,24 +2137,74 @@ async def async_undo(hass: HomeAssistant) -> MoveResult:
             if _reapply_move(hass, doc, entry_ids, data_before):  # nothing is put back: the installation is as it was
                 await _homekit_forward_files(hass, doc)
                 _best_effort("the old action names", enable_aliases, hass)
+                await _unmark_undo(store, doc)  # the record says moved again, as the registries do
                 again = await _start_again(hass, stopped)
                 return MoveResult("failed", detail=text["undo_failed" if again else "undo_stuck"], reason="" if again else "restart")
             # Neither forward nor back: the snapshot must not say moved. In progress is what the next start puts back.
             doc.update(status=IN_PROGRESS, interrupted="undo", detail="the undo stopped halfway; restored at the next start")
             await store.async_save(doc)
             return MoveResult("failed", detail=text["undo_half"], reason="restart")
+        doc.pop("interrupted", None)  # the marker's; the record of a completed undo is what it was
         doc.update(status=UNDONE, undone=dt_util.utcnow().isoformat())
         await store.async_save(doc)
+        repairs = _repairs_key(not_as_it_was)
         if not await _saved_status(hass, UNDONE):
-            _best_effort("the notice that the undo was not saved", _tell_undo_unsaved, hass)
-            return MoveResult("undone", entries=len(entry_ids), reason="unsaved", detail=text["undo_unsaved"])
+            _best_effort("the notice that the undo was not saved", _tell_undo, hass, unsaved=True, repairs=repairs)
+            return MoveResult("undone", entries=len(entry_ids), reason="unsaved", detail=_undo_text(text, unsaved=True, repairs=repairs))
+        if repairs:
+            _best_effort("the notice of the Repairs that are not shown again", _tell_undo, hass, unsaved=False, repairs=repairs)
+            return MoveResult("undone", entries=len(entry_ids), detail=_undo_text(text, unsaved=False, repairs=repairs))
         return MoveResult("undone", entries=len(entry_ids))
 
 
-def _tell_undo_unsaved(hass: HomeAssistant) -> None:
+def _repairs_key(not_as_it_was: list[tuple[str, bool]]) -> str:
+    """The sentence of the undo's notice about the Repairs that are not back as they were (HA-UNDO-1): none ("") when every
+    one is; undo_repairs when the old code shows each again by itself where it still applies; undo_repairs_gone when one of
+    them is a persistent one that could not be put back at all (the old code raises such a Repair once: review S1)."""
+    if not not_as_it_was:
+        return ""
+    return "undo_repairs" if all(by_itself for _, by_itself in not_as_it_was) else "undo_repairs_gone"
+
+
+def _undo_text(text: dict, *, unsaved: bool, repairs: str) -> str:
+    """The notice of an undo that completed: its record was not saved (undo_unsaved), Repairs are not back as they were
+    (repairs: the key _repairs_key chose, or ""), or both."""
+    return " ".join(part for part in (text["undo_unsaved"] if unsaved else "", text[repairs] if repairs else "") if part)
+
+
+def _tell_undo(hass: HomeAssistant, *, unsaved: bool, repairs: str) -> None:
     from homeassistant.components import persistent_notification
-    persistent_notification.async_create(hass, _text(hass)["undo_unsaved"], title=_text(hass)["failed_title"],
+    text = _text(hass)
+    persistent_notification.async_create(hass, _undo_text(text, unsaved=unsaved, repairs=repairs), title=text["undo_title"],
                                          notification_id=f"{NOTICE_ID}_undo")
+
+
+async def _mark_undo_started(hass: HomeAssistant, store: Store, doc: dict) -> bool:
+    """The undo's start marker (B-2): the moved record, now "in progress" with "interrupted": "undo" (what _recover finishes
+    as an undo), saved and read back with a fresh Store. False when it did not reach the disk (Home Assistant's Store
+    swallows a write error, storage.py 641-642): then the undo must not start, and the record is set back to moved."""
+    doc.update(status=IN_PROGRESS, interrupted="undo")
+    try:
+        await store.async_save(doc)
+        on_disk = await _store(hass).async_load()
+        saved = isinstance(on_disk, dict) and on_disk.get("status") == IN_PROGRESS and on_disk.get("interrupted") == "undo"
+    except Exception:  # noqa: BLE001 - whatever it is, the marker is not known to be on the disk
+        saved = False
+    if not saved:
+        _LOGGER.error("The undo of the move to Emthera did not start: its record could not be saved first. Nothing was changed.")
+        await _unmark_undo(store, doc)
+    return saved
+
+
+async def _unmark_undo(store: Store, doc: dict) -> None:
+    """The record back to moved (the undo did not start, or it was taken back). Never raises: if this save is lost too, the
+    next start finishes the undo the user asked for."""
+    doc.pop("interrupted", None)
+    doc["status"] = MOVED
+    try:
+        await store.async_save(doc)
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("The record of the move could not be set back to moved")
 
 
 def _reapply_move(hass: HomeAssistant, snapshot: dict, entry_ids: set[str], data_before: dict[str, dict]) -> bool:
@@ -1649,24 +2247,30 @@ async def async_start(hass: HomeAssistant) -> bool:
         async_register_admin_service(hass, DOMAIN, UNDO_SERVICE, undo, schema=vol.Schema({}))
     async with _lock(hass):
         try:
-            doc = await _store(hass).async_load()
-            doc = doc if isinstance(doc, dict) else None
+            doc = await _read_record(_store(hass))
             if kind := await _recover(hass, doc):
                 _after_recovery(hass, doc, kind)
             hass.data[_RECOVERED] = True
             problem = None
             if doc and doc.get("status") == MOVED:
                 problem, _ = await _heal_moved(hass, doc)
+        except RecordUnreadable as err:  # Emthera does not start (nothing may get worse), with its own short text
+            _LOGGER.error("Emthera does not start, because %s. Nothing was changed.", err)
+            hass.data[_RECOVERED] = True
+            notify_failed(hass, str(err), reason=err.reason)
+            return False
         except Exception as err:  # noqa: BLE001 - never out of async_setup: the half notification and False
             _LOGGER.exception("The state of an earlier move to Emthera could not be put right")
             hass.data[_RECOVERED] = True
-            problem = f"{type(err).__name__}: {err}"
+            problem = _err_kind(err)
         if problem:
             _LOGGER.error("The move to Emthera is not consistent and cannot be completed by itself: %s", problem)
             notify_failed(hass, problem, half=True)
             return False
         if doc and doc.get("status") == MOVED:
             enable_aliases(hass)
+            if doc.get("promised"):  # S1: what the unsaved_folder notice said this start would say
+                await _keep_the_promise(hass, doc)
     return True
 
 
@@ -1678,18 +2282,40 @@ def automatic_allowed(hass: HomeAssistant) -> bool:
     return True
 
 
-async def async_auto_move(hass: HomeAssistant) -> None:
-    doc = await load_snapshot(hass)
+def _auto_decision(doc: dict | None) -> str:
+    """What the automatic path does with this record: "skip", "retry" (the one automatic retry: marked first) or "move"."""
     if doc and doc.get("status") == UNDONE:
-        return
+        return "skip"
     if doc and doc.get("status") == FAILED:
         # A failed move is the user's to retry, except the one automatic retry of an interrupted move or of files that kept
         # changing (the old code was still saving) - and the snapshot the published 1.4.7 left (it knows neither key): once.
         left_by_147 = "retry" not in doc and "auto_retried" not in doc
-        if not (doc.get("retry") or left_by_147):
-            return
-        doc.update(retry=False, auto_retried=True)
-        await _store(hass).async_save(doc)
-    result = await async_move(hass, "mqtt")
+        return "retry" if (doc.get("retry") or left_by_147) else "skip"
+    return "move"
+
+
+async def _auto_record(hass: HomeAssistant) -> dict | None:
+    try:
+        return await load_snapshot(hass)
+    except Exception:  # noqa: BLE001 - a record that cannot be read: the move reads it again and says so (RecordUnreadable)
+        return None
+
+
+async def async_auto_move(hass: HomeAssistant) -> None:
+    if _auto_decision(await _auto_record(hass)) == "skip":  # a first look, without the lock: nothing is written here
+        return
+
+    async def gate() -> bool:
+        # C-3: decided again on the record as it is now, and marked, under the move's lock (async_move holds it), so that no
+        # other move can save its record between this read and this save.
+        doc = await _auto_record(hass)
+        decision = _auto_decision(doc)
+        if decision == "skip":
+            return False
+        if decision == "retry":
+            doc.update(retry=False, auto_retried=True)
+            await _store(hass).async_save(doc)
+        return True  # (the move itself says in the log when it starts: N6)
+    result = await async_move(hass, "mqtt", gate=gate)
     if result.status in ("failed", "blocked"):
         notify_failed(hass, result.detail, result.reason == "restart", result.reason == "half", result.reason)

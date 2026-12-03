@@ -102,13 +102,13 @@ SOURCES = ["rule", "curve", "learned", "optimum_start", "plan"]  # "plan": the E
 GAS_STATUSES = ["no_meter", "collecting", "calibrated", "meter_stale"]
 # The Learning view's cards (E32 rc.5), the sixth card module (week_planner.card_modules), versioned with the
 # manifest like the other card URLs: "Water temperature by outdoor temperature" and what the E32 knows (a ring).
-CURVE_CARD_URL = "/emthera/heating-curve-card-1.4.8.js"
+CURVE_CARD_URL = "/emthera/heating-curve-card-1.4.9.js"
 CURVE_CARD_TYPE = "custom:openthermostat-heating-curve"
 KNOWLEDGE_CARD_TYPE = "custom:openthermostat-knowledge"
 # 1.4.3 (LEARN-TAB, CONTRACT-1.4.3 §3): what the E32 learned from the boiler, as tiles (the same module as the curve).
 BOILER_LEARNED_CARD_TYPE = "custom:openthermostat-boiler-learned"
 # 1.4.3: the Learning view's card per room (frontend/learning-room-card.js), its own module, versioned like the others.
-LEARNING_ROOM_CARD_URL = "/emthera/learning-room-card-1.4.8.js"
+LEARNING_ROOM_CARD_URL = "/emthera/learning-room-card-1.4.9.js"
 LEARNING_ROOM_CARD_TYPE = "custom:openthermostat-learning-room"
 # WeatherCurve (src/control/WeatherCurve.h): the standard slope follows the water temperature in hard frost
 # (−10 °C outside) for a 20 °C room; automatic is floor heating 40 °C, radiators 55 °C; the slope's limits.
@@ -118,8 +118,13 @@ SLOPE_LIMITS = (0.2, 2.5)
 FLOW_CEILING_C = 80  # FlowDemand::ceilingC: the highest water temperature the E32 ever asks
 # What only the card reads; it changes with the weather: shown, not kept in the history. base_c and flow_c are the
 # curve's values in °C (the sensor's state is converted on an imperial system; the card draws in °C).
+# CURVE-1: the lowest water temperature the control itself uses now (flow.minimum_flow: lowest_flow_c, where it comes from, and
+# whether it is automatic) and what the Hub asks now (asks_c while it heats, with what decides it): only with a Hub that sends
+# the lowest; the card draws what the Hub asks from them.
 CURVE_CHART_KEYS = ("design_flow_c", "standard_slope", "room_c", "outdoor_c", "minimum_flow_c", "maximum_flow_c",
-                    "base_c", "flow_c")
+                    "base_c", "flow_c", "lowest_flow_c", "lowest_flow_source", "lowest_flow_automatic", "asks_c", "asks_source",
+                    "would_c", "held_c")
+LOWEST_SOURCES = ("plan", "boiler", "steady")  # control/HeatingTelemetry.h addMinimumFlow
 
 
 def decode_settings(value):
@@ -648,23 +653,127 @@ def _published_design(curve):
     return value if type(value) is int and DESIGN_FLOW_LIMITS[0] <= value <= DESIGN_FLOW_LIMITS[1] else None
 
 
-def curve_chart(settings, plan, learned, rooms, outdoor_c, curve=None, boiler_maximum_c=None):
+def curve_line_room(base, slope, outdoor):
+    """The room temperature the Hub's own curve point implies, or None when it cannot be told.
+
+    The Hub's base is the target of the rooms IT counts (RoomEngine::result, not every room it publishes) plus
+    slope x max(0, target - outdoor) (WeatherCurve::baseCentiC), so Home Assistant works the target back from the
+    point instead of mirroring which rooms count: (base + slope x outdoor) / (1 + slope); with the outdoor
+    temperature at or above that, there is no weather term and the base is the target. Only base, slope and outdoor
+    that are known numbers, a slope within the firmware's own limits, a base the firmware did not cap (90 °C) and a
+    result from 4.5 to 30.5 °C count: the range of a target is 5 to 30, and a result up to 0.5 °C outside it is the
+    rounding of the Hub's own figures, so it is set to the nearest bound. In °C, to 0.01.
+    """
+    base, slope, outdoor = number(base, 0, 90), number(slope, *SLOPE_LIMITS), number(outdoor, -50, 60)
+    if base is None or slope is None or outdoor is None or base >= 90:
+        return None
+    room = (base + slope * outdoor) / (1 + slope)
+    if room <= outdoor:
+        room = base
+    return round(min(30, max(5, room)), 2) if 4.5 <= room <= 30.5 else None
+
+
+def lowest_in_effect(flow):
+    """(°C, source, automatic) of flow.minimum_flow, the lowest water temperature the Hub's control uses now, or None."""
+    minimum = flow.get("minimum_flow") if type(flow) is dict else None
+    if type(minimum) is not dict:
+        return None
+    value, source, automatic = minimum.get("c"), minimum.get("source"), minimum.get("automatic")
+    if type(value) is not int or _limit(value) is None or source not in LOWEST_SOURCES or type(automatic) is not bool:
+        return None
+    return value, source, automatic
+
+
+def asks_now(flow, request, lowest=None):
+    """(°C, source) of what the Hub asks the boiler now and what decides it, or (None, None) while it asks the boiler nothing.
+
+    INFO-2 (T1): what the boiler is sent (``request.sent_flow_c`` of the fresher heat state, control/HeatingTelemetry.h addBoilerSent:
+    the request raised by the boiler's own lowest; 0 or null: the Hub asks nothing or does not drive the boiler), the Hub page's
+    answer (hubAsksNow). A Hub that does not send that member: its request (flow.applied_flow_c) while it heats, raised by the lowest
+    in effect (``lowest``, lowest_in_effect).
+    """
+    flow = flow if type(flow) is dict else {}
+    request = request if type(request) is dict else {}
+    if "sent_flow_c" in request:
+        sent = request.get("sent_flow_c")
+        return (sent, _text(flow, "source")) if type(sent) is int and _limit(sent) is not None else (None, None)
+    value = flow.get("applied_flow_c")
+    if request.get("heat") is not True or type(value) is not int or _limit(value) is None:
+        return None, None
+    return (max(value, lowest[0]) if lowest is not None else value), _text(flow, "source")
+
+
+def would_now(flow, request, lowest=None):
+    """INFO-2 (T2): °C the Hub would ask with heat now while it asks the boiler nothing (watching only, a takeover not confirmed
+    yet): its request (flow.applied_flow_c) raised by the lowest in effect, as the Hub page says it; None without heat, or while it
+    asks (asks_now). INFO-3 (S1): decided from what is sent, as the Hub page's hubAsksNow: only while the boiler is sent nothing because
+    the Hub does not drive it (sent_flow_c null); a Hub that drives the boiler and sends it 0 (no boiler heard) would ask nothing more.
+    The engine's driving twin of each such state checks the number (test_curve_engine_states.py)."""
+    flow = flow if type(flow) is dict else {}
+    request = request if type(request) is dict else {}
+    value = flow.get("applied_flow_c")
+    if request.get("sent_flow_c") is not None:
+        return None
+    if asks_now(flow, request, lowest)[0] is not None or request.get("heat") is not True or type(value) is not int or _limit(value) is None:
+        return None
+    return max(value, lowest[0]) if lowest is not None else value
+
+
+def held_now(flow):
+    """INFO-2 (T4): °C of the boiler's learned ceiling while it holds the request (flow.ceiling_c with learned.state "held"), or None."""
+    flow = flow if type(flow) is dict else {}
+    learned = flow.get("learned") if type(flow.get("learned")) is dict else {}
+    value = flow.get("ceiling_c")
+    return value if learned.get("state") == "held" and type(value) is int and _limit(value) is not None else None
+
+
+def curve_chart(settings, plan, learned, rooms, outdoor_c, curve=None, boiler_maximum_c=None, device_outdoor_c=None,
+                paired_outdoor_c=None, lowest=None, asks=None, would=None, held=None, hub_limit_c=None):
     """What the heating-curve card draws besides the curve's slope: {design_flow_c, standard_slope, room_c,
     outdoor_c, minimum_flow_c, maximum_flow_c, base_c, flow_c}, all in °C; None for what is not known.
 
     The design flow is the one the E32 publishes (rc.5), else worked out as FlowPolicy does. The highest water
-    temperature is FlowPolicy's cap: the plan's maximum, at most 80 °C and the boiler's own maximum.
+    temperature is FlowPolicy's cap: the plan's maximum, at most 80 °C and the boiler's own maximum: Home Assistant's boiler sensor
+    (``boiler_maximum_c``) and, INFO-3 (M4), the boiler's own limit as the Hub has it (``hub_limit_c``: fw/state/heating
+    active.boiler_limit.flow_c), so the card's top is the Hub's own cap even without the boiler sensor.
+
+    The outdoor temperature is the Hub's own reading (request.outdoor_c, ``device_outdoor_c``) when it reports one,
+    else the one Home Assistant sees (``outdoor_c``). The room temperature of the line is the one the Hub's own
+    point implies (curve_line_room), so the point lies on the line (near it, while the weather has moved since the Hub's base); without a usable point it is the highest target
+    of the rooms the E32 heats now, as before. ``paired_outdoor_c``: the Hub's reading as known when its flow document
+    (base_c, slope) arrived; the room temperature is worked back with it, so it does not move with the weather
+    between two documents.
+
+    CURVE-1: ``lowest`` (lowest_in_effect) and ``asks`` (asks_now) add lowest_flow_c, lowest_flow_source,
+    lowest_flow_automatic, asks_c and asks_source, so the card draws what the Hub asks; without ``lowest`` (a Hub that
+    does not send it) the attributes are exactly those of before. INFO-2: ``would`` (would_now) and ``held`` (held_now) add would_c
+    (what the Hub would ask while it asks the boiler nothing) and held_c (the learned ceiling that holds the request), with the lowest.
     """
     design = _published_design(curve) or design_flow(settings, plan, learned)
     plan = plan if type(plan) is dict else {}
     curve = curve if type(curve) is dict else {}
-    outdoor, base = number(outdoor_c, -50, 60), number(curve.get("base_c"), 0, 90)
-    highest = [value for value in (_limit(plan.get("maximum_flow_c")), _limit(boiler_maximum_c)) if value is not None]
-    return {"design_flow_c": design, "standard_slope": standard_slope(design), "room_c": curve_room_c(rooms),
-            "outdoor_c": round(outdoor, 1) if outdoor is not None else None,
-            "minimum_flow_c": _limit(plan.get("minimum_flow_c")),
-            "maximum_flow_c": min(*highest, FLOW_CEILING_C) if highest else None,
-            "base_c": round(base, 1) if base is not None else None, "flow_c": _flow(curve.get("flow_c"))}
+    outdoor = number(device_outdoor_c, -50, 60)
+    if outdoor is None:
+        outdoor = number(outdoor_c, -50, 60)
+    if outdoor is not None:
+        outdoor = round(outdoor, 1)  # the Hub's own figure is to 0.1: the attribute and the calculation use the same
+    base = number(curve.get("base_c"), 0, 90)
+    # The room is worked back with the reading the Hub's base was made with (the one known when its flow document
+    # arrived, to 0.1 °C), else with the current one: the point (current reading, base) then stays where it is.
+    paired = number(paired_outdoor_c, -50, 60)
+    room = curve_line_room(base, curve.get("slope"), paired if paired is not None else outdoor)
+    highest = [value for value in (_limit(plan.get("maximum_flow_c")), _limit(boiler_maximum_c), _limit(hub_limit_c)) if value is not None]
+    chart = {"design_flow_c": design, "standard_slope": standard_slope(design),
+             "room_c": round(room, 1) if room is not None else curve_room_c(rooms),
+             "outdoor_c": outdoor,
+             "minimum_flow_c": _limit(plan.get("minimum_flow_c")),
+             "maximum_flow_c": min(*highest, FLOW_CEILING_C) if highest else None,
+             "base_c": round(base, 1) if base is not None else None, "flow_c": _flow(curve.get("flow_c"))}
+    if lowest is not None:
+        asked, decides = asks if asks is not None else (None, None)
+        chart.update(lowest_flow_c=lowest[0], lowest_flow_source=lowest[1], lowest_flow_automatic=lowest[2],
+                     asks_c=asked, asks_source=decides, would_c=would, held_c=held)
+    return chart
 
 
 def curve_outdoor(hass, entry, hub):
@@ -683,6 +792,15 @@ def curve_outdoor(hass, entry, hub):
         state = hass.states.get(entity_id) if entity_id else None
         return celsius(state.state, state.attributes.get("unit_of_measurement"), -50, 60) if state else None
     return None
+
+
+def device_outdoor(hub):
+    """The outdoor temperature the Hub itself used at its last status (``request.outdoor_c``, to 0.1 °C: the
+    boiler's reading while fresh, else Home Assistant's for 15 minutes), or None: none fresh, none reported
+    (firmware before E32 SL-A) or no status yet."""
+    status = getattr(hub, "status", None)
+    request = status.get("request") if type(status) is dict else None
+    return number(request.get("outdoor_c"), -50, 60) if type(request) is dict else None
 
 
 def _utc(value):
@@ -714,6 +832,8 @@ class FlowSummarySensor(HubEntity, SensorEntity):
 class FlowSourceSensor(FlowSummarySensor):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = SOURCES
+    # INFO-3 (S6): what the Hub would ask changes with every request: shown, not kept in the history.
+    _unrecorded_attributes = frozenset({"would_c"})
 
     def __init__(self, hub):
         super().__init__(hub, "flow_source")
@@ -740,6 +860,12 @@ class FlowSourceSensor(FlowSummarySensor):
         # the E32 driving the boiler; None otherwise), as the Boiler view's Now card says it ("at most 40 °C").
         from .insight import ceiling_in_effect
         attributes["ceiling_c"] = ceiling_in_effect({"flow": flow})
+        # INFO-3 (S6): what the Hub would ask while it sends the boiler nothing (would_now: the curve card's would_c, the Hub's own
+        # pages' answer), for the Boiler view's Now card; only from a Hub that sends the lowest in effect, as the curve card's.
+        lowest = lowest_in_effect(flow)
+        if lowest is not None:
+            status = getattr(self.hub, "status", None)
+            attributes["would_c"] = would_now(flow, status.get("request") if type(status) is dict else None, lowest)
         return attributes
 
 
@@ -834,8 +960,16 @@ class FlowTemperatureSensor(RestoreEntity, FlowSummarySensor):
         else:
             boiler = None
         plan = getattr(self.hub.plan, "plan", None)
+        status = getattr(self.hub, "status", None)
+        # INFO-2 (T1): what is sent comes from the fresher heat state (fw/state/heating), the request and the lowest from the flow document.
+        request, lowest = status.get("request") if type(status) is dict else None, lowest_in_effect(self.data)
+        # INFO-3 (M4): the boiler's own limit as the Hub has it (heatingStatusJson's active.boiler_limit, on fw/state/heating)
+        active = status.get("active") if type(status) is dict and type(status.get("active")) is dict else {}
+        limit = active.get("boiler_limit") if type(active.get("boiler_limit")) is dict else {}
         return curve_chart(getattr(state.get(KEY), "settings", None), plan, self.hub.learned, self.hub.rooms, outdoor,
-                           curve, boiler)
+                           curve, boiler, device_outdoor(self.hub), getattr(self.hub, "flow_outdoor_c", None),
+                           lowest, asks_now(self.data, request, lowest), would_now(self.data, request, lowest), held_now(self.data),
+                           limit.get("flow_c"))
 
     def _block(self):
         flow = self.data

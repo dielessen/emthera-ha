@@ -4,7 +4,7 @@
    searches, you choose what it heard, give it a name, its type and, when it encrypts, its key). Shelly devices: the
    list; a device's screen (The Pill's probe roles, a BLU Gateway's valves and Look for valves at the gateway, Remove
    device with a question); Add a Shelly device (#devices/shelly-add) and Add a valve (#devices/valve-add) as in 1.4.
-   On the boiler bus: read-only.
+   On EMS: read-only.
    Backend settings_devices.py: every screen has its own address and model (1.4.2, plan 3.9): #devices (the three
    blocks), #devices/bluetooth, #devices/pair, #devices/pair/<address> (the form of a device the search heard),
    #devices/sensor/<address> (its own name, the room it measures for, Forget sensor), #devices/shelly,
@@ -21,7 +21,7 @@ const TEXTS = {
   'Back to {page}': 'Terug naar {page}',
   'Bluetooth sensors': 'Bluetooth-sensoren',
   'Shelly devices': 'Shelly-apparaten',
-  'On the boiler bus': 'Op de ketelbus',
+  'On EMS': 'Op EMS',
   '{n} paired': '{n} gekoppeld',
   '{n} of 8 paired': '{n} van 8 gekoppeld',
   'Choose your sensor.': 'Kies je sensor.',
@@ -98,7 +98,7 @@ const TEXTS = {
   'Valve {id}': 'Kraan {id}',
   'Add a valve': 'Kraan toevoegen',
   'A gateway takes at most 5 valves.': 'Een gateway neemt hoogstens 5 kranen.',
-  'The devices the Hub hears on the boiler bus. There is nothing to set here.': 'De apparaten die de Hub op de ketelbus hoort. Hier valt niets in te stellen.',
+  'The devices the Hub hears on EMS. There is nothing to set here; their values are on the Boiler page.': 'De apparaten die de Hub op EMS hoort. Hier is niets in te stellen; hun waarden staan op de pagina Ketel.',
   'The Hub has not reported them yet.': 'De Hub heeft ze nog niet gemeld.',
   'Nothing heard yet.': 'Nog niets gehoord.',
   'Device password': 'Wachtwoord van het apparaat',
@@ -124,7 +124,7 @@ const TEXTS = {
   '{name} removed.': '{name} verwijderd.',
   'Valves removed: {count}.': 'Kranen verwijderd: {count}.',
   'Connect the Hub first: Configure → Hub connection.': 'Verbind eerst de Hub: Configureren → Hub-verbinding.',
-  'This Hub has no Shelly support. Shelly devices need a Hub with firmware 1.1 or newer.': 'Deze Hub ondersteunt geen Shelly. Shelly-apparaten hebben een Hub met firmware 1.1 of nieuwer nodig.',
+  'This Hub\'s software does not support Shelly devices yet. Update the Hub (Settings → Updates → Emthera Hub Firmware), then try again.': 'De software van deze Hub ondersteunt Shelly-apparaten nog niet. Werk de Hub bij (Instellingen → Updates → Emthera Hub Firmware) en probeer het opnieuw.',
   'Use a name of 1 to 40 characters without line breaks.': 'Gebruik een naam van 1 tot 40 tekens zonder regeleinden.',
   'The Hub has no room left to store the sensors. Nothing was saved.': 'De Hub heeft geen ruimte meer om de sensoren op te slaan. Er is niets opgeslagen.',
   'The Hub refused the changes. Nothing was saved.': 'De Hub weigerde de wijzigingen. Er is niets opgeslagen.',
@@ -151,11 +151,15 @@ const TEXTS = {
   'A test is already running. Try again in a moment.': 'Er loopt al een test. Probeer het zo opnieuw.',
   'This device is already in the list.': 'Dit apparaat staat al in de lijst.',
   'The Hub has no room for this device: it takes at most 6 Shelly devices. Remove a device or use shorter names.': 'De Hub heeft geen ruimte voor dit apparaat: hij neemt hoogstens 6 Shelly-apparaten. Verwijder een apparaat of gebruik kortere namen.',
+  'The Hub has no room for more Shelly settings. Remove a device or use shorter names.': 'De Hub heeft geen ruimte voor meer Shelly-instellingen. Verwijder een apparaat of gebruik kortere namen.',
+  'A manifold uses this valve. Change the manifold first (Rooms → its room → Heating type).': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (Ruimtes → zijn ruimte → Verwarmingstype).',
+  'A manifold uses this plug for its pump. Change the manifold first (Rooms → its room → Heating type).': 'Een verdeler gebruikt deze plug voor zijn pomp. Wijzig eerst de verdeler (Ruimtes → zijn ruimte → Verwarmingstype).',
+  'A manifold uses this probe. Change the manifold first (Rooms → its room → Heating type).': 'Een verdeler gebruikt deze sonde. Wijzig eerst de verdeler (Ruimtes → zijn ruimte → Verwarmingstype).',
   'Use a name of at most 32 bytes. Letters with accents count as two.': 'Gebruik een naam van hoogstens 32 bytes. Letters met een accent tellen voor twee.',
   'Use a password of up to 64 characters, without accents.': 'Gebruik een wachtwoord van hoogstens 64 tekens, zonder accenten.',
   'The device has a password: enter it, so the Hub can talk to it.': 'Het apparaat heeft een wachtwoord: vul het in, zodat de Hub ermee kan praten.',
-  'A heating circuit uses this plug for its pump. Take the pump out of the circuit first (on the Hub: Home → Heating settings).': 'Een verwarmingscircuit gebruikt deze plug voor zijn pomp. Haal de pomp eerst uit het circuit (op de Hub: Huis → Verwarming).',
-  'A heating circuit uses a probe of this device. Change the circuit first (on the Hub: Home → Heating settings).': 'Een verwarmingscircuit gebruikt een sonde van dit apparaat. Pas eerst het circuit aan (op de Hub: Huis → Verwarming).',
+  'A heating circuit uses this plug for its pump. Take the pump out of the circuit first{on_hub}.': 'Een verwarmingscircuit gebruikt deze plug voor zijn pomp. Haal de pomp eerst uit het circuit{on_hub}.',
+  'A heating circuit uses a probe of this device. Change the circuit first{on_hub}.': 'Een verwarmingscircuit gebruikt een sonde van dit apparaat. Pas eerst het circuit aan{on_hub}.',
   'Use the valve\'s number, from 200 to 299.': 'Gebruik het nummer van de kraan, van 200 tot 299.',
   'This valve number is already in the list.': 'Dit kraannummer staat al in de lijst.',
   'Use a valve name of at most 32 bytes (letters with accents count as two), without quotes or backslashes.': 'Gebruik een kraannaam van hoogstens 32 bytes (letters met een accent tellen voor twee), zonder aanhalingstekens of backslashes.',
@@ -210,12 +214,12 @@ const SCREENS = {
  bluetooth: ['Bluetooth sensors', 'Choose on a sensor\'s screen which room it measures for.'],
  pair: ['Pair a sensor', 'The Hub listens for about 30 seconds. Wake the sensor if needed.'],
  shelly: ['Shelly devices', 'The Hub talks to them itself over your home network, also without Home Assistant.'],
- bus: ['On the boiler bus', 'The devices the Hub hears on the boiler bus. There is nothing to set here.']};
+ bus: ['On EMS', 'The devices the Hub hears on EMS. There is nothing to set here; their values are on the Boiler page.']};
 const PARENTS = Object.freeze({bluetooth: 'list', pair: 'bluetooth', shelly: 'list', bus: 'list', sensor: 'bluetooth', device: 'shelly', batteries: 'list'});
 // The error codes of the save and of the actions (Configure's sentences; the actions' codes as glossary block "1.4.1 DEVICES-WS").
 const ERRORS = {
  connect_e32: 'Connect the Hub first: Configure → Hub connection.',
- shelly_unsupported: 'This Hub has no Shelly support. Shelly devices need a Hub with firmware 1.1 or newer.',
+ shelly_unsupported: 'This Hub\'s software does not support Shelly devices yet. Update the Hub (Settings → Updates → Emthera Hub Firmware), then try again.',
  ble_name_invalid: 'Use a name of 1 to 40 characters without line breaks.',
  ble_storage_full: 'The Hub has no room left to store the sensors. Nothing was saved.',
  ble_rejected: 'The Hub refused the changes. Nothing was saved.',
@@ -248,11 +252,15 @@ const ERRORS = {
  shelly_probe_busy: 'A test is already running. Try again in a moment.',
  shelly_duplicate_device: 'This device is already in the list.',
  shelly_full: 'The Hub has no room for this device: it takes at most 6 Shelly devices. Remove a device or use shorter names.',
+ shelly_record_too_large: 'The Hub has no room for more Shelly settings. Remove a device or use shorter names.',
+ manifold_valve_taken: 'A manifold uses this valve. Change the manifold first (Rooms → its room → Heating type).',
  shelly_label_invalid: 'Use a name of at most 32 bytes. Letters with accents count as two.',
  shelly_password_invalid: 'Use a password of up to 64 characters, without accents.',
  shelly_password_needed: 'The device has a password: enter it, so the Hub can talk to it.',
- shelly_pump_in_use: 'A heating circuit uses this plug for its pump. Take the pump out of the circuit first (on the Hub: Home → Heating settings).',
- shelly_probe_in_use: 'A heating circuit uses a probe of this device. Change the circuit first (on the Hub: Home → Heating settings).',
+ shelly_pump_in_use: 'A heating circuit uses this plug for its pump. Take the pump out of the circuit first{on_hub}.',
+ shelly_probe_in_use: 'A heating circuit uses a probe of this device. Change the circuit first{on_hub}.',
+ shelly_pump_in_manifold: 'A manifold uses this plug for its pump. Change the manifold first (Rooms → its room → Heating type).',
+ shelly_probe_in_manifold: 'A manifold uses this probe. Change the manifold first (Rooms → its room → Heating type).',
  shelly_valve_invalid: 'Use the valve\'s number, from 200 to 299.',
  shelly_valve_duplicate: 'This valve number is already in the list.',
  shelly_valve_name_invalid: 'Use a valve name of at most 32 bytes (letters with accents count as two), without quotes or backslashes.',
@@ -473,7 +481,7 @@ function listScreen(ctx) {
  return [h('div', {class: 'card list dv-blocks'},
   item(kit, {name: 'bluetooth', label: t('Bluetooth sensors'), lines: [bleLine], data: {block: 'bluetooth'}, ...go('bluetooth')}),
   item(kit, {name: 'wifi', label: t('Shelly devices'), lines: [shellyLine], data: {block: 'shelly'}, ...go('shelly')}),
-  item(kit, {name: 'bus', label: t('On the boiler bus'), lines: [busLine], data: {block: 'bus'}, ...go('bus')}),
+  item(kit, {name: 'bus', label: t('On EMS'), lines: [busLine], data: {block: 'bus'}, ...go('bus')}),
   batteriesRow(ctx))];
 }
 
@@ -682,9 +690,9 @@ async function pair(fields) {
  }
 }
 
-/* ---- On the boiler bus (read-only) ---- */
+/* ---- On EMS (read-only) ---- */
 function busScreen(ctx) {
- const {kit, t, model: m} = ctx, {h} = kit, bus = m.live?.bus, out = [head(ctx, t('On the boiler bus'), t(SCREENS.bus[1]))];
+ const {kit, t, model: m} = ctx, {h} = kit, bus = m.live?.bus, out = [head(ctx, t('On EMS'), t(SCREENS.bus[1]))];
  if (bus == null || !bus.length) return [...out, h('div', {class: 'ot-card'}, kit.empty({icon: 'fire', text: t(bus == null ? 'The Hub has not reported them yet.' : 'Nothing heard yet.')}))];
  out.push(h('div', {class: 'card list', 'data-list': 'bus'}, ...bus.map(d => item(kit, {name: BUS_ICON[d.role] || 'devices', label: d.name || t(ROLES[d.role] || 'EMS device'),
   data: {bus: d.address}, lines: [[d.name ? t(ROLES[d.role] || 'EMS device') : '', d.address].filter(Boolean).join(' · ')]}))));
@@ -810,7 +818,7 @@ button.dv-row:disabled .row-label{color:var(--ot-muted)}button.dv-row:disabled:h
 @media(max-width:420px){.dv-inner{margin:0 calc(-1 * var(--ot-s3))}.dv-none{padding:var(--ot-s3)}.dv-value{font-size:var(--ot-text-m)}}`;
 
 // The title of a screen while its model loads (its own head replaces it then).
-const LOADING = {bluetooth: 'Bluetooth sensors', pair: 'Pair a sensor', shelly: 'Shelly devices', bus: 'On the boiler bus', sensor: 'Bluetooth sensors',
+const LOADING = {bluetooth: 'Bluetooth sensors', pair: 'Pair a sensor', shelly: 'Shelly devices', bus: 'On EMS', sensor: 'Bluetooth sensors',
  device: 'Shelly devices', batteries: 'Batteries'};
 
 // 1.4.5 (HA-PANEL-145, the module budget): Shelly devices is its own module (emthera-settings-devices_shelly.js), loaded

@@ -17,8 +17,8 @@ What it does, in this order, for one device:
 4. later, for the chosen release: the file (its size and SHA-256 from the list, then the file's own trailer and its
    signature, then the binding between list and file) and the notes (their SHA-256 from the list).
 
-The public key table is all zero today: a slot that is all zero is not provisioned, so every list is refused
-(``sig_key_not_provisioned``) and nothing is offered, until the owner puts his real public keys here. Slot 2 is the
+The public key table holds the owner's two public keys: a list is accepted only when it is signed by one of them
+(a slot that were all zero would be "not provisioned" and every list would be refused). Slot 2 is the
 practice key; a normal installation refuses it, a list with ``"test": true`` and an image with the rehearsal flag.
 Only a developer switch (the environment variable ``OPEN_THERMOSTAT_UPDATE_REHEARSAL=1``, which no user interface
 offers) accepts them.
@@ -57,9 +57,13 @@ NOTES_MAX_BYTES = 16384                                # spec 3.4
 REHEARSAL_SWITCH = "OPEN_THERMOSTAT_UPDATE_REHEARSAL"
 
 # --- the public keys ---------------------------------------------------------------------------------------------
-# Slots 0 and 1: the owner's production keys. ALL ZERO today (not provisioned = fail closed). The same two points are
-# in the firmware's table (src/update/UpdatePublicKeys.h); `emthera_sign.py pubkeys --check` compares the copies.
-PRODUCTION_POINTS = {0: "00" * 65, 1: "00" * 65}
+# Slots 0 and 1: the owner's production keys (public points: slot 0 the main key, slot 1 the spare). The same two points
+# are in the firmware's table (src/update/UpdatePublicKeys.h); a test compares the copies with each other and with the
+# fingerprints of test/fixtures/update/owner-public/.
+PRODUCTION_POINTS = {
+    0: "0448fddc66b8e6e1bc0ec8c76ffb21550645e2ccd00a97dfcb58a259bef6c16788ab8a69c4f2bc5d67d038f65f9e8bf22ad9000ed315675daddfddfd0dac5a9e8f",
+    1: "04907fa3de2a9b85141bed721cc2662a66cc05a6201359ebc6b948bbc77171e5267e11acd37de9f5fa859d92e4778fc4508eca971044a89a300107f4b0c131e04f",
+}
 # Slot 2: the practice key (test/fixtures/update/practice-key/). It protects nothing.
 PRACTICE_POINT = ("04575aefbfdbab0bcb1e68ff52af34f5f56f48c88bd22ed8126add01a3b12ab9ca59124c1cf785cbb146049abfaf527b8b66"
                   "2b472d1e44e55058778460a5ed5393")

@@ -5,11 +5,11 @@ never edit by hand (--check fails on drift). fw/config/boiler_capabilities names
 nvs_id (never reused) and the table of the E32 by TABLE_VERSION; PRODUCT_NAMES names a boiler outside the rows.
 """
 
-TABLE_VERSION = '2c0d97d6'
+TABLE_VERSION = '39376cb8'
 # nvs_id: (row id, model, family, product ids, route, control state)
 ROWS = {
     1: ('classic-206-adapter', 'Nefit EcomLine + Bosch EasyControl Adapter', 'classic', (206,), 'classic_1a', 'probe_passed'),
-    2: ('classic-211-adapter', 'Bosch EasyControl Adapter + EMS Classic boiler', 'classic', (211,), 'classic_1a', 'unverified'),
+    2: ('classic-211-adapter', 'Bosch EasyControl Adapter + EMS boiler', 'classic', (211,), 'classic_1a', 'unverified'),
     3: ('plus-208', 'Buderus Logamax plus GB192 / Bosch Condens GC9000 / Worcester Greenstar ErP', 'plus', (208,), 'plus_2e0_1a', 'unverified'),
     4: ('plus-195', 'Bosch Condens 5000i / Worcester Greenstar 8000 / Buderus GB192i.2', 'plus', (195,), 'plus_2e0_1a', 'unverified'),
     5: ('plus-234', 'Buderus Logamax plus GB122 / Bosch Condens 2300 / Junkers Cerapur GC2200W', 'plus', (234,), 'plus_2e0', 'unverified'),

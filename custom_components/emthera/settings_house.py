@@ -4,7 +4,7 @@ only what is the house's, HA-INSTELPANEEL-FASE2.nl.md 3.2).
 One section ``house`` with sub-screens (the item):
 
 - None: the four parts with what is set now;
-- ``presence``: who lives here, away after, the temperature when nobody is home (Configure → House → Presence);
+- ``presence``: who lives here, away after, the temperature when nobody is home (Settings → House → Presence and away temperature on the Emthera dashboard);
 - ``defaults``: the room defaults (comfort and night without a week program, the pauses after a window or door
   opens; Configure → House → Room defaults; 1.4.2: the length of a manual change is gone);
 - ``mode``: the house mode now and, on an E32 that plans holidays (house.holidays.v1), the planned holidays and the

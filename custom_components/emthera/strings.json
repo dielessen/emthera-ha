@@ -66,13 +66,18 @@
       "invalid_topic": "The MQTT topic prefix is invalid.",
       "reauth_successful": "The new Hub password is saved. Home Assistant reconnects now.",
       "reauth_no_e32": "This installation has no Hub connection yet. Use Configure → Hub connection.",
-      "moved_to_emthera": "Your installation was moved to Emthera. It is starting now; nothing else is needed.",
+      "moved_to_emthera": "Your installation was moved to Emthera. It is starting now.",
       "nothing_to_move": "There is nothing to move.",
       "move_restart": "The installation was not moved, because the previous version did not stop cleanly. Nothing of yours was changed or lost, and the heating keeps running on the device itself. Restart Home Assistant, then try again.",
       "move_half": "Emthera found an installation that was moved only halfway (for example after a power cut) and could not finish it by itself. Emthera is not started, so that nothing gets worse; the heating keeps running on the device itself. Put back the Home Assistant backup you made before the move, or open an issue and add the log.",
-      "move_notstarted": "Emthera could not move your installation and put everything back as it was, but the previous version did not start again. Nothing of yours was lost, and the heating keeps running on the device itself. Restart Home Assistant, then try again.",
-      "move_rollback": "Emthera could not move your installation and could not put everything back either. The heating keeps running on the device itself. Restart Home Assistant: at its next start Emthera puts the old names back from its saved snapshot, and tells you if that does not work.",
+      "move_notstarted": "Emthera could not move your installation and put everything back as it was, but the previous version did not start again. Nothing of yours was lost, and the heating keeps running on the device itself. Restart Home Assistant, then try again under Settings → Devices & services → Add integration → Emthera.",
+      "move_slowstart": "Emthera could not move your installation now: Home Assistant is still starting or stopping the previous version, and everything is as it was before the move. Nothing of yours was lost, and the heating keeps running on the device itself. Try the move again under Settings → Devices & services → Add integration → Emthera once it runs; if it does not run within a few minutes, restart Home Assistant first.",
+      "move_rollback": "Emthera could not move your installation and could not put everything back either. The heating keeps running on the device itself. Restart Home Assistant: at its next start Emthera puts the old names back from its saved record, and tells you if that does not work.",
+      "move_unreadable": "Emthera could not read its own record of the move. So that nothing gets worse it changed nothing, and Emthera does not run until this is solved; the heating keeps running on the device itself. If this message comes back after the next start of Home Assistant, open an issue and add the log.",
       "move_blocked": "The installation could not be moved because something under the new name is already there. Nothing was changed."
+    },
+    "progress": {
+      "move": "Emthera is moving your installation. This usually takes about half a minute, sometimes a few minutes."
     },
     "error": {
       "invalid_topic": "Use 1 to 32 letters, digits, - or _.",
@@ -114,12 +119,12 @@
         "data_description": {
           "presence_entities": "Optional. The people of the house (person entities), or a group, zone (for example zone.home), device tracker or switch that is on while someone is home.",
           "away_delay": "Minutes everyone must be away before the house counts as away, so a short errand does not cool the house. 0: at once.",
-          "away_temperature": "Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; frost protection always stays on). The same setting as \"Temperature when nobody is home\" on the Hub device and on the Hub's Home page."
+          "away_temperature": "Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; a room below 8 °C always asks for heat). The same setting as \"Temperature when nobody is home\" on the Hub device and on the Hub's Home page."
         }
       },
       "comfort_settings": {
         "title": "Room defaults",
-        "description": "For every room: the temperatures of a room without a week program and how long a window or door may be open before the room pauses. A room's own settings (Configure → Rooms) take precedence.",
+        "description": "For every room: the temperatures of a room without a week program and how long a window or door may be open before the room pauses. A room's own settings (Settings → Rooms on the Emthera dashboard) take precedence.",
         "data": {
           "comfort_temperature": "Comfort without a week program",
           "eco_temperature": "Night without a week program",
@@ -129,13 +134,13 @@
         "data_description": {
           "comfort_temperature": "Comfort for a room without a week program. With a week program, Comfort is its warmest temperature.",
           "eco_temperature": "Night for a room without a week program. With a week program, Night is its coolest temperature.",
-          "contact_delay": "Minutes a window must stay open before a room pauses, so airing briefly does not stop the heating. A room's own \"Pause after (windows)\" (Configure → Rooms) takes precedence. A paused room still protects against frost.",
+          "contact_delay": "Minutes a window must stay open before a room pauses, so airing briefly does not stop the heating. A room's own \"Pause after (windows)\" (Settings → Rooms on the Emthera dashboard) takes precedence. A paused room still asks for heat below 8 °C.",
           "door_delay": "The same for doors, usually longer, so letting the dog out or walking through the front door does not stop the heating. Default 5 minutes. A room's own \"Pause after (doors)\" takes precedence."
         }
       },
       "comfort_contacts": {
         "title": "Window and door contacts",
-        "description": "Choose the room whose window and door contacts you want to change. You can also do this in the room itself, under Configure → Rooms.\n\nContacts now:\n{rooms}",
+        "description": "Choose the room whose window and door contacts you want to change. You can also do this in the room itself, under Settings → Rooms on the Emthera dashboard.\n\nContacts now:\n{rooms}",
         "data": {
           "room": "Room"
         },
@@ -145,7 +150,7 @@
       },
       "comfort_contacts_room": {
         "title": "Window and door contacts",
-        "description": "Room: {room}. When a window has been open for {delay}, or a door for {door_delay}, the room pauses: it drops to frost protection (8 °C) and asks for no heat. When all are closed again, it follows its program. Remove all sensors to switch this off for the room.",
+        "description": "Room: {room}. When a window has been open for {delay}, or a door for {door_delay}, the room pauses: it asks for no heat, unless it gets colder than 8 °C. When all are closed again, it follows its program. Remove all sensors to switch this off for the room.",
         "data": {
           "contacts": "Window contacts",
           "door_contacts": "Door contacts"
@@ -217,7 +222,7 @@
       },
       "installation_source": {
         "title": "Advanced: check the Hub room setup",
-        "description": "Keep calculations off during this check. This checks which rooms, devices and limits belong to this Hub. It does not start heating. The settings in Home Assistant and on the Hub must match; Home Assistant then checks the room plan the Hub returns. Measurements, valves and safe stopping are tested separately.",
+        "description": "Keep calculations off during this check. This checks which rooms, devices and limits belong to this Hub. It does not start heating. The settings in Home Assistant and on the Hub must match; Home Assistant then checks the room plan the Hub returns. Measurements, valves and stopping are tested separately.",
         "data": {
           "controller_id": "Hub ID (see the Hub device settings)",
           "legacy_readback": "Allow known older records (read only)",
@@ -231,7 +236,7 @@
       },
       "installation_source_review": {
         "title": "Confirm the room setup of this Hub",
-        "description": "Rooms: {rooms}\nLimits (a check in Home Assistant, not a safety device):\n{limits}\nHub: {controller}\nHome Assistant ID: {owner}\n\nCheck that this is your installation. Then copy the text under Technical details into the Hub's local network settings and save it there. A first choice or a network change needs a restart that you start yourself. This screen sends nothing and restarts nothing.\n\n{scope}\n\nTechnical details\nCode: {fingerprint}\n{descriptor}",
+        "description": "Rooms: {rooms}\nLimits (checked in Home Assistant only):\n{limits}\nHub: {controller}\nHome Assistant ID: {owner}\n\nCheck that this is your installation. Then copy the text under Technical details into the Hub's local network settings and save it there. A first choice or a network change needs a restart that you start yourself. This screen sends nothing and restarts nothing.\n\n{scope}\n\nTechnical details\nCode: {fingerprint}\n{descriptor}",
         "data": {
           "confirm_source": "Save this choice in Home Assistant (nothing is sent)",
           "confirm_replacement": "I checked the previous setup that this one replaces"
@@ -297,7 +302,7 @@
       },
       "room": {
         "title": "Your room · 1 of 3",
-        "description": "Choose a name and heating type. This older room setup creates radiator rooms only. Floor heating is set up in the Hub rooms: connect the Hub under Configure → Hub connection, then add the room under Configure → Rooms.",
+        "description": "Choose a name and heating type. This older room setup creates radiator rooms only. Floor heating is set up in the Hub rooms: connect the Hub under Configure → Hub connection, then add the room under Settings → Rooms on the Emthera dashboard.",
         "data": {
           "name": "Room name",
           "emitter": "Heating in this room"
@@ -479,7 +484,7 @@
       },
       "e32_devices": {
         "title": "Hub devices",
-        "description": "{saved}The sensors and devices the Hub talks to itself, also without Home Assistant: the same as on the Hub's page System → Devices.\n\n**On the boiler bus:** {bus}",
+        "description": "{saved}The sensors and devices the Hub talks to itself, also without Home Assistant: the same as on the Hub's page System → Devices.\n\n**On EMS:** {bus}",
         "menu_options": {
           "ble_sensors": "Bluetooth sensors",
           "shelly_devices": "Shelly devices",
@@ -510,23 +515,43 @@
       },
       "controller_connection": {
         "title": "Hub connection",
-        "description": "Connect this installation to your Hub. You need two things first:\n\n1. A broker login for the Hub. With the Mosquitto broker add-on any Home Assistant user works: create one under Settings → People → Users → Add user (Users is shown when Advanced mode is on in your user profile), for example openthermostat with its own password.\n2. The Hub on the broker: on its web page open System → Settings → Home Assistant → MQTT broker, tick “Connect to the MQTT broker”, enter the broker address (usually the address of Home Assistant), port 1883 and that user name and password, save and let the Hub restart.\n\nNo room is needed in Home Assistant: after connecting you add the rooms under Configure → Rooms, starting right here with the first one. The first connection may restart the Hub once.\n\nThe Hub password is stored with this Home Assistant integration. If you change it on the Hub later, Home Assistant asks for the new one. Connecting does not switch on heating control.",
+        "description": "Connect this installation to your Hub. You need two things first:\n\n1. A user name and password for the Hub on the Mosquitto add-on (the message server of Home Assistant). Any Home Assistant user works: add one under Settings → People → Users (Users shows when Advanced mode is on in your user profile).\n2. The Hub on that server: on its web page open System → Settings → Home Assistant → MQTT broker, tick “Connect to the MQTT broker”, enter the address of Home Assistant, port 1883 and that user name and password, save and let the Hub restart.\n\nDoes this Hub replace an older device? Switch the older device off first: two devices with the same name disturb each other.\n\nNo room is needed yet: add the rooms afterwards on the Settings tab of the Emthera dashboard. The first connection may restart the Hub once. The Hub password is stored with this integration; if you change it on the Hub later, Home Assistant asks for the new one. Linking changes nothing about how the Hub heats your house.",
         "data": {
           "address": "Hub web address",
           "password": "Hub password"
         },
         "data_description": {
-          "address": "The address of the Hub in your network, for example http://192.168.1.50. To use a secure connection, enter the Hub's https address; Home Assistant then asks you to confirm its fingerprint. A connection you made before stays as it is until you do.",
-          "password": "The password you sign in with on the Hub web page (user admin). A new Hub starts with admin; change it there under System → Password. Leave empty to keep the saved one."
+          "address": "The address you use to open the Hub's web page. To use an encrypted connection (https), enter the Hub's https address; Home Assistant then asks you to confirm its fingerprint. A connection you made before stays as it is until you do.",
+          "password": "The password you chose when you first used the Hub (user name admin; you can change it on the Hub under System → Password). Leave empty to keep the stored one."
         }
       },
       "controller_connecting": {
         "title": "Check Hub and room plan",
         "description": "Checking the Hub and waiting for its first report over MQTT. This can take up to two minutes."
       },
+      "controller_other_hub": {
+        "title": "Use this Hub from now on?",
+        "description": "The Hub at {address} is another Hub than the one this installation used. It already holds this installation's settings, so nothing needs to be restored. Use this Hub from now on? Home Assistant then stores its address and password and connects to it. Rooms that this Hub also has stay in Home Assistant as they are; a room this Hub does not have disappears from Home Assistant.\n\nSwitch the old device off first: two devices with the same settings disturb each other. To keep everything as it is, close this window.",
+        "data": {
+          "old_device_off": "The old device is switched off."
+        },
+        "data_description": {
+          "old_device_off": "Nothing changes until you tick this."
+        }
+      },
+      "controller_new_hub": {
+        "title": "Put this installation's settings on this Hub?",
+        "description": "The Hub at {address} is another Hub than the one this installation used, and it is not linked to an Emthera installation. Home Assistant can put this installation's settings on it from a backup it keeps (the newest is of {created}). That replaces the rooms and settings the Hub has now. Next you choose the backup; the Hub checks it and shows what changes, and nothing changes on the Hub before you confirm.\n\nSwitch the old device off first: two devices with the same settings disturb each other.",
+        "data": {
+          "old_device_off": "The old device is switched off."
+        },
+        "data_description": {
+          "old_device_off": "Nothing changes until you tick this."
+        }
+      },
       "controller_connected": {
         "title": "Hub connected",
-        "description": "The Hub is connected ({rooms} room(s)). Add or change rooms under Configure → Rooms. Home Assistant does not switch heating outputs on."
+        "description": "The Hub is connected ({rooms} room(s)). Add or change rooms under Settings → Rooms on the Emthera dashboard. Home Assistant does not switch heating outputs on."
       },
       "installation_connected": {
         "title": "Water temperature limits of the old rooms",
@@ -605,7 +630,7 @@
           "program": "Easiest: the visual planner under Week program on the Emthera dashboard. This text is the advanced view of the same program: one line per group of days, for example mon-fri: 06:30 20.5; 22:30 18 and sat-sun: 08:00 20.5; 23:00 18. Temperatures in your Home Assistant unit. A line without days applies to every day. Up to 6 switch points per day; each temperature holds until the next point. Empty: no week program; the room keeps its temperature without a week program. A new room starts with the standard program \"Workdays and weekend\" (20 °C by day, 18 °C while away on workdays, 16 °C at night); clear the field if the room needs none.{resets_note}",
           "resets": "On that moment any manual change ends and the room takes this value; the Hub does not work towards it. At most four. One per line: the days, the time and a temperature or a state (on, heat along, off), for example mon-fri 22:00 14 or daily 09:00 heat along. In a room without a week program, give the evening reset time the temperature without a week program: then it also holds after a restart.",
           "inactive_until": "Only with Heating off: the date and time the room heats again by itself. Empty: off until you turn it on.",
-          "smart_warm_up": "As the house: follows Smart warm-up of the house (Configure → Heating and boiler). On: this room is warm at its switch times. Off: this room starts heating at its switch times."
+          "smart_warm_up": "As the house: follows Smart warm-up of the house (Settings → Heating and boiler on the Emthera dashboard). On: this room is warm at its switch times. Off: this room starts heating at its switch times."
         },
         "sections": {
           "window": {
@@ -618,7 +643,7 @@
               "door_delay": "Pause after (doors)"
             },
             "data_description": {
-              "contacts": "When one of them has been open for {delay}, the room pauses: it drops to frost protection (8 °C) and asks for no heat. When all windows and doors are closed again, it follows its program. Contacts chosen before stay here. You can choose several, up to 8 windows and doors together: after you choose one, an empty field appears below it for the next.",
+              "contacts": "When one of them has been open for {delay}, the room pauses: it asks for no heat, unless it gets colder than 8 °C. When all windows and doors are closed again, it follows its program. Contacts chosen before stay here. You can choose several, up to 8 windows and doors together: after you choose one, an empty field appears below it for the next.",
               "contact_delay": "When a window has been open this long, the room pauses. Default 2 minutes, so airing briefly does not pause the room.",
               "door_contacts": "Doors you open often for a moment, such as the front door or the door to the garden. When one of them has been open for {door_delay}, the room pauses. A sensor is a window or a door, not both: move a door here from the window contacts.",
               "door_delay": "When a door has been open this long, the room pauses. Default 5 minutes, so letting the dog out or walking through does not pause the room."
@@ -638,7 +663,7 @@
           },
           "persons": {
             "name": "Persons",
-            "description": "Optional. Who uses this room. While all of them are away, the room uses its own away temperature (or the house one), also when others are home. Empty: the room follows the house (Configure → House → Presence).",
+            "description": "Optional. Who uses this room. While all of them are away, the room uses its own away temperature (or the house one), also when others are home. Empty: the room follows the house (Settings → House → Presence and away temperature on the Emthera dashboard).",
             "data": {
               "persons": "Persons of this room",
               "away_temperature": "Temperature when this room's people are away"
@@ -742,7 +767,7 @@
       },
       "legacy_rooms": {
         "title": "Remove old Home Assistant rooms",
-        "description": "Your rooms now live in the Hub room plan (Configure → Rooms). These older Home Assistant rooms were only needed to connect the Hub and are no longer used: {rooms}.\n\nWhat happens:\n{changes}\n\nRemoving them deletes their room devices and entities from this integration. Your sensors, thermostats and radiator valves of other integrations stay as they are. The Hub stays connected; it may restart once (about 30 seconds)."
+        "description": "Your rooms now live in the Hub room plan (Settings → Rooms on the Emthera dashboard). These older Home Assistant rooms were only needed to connect the Hub and are no longer used: {rooms}.\n\nWhat happens:\n{changes}\n\nRemoving them deletes their room devices and entities from this integration. Your sensors, thermostats and radiator valves of other integrations stay as they are. The Hub stays connected; it may restart once (about 30 seconds)."
       },
       "legacy_rooms_finish": {
         "title": "Finish removing the old room",
@@ -777,7 +802,7 @@
           "confirm": "I have read the list and want to rename these entities"
         },
         "data_description": {
-          "scope": "The unused ones are the safe choice: nothing refers to them. All also renames the used ones listed above; update those places yourself afterwards.",
+          "scope": "Choose the unused ones if you are unsure: nothing refers to them. All also renames the used ones listed above; update those places yourself afterwards.",
           "confirm": "Nothing is renamed until you tick this."
         }
       },
@@ -801,8 +826,8 @@
         },
         "data_description": {
           "backup": "When the backup was made. Daily backups are made by Home Assistant; manual ones with the Back up Hub settings now button.",
-          "address": "The address of the Hub to restore, for example http://192.168.1.50. Keep it for this Hub; enter the new address for a replacement Hub.",
-          "password": "The password you sign in with on that Hub's web page (user admin). Leave empty to use the saved one; needed when the address is another one."
+          "address": "The web address of the Hub to restore, the one you open its page with in your browser. Keep it for this Hub; enter the new address for a replacement Hub.",
+          "password": "The password you sign in with on that Hub's web page (user admin). Leave empty to use the password Home Assistant already has for this address; for another address, type that Hub's password."
         }
       },
       "e32_restore_checking": {
@@ -811,7 +836,7 @@
       },
       "e32_restore_confirm": {
         "title": "Restore these settings?",
-        "description": "Backup of {created}, as the Hub checked it:\n\n{summary}\n\nThe rooms keep the mode of the backup. The takeover of the boiler is not part of a backup: a new or reset Hub sends nothing to the boiler until you confirm the takeover on its page (Rooms → Active control). Before the restore Home Assistant also saves a backup of the Hub as it is now.",
+        "description": "Backup of {created}, as the Hub checked it:\n\n{summary}\n\nThe rooms keep the mode of the backup. The takeover of the boiler is not part of a backup: a new or reset Hub sends nothing to the boiler until you confirm the takeover on its page (on a Hub: System → Installation; on the old gateway: the Rooms page). Before the restore Home Assistant also saves a backup of the Hub as it is now.",
         "data": {
           "confirm": "Restore these settings on this Hub"
         },
@@ -921,7 +946,7 @@
           "port": "UDP port",
           "syslog_level": "Send up to level",
           "syslog_esp": "Send the Hub's own messages",
-          "syslog_ems": "Send the boiler bus messages",
+          "syslog_ems": "Send EMS logs to syslog",
           "web_level": "Keep on the Hub up to level",
           "mark_interval_s": "Still-running message every"
         },
@@ -931,7 +956,7 @@
           "port": "Usually 514.",
           "syslog_level": "Error is enough for normal use; Debug and Trace send a lot.",
           "syslog_esp": "Messages of the Hub itself: network, heating, updates.",
-          "syslog_ems": "The messages the Hub hears on the boiler bus; useful to look into a boiler problem.",
+          "syslog_ems": "The EMS messages the Hub hears; useful to look into a boiler problem.",
           "web_level": "The most detailed level the Hub keeps for its own log page.",
           "mark_interval_s": "Seconds between short “still running” messages; 0 is off."
         }
@@ -952,6 +977,8 @@
         "menu_options": {
           "heating_boiler_limits": "Water temperature limits",
           "heating_circuits": "Heating circuits (pump)",
+          "heating_manifolds": "Manifolds (pump)",
+          "heating_circuits_manifolds": "Manifolds and heating circuits (pump)",
           "boiler_model": "Boiler model",
           "back": "← Back",
           "done": "Done",
@@ -1053,7 +1080,7 @@
       },
       "shelly_remove": {
         "title": "Remove a device",
-        "description": "The Hub stops reading and switching the device. The valves of a BLU Gateway stay in their rooms until you remove them under Rooms. A Plug that switches the pump of a heating circuit cannot be removed until the pump is taken out of the circuit (on the Hub: Home → Heating settings).",
+        "description": "The Hub stops reading and switching the device. The valves of a BLU Gateway stay in their rooms until you remove them under Rooms. A Plug that switches the pump of a heating circuit cannot be removed until the pump is taken out of the circuit{on_hub}.",
         "data": {
           "device": "Device",
           "confirm": "Remove this device"
@@ -1097,13 +1124,13 @@
           "holiday_until": "Holiday ends"
         },
         "data_description": {
-          "house_mode": "Automatic: the people you set under Presence decide. At home: always the week programs. Away: every room at most the away temperature. Holiday: away until the date below. Summer mode: the heating stays off until you switch this off; hot water and frost protection stay.",
+          "house_mode": "Automatic: the people you set under Presence decide. At home: always the week programs. Away: every room at most the away temperature. Holiday: away until the date below. Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.",
           "holiday_until": "Only for Holiday: the day and time you are back. At most a year ahead."
         }
       },
       "heating_warm_up": {
         "title": "Smart warm-up",
-        "description": "The Hub starts heating early, so a room is warm at the time in its week program, with the coolest water that still does it. Off: heating starts at the program time, so a room can stay cool for a while (floor heating an hour or more).",
+        "description": "The Hub starts heating early, so a room is warm at the time in its week program, with the lowest water temperature that still does it. Off: heating starts at the program time, so a room can stay cool for a while (floor heating an hour or more).",
         "data": {
           "smart_warm_up": "Smart warm-up",
           "comfort_style": "Comfort style"
@@ -1154,7 +1181,7 @@
           "holiday_until": "Holiday ends"
         },
         "data_description": {
-          "house_mode": "Automatic: the people you set under Presence decide. At home: always the week programs. Away: every room at most the away temperature. Holiday: from now until the date below. Summer mode: the heating stays off until you switch this off; hot water and frost protection stay.",
+          "house_mode": "Automatic: the people you set under Presence decide. At home: always the week programs. Away: every room at most the away temperature. Holiday: from now until the date below. Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.",
           "holiday_until": "Only for Holiday: the day and time you are back. At most a year ahead."
         }
       },
@@ -1196,7 +1223,7 @@
       },
       "house_holiday_temperature": {
         "title": "Temperature on holiday",
-        "description": "Every room stays at most this warm during a holiday (5–25 °C; frost protection always stays on). Until you change it, it is the temperature when nobody is home.",
+        "description": "Every room stays at most this warm during a holiday (5–25 °C; a room below 8 °C always asks for heat). Until you change it, it is the temperature when nobody is home.",
         "data": {
           "holiday_temperature": "Temperature on holiday"
         },
@@ -1284,8 +1311,32 @@
           "circuit": "Circuit"
         },
         "data_description": {
-          "circuit": "The circuits are set up on the Hub's page Home → Heating settings."
+          "circuit": "{circuits_set}"
         }
+      },
+      "heating_manifolds": {
+        "title": "Manifolds",
+        "description": "The Hub has more than one manifold with a pump. Which one?",
+        "data": {
+          "circuit": "Manifold"
+        },
+        "data_description": {
+          "circuit": "A manifold is set on the Hub, at its room: {place}."
+        }
+      },
+      "heating_circuits_manifolds": {
+        "title": "Manifolds and heating circuits",
+        "description": "The Hub has more than one manifold or heating circuit with a pump. Which one?",
+        "data": {
+          "circuit": "Manifold or circuit"
+        },
+        "data_description": {
+          "circuit": "Manifolds are set on the Hub, at their room: {place}. Circuits made before the manifolds are changed here."
+        }
+      },
+      "heating_manifold": {
+        "title": "{circuit}",
+        "description": "Rooms: {rooms}\nHighest temperature in the manifold: {highest} °C\nStatus: {state}\n\nThis manifold is set on the Hub, at its room: {place}. Nothing can be changed here."
       },
       "heating_circuit": {
         "title": "{circuit}: pump",
@@ -1296,8 +1347,8 @@
           "run_on_max_minutes": "Run on at most (minutes)"
         },
         "data_description": {
-          "pump_control": "On: the Hub switches the pump on and off itself, but only while it controls the boiler. Off: it only shows what it would do. The same switch as on the Hub's page Home → Heating settings.",
-          "max_supply_c": "When the water to the floor stays 5 °C above this for 2 minutes, the Hub switches the pump off: the mixing valve lets too hot water through. 50 °C is usual for a floor. The same setting as on the Hub's Home page, Heating circuits.",
+          "pump_control": "On: the Hub switches the pump on and off itself, but only while it controls the boiler. Off: it only shows what it would do.{same_switch}",
+          "max_supply_c": "When the water to the floor stays 5 °C above this for 2 minutes, the Hub switches the pump off: the mixing valve lets too hot water through. 50 °C is usual for a floor.{same_setting}",
           "run_on_max_minutes": "After the heat the pump keeps running while the water to the floor is still at least 2 °C warmer than the water back, so the floor takes up the remaining heat. It stops sooner once that difference is gone or a room is warm enough; this is the longest it runs on. 30 minutes is usual. Needs both water probes."
         }
       },
@@ -1391,7 +1442,7 @@
       },
       "heating_flow": {
         "title": "Smart warm-up and weather compensation",
-        "description": "The Hub starts heating early, so a room is warm at the time in its week program, with the coolest water that still does it. Off: heating starts at the program time, so a room can stay cool for a while (floor heating an hour or more).\n\nThe colder it is outside, the warmer the water to your heating gets, before the rooms cool down. The room temperature still corrects it. Without an outdoor temperature the normal room control is used.",
+        "description": "The Hub starts heating early, so a room is warm at the time in its week program, with the lowest water temperature that still does it. Off: heating starts at the program time, so a room can stay cool for a while (floor heating an hour or more).\n\nThe colder it is outside, the warmer the water to your heating gets, before the rooms cool down. The room temperature still corrects it. Without an outdoor temperature the normal room control is used.",
         "data": {
           "smart_warm_up": "Smart warm-up",
           "weather_compensation": "Weather compensation",
@@ -1415,8 +1466,8 @@
         }
       },
       "controller_pin": {
-        "title": "Confirm the secure connection",
-        "description": "Home Assistant opened a secure connection to {address} without sending anything, and the device showed this key:\n\nFingerprint: {fingerprint}\nNames: {names}\nValid until: {valid_until}\n\nOpen the Hub's own page (Settings → Security) and compare the fingerprint. Only confirm when it is exactly the same. From then on Home Assistant talks to this address only when the device shows this key, and a different key is never accepted silently.\n\nThis is the first connection, so it protects against anyone who is not already between Home Assistant and the device right now: comparing the fingerprint closes that gap. Plain http connections to this device, for example from a browser, stay as they are.",
+        "title": "Confirm the encrypted connection",
+        "description": "Home Assistant opened an encrypted connection to {address} without sending anything, and the device showed this key:\n\nFingerprint: {fingerprint}\nNames: {names}\nValid until: {valid_until}\n\nOpen the Hub's own page (Settings → Security) and compare the fingerprint. Only confirm when it is exactly the same. From then on Home Assistant talks to this address only when the device shows this key, and a different key is never accepted silently.\n\nThis is the first connection, so only comparing the fingerprint shows that nobody sits between Home Assistant and the device right now. Plain http connections to this device, for example from a browser, stay as they are.",
         "data": {
           "confirm": "The fingerprint is the same as on the Hub's page"
         },
@@ -1456,14 +1507,14 @@
       "program_export_failed": "Cannot compile a bounded 15-day program: check timezone, room limits and maximum 128 transitions.",
       "room_mode_actuator_conflict": "Climate-TRV rooms require TRVs; graph-only rooms must have no climate TRV selection.",
       "unsupported_room_binding_mode": "Unsupported room output configuration.",
-      "graph_room_runtime_off_required": "Turn off the trial run first, then change this room.",
+      "graph_room_runtime_off_required": "Turn off watching only first, then change this room.",
       "confirm_room_mode_change": "Explicit confirmation is required to change the room output configuration.",
       "invalid_name": "Enter a room name between 1 and 80 characters.",
       "select_radiators": "Choose between one and eight radiator valves.",
       "output_has_multiple_owners": "This output is already used by another room or device.",
       "input_output_loop": "An output cannot also be a configured input or an Emthera-derived entity.",
       "setup_invalid": "The room could not be prepared. Check the selected devices and their existing assignments; nothing has been saved.",
-      "emitter_not_available": "This older room setup creates radiator rooms only. Nothing was saved. Choose radiators, or set up floor heating in the Hub rooms (Configure → Rooms, after Configure → Hub connection).",
+      "emitter_not_available": "This older room setup creates radiator rooms only. Nothing was saved. Choose radiators, or set up floor heating in the Hub rooms (Settings → Rooms on the Emthera dashboard, after Configure → Hub connection).",
       "weather_requires_outdoor_source": "Choose an outdoor source when weather compensation is selected.",
       "curve_must_not_fall_towards_cold_outdoors": "Supply targets must not decrease towards colder weather.",
       "unused_fallback_must_be_null": "Clear the fixed target when using the block-demand policy.",
@@ -1478,7 +1529,7 @@
       "group_count": "At most 8 desired groups. This is not proof of firmware capacity.",
       "actuator_count": "At most 64 valves and other controlled devices in total. Remove some and save again.",
       "room_actuator_limit": "At most 8 desired actuator declarations per room.",
-      "duplicate_actuator_or_missing_reference": "Use unique actuator identifiers and existing room/group references.",
+      "duplicate_actuator_or_missing_reference": "Use a different identifier for each actuator, and existing room/group references.",
       "confirm_group_cascade": "Confirm removal of this group’s actuator declarations, or cancel.",
       "confirm_delete": "Confirm removal from the draft.",
       "invalid_heating_graph": "The desired graph is invalid or a binding has disappeared. Nothing was saved.",
@@ -1486,14 +1537,21 @@
       "runtime_active": "Runtime active",
       "advanced_room_required": "Advanced room required",
       "confirm_program_source_change": "Confirm program source change",
-      "controller_address_invalid": "Enter the local Hub web address: a local IP address or a home-network name, for example http://192.168.1.50, http://e32.local or http://e32.fritz.box. Paths and login details do not belong in the address.",
+      "controller_address_invalid": "Enter the local web address of the Hub, the one you use to open its web page. Paths and login details do not belong in the address.",
       "controller_password_required": "Enter the Hub administrator password. A saved password can only be reused for the same address.",
       "controller_auth_failed": "The Hub did not accept this password. Use the password of the Hub web page (user admin).",
       "controller_unreachable": "The Hub cannot be reached. Check its address and network connection.",
       "controller_update_required": "The firmware on this Hub is too old for this version of the integration. Update the Hub first: on its web page open System → Firmware update and install the latest release, then connect again.",
       "controller_busy_or_conflict": "The Hub is updating or restarting, or it waits for a restart. Wait until its web page opens normally (restart it there under System → Restart device if it asks for that), then try again.",
       "controller_broker_setup_required": "The Hub needs its own MQTT login first. On the Hub, open System → Settings → Home Assistant → MQTT broker, tick “Connect to the MQTT broker”, enter the broker address and port and a broker user name and password, save and let the Hub restart. The Hub does not connect to Home Assistant through a broker without a login.",
-      "controller_source_conflict": "This Hub is already linked to another Emthera installation, or this installation was linked to a different Hub before. First check that the address belongs to the right Hub. To move this Hub to this installation: on its web page open System → Settings, panel Home Assistant: untick “Home Assistant link”, empty the installation profile under “Installation identity and limits (advanced)” if one is shown, choose Save settings and let the Hub restart; then connect again.",
+      "controller_source_conflict": "This Hub is linked to another Emthera installation, so Home Assistant changed nothing. To link it to this installation instead: on the Hub's page open System → Settings, panel Home Assistant, untick “Home Assistant link”, empty the installation profile under “Installation identity and limits (advanced)” if one is shown, choose Save settings, let the Hub restart and connect again here.",
+      "controller_hub_other_base": "This Hub holds this installation's link, but with another MQTT base (the first part of its MQTT topics), so Home Assistant changed nothing. Put this installation's settings on it: Settings → Installation → Maintenance → Restore settings to this Hub on the Emthera dashboard.",
+      "controller_old_rooms_profile_changed": "The room profile of this installation's old Home Assistant rooms no longer fits this Hub, so Home Assistant changed nothing. Move the rooms to the Hub's room plan: Settings → Installation → Maintenance → Remove old Home Assistant rooms on the Emthera dashboard.",
+      "controller_built_in_source": "This copy of the Emthera integration was changed: a fixed link for this installation is built into it, so Home Assistant changed nothing. Reinstall the released Emthera integration, then connect again here.",
+      "controller_other_hub_old_rooms": "This is another Hub than the one this installation used, and this installation still has old Home Assistant rooms that belong to the previous device, so nothing was changed. With the old device still connected, remove the old rooms first (Settings → Installation → Maintenance → Remove old Home Assistant rooms on the Emthera dashboard), then connect this Hub here.",
+      "controller_hub_of_other_entry": "This Hub is already used by another Emthera installation in this Home Assistant, so nothing was changed. Enter the address of this installation's own Hub.",
+      "controller_new_hub_no_backup": "The Hub at this address is another Hub than the one this installation used, and it is not linked to an Emthera installation. Home Assistant has no backup of this installation to put on it, so nothing was changed. Put the old device's settings on it with a backup file on the Hub's page (System → Backup and restore), then connect again here.",
+      "controller_old_device_off_required": "Switch the old device off first, then tick the box.",
       "controller_settings_too_large": "The configuration exceeds the Hub storage limit. No automatic retry is performed.",
       "controller_response_invalid": "The Hub returned an unexpected response. Check its firmware and connection.",
       "controller_response_too_large": "The Hub response exceeds the supported limit. Check its firmware.",
@@ -1501,7 +1559,7 @@
       "controller_readback_invalid": "Home Assistant could not read back the Hub settings. Wait until the Hub web page opens normally, then submit again.",
       "controller_settings_changed": "The Hub settings were changed elsewhere (for example on its web page) while connecting. Submit again to connect with the current settings.",
       "controller_changed": "Another Hub or other firmware answered at this address while connecting (for example after an update). Check the address, then submit again.",
-      "controller_room_configuration_invalid": "The rooms saved in Home Assistant do not fit this Hub connection. If Configure → Advanced and diagnostics offers Remove old Home Assistant rooms, do that first; then connect again.",
+      "controller_room_configuration_invalid": "The rooms saved in Home Assistant do not fit this Hub connection. If Settings → Installation → Maintenance on the Emthera dashboard offers Remove old Home Assistant rooms (without the dashboard: Configure → Advanced and diagnostics), do that first; then connect again.",
       "controller_runtime_off_required": "The previous connection is still stopping. Wait a minute and submit again.",
       "controller_boot_unconfirmed": "The Hub did not come back in time after its restart. Wait until its web page opens again, then submit again.",
       "controller_connection_failed": "The connection could not be completed. Check that the Hub is on and its web page opens, wait a minute and submit again. If it keeps failing, the Hub web page shows the reason under System → Diagnostics and system log.",
@@ -1571,10 +1629,15 @@
       "e32_valve_entity_invalid": "Choose the climate entity of a radiator valve (not an Emthera thermostat or this room's temperature source), with an entity ID of at most 64 characters.",
       "e32_valve_room_limit": "A room has at most 8 radiator valves, and at most 4 that are not on the BLU Gateway.",
       "e32_valves_rejected": "The Hub refused the radiator valves.",
+      "e32_manifold_not_stored": "The Hub could not store a room's manifold, so it saved nothing. Try again.",
+      "e32_manifold_no_room": "The Hub has no room for this manifold. Use shorter names, or remove a Shelly device you no longer use.",
+      "e32_valve_is_manifold_valve": "A manifold uses this valve. Change the manifold first (Rooms → its room → Heating type).",
+      "e32_manifold_valve_in_room": "A room uses this valve as a radiator valve. Choose another valve or take it out of that room first.",
+      "e32_room_leaves": "{leaves} Choose Submit again to save.",
       "entity_ids_confirm": "Tick the box to confirm.",
       "water_meter_unit": "Choose a water flow sensor (L/min, L/h, m³/h) or a water meter reading (m³, L).",
       "water_meter_not_total": "Choose a water meter reading (state class total or total increasing), or a flow sensor in L/min.",
-      "e32_restore_boiler_owned": "The Hub refuses a restore while it controls the boiler or a boiler test or boiler settings write is running. Hand back control on the Hub page (Rooms → Active control) or wait until the test has finished, then try again.",
+      "e32_restore_boiler_owned": "The Hub controls the boiler, or a boiler test or boiler setting change is running, so nothing was restored. First give control back on the Hub's page: System → Installation (on the old gateway: the Rooms page), or let it finish. Wait a minute, then try again.",
       "e32_restore_busy": "The Hub is busy (a firmware update, or it is short of memory). Wait a minute and try again.",
       "e32_restore_settings_changed": "The settings on the Hub changed after the check. Choose the backup again so that the Hub checks it once more.",
       "e32_restore_wrong_passphrase": "The Hub could not open the passwords and keys in this backup. Choose another backup.",
@@ -1649,6 +1712,8 @@
       "boiler_setting_store_failed": "The Hub could not store this. Try again.",
       "boiler_setting_refused": "The Hub refused the change.",
       "heating_circuit_failed": "The Hub did not store the change. Try again in a minute.",
+      "heating_manifold_above_limit": "The highest temperature in the manifold is at most 50 °C.",
+      "heating_pump_not_switched": "With a Smart manifold in use, the Hub switches the pump. If you do not want that, choose Standard for its rooms.",
       "heating_circuit_unreadable": "The Hub did not answer, so the heating circuits cannot be shown. Nothing was changed. Try again in a minute.",
       "e32_valve_keep_open_loop": "A floor loop valve cannot be kept open as the water's path: choose it in one of the two lists only.",
       "notification_person_invalid": "Choose one of the people in the list.",
@@ -1666,27 +1731,31 @@
       "shelly_probe_busy": "A test is already running. Try again in a moment.",
       "shelly_duplicate_device": "This device is already in the list.",
       "shelly_full": "The Hub has no room for this device: it takes at most 6 Shelly devices. Remove a device or use shorter names.",
+      "shelly_record_too_large": "The Hub has no room for more Shelly settings. Remove a device or use shorter names.",
+      "manifold_valve_taken": "A manifold uses this valve. Change the manifold first (Rooms → its room → Heating type).",
       "shelly_label_invalid": "Use a name of at most 32 bytes. Letters with accents count as two.",
       "shelly_password_invalid": "Use a password of up to 64 characters, without accents.",
       "shelly_password_needed": "The device has a password: enter it, so the Hub can talk to it.",
-      "shelly_pump_in_use": "A heating circuit uses this plug for its pump. Take the pump out of the circuit first (on the Hub: Home → Heating settings).",
-      "shelly_probe_in_use": "A heating circuit uses a probe of this device. Change the circuit first (on the Hub: Home → Heating settings).",
+      "shelly_pump_in_use": "A heating circuit uses this plug for its pump. Take the pump out of the circuit first{on_hub}.",
+      "shelly_probe_in_use": "A heating circuit uses a probe of this device. Change the circuit first{on_hub}.",
+      "shelly_pump_in_manifold": "A manifold uses this plug for its pump. Change the manifold first (Rooms → its room → Heating type).",
+      "shelly_probe_in_manifold": "A manifold uses this probe. Change the manifold first (Rooms → its room → Heating type).",
       "shelly_valve_invalid": "Use the valve's number, from 200 to 299.",
       "shelly_valve_duplicate": "This valve number is already in the list.",
       "shelly_valve_name_invalid": "Use a valve name of at most 32 bytes (letters with accents count as two), without quotes or backslashes.",
       "shelly_valves_full": "A gateway takes at most 5 valves.",
       "shelly_rejected": "The Hub refused this. Nothing was saved.",
-      "controller_pin_required": "This secure address has no confirmed key yet. Enter the https address again under Configure to confirm its fingerprint.",
+      "controller_pin_required": "This encrypted address has no confirmed key yet. Enter the https address again under Configure to confirm its fingerprint.",
       "controller_pin_mismatch": "The device at this address shows another key than the one you confirmed, so Home Assistant did not send anything to it. If you reset the Hub's key or replaced the Hub, confirm its new identity under Settings → Repairs.",
-      "controller_probe_failed": "Home Assistant could not open a secure connection to this address. Check the address and that the Hub's secure connection is on.",
+      "controller_probe_failed": "Home Assistant could not open an encrypted connection to this address. Check the address and that the Hub's encrypted connection (https) is on.",
       "controller_signature_invalid": "The device did not prove that it knows the password, so Home Assistant stopped. Check that the address is the right device.",
-      "controller_sign_in_downgrade": "This device offered the safer sign-in before and no longer does, so Home Assistant sent no password. If you put an older firmware back, confirm it under Settings → Repairs.",
+      "controller_sign_in_downgrade": "This device offered the stronger sign-in before and no longer does, so Home Assistant sent no password. If you put an older firmware back, confirm it under Settings → Repairs.",
       "confirm_required": "Tick the box to confirm."
     },
     "abort": {
       "comfort_saved": "The comfort settings are saved and apply at once.",
       "presence_saved": "Presence saved.",
-      "comfort_no_rooms": "The Hub has not reported any rooms yet. Add rooms under Configure → Rooms, wait a moment and try again.",
+      "comfort_no_rooms": "The Hub has not reported any rooms yet. Add rooms under Settings → Rooms on the Emthera dashboard, wait a moment and try again.",
       "graph_review_unavailable": "There is no room plan of the older setup to review. Nothing was changed.",
       "graph_review_cancelled": "Nothing was changed.",
       "graph_review_changed": "Something changed while you were looking. Nothing was approved; open the review again.",
@@ -1697,19 +1766,19 @@
       "native_plan_config_limit": "The complete saved room plan exceeds the current 4096-byte device configuration limit. Reduce the program complexity and try again. Saved room settings and existing plans were retained; nothing was sent.",
       "native_plan_prepare_failed": "Could not verify the saved room plan. Check the connection, selected profile and configuration status, then prepare again. No automatic apply was performed.",
       "hot_water_information_complete": "Read-only hot water information closed; no settings changed.",
-      "native_source_runtime_off_required": "Turn off the trial run first, then check the room setup.",
+      "native_source_runtime_off_required": "Turn off watching only first, then check the room setup.",
       "native_source_review_changed": "The settings changed in the meantime. Nothing new was saved.",
       "native_source_review_cancelled": "Cancelled; the settings are unchanged.",
       "native_source_owner_conflict": "Another room plan source is already in use for this installation. Nothing was saved.",
       "native_source_replacement_unsupported": "Changing the room plan source this way is not possible yet. The current settings and data are kept.",
       "native_source_plan_apply_required": "The earlier room plan change is not finished or cannot be read. Check on the Hub what it has saved first. Nothing was lost.",
       "room_limit": "At most 8 rooms",
-      "shadow_mode_required": "Choose the trial run mode first.",
+      "shadow_mode_required": "Switch to watching only first.",
       "program_cancelled": "Program editing cancelled; nothing saved.",
       "program_changed": "The room was changed or removed while editing; reopen it.",
       "program_not_started": "Open the week editor from room bindings first.",
       "room_changed": "The room changed during editing. Reopen it before saving.",
-      "setup_runtime_off": "Turn off the trial run in the integration settings before you change rooms. Nothing was changed.",
+      "setup_runtime_off": "Turn off watching only in the integration settings before you change rooms. Nothing was changed.",
       "setup_changed": "The installation changed while you were editing. Open room setup again; nothing has been saved by this form.",
       "advanced_room_required": "This room has floor, mixing, multiple-group or external comfort controls. Use Advanced room settings to preserve that configuration. Nothing has been changed.",
       "room_saved": "Room and radiator group saved. Heating remains disabled.",
@@ -1745,10 +1814,10 @@
       "e32_restore_no_backups": "Home Assistant has no Hub backup yet. Make one with the Back up Hub settings now button on the Hub device.",
       "e32_restore_nothing": "Nothing to restore: this Hub already has exactly these settings.",
       "e32_restore_cancelled": "The restore was cancelled; nothing was changed.",
-      "e32_restore_done_online": "Settings restored. The Hub restarted and answers again. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its Rooms page.\n\nEnter these again on the Hub page:\n{reenter}",
-      "e32_restore_done_waiting": "Settings restored. The Hub is restarting and did not answer yet; Home Assistant reconnects by itself as soon as it is back. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its Rooms page.\n\nEnter these again on the Hub page:\n{reenter}",
-      "e32_restore_done_restart": "Settings restored. Restart the Hub (System → Restart device on its page) to use all of them. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its Rooms page.\n\nEnter these again on the Hub page:\n{reenter}",
-      "e32_restore_done": "Settings restored. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its Rooms page.\n\nEnter these again on the Hub page:\n{reenter}",
+      "e32_restore_done_online": "Settings restored. The Hub restarted and answers again. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its page System → Installation.\n\nEnter these again on the Hub page:\n{reenter}",
+      "e32_restore_done_waiting": "Settings restored. The Hub is restarting and did not answer yet; Home Assistant reconnects by itself as soon as it is back. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its page System → Installation.\n\nEnter these again on the Hub page:\n{reenter}",
+      "e32_restore_done_restart": "Settings restored. Restart the Hub (System → Restart device on its page) to use all of them. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its page System → Installation.\n\nEnter these again on the Hub page:\n{reenter}",
+      "e32_restore_done": "Settings restored. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its page System → Installation.\n\nEnter these again on the Hub page:\n{reenter}",
       "e32_restore_adopted": "Done: Home Assistant uses this Hub from now on. Nothing was restored; it already had these settings.",
       "care_unreachable": "The Hub could not be reached. Try again later.",
       "care_rejected": "The Hub refused the request.",
@@ -1785,15 +1854,16 @@
       "boiler_setting_pending": "The Hub is still busy with {setting}. Look at Boiler settings again in a minute.",
       "boiler_setting_unchanged": "Nothing changed: {setting} is already {value}.",
       "boiler_setting_failed": "Could not put it back: check the boiler. {setting} should be {before} again, but the boiler did not confirm it. Look at it on the boiler; Settings → Repairs says what to do next.",
-      "heating_circuits_none": "The Hub reports no heating circuit with a pump. Set one up on the Hub's page Home → Heating settings first.",
+      "heating_circuits_none": "The Hub reports no heating circuit with a pump. Set one up on the Hub's page {place} first.",
       "heating_circuit_saved": "Saved on the Hub.",
+      "heating_manifold_shown": "Nothing to save here. Change this manifold on the Hub: {place}.",
       "tester_unchanged": "Nothing changed.",
       "tester_switched_off": "The tester program is off. Its run and its files are removed from Home Assistant.",
       "notifications_saved": "Notifications saved.",
       "notifications_unchanged": "Nothing changed.",
       "notifications_no_people": "There are no people in Home Assistant yet. Add a person under Settings → People, then choose their phone here.",
-      "notifications_no_rooms": "The Hub has not reported any rooms yet. Add rooms under Configure → Rooms, wait a moment and try again.",
-      "shelly_unsupported": "This Hub has no Shelly support. Shelly devices need a Hub with firmware 1.1 or newer.",
+      "notifications_no_rooms": "The Hub has not reported any rooms yet. Add rooms under Settings → Rooms on the Emthera dashboard, wait a moment and try again.",
+      "shelly_unsupported": "This Hub's software does not support Shelly devices yet. Update the Hub (Settings → Updates → Emthera Hub Firmware), then try again.",
       "shelly_device_added": "{name} added.",
       "shelly_device_removed": "{name} removed.",
       "shelly_valve_added": "{name} added.",
@@ -1839,7 +1909,7 @@
           "reason": {
             "name": "Reason",
             "state": {
-              "summer": "Summer"
+              "summer": "Summer mode"
             }
           },
           "levels_from": {
@@ -1964,8 +2034,8 @@
       "room_reason": {
         "name": "Reason",
         "state": {
-          "off": "Frost protection only (room off)",
-          "summer": "Summer",
+          "off": "Off: asks for heat below 8 °C",
+          "summer": "Summer mode",
           "window_open": "Paused: window or door open",
           "window_pending": "Window or door open, pausing soon",
           "no_measurement": "No measurement",
@@ -1988,10 +2058,10 @@
           "line": {
             "name": "Sentence",
             "state": {
-              "off": "Frost protection only (room off)",
+              "off": "Off: asks for heat below 8 °C",
               "off_until": "Off until {until}, then on again",
               "off_until_follow": "Off until {until}, then heating along again",
-              "summer": "Summer mode: the heating stays off until you switch this off; hot water and frost protection stay.",
+              "summer": "Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.",
               "window_open": "Paused: a window or door is open",
               "window_open_contact": "Paused: {contact} open since {since}",
               "window_open_window": "Paused: a window is open",
@@ -2053,7 +2123,7 @@
             "name": "Status word",
             "state": {
               "off": "Off",
-              "summer": "Summer",
+              "summer": "Summer mode",
               "window_open": "Paused",
               "window_pending": "Pausing soon",
               "no_measurement": "No measurement",
@@ -2116,16 +2186,16 @@
         "name": "Battery"
       },
       "shadow_e32_heating_time_today": {
-        "name": "Own heating time today (trial run)"
+        "name": "Own heating time today (watching only)"
       },
       "shadow_tado_heating_time_today": {
-        "name": "Thermostat heating time today (trial run)"
+        "name": "Thermostat heating time today (watching only)"
       },
       "shadow_e32_starts_today": {
-        "name": "Own burner starts today (trial run)"
+        "name": "Own burner starts today (watching only)"
       },
       "shadow_tado_starts_today": {
-        "name": "Thermostat burner starts today (trial run)"
+        "name": "Thermostat burner starts (watching only)"
       },
       "shadow_agreement_today": {
         "name": "Agreement with thermostat today"
@@ -2970,7 +3040,7 @@
           "rule": "Room control",
           "curve": "Weather compensation",
           "learned": "Learned water temperature",
-          "optimum_start": "Warm on time (early start)",
+          "optimum_start": "Smart warm-up (early start)",
           "plan": "The heating plan"
         }
       },
@@ -3002,7 +3072,22 @@
               "slope_learned": "Learned for your house: the water gets about {s} °C warmer for every degree colder outside.",
               "slope_house": "Estimated from your house: the water gets about {s} °C warmer for every degree colder outside.",
               "slope_standard": "The standard line for now: the water gets about {s} °C warmer for every degree colder outside.",
-              "rooms_add": "+{n} °C for the rooms"
+              "rooms_add": "+{n} °C for the rooms",
+              "hub_asks": "What the Hub asks",
+              "line": "The line of your house",
+              "line_learned": "The line of your house (learned)",
+              "line_house": "The line of your house (estimated)",
+              "line_standard": "The line of your house (standard)",
+              "why_boiler": "Your boiler only burns steadily from {floor} °C.",
+              "why_start": "Your boiler only starts heating from {floor} °C.",
+              "why_set": "The lowest water temperature is set to {floor} °C.",
+              "why_part": "The Hub does not ask for less, so above {x} °C outside the water stays at {floor} °C.",
+              "why_whole": "The Hub does not ask for less, so it asks {floor} °C at every outdoor temperature now; the line of your house counts again once it rises above that.",
+              "now_would": "{outdoor} °C outside → would ask {flow} °C",
+              "hub_would_ask": "What the Hub would ask",
+              "why_part_would": "The Hub would not ask for less, so above {x} °C outside the water would stay at {floor} °C.",
+              "why_whole_would": "The Hub would not ask for less, so it would ask {floor} °C at every outdoor temperature now; the line of your house counts again once it rises above that.",
+              "ceiling_held": "Asks at most (learned from your boiler)"
             }
           },
           "design_flow_c": {
@@ -3273,7 +3358,7 @@
           "idle": "Not needed",
           "demand": "Heat asked",
           "run_on": "Running on (rest heat)",
-          "frost": "Frost protection",
+          "frost": "Too cold",
           "exercise": "Short run against sticking",
           "manual_on": "On by hand",
           "manual_off": "Off by hand",
@@ -3312,7 +3397,7 @@
           "idle": "Not needed",
           "demand": "Heat asked",
           "run_on": "Running on (rest heat)",
-          "frost": "Frost protection",
+          "frost": "Too cold",
           "exercise": "Short run against sticking",
           "manual_on": "On by hand",
           "manual_off": "Off by hand",
@@ -3710,7 +3795,7 @@
           "home": "At home",
           "away": "Away",
           "holiday": "Holiday",
-          "summer": "Summer"
+          "summer": "Summer mode"
         }
       },
       "boiler_setting": {
@@ -3944,7 +4029,7 @@
         "program_export_failed": "Cannot compile a bounded 15-day program: check timezone, room limits and maximum 128 transitions.",
         "room_mode_actuator_conflict": "Climate-TRV rooms require TRVs; graph-only rooms must have no climate TRV selection.",
         "unsupported_room_binding_mode": "Unsupported room output configuration.",
-        "graph_room_runtime_off_required": "Turn off the trial run first, then change this room.",
+        "graph_room_runtime_off_required": "Turn off watching only first, then change this room.",
         "confirm_room_mode_change": "Explicit confirmation is required to change the room output configuration.",
         "invalid_name": "Enter a room name between 1 and 80 characters.",
         "select_radiators": "Choose between one and eight radiator valves.",
@@ -3963,12 +4048,12 @@
       },
       "abort": {
         "room_limit": "At most 8 rooms",
-        "shadow_mode_required": "Choose the trial run mode first.",
+        "shadow_mode_required": "Switch to watching only first.",
         "program_cancelled": "Program editing cancelled; nothing saved.",
         "program_changed": "The room was changed or removed while editing; reopen it.",
         "program_not_started": "Open the week editor from room bindings first.",
         "room_changed": "The room changed during editing. Reopen it before saving.",
-        "setup_runtime_off": "Turn off the trial run in the integration settings before you change rooms. Nothing was changed.",
+        "setup_runtime_off": "Turn off watching only in the integration settings before you change rooms. Nothing was changed.",
         "setup_changed": "The installation changed while you were editing. Open room setup again; nothing has been saved by this form.",
         "advanced_room_required": "This room has floor, mixing, multiple-group or external comfort controls. Use Advanced room settings to preserve that configuration. Nothing has been changed.",
         "room_saved": "Room and radiator group saved. Heating remains disabled.",
@@ -4001,7 +4086,7 @@
             "confirm_binding_mode_change": "Confirm changing the room output configuration",
             "comfort_enabled": "Enable bounded comfort policy (shadow only)",
             "away_temperature": "Away / vacation target",
-            "frost_temperature": "Explicit frost target (not physical protection)",
+            "frost_temperature": "Lowest target temperature",
             "override_minutes": "Temporary override duration (minutes)",
             "window_entity": "Zone window contact (optional; unknown pauses)",
             "presence_entity": "Person (optional; unknown is not away)",
@@ -4019,13 +4104,13 @@
             "program_action": "Save bindings, edit local time blocks, or explicitly remove the local program. A Home Assistant Schedule helper is an alternative, not a second program source.",
             "binding_mode": "Climate TRVs use the existing shadow profile. Graph-only rooms require no TRV and remain an unapplied draft; runtime and transport are blocked pending the firmware contract.",
             "confirm_binding_mode_change": "Required only when changing modes. Review and explicitly clear or select the TRV bindings. The room ID, limits and week program are retained.",
-            "window_entity": "Shadow context only. Default preview expires after 2 minutes; only an explicitly qualified source report profile can renew its own context deadline. Cached or unchanged values alone never qualify availability or physical protection.",
+            "window_entity": "Shadow context only. Default preview expires after 2 minutes; only an explicitly qualified source report profile can renew its own context deadline. Cached or unchanged values alone never count as available.",
             "presence_entity": "Shadow context only. Unknown is not away. Default preview expires after 2 minutes; only an explicitly qualified source report profile can renew its own context deadline.",
             "room_id": "A fixed ID for this room on the Hub; it cannot change later.",
             "name": "The name of the room, for example Living room.",
             "comfort_enabled": "Adds away and frost modes to this room (shadow mode only).",
             "away_temperature": "The target temperature while you are away or on vacation.",
-            "frost_temperature": "The lowest target temperature against freezing; not a physical safety device.",
+            "frost_temperature": "The lowest target temperature the room is allowed to have.",
             "override_minutes": "How long a temporary target lasts.",
             "room": "Pick an existing room, or add a new one."
           }
@@ -4047,7 +4132,7 @@
             "confirm_binding_mode_change": "Confirm changing the room output configuration",
             "comfort_enabled": "Enable bounded comfort policy (shadow only)",
             "away_temperature": "Away / vacation target",
-            "frost_temperature": "Explicit frost target (not physical protection)",
+            "frost_temperature": "Lowest target temperature",
             "override_minutes": "Temporary override duration (minutes)",
             "window_entity": "Zone window contact (optional; unknown pauses)",
             "presence_entity": "Person (optional; unknown is not away)"
@@ -4064,12 +4149,12 @@
             "program_action": "Save bindings, edit local time blocks, or explicitly remove the local program. A Home Assistant Schedule helper is an alternative, not a second program source.",
             "binding_mode": "Climate TRVs use the existing shadow profile. Graph-only rooms require no TRV and remain an unapplied draft; runtime and transport are blocked pending the firmware contract.",
             "confirm_binding_mode_change": "Required only when changing modes. Review and explicitly clear or select the TRV bindings. The room ID, limits and week program are retained.",
-            "window_entity": "Shadow context only. Default preview expires after 2 minutes; only an explicitly qualified source report profile can renew its own context deadline. Cached or unchanged values alone never qualify availability or physical protection.",
+            "window_entity": "Shadow context only. Default preview expires after 2 minutes; only an explicitly qualified source report profile can renew its own context deadline. Cached or unchanged values alone never count as available.",
             "presence_entity": "Shadow context only. Unknown is not away. Default preview expires after 2 minutes; only an explicitly qualified source report profile can renew its own context deadline.",
             "name": "The name of the room, for example Living room.",
             "comfort_enabled": "Adds away and frost modes to this room (shadow mode only).",
             "away_temperature": "The target temperature while you are away or on vacation.",
-            "frost_temperature": "The lowest target temperature against freezing; not a physical safety device.",
+            "frost_temperature": "The lowest target temperature the room is allowed to have.",
             "override_minutes": "How long a temporary target lasts."
           },
           "description": "Choose a room measurement and its radiator valves. Optional target controls and programs are separate sources. Selecting entities never changes the source device settings or enables actuation. Removing a room also prunes its desired graph actuator declarations; emitter groups and central settings remain."
@@ -4174,7 +4259,7 @@
         },
         "room": {
           "title": "Your room · 1 of 3",
-          "description": "Choose a name and heating type. This older room setup creates radiator rooms only. Floor heating is set up in the Hub rooms: connect the Hub under Configure → Hub connection, then add the room under Configure → Rooms.",
+          "description": "Choose a name and heating type. This older room setup creates radiator rooms only. Floor heating is set up in the Hub rooms: connect the Hub under Configure → Hub connection, then add the room under Settings → Rooms on the Emthera dashboard.",
           "data": {
             "name": "Room name",
             "emitter": "Heating in this room"
@@ -4276,32 +4361,32 @@
         "program_export_failed": "Cannot compile a bounded 15-day program: check timezone, room limits and maximum 128 transitions.",
         "room_mode_actuator_conflict": "Climate-TRV rooms require TRVs; graph-only rooms must have no climate TRV selection.",
         "unsupported_room_binding_mode": "Unsupported room output configuration.",
-        "graph_room_runtime_off_required": "Turn off the trial run first, then change this room.",
+        "graph_room_runtime_off_required": "Turn off watching only first, then change this room.",
         "confirm_room_mode_change": "Explicit confirmation is required to change the room output configuration.",
         "invalid_name": "Enter a room name between 1 and 80 characters.",
         "select_radiators": "Choose between one and eight radiator valves.",
         "output_has_multiple_owners": "A selected valve is already used by another room or device. Choose another valve, or fix its assignment in Advanced settings.",
         "input_output_loop": "A valve cannot also be a temperature-setting input. Check the selected devices.",
         "setup_invalid": "The room could not be prepared. Check the selected devices and their existing assignments; nothing has been saved.",
-        "emitter_not_available": "This older room setup creates radiator rooms only. Nothing was saved. Choose radiators, or set up floor heating in the Hub rooms (Configure → Rooms, after Configure → Hub connection).",
+        "emitter_not_available": "This older room setup creates radiator rooms only. Nothing was saved. Choose radiators, or set up floor heating in the Hub rooms (Settings → Rooms on the Emthera dashboard, after Configure → Hub connection).",
         "runtime_active": "Calculations are running. Nothing was changed.",
         "advanced_room_required": "This room profile cannot be changed here yet. All its data is kept.",
         "confirm_program_source_change": "Confirm the change of program source."
       },
       "abort": {
         "room_limit": "At most 8 rooms",
-        "shadow_mode_required": "Choose the trial run mode first.",
+        "shadow_mode_required": "Switch to watching only first.",
         "program_cancelled": "Program editing cancelled; nothing saved.",
         "program_changed": "The room was changed or removed while editing; reopen it.",
         "program_not_started": "Open the week editor from room bindings first.",
         "room_changed": "The room changed during editing. Reopen it before saving.",
-        "setup_runtime_off": "Turn off the trial run in the integration settings before you change rooms. Nothing was changed.",
+        "setup_runtime_off": "Turn off watching only in the integration settings before you change rooms. Nothing was changed.",
         "setup_changed": "The installation changed while you were editing. Open room setup again; nothing has been saved by this form.",
         "advanced_room_required": "This room has floor, mixing, multiple-group or external comfort controls. Use Advanced room settings to preserve that configuration. Nothing has been changed.",
         "room_saved": "Room and radiator group saved. Heating remains disabled.",
         "setup_save_uncertain": "Saving could not be confirmed. Reopen room setup and check the saved room and group before trying again.",
         "setup_platform_unsupported": "This needs Home Assistant 2026.10.0 or newer, and your version is not supported by this integration version. Nothing has been changed. Update Home Assistant, or check for an integration update.",
-        "e32_rooms_elsewhere": "The rooms of this installation are on the Hub now: open Emthera → Configure → Rooms. The older Home Assistant room records are kept for reference only.",
+        "e32_rooms_elsewhere": "The rooms of this installation are on the Hub now: open the Emthera dashboard → Settings → Rooms. The older Home Assistant room records are kept for reference only.",
         "e32_connect_first": "Connect your Hub first: Emthera → Configure → Hub connection. The rooms are then added there under Rooms and stored on the Hub."
       }
     },
@@ -4339,8 +4424,8 @@
             "outdoor_source": "Select an existing outdoor sensor or weather entity. A weather entity supplies its temperature attribute, not its condition text. Selection or an HA cache is not sample qualification.",
             "outdoor_maximum_age_ms": "Age limit for a qualified source observation, not a polling rate. Availability or last_reported alone is not a physical temperature sample.",
             "stale_policy": "Choose explicitly: block normal demand, or a configured fixed supply target within central bounds. No synthetic -20 °C outdoor fallback.",
-            "minimum_supply_temperature": "Central water-temperature bound, not a room target. Proposed engineering bounds are not installation safety approval.",
-            "maximum_supply_temperature": "Central water-temperature bound. Floor groups need their own mixing and independent physical temperature protection.",
+            "minimum_supply_temperature": "Central water-temperature bound, not a room target. Proposed engineering bounds are not an approval of the installation.",
+            "maximum_supply_temperature": "Central water-temperature bound. Floor groups need their own mixing and their own temperature limiter.",
             "fixed_fallback_temperature": "Leave empty when normal demand is blocked. For fixed fallback, select a target within the central supply bounds.",
             "curve_0": "Nine-point water curve using the existing Hub outdoor axis: +20, +15, +10, +5, 0, -5, -10, -15, -20 °C. Targets must not decrease towards colder weather. This draft is not executed.",
             "curve_1": "Nine-point water curve using the existing Hub outdoor axis: +20, +15, +10, +5, 0, -5, -10, -15, -20 °C. Targets must not decrease towards colder weather. This draft is not executed.",
@@ -4381,8 +4466,8 @@
             "outdoor_source": "Select an existing outdoor sensor or weather entity. A weather entity supplies its temperature attribute, not its condition text. Selection or an HA cache is not sample qualification.",
             "outdoor_maximum_age_ms": "Age limit for a qualified source observation, not a polling rate. Availability or last_reported alone is not a physical temperature sample.",
             "stale_policy": "Choose explicitly: block normal demand, or a configured fixed supply target within central bounds. No synthetic -20 °C outdoor fallback.",
-            "minimum_supply_temperature": "Central water-temperature bound, not a room target. Proposed engineering bounds are not installation safety approval.",
-            "maximum_supply_temperature": "Central water-temperature bound. Floor groups need their own mixing and independent physical temperature protection.",
+            "minimum_supply_temperature": "Central water-temperature bound, not a room target. Proposed engineering bounds are not an approval of the installation.",
+            "maximum_supply_temperature": "Central water-temperature bound. Floor groups need their own mixing and their own temperature limiter.",
             "fixed_fallback_temperature": "Leave empty when normal demand is blocked. For fixed fallback, select a target within the central supply bounds.",
             "curve_0": "Nine-point water curve using the existing Hub outdoor axis: +20, +15, +10, +5, 0, -5, -10, -15, -20 °C. Targets must not decrease towards colder weather. This draft is not executed.",
             "curve_1": "Nine-point water curve using the existing Hub outdoor axis: +20, +15, +10, +5, 0, -5, -10, -15, -20 °C. Targets must not decrease towards colder weather. This draft is not executed.",
@@ -4435,8 +4520,8 @@
           },
           "data_description": {
             "emitter": "A floor is a slow emitter, not a renamed radiator. Floor temperature and independent hardware limits still need installation-specific validation.",
-            "minimum_supply_temperature": "Group water limit, not the room temperature. A structurally valid value is not installation safety approval.",
-            "maximum_supply_temperature": "A floor without declared mixing must share a central upper bound within this limit. A closed floor valve is not independent over-temperature protection.",
+            "minimum_supply_temperature": "Group water limit, not the room temperature. A structurally valid value is not an approval of the installation.",
+            "maximum_supply_temperature": "A floor without declared mixing must share a central upper bound within this limit. A closed floor valve does not limit the water temperature.",
             "pump": "Optional existing switch controlling the group pump. Clearing it also requires both pump times to be zero. Selection never operates a pump.",
             "mixing_kind": "Declaration only. A mixing valve is not a room flow valve. Runtime mixing control, output interlocks, homing and analog calibration are NOT implemented by this editor.",
             "name": "A name for this group, for example Ground floor.",
@@ -4508,7 +4593,7 @@
             "control": "Saved as a plan only. TPI switches on and off in a slow, fixed rhythm; it does not set a valve halfway and is not fast pulsing.",
             "travel_time_s": "How long the actuator takes from closed to fully open, as stated by its maker. Nothing moves while you configure this.",
             "cycle_s": "Only for TPI (on and off in a slow, fixed rhythm); leave empty for plain on/off around the target (hysteresis). The shortest on time must cover the time to open fully, and the shortest on time plus the rest must fit in the cycle.",
-            "minimum_percent": "Position request, not measured flow or boiler power. Interface direction, feedback, safe fallback and device support remain unproven.",
+            "minimum_percent": "Position request, not measured flow or boiler power. Interface direction, feedback, fallback and device support remain unproven.",
             "maximum_percent": "Must exceed the minimum. A percent output is not automatically a mixing valve or a 0–10 V interface.",
             "minimum_on_s": "Once switched on, the actuator stays on at least this long, so it does not switch on and off too often.",
             "minimum_off_s": "Once switched off, the actuator stays off at least this long before it switches on again, so it switches less often and lasts longer."
@@ -4561,15 +4646,15 @@
         "group_count": "At most 8 desired groups. This is not proof of firmware capacity.",
         "actuator_count": "At most 64 valves and other controlled devices in total. Remove some and save again.",
         "room_actuator_limit": "At most 8 desired actuator declarations per room.",
-        "duplicate_actuator_or_missing_reference": "Use unique actuator identifiers and existing room/group references.",
+        "duplicate_actuator_or_missing_reference": "Use a different identifier for each actuator, and existing room/group references.",
         "confirm_group_cascade": "Confirm removal of this group’s actuator declarations, or cancel.",
         "confirm_delete": "Confirm removal from the draft.",
         "invalid_heating_graph": "The desired graph is invalid or a binding has disappeared. Nothing was saved.",
         "room_required": "Configure a room before adding actuator declarations."
       },
       "abort": {
-        "shadow_mode_required": "This draft only works in trial run mode.",
-        "disable_runtime_before_draft": "Turn off the trial run to edit this draft.",
+        "shadow_mode_required": "This draft only works while watching only is on.",
+        "disable_runtime_before_draft": "Turn off watching only to edit this draft.",
         "single_central_owner": "This Hub already has a central heating draft. Change that draft instead.",
         "graph_not_started": "Open the graph from central heating settings.",
         "graph_changed": "The central draft or room catalog changed during editing. Reopen the draft; no changes were saved.",
@@ -4770,7 +4855,7 @@
         "home": "At home",
         "away": "Away",
         "holiday": "Holiday",
-        "summer": "Summer"
+        "summer": "Summer mode"
       }
     },
     "flow_design_choice": {
@@ -4928,9 +5013,9 @@
         "a_setting": "a boiler setting",
         "reason_busy": "another change is running",
         "reason_unreachable": "the Hub could not be reached",
-        "reason_not_verified": "it is no longer verified on this boiler; change it in Configure while you watch the boiler",
+        "reason_not_verified": "it is no longer verified on this boiler; change it in Settings → Heating and boiler → Boiler settings on the Emthera dashboard while you watch the boiler",
         "reason_pending": "the Hub is still busy with it",
-        "refusal_persistent_writes_off": "changing boiler settings is off (Configure → Heating and boiler → Boiler settings)",
+        "refusal_persistent_writes_off": "changing boiler settings is off (Settings → Heating and boiler → Boiler settings on the Emthera dashboard)",
         "refusal_too_soon_for_this_setting": "wait half a minute before changing it again",
         "refusal_daily_limit_reached": "the Hub changes at most 12 boiler settings a day",
         "refusal_check_boiler_first": "a setting could not be put back: check the boiler first (Settings → Repairs)",
@@ -4962,7 +5047,7 @@
         "boiler_fault": "Boiler fault",
         "e32_offline": "The Hub is not reporting for 10 minutes, and when it is back",
         "awaiting_confirmation": "The Hub waits for your confirmation to control the boiler",
-        "frost": "Frost protection on",
+        "frost": "A room is below 8 °C",
         "pressure_low": "Water pressure low",
         "maintenance": "Boiler asks for maintenance (H code)",
         "update": "New version of the Hub firmware or of this integration",
@@ -5005,6 +5090,22 @@
         "settings_page": "Every setting is on the Settings tab of the Emthera dashboard. Here you connect the Hub.",
         "advanced_menu": "The Hub time zone and system log, restoring a backup, tidying entity IDs and checks. Everyday settings, also Dashboard and name, are in the main menu."
       }
+    },
+    "date_text": {
+      "options": {
+        "month_1": "January",
+        "month_2": "February",
+        "month_3": "March",
+        "month_4": "April",
+        "month_5": "May",
+        "month_6": "June",
+        "month_7": "July",
+        "month_8": "August",
+        "month_9": "September",
+        "month_10": "October",
+        "month_11": "November",
+        "month_12": "December"
+      }
     }
   },
   "issues": {
@@ -5014,12 +5115,12 @@
         "step": {
           "reconfirm_takeover": {
             "title": "Confirm again that the Hub may control the boiler",
-            "description": "The Hub controlled your boiler before its firmware was updated. The takeover rules of the new firmware are not the ones you confirmed, so for safety it does not take control again until you confirm once more that no other thermostat is connected to the boiler. Until then the Hub only keeps frost protection, and only while no other thermostat is heard on the boiler bus.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To hand back control instead, open the Hub Rooms page → Active control."
+            "description": "The Hub controlled your boiler before its firmware was updated. The takeover rules of the new firmware are not the ones you confirmed, so it does not take control again until you confirm once more that no other thermostat is connected to the boiler. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To hand back control instead, open the Hub page System → Installation."
           }
         },
         "error": {
           "reconfirm_not_released": "This Hub firmware does not allow the Hub to control the boiler. Nothing was changed.",
-          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub Rooms page → Active control.",
+          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page System → Installation.",
           "e32_unreachable": "The Hub cannot be reached right now. Try again in a moment.",
           "e32_password_change_required": "The Hub still uses its default password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the default password”), then confirm here."
         },
@@ -5029,7 +5130,7 @@
           "e32_rooms_unavailable": "The rooms cannot be read from the Hub right now. Try again in a moment."
         }
       },
-      "description": "The Hub controlled your boiler before its firmware was updated. The takeover rules of the new firmware are not the ones you confirmed, so it waits for you before it takes over again; two thermostats never control the boiler at once. Until then it only keeps frost protection. Choose Fix and confirm that no other thermostat is connected to the boiler, or confirm on the Hub Boiler page → Boiler test and takeover."
+      "description": "The Hub controlled your boiler before its firmware was updated. The takeover rules of the new firmware are not the ones you confirmed, so it waits for you before it takes over again; two thermostats never control the boiler at once. Until then it only asks for heat when a room is below 8 °C. Choose Fix and confirm that no other thermostat is connected to the boiler, or confirm on the Hub Boiler page → Boiler test and takeover."
     },
     "reconfirm_takeover_thermostat": {
       "title": "Confirm again that the Hub may control the boiler",
@@ -5037,12 +5138,12 @@
         "step": {
           "reconfirm_takeover": {
             "title": "Confirm again that the Hub may control the boiler",
-            "description": "The Hub controlled your boiler before its firmware was updated. The takeover rules of the new firmware are not the ones you confirmed, so for safety it does not take control again until you confirm once more that your old thermostat is still disconnected from the boiler. Until then the Hub only keeps frost protection, and only while no other thermostat is heard on the boiler bus.\n\nConfirm only if the old thermostat is disconnected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To give control back instead, open the Hub Rooms page → Active control → Give control back to my thermostat."
+            "description": "The Hub controlled your boiler before its firmware was updated. The takeover rules of the new firmware are not the ones you confirmed, so it does not take control again until you confirm once more that your old thermostat is still disconnected from the boiler. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if the old thermostat is disconnected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To give control back instead, open the Hub page System → Installation and press “Give control back to my thermostat”."
           }
         },
         "error": {
           "reconfirm_not_released": "This Hub firmware does not allow the Hub to control the boiler. Nothing was changed.",
-          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub Rooms page → Active control.",
+          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page System → Installation.",
           "e32_unreachable": "The Hub cannot be reached right now. Try again in a moment.",
           "e32_password_change_required": "The Hub still uses its default password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the default password”), then confirm here."
         },
@@ -5052,7 +5153,7 @@
           "e32_rooms_unavailable": "The rooms cannot be read from the Hub right now. Try again in a moment."
         }
       },
-      "description": "The Hub controlled your boiler before its firmware was updated. The takeover rules of the new firmware are not the ones you confirmed, so it waits for you before it takes over again; two thermostats never control the boiler at once. Until then it only keeps frost protection. Choose Fix and confirm that your old thermostat is still disconnected from the boiler, or confirm on the Hub Boiler page → Boiler test and takeover."
+      "description": "The Hub controlled your boiler before its firmware was updated. The takeover rules of the new firmware are not the ones you confirmed, so it waits for you before it takes over again; two thermostats never control the boiler at once. Until then it only asks for heat when a room is below 8 °C. Choose Fix and confirm that your old thermostat is still disconnected from the boiler, or confirm on the Hub Boiler page → Boiler test and takeover."
     },
     "reconfirm_takeover_boiler": {
       "title": "Another boiler: confirm the takeover again",
@@ -5060,12 +5161,12 @@
         "step": {
           "reconfirm_takeover": {
             "title": "Another boiler: confirm the takeover again",
-            "description": "The Hub hears a different boiler than the one you confirmed the takeover for (another model or version), for example after the boiler or its control board was replaced. For safety it does not control this boiler until you confirm that no other thermostat is connected to it. Until then the Hub only keeps frost protection, and only while no other thermostat is heard on the boiler bus.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To hand back control instead, open the Hub Rooms page → Active control."
+            "description": "The Hub hears a different boiler than the one you confirmed the takeover for (another model or version), for example after the boiler or its control board was replaced. It does not control this boiler until you confirm that no other thermostat is connected to it. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To hand back control instead, open the Hub page System → Installation."
           }
         },
         "error": {
           "reconfirm_not_released": "This Hub firmware does not allow the Hub to control the boiler. Nothing was changed.",
-          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub Rooms page → Active control.",
+          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page System → Installation.",
           "e32_unreachable": "The Hub cannot be reached right now. Try again in a moment.",
           "e32_password_change_required": "The Hub still uses its default password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the default password”), then confirm here."
         },
@@ -5075,7 +5176,7 @@
           "e32_rooms_unavailable": "The rooms cannot be read from the Hub right now. Try again in a moment."
         }
       },
-      "description": "The Hub controlled your boiler, but after its restart it hears a different boiler (another model or version) than the one you confirmed the takeover for. It does not control this boiler until you confirm again. Until then it only keeps frost protection. Check that no other thermostat is connected to the boiler, then choose Fix, or confirm on the Hub Boiler page → Boiler test and takeover."
+      "description": "The Hub controlled your boiler, but after its restart it hears a different boiler (another model or version) than the one you confirmed the takeover for. It does not control this boiler until you confirm again. Until then it only asks for heat when a room is below 8 °C. Check that no other thermostat is connected to the boiler, then choose Fix, or confirm on the Hub Boiler page → Boiler test and takeover."
     },
     "reconfirm_takeover_route": {
       "title": "The Hub talks to the boiler differently: confirm the takeover again",
@@ -5083,12 +5184,12 @@
         "step": {
           "reconfirm_takeover": {
             "title": "The Hub talks to the boiler differently: confirm the takeover again",
-            "description": "The Hub now talks to your boiler in a different way than when you confirmed the takeover: the boiler reports in another protocol, or this firmware uses another route to ask it for heat. For safety it does not control the boiler this way until you confirm again that no other thermostat is connected. Until then the Hub only keeps frost protection, and only while no other thermostat is heard on the boiler bus.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To hand back control instead, open the Hub Rooms page → Active control."
+            "description": "The Hub now talks to your boiler in a different way than when you confirmed the takeover: the boiler reports in another protocol, or this firmware uses another route to ask it for heat. It does not control the boiler this way until you confirm again that no other thermostat is connected. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To hand back control instead, open the Hub page System → Installation."
           }
         },
         "error": {
           "reconfirm_not_released": "This Hub firmware does not allow the Hub to control the boiler. Nothing was changed.",
-          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub Rooms page → Active control.",
+          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page System → Installation.",
           "e32_unreachable": "The Hub cannot be reached right now. Try again in a moment.",
           "e32_password_change_required": "The Hub still uses its default password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the default password”), then confirm here."
         },
@@ -5098,7 +5199,7 @@
           "e32_rooms_unavailable": "The rooms cannot be read from the Hub right now. Try again in a moment."
         }
       },
-      "description": "The Hub controlled your boiler, but it now talks to the boiler in a different way than when you confirmed the takeover. It does not control the boiler this way until you confirm again. Until then it only keeps frost protection. Check that no other thermostat is connected to the boiler, then choose Fix, or confirm on the Hub Boiler page → Boiler test and takeover."
+      "description": "The Hub controlled your boiler, but it now talks to the boiler in a different way than when you confirmed the takeover. It does not control the boiler this way until you confirm again. Until then it only asks for heat when a room is below 8 °C. Check that no other thermostat is connected to the boiler, then choose Fix, or confirm on the Hub Boiler page → Boiler test and takeover."
     },
     "reconfirm_takeover_unchecked": {
       "title": "The Hub could not check the boiler: confirm the takeover again",
@@ -5106,12 +5207,12 @@
         "step": {
           "reconfirm_takeover": {
             "title": "The Hub could not check the boiler: confirm the takeover again",
-            "description": "After its restart the Hub could not check that it is still the same boiler you confirmed the takeover for: the boiler did not tell it its model and version, or the stored confirmation could not be read. For safety it does not control the boiler until you confirm again that no other thermostat is connected. Until then the Hub only keeps frost protection, and only while no other thermostat is heard on the boiler bus.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To hand back control instead, open the Hub Rooms page → Active control."
+            "description": "After its restart the Hub could not check that it is still the same boiler you confirmed the takeover for: the boiler did not tell it its model and version, or the stored confirmation could not be read. It does not control the boiler until you confirm again that no other thermostat is connected. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To hand back control instead, open the Hub page System → Installation."
           }
         },
         "error": {
           "reconfirm_not_released": "This Hub firmware does not allow the Hub to control the boiler. Nothing was changed.",
-          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub Rooms page → Active control.",
+          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page System → Installation.",
           "e32_unreachable": "The Hub cannot be reached right now. Try again in a moment.",
           "e32_password_change_required": "The Hub still uses its default password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the default password”), then confirm here."
         },
@@ -5121,7 +5222,7 @@
           "e32_rooms_unavailable": "The rooms cannot be read from the Hub right now. Try again in a moment."
         }
       },
-      "description": "The Hub controlled your boiler, but after its restart it could not check that it is still the boiler you confirmed the takeover for. It does not control the boiler until you confirm again. Until then it only keeps frost protection. Check that no other thermostat is connected to the boiler, then choose Fix, or confirm on the Hub Boiler page → Boiler test and takeover."
+      "description": "The Hub controlled your boiler, but after its restart it could not check that it is still the boiler you confirmed the takeover for. It does not control the boiler until you confirm again. Until then it only asks for heat when a room is below 8 °C. Check that no other thermostat is connected to the boiler, then choose Fix, or confirm on the Hub Boiler page → Boiler test and takeover."
     },
     "device_own_schedule": {
       "title": "{device} seems to run its own schedule",
@@ -5129,11 +5230,11 @@
     },
     "valve_two_roles": {
       "title": "{device} was a setting device and a driven valve",
-      "description": "{device} was the setting device of {setting_room} and also a radiator valve the Hub drives in {room}. A device can be the room's setting device or a radiator valve the Hub drives, not both: the Hub's own settings (8 °C during a pause, the warm-up target) would come back as a turn of its knob. Valve control of {room} is now off, so the valve opens and closes on its own sensor and follows what you set on it.\n\nChoose what you want on the room's screen: Settings → Rooms → {room} on the Emthera dashboard (without the dashboard: Configure → Rooms). Keep it as the setting device, or choose another setting device (or none) and switch valve control on again. This message goes away when you save the room."
+      "description": "{device} was the setting device of {setting_room} and also a radiator valve the Hub drives in {room}. A device can be the room's setting device or a radiator valve the Hub drives, not both: the Hub's own settings (8 °C during a pause, the warm-up target) would come back as a turn of its knob. Valve control of {room} is now off, so the valve opens and closes on its own sensor and follows what you set on it.\n\nChoose what you want on the room's screen: Settings → Rooms → {room} on the Emthera dashboard. Keep it as the setting device, or choose another setting device (or none) and switch valve control on again. This message goes away when you save the room."
     },
     "setting_device_write_failed": {
       "title": "{device} does not take the room's temperature",
-      "description": "Home Assistant could not set {device}, the setting device of {room}, three times in a row.\n\nCheck that the device is on and set to heat, that it takes a target temperature (a thermostat with only a range gets its lower value), and that it still exists under Settings → Devices & services → Entities. This message goes away by itself as soon as setting it works again. To use another device, choose it under Setting device in the room's settings (Settings → Rooms → {room} on the Emthera dashboard; without the dashboard: Configure → Rooms)."
+      "description": "Home Assistant could not set {device}, the setting device of {room}, three times in a row.\n\nCheck that the device is on and set to heat, that it takes a target temperature (a thermostat with only a range gets its lower value), and that it still exists under Settings → Devices & services → Entities. This message goes away by itself as soon as setting it works again. To use another device, choose it under Setting device in the room's settings (Settings → Rooms → {room} on the Emthera dashboard)."
     },
     "measurement_clock": {
       "title": "Room measurements paused: the clock of Home Assistant jumped",
@@ -5149,13 +5250,13 @@
         "step": {
           "choose_password": {
             "title": "Choose a new Hub password",
-            "description": "{name}: the Hub still uses the default password admin, so anyone on your network could change your heating. Until you choose a new password, the Hub accepts no changes: Home Assistant can still read it and the heating keeps running on its current plan, but changes to rooms, targets and settings and firmware updates wait. Handing back control on the Hub Rooms page (Active control) always works.\n\nChoose a new password of 8 to 64 characters. Home Assistant changes it on the Hub and stores it for this connection. Sign in to the Hub web page with it from now on (user name admin).",
+            "description": "{name}: the Hub still uses the default password admin, so anyone on your network could change your heating. Until you choose a new password, the Hub accepts no changes: Home Assistant can still read it and the heating keeps running on its current plan, but changes to rooms, targets and settings and firmware updates wait. Giving control back on the Hub page System → Installation always works.\n\nChoose a new password of 8 to 64 characters. Home Assistant changes it on the Hub and stores it for this connection. Sign in to the Hub web page with it from now on (user name admin).",
             "data": {
               "new_password": "New Hub password",
               "repeat_password": "Repeat the new password"
             },
             "data_description": {
-              "new_password": "8 to 64 characters. Keep it somewhere safe: you need it for the Hub web page."
+              "new_password": "8 to 64 characters. Write it down: you need it for the Hub web page."
             }
           }
         },
@@ -5187,7 +5288,7 @@
         "step": {
           "legacy_rooms": {
             "title": "Remove old Home Assistant rooms",
-            "description": "Your rooms now live in the Hub room plan (Settings → Rooms on the Emthera dashboard; without the dashboard: Configure → Rooms). These older Home Assistant rooms were only needed to connect the Hub and are no longer used: {rooms}.\n\nWhat happens:\n{changes}\n\nRemoving them deletes their room devices and entities from this integration. Your sensors, thermostats and radiator valves of other integrations stay as they are. The Hub stays connected; it may restart once (about 30 seconds)."
+            "description": "Your rooms now live in the Hub room plan (Settings → Rooms on the Emthera dashboard). These older Home Assistant rooms were only needed to connect the Hub and are no longer used: {rooms}.\n\nWhat happens:\n{changes}\n\nRemoving them deletes their room devices and entities from this integration. Your sensors, thermostats and radiator valves of other integrations stay as they are. The Hub stays connected; it may restart once (about 30 seconds)."
           },
           "legacy_rooms_finish": {
             "title": "Finish removing the old room",
@@ -5230,7 +5331,7 @@
         "step": {
           "legacy_rooms": {
             "title": "Remove old Home Assistant rooms",
-            "description": "Your rooms now live in the Hub room plan (Settings → Rooms on the Emthera dashboard; without the dashboard: Configure → Rooms). These older Home Assistant rooms were only needed to connect the Hub and are no longer used: {rooms}.\n\nWhat happens:\n{changes}\n\nRemoving them deletes their room devices and entities from this integration. Your sensors, thermostats and radiator valves of other integrations stay as they are. The Hub stays connected; it may restart once (about 30 seconds)."
+            "description": "Your rooms now live in the Hub room plan (Settings → Rooms on the Emthera dashboard). These older Home Assistant rooms were only needed to connect the Hub and are no longer used: {rooms}.\n\nWhat happens:\n{changes}\n\nRemoving them deletes their room devices and entities from this integration. Your sensors, thermostats and radiator valves of other integrations stay as they are. The Hub stays connected; it may restart once (about 30 seconds)."
           },
           "legacy_rooms_finish": {
             "title": "Finish removing the old room",
@@ -5269,7 +5370,7 @@
     },
     "e32_room_choose_source": {
       "title": "Choose a temperature source for {room}",
-      "description": "{room} on the Hub used a thermostat of an old Home Assistant room as its temperature source. That old room has been removed, and it had nothing to replace it with. {room} stays as it was (also when it is inactive), but it has no working temperature source until you choose one.\n\nSelect Fix to choose a thermostat or temperature sensor, or open Settings → Rooms → {room} on the Emthera dashboard (without the dashboard: Configure → Rooms → {room}).",
+      "description": "{room} on the Hub used a thermostat of an old Home Assistant room as its temperature source. That old room has been removed, and it had nothing to replace it with. {room} stays as it was (also when it is inactive), but it has no working temperature source until you choose one.\n\nSelect Fix to choose a thermostat or temperature sensor, or open Settings → Rooms → {room} on the Emthera dashboard.",
       "fix_flow": {
         "step": {
           "choose_source": {
@@ -5347,7 +5448,7 @@
     },
     "e32_room_source_missing": {
       "title": "Choose a new temperature source for {room}",
-      "description": "{room} reads its temperature from {source}, which no longer exists in Home Assistant: it was renamed or removed. Until you choose another one, {room} relies on its other temperature sources, if it has any; without one it does not ask for heat.\n\nSelect Fix to choose a thermostat or temperature sensor, or open Settings → Rooms → {room} on the Emthera dashboard (without the dashboard: Configure → Rooms → {room}). This message goes away by itself if {source} comes back.",
+      "description": "{room} reads its temperature from {source}, which no longer exists in Home Assistant: it was renamed or removed. Until you choose another one, {room} relies on its other temperature sources, if it has any; without one it does not ask for heat.\n\nSelect Fix to choose a thermostat or temperature sensor, or open Settings → Rooms → {room} on the Emthera dashboard. This message goes away by itself if {source} comes back.",
       "fix_flow": {
         "step": {
           "choose_source": {
@@ -5407,6 +5508,10 @@
       "title": "{circuit}: the pump's Plug does not answer",
       "description": "The Hub has had no answer from the Shelly Plug of the pump for more than 3 minutes. The rooms keep asking for heat, and the Plug switches the pump back on by itself within 30 minutes. Check that the Plug has power and Wi-Fi and keeps its fixed address in your router. This message disappears by itself once the Plug answers again."
     },
+    "circuit_pump_unreachable_off": {
+      "title": "{circuit}: the pump's Plug does not answer",
+      "description": "The Hub has had no answer from the Shelly Plug of the pump for more than 3 minutes. The rooms keep asking for heat, and the Plug switches the pump off by itself within half an hour. Check that the Plug has power and Wi-Fi and keeps its fixed address in your router. This message disappears by itself once the Plug answers again."
+    },
     "circuit_pump_error": {
       "title": "{circuit}: the pump's Plug reports an error",
       "description": "The Shelly Plug of the pump answers with an error. Unplug it for 10 seconds; if this message stays, update the Plug's firmware in the Shelly app."
@@ -5427,9 +5532,21 @@
       "title": "{circuit}: the supply probe gives no reading",
       "description": "The probe on the supply pipe has given no reading for 5 minutes. Check its cable at The Pill and that it sits firmly on the pipe. The Hub keeps switching the pump without it, but meanwhile nobody watches for too hot water."
     },
+    "circuit_probe_missing_manifold": {
+      "title": "{circuit}: the probe in the manifold gives no reading",
+      "description": "The probe in the manifold has given no reading for 5 minutes. Check its cable at The Pill and that it sits firmly. The Hub keeps switching the pump without it, but until it measures again the Hub does not see how warm the water in the manifold is."
+    },
     "circuit_too_hot": {
       "title": "{circuit}: water too hot, pump off",
       "description": "The water to this circuit stayed more than 5 °C above its maximum for 2 minutes, so the Hub switched the pump off. Check the mixing valve. The pump starts again by itself once the water is below its maximum."
+    },
+    "circuit_too_hot_manifold": {
+      "title": "{circuit}: water too hot, pump off",
+      "description": "The water to the floor stayed more than 5 °C above the highest temperature in the manifold for 2 minutes, so the Hub switched the pump off. The pump starts again by itself once the water is below that temperature."
+    },
+    "circuit_too_hot_manifold_hard": {
+      "title": "{circuit}: water too hot, pump off",
+      "description": "The water in the manifold came within 1 °C of its highest temperature, so the Hub switched the pump off. It switches the pump on again by itself after at least 5 minutes, once the water is 4 °C below that temperature."
     },
     "probe_no_reading": {
       "title": "Temperature probe gives no reading",
@@ -5466,11 +5583,11 @@
           "boiler_confirmed": "This boiler is already confirmed on the Hub. Nothing else to do."
         }
       },
-      "description": "{name}: the Hub found a different boiler on the bus: {boiler}. Until it is confirmed, the Hub does not control an EMS+ boiler; an EMS Classic boiler stays controlled the Classic way. Did you replace the boiler? Choose Fix to confirm it. If not, check the cable between the Hub and the boiler."
+      "description": "{name}: the Hub found a different boiler on EMS: {boiler}. Until it is confirmed, the Hub does not control an EMS+ boiler; an EMS Classic boiler stays controlled the Classic way. Did you replace the boiler? Choose Fix to confirm it. If not, check the cable between the Hub and the boiler."
     },
     "tester_recording_unavailable": {
-      "title": "The Hub cannot make a bus recording",
-      "description": "{name}: the tester program is on, but this Hub has no room in its memory for a bus recording. Restart the Hub and start the recording again. You can still share the result without one, or switch the tester program off: Settings → Installation → Tester program on the Emthera dashboard (without the dashboard: Configure → Advanced and diagnostics → Tester program)."
+      "title": "The Hub cannot make a recording of the EMS messages",
+      "description": "{name}: the tester program is on, but this Hub has no room in its memory for a recording of the EMS messages. Restart the Hub and start the recording again. You can still share the result without one, or switch the tester program off: Settings → Installation → Tester program on the Emthera dashboard (without the dashboard: Configure → Advanced and diagnostics → Tester program)."
     },
     "learned_not_saved": {
       "title": "The Hub could not save what it learned",
@@ -5490,7 +5607,7 @@
         "step": {
           "confirm_identity": {
             "title": "Confirm the new identity of the Hub",
-            "description": "{name}: the device at its secure address now shows another key than the one you confirmed, so Home Assistant stopped using the connection and sent nothing to it. This happens after you reset the Hub's key or replaced the Hub. If you did not, do not confirm: someone may be between Home Assistant and the Hub.\n\nConfirmed before: {old}\nShown now: {new}\n\nOpen the Hub's own page (Settings → Security) and compare the fingerprint. The heating itself keeps running; only the web connection (settings, backups, updates) waits.",
+            "description": "{name}: the device at its encrypted address now shows another key than the one you confirmed, so Home Assistant stopped using the connection and sent nothing to it. This happens after you reset the Hub's key or replaced the Hub. If you did not, do not confirm: someone may be between Home Assistant and the Hub.\n\nConfirmed before: {old}\nShown now: {new}\n\nOpen the Hub's own page (Settings → Security) and compare the fingerprint. The heating itself keeps running; only the web connection (settings, backups, updates) waits.",
             "data": {
               "confirm": "The shown fingerprint is the same as on the Hub's page"
             },
@@ -5501,21 +5618,21 @@
         },
         "error": {
           "confirm_required": "Tick the box to confirm.",
-          "controller_probe_failed": "Home Assistant could not open a secure connection to the Hub. Try again.",
+          "controller_probe_failed": "Home Assistant could not open an encrypted connection to the Hub. Try again.",
           "identity_changed_again": "The Hub showed yet another key just now. Compare the fingerprint above again."
         },
         "abort": {
-          "controller_no_secure_connection": "This installation no longer uses a secure connection."
+          "controller_no_secure_connection": "This installation no longer uses an encrypted connection."
         }
       },
-      "description": "{name}: the device at its secure address shows another key than the one you confirmed, so Home Assistant sends nothing to it. Choose Fix, compare the fingerprint with the Hub's own page and confirm it only if it is the same."
+      "description": "{name}: the device at its encrypted address shows another key than the one you confirmed, so Home Assistant sends nothing to it. Choose Fix, compare the fingerprint with the Hub's own page and confirm it only if it is the same."
     },
     "controller_sign_in_downgrade": {
-      "title": "The Hub no longer offers the safer sign-in",
+      "title": "The Hub no longer offers the stronger sign-in",
       "fix_flow": {
         "step": {
           "confirm_downgrade": {
-            "title": "The Hub no longer offers the safer sign-in",
+            "title": "The Hub no longer offers the stronger sign-in",
             "description": "{name}: this device offered a sign-in that never sends the password and no longer does. Home Assistant sent no password. Only confirm if you put an older firmware back on purpose; otherwise someone on your network may be interfering. After you confirm, Home Assistant signs in the way the device offers now.",
             "data": {
               "confirm": "I put an older firmware back on purpose"
@@ -5538,7 +5655,7 @@
   "services": {
     "set_room_override": {
       "name": "Temporary temperature for a room",
-      "description": "A temporary target temperature for a room. Boost heats to the room's maximum (one hour unless you choose a duration). The Hub ends the temporary temperature itself, also after a restart, and the room returns to its week program or its temperature without a week program. Only the room's target temperature changes, never its state: a room that is off stays off and refuses it; the water temperature limits and frost protection stay.",
+      "description": "A temporary target temperature for a room. Boost heats to the room's maximum (one hour unless you choose a duration). The Hub ends the temporary temperature itself, also after a restart, and the room returns to its week program or its temperature without a week program. Only the room's target temperature changes, never its state: a room that is off stays off and refuses it; the water temperature limits stay, and a room below 8 °C still asks for heat.",
       "fields": {
         "mode": {
           "name": "Kind",
@@ -5837,7 +5954,7 @@
       "name": "Boiler"
     },
     "ems_thermostat": {
-      "name": "Thermostat on the boiler bus"
+      "name": "Thermostat on EMS"
     },
     "ems_device": {
       "name": "EMS device {address} (product {product})"
@@ -5849,7 +5966,7 @@
       "name": "Radiator circuit"
     },
     "ems_thermostat_address": {
-      "name": "Thermostat on the boiler bus ({address})"
+      "name": "Thermostat on EMS ({address})"
     }
   }
 }

@@ -87,16 +87,16 @@ TEXT = {
                                                  "room heats along without a reading. Check {source} in Home Assistant; "
                                                  "for a Bluetooth sensor, its battery and distance to the Hub.",
         "e32_offline": "The Hub has not reported for more than 10 minutes. Check its power and Wi-Fi.",
-        "e32_stalled": "The Hub is online, but its room and boiler values have not come in for more than 15 "
-                       "minutes, so Home Assistant shows them as unavailable. Restart the Hub.",
+        "e32_stalled": "The Hub's room values have not come in for more than 15 minutes, so Home Assistant shows "
+                       "them as unavailable. Restart the Hub.",
         "awaiting_confirmation": "The Hub is waiting for you to confirm that it may control the boiler; it is not "
-                                 "heating until you do. Open the Hub Rooms page → Active control.",
+                                 "heating until you do. Open the Hub page System → Installation.",
         "awaiting_confirmation_thermostat": "The Hub is waiting for you to confirm that the old thermostat is "
-                                            "disconnected; it is not heating until you do. Open the Hub Rooms page → "
-                                            "Active control.",
+                                            "disconnected; it is not heating until you do. Open the Hub page "
+                                            "System → Installation.",
         "pressure_low": "The water pressure is low ({pressure} bar). Top up the heating system.",
         "pressure_high": "The water pressure is high ({pressure} bar). Have the expansion vessel checked.",
-        "active_foreign_controller": "Another thermostat still sends heat requests to the boiler, so the Hub cannot control it safely. "
+        "active_foreign_controller": "Another thermostat still sends heat requests to the boiler, so the Hub cannot control it. "
                                       "Disconnect that thermostat from the boiler.",
         "active_measurement_lost": "The Hub lost the room measurements and stopped asking for heat. Check the temperature "
                                    "sensors of your rooms: batteries and distance.",
@@ -127,16 +127,16 @@ TEXT = {
                                                  "Assistant; bij een Bluetooth-sensor de batterij en de afstand tot de "
                                                  "Hub.",
         "e32_offline": "De Hub meldt zich al meer dan 10 minuten niet. Controleer de stroom en de wifi.",
-        "e32_stalled": "De Hub is online, maar zijn ruimte- en ketelwaarden komen al meer dan 15 minuten niet "
-                       "binnen, dus Home Assistant toont ze als niet beschikbaar. Herstart de Hub.",
+        "e32_stalled": "De ruimtewaarden van de Hub komen al meer dan 15 minuten niet binnen, dus Home Assistant "
+                       "toont ze als niet beschikbaar. Herstart de Hub.",
         "awaiting_confirmation": "De Hub wacht tot je bevestigt dat hij de ketel mag regelen; tot dan verwarmt hij "
-                                 "niet. Open op de Hub de pagina Ruimtes → Actieve regeling.",
+                                 "niet. Open op de Hub de pagina Systeem → Installatie.",
         "awaiting_confirmation_thermostat": "De Hub wacht tot je bevestigt dat de oude thermostaat is losgekoppeld; "
-                                            "tot dan verwarmt hij niet. Open op de Hub de pagina Ruimtes → Actieve "
-                                            "regeling.",
+                                            "tot dan verwarmt hij niet. Open op de Hub de pagina "
+                                            "Systeem → Installatie.",
         "pressure_low": "De waterdruk is laag ({pressure} bar). Vul de cv-installatie bij.",
         "pressure_high": "De waterdruk is hoog ({pressure} bar). Laat het expansievat controleren.",
-        "active_foreign_controller": "Een andere thermostaat stuurt nog warmtevragen naar de ketel, dus de Hub kan hem niet veilig "
+        "active_foreign_controller": "Een andere thermostaat stuurt nog warmtevragen naar de ketel, dus de Hub kan hem niet "
                                       "regelen. Koppel die thermostaat los van de ketel.",
         "active_measurement_lost": "De Hub heeft geen ruimtemetingen meer en vraagt geen warmte meer. Controleer de "
                                    "temperatuursensoren van je ruimtes: batterij en afstand.",
@@ -218,6 +218,8 @@ class ProblemTracker:
         self.awaiting = None     # since active control waits for the owner's confirmation
         self.slow = {}           # room id -> since it asks for heat but stays well below its target
         self.session_lost = None  # since the E32 is online but the shadow link has no working session
+        self.values_seen = False  # the E32's values were current at least once since this tracker started
+        self.no_values = False  # "the Hub sends no values" was raised and its values have not been current since
 
     def observe(self, hub, now, session_ready=None):
         """Follow the hub's latest status (call on every hub change and periodically).
@@ -231,6 +233,7 @@ class ProblemTracker:
             self.slow = {}
             self.session_lost = None
             return
+        self.values_seen = True
         if session_ready is False:
             self.session_lost = self.session_lost if self.session_lost is not None else now
         else:
@@ -276,8 +279,18 @@ class ProblemTracker:
             since = last if last is not None else self.started
             if not hub.fresh and now - since > TELEMETRY_STALE_SECONDS:
                 result.append(("e32_offline", {}))
-        if getattr(hub, "stalled", False):
-            # Heard (heartbeat) but its control sends nothing for HEATING_STALE_SECONDS (R4-33).
+        from .heating_link import HEATING_STALE_SECONDS
+        offline = bool(result)  # "the Hub is not reporting"
+        if hub.fresh or offline:
+            self.no_values = False
+        if getattr(hub, "stalled", False) or (
+                not self.values_seen and not hub.fresh and getattr(hub, "alive", False)
+                and now - self.started > HEATING_STALE_SECONDS) or self.no_values:
+            # Heard (heartbeat) but its control sends nothing for HEATING_STALE_SECONDS (R4-33), or (NOTIFY-FIX-2 round
+            # 4) heard but no values at all since the start for as long: what its sentence says ("more than 15 minutes").
+            # Once raised it stays until the values are current again or "not reporting" takes its place (E2E-FAULT-1,
+            # the lead): a Hub that goes quiet after it is never "no problem" in between.
+            self.no_values = True
             result.append(("e32_stalled", {}))
         if hub.fresh:
             if self.awaiting is not None and now - self.awaiting >= AWAITING_CONFIRMATION_SECONDS:

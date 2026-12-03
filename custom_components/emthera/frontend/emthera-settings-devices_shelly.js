@@ -23,8 +23,15 @@ const TEXTS = {
   'Probe {n}': 'Sonde {n}',
   'Back from floor loop {n}': 'Terug van vloergroep {n}',
   'Other probe {n}': 'Andere sonde {n}',
+  'In manifold {name}': 'In verdeler {name}',
+  'Valve of manifold {name}': 'Kraan van verdeler {name}',
+  'Switches the pump of manifold {name}.': 'Schakelt de pomp van verdeler {name}.',
+  'Not yet mounted: the Hub does not switch this plug. Try it with the button on the plug itself.': 'Nog niet gemonteerd: de Hub schakelt deze plug niet. Probeer hem met de knop op de plug zelf.',
+  'not yet mounted': 'nog niet gemonteerd',
   'Not used': 'Niet gebruikt',
-  'A heating circuit measures with this probe. Change the circuit first (on the Hub: Home → Heating settings).': 'Een verwarmingscircuit meet met deze sonde. Pas eerst het circuit aan (op de Hub: Huis → Verwarming).',
+  'A heating circuit measures with this probe. Change the circuit first{on_hub}.': 'Een verwarmingscircuit meet met deze sonde. Pas eerst het circuit aan{on_hub}.',
+  'Home → Heating settings': 'Huis → Verwarming',
+  ' (on the Hub: {place})': ' (op de Hub: {place})',
   'Save probe roles': 'Sonderollen opslaan',
   'Probe roles saved.': 'Sonderollen opgeslagen.',
   'The Pill reports no probes yet.': 'The Pill meldt nog geen sondes.',
@@ -173,6 +180,14 @@ function shellyScreen(ctx) {
  out.push(list);
  return out;
 }
+// F-2a (G5, S1): a circuit from before has no place on a Hub with the room form where it is changed: the sentence then names none.
+const onHubOf = (t, o) => (o?.new_place ? '' : t(' (on the Hub: {place})', {place: t('Home → Heating settings')}));
+// F-2a (G4): what a manifold keeps a plug, probe or valve for, in the Hub's words (the Hub's own sentences, shelly.js).
+const mountedWord = (t, holder) => (holder.mounted ? '' : ' · ' + t('not yet mounted'));
+const keptWords = {probe: (t, o) => t('In manifold {name}', {name: o.name}) + mountedWord(t, o),
+ valve: (t, o) => t('Valve of manifold {name}', {name: o.name}) + mountedWord(t, o),
+ plug: (t, o) => (o.mounted ? t('Switches the pump of manifold {name}.', {name: o.name})
+  : t('Not yet mounted: the Hub does not switch this plug. Try it with the button on the plug itself.'))};
 function deviceScreen(ctx, id) {
  const {kit, t, model: m} = ctx, {h} = kit, d = m.device, live = m.live?.shelly || {};
  if (m.supported === false) return [head(ctx, t('Shelly device'), null), kit.notice(t(ERRORS.shelly_unsupported), 'info')];
@@ -188,7 +203,9 @@ function deviceScreen(ctx, id) {
  out.push(flash(ctx, 'rename'), nameCard(ctx, d, live));
  if (d.kind === 'probes') out.push(pillCard(ctx, d));
  if (d.kind === 'gateway') out.push(flash(ctx, 'valve') || saved(ctx, ['valves_removed']), ...gatewayCards(ctx, d));
- if (d.pump) out.push(h('p', {class: 'help dv-why', 'data-pump': '', text: t(ERRORS.shelly_pump_in_use)}));
+ if (d.holder) out.push(h('p', {class: 'help dv-why', 'data-holder': 'plug', text: keptWords.plug(t, d.holder)}),
+  h('p', {class: 'help dv-why', 'data-pump': '', text: t(ERRORS.shelly_pump_in_manifold)}));
+ else if (d.pump) out.push(h('p', {class: 'help dv-why', 'data-pump': '', text: t(ERRORS.shelly_pump_in_use, {on_hub: onHubOf(t, m)})}));
  else if (!ctx.readOnly) out.push(h('div', {class: 'dv-remove'}, button(kit, t('Remove device'), () => ctx.act({action: 'shelly_remove', device: d.id}, {
   title: t('Remove {name}?', {name: deviceName(d, live, t)}),
   text: t('The Hub stops reading and switching the device. The valves of a BLU Gateway stay in their rooms until you remove them under Rooms.'),
@@ -229,11 +246,13 @@ function pillCard(ctx, d) {
   const fields = h('div', {class: 'fields'});
   for (const probe of probes) {
    const mine = p.chosen[probe.c] || '', held = probe.role && used[probe.role] && mine === probe.role && (a.roles || {})[probe.c] === probe.role;
+   const kept = held && a.held?.[probe.role];  // a manifold keeps this probe: said by the manifold, never by its handle
    const now = probe.health === 'ok' && typeof probe.t_c === 'number' ? kit.degrees(probe.t_c, '°C', lang) : t(PROBE_HEALTH[probe.health] || PROBE_HEALTH.waiting);
    const taken = new Set(Object.entries(p.chosen).filter(([c, r]) => r && Number(c) !== probe.c).map(([, r]) => r));
    const api = kit.fields.select({key: `role:${probe.c}`, label: t('Probe {n}', {n: probeNumber(probe.c)}), value: mine, hass: ctx.hass, disabled: ctx.readOnly || held || p.busy,
-    help: held ? `${kit.together(now)} · ${t('A heating circuit measures with this probe. Change the circuit first (on the Hub: Home → Heating settings).')}` : kit.together(now),
-    options: [{value: '', label: t('Not used')}, ...(a.choices || []).map(role => ({value: role, label: pipeOf(role, t)}))],
+    help: kept ? `${kit.together(now)} · ${t(ERRORS.shelly_probe_in_manifold)}`
+     : held ? `${kit.together(now)} · ${t('A heating circuit measures with this probe. Change the circuit first{on_hub}.', {on_hub: onHubOf(t, a)})}` : kit.together(now),
+    options: [{value: '', label: t('Not used')}, ...(a.choices || []).map(role => ({value: role, label: kept && role === probe.role ? keptWords.probe(t, kept) : pipeOf(role, t)}))],
     onChange: v => { p.chosen[probe.c] = v; p.done = false; delete p.errors[probe.c]; redraw(); }});
    for (const option of api.el.querySelectorAll('option')) if (option.value && taken.has(option.value)) option.disabled = true;
    if (p.errors[probe.c]) api.setError(p.errors[probe.c]);
@@ -384,7 +403,7 @@ function gatewayCards(ctx, d) {
  for (const v of valves) {
   const key = `${d.n}:${v.id}`, health = live[key], name = valveName(d, v, live, t), own = v.name || '', s = !own ? live['suggest:' + key] : null;
   const bad = health && !['ok', 'waiting'].includes(health), open = state.rename?.key === nameKey(d, v);
-  list.append(item(kit, {name: 'valve', label: name, data: {valve: key}, lines: [live['room:' + key] ? t('room: {room}', {room: live['room:' + key]}) : ''],
+  list.append(item(kit, {name: 'valve', label: name, data: {valve: key}, lines: [live['room:' + key] ? t('room: {room}', {room: live['room:' + key]}) : '', v.holder ? keptWords.valve(t, v.holder) : ''],
    chips: [VALVE_HEALTH[health] ? [t(VALVE_HEALTH[health]), problem(bad), bad ? 'alert' : null] : null],
    trailing: ctx.readOnly ? null : h('span', {class: 'dv-acts'}, renameButton(ctx, d, v, name, own), kit.iconButton('close', t('Remove {valve}', {valve: name}), () => ctx.act({action: 'valves_remove', valves: [key]}, {
     title: t('Remove {name}?', {name}),

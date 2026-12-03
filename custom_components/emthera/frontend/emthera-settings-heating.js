@@ -26,6 +26,14 @@ const TEXTS = {
   'At most {high}, lowest automatic': 'Hoogstens {high}, laagste automatisch',
   'Water temperature limits': 'Grenzen van de watertemperatuur',
   'Heating circuits': 'Verwarmingscircuits',
+  'Manifold': 'Verdeler',
+  'Manifold {n}': 'Verdeler {n}',
+  'Rooms: {rooms}': 'Ruimtes: {rooms}',
+  'Highest temperature in the manifold: {n} °C': 'Hoogste temperatuur in de verdeler: {n} °C',
+  'In use': 'In gebruik',
+  'Not yet mounted': 'Nog niet gemonteerd',
+  'You change this manifold on the Hub: {place}.': 'Je wijzigt deze verdeler op de Hub: {place}.',
+  'Rooms → the room → Heating type': 'Ruimtes → de ruimte → Verwarmingstype',
   'Comfort and boiler care': 'Comfort en zorg voor de ketel',
   'Automatic': 'Automatisch',
   '1 setting set by you': '1 instelling door jou ingesteld',
@@ -40,8 +48,8 @@ const TEXTS = {
   'On · a change is running': 'Aan · er loopt een wijziging',
   'Check the boiler': 'Controleer de ketel',
   'Smart warm-up': 'Slim opwarmen',
-  'Warm on time, with the coolest water that does it.': 'Op tijd warm, met het koelste water dat dat haalt.',
-  'The Hub starts heating early, so a room is warm at the time in its week program, with the coolest water that still does it. Off: heating starts at the program time, so a room can stay cool for a while (floor heating an hour or more).': 'De Hub begint eerder met verwarmen, zodat een ruimte warm is op de tijd in het weekprogramma, met het koelste water dat dat nog haalt. Uit: verwarmen begint pas op de programmatijd, dus een ruimte kan een tijdje koel blijven (vloerverwarming een uur of langer).',
+  'Warm on time, with the lowest water temperature that does it.': 'Op tijd warm, met de laagste watertemperatuur die dat haalt.',
+  'The Hub starts heating early, so a room is warm at the time in its week program, with the lowest water temperature that still does it. Off: heating starts at the program time, so a room can stay cool for a while (floor heating an hour or more).': 'De Hub begint eerder met verwarmen, zodat een ruimte warm is op de tijd in het weekprogramma, met de laagste watertemperatuur die dat nog haalt. Uit: verwarmen begint pas op de programmatijd, dus een ruimte kan een tijdje koel blijven (vloerverwarming een uur of langer).',
   'Comfort style': 'Comfortstijl',
   'What the Hub weighs when it plans the heating: comfort against burner starts and gas.': 'Wat de Hub zwaarder laat wegen als hij de verwarming plant: comfort tegenover branderstarts en gas.',
   'Weather compensation': 'Weerafhankelijke regeling',
@@ -87,7 +95,7 @@ const TEXTS = {
   'product {product}': 'productnummer {product}',
   'version {version}': 'versie {version}',
   'Unknown model': 'Onbekend model',
-  'Recognised on the bus: {boiler}. {sentence}': 'Herkend op de bus: {boiler}. {sentence}',
+  'Recognised on EMS: {boiler}. {sentence}': 'Herkend op EMS: {boiler}. {sentence}',
   'Keep this highest water temperature?': 'Deze hoogste watertemperatuur houden?',
   'Save this maximum': 'Dit maximum opslaan',
   'The lowest and highest temperature of the water the boiler sends to the radiators and floor, for all rooms together.': 'De laagste en hoogste temperatuur van het water dat de ketel naar de radiatoren en vloer stuurt, voor alle ruimtes samen.',
@@ -111,6 +119,8 @@ const TEXTS = {
   'The Hub returned a room plan this version cannot read. Update the Hub firmware and the integration together.': 'De Hub gaf een ruimteplan dat deze versie niet kan lezen. Werk de Hub-firmware en de integratie samen bij.',
   'The Hub no longer accepts the saved password. Home Assistant asks for the new one: Settings → Devices & services → Emthera → Re-authenticate.': 'De Hub accepteert het bewaarde wachtwoord niet meer. Home Assistant vraagt om het nieuwe: Instellingen → Apparaten en diensten → Emthera → Opnieuw verifiëren.',
   'The Hub did not store the change. Try again in a minute.': 'De Hub heeft de wijziging niet opgeslagen. Probeer het over een minuut opnieuw.',
+  'The highest temperature in the manifold is at most 50 °C.': 'De hoogste temperatuur in de verdeler is hoogstens 50 °C.',
+  'With a Smart manifold in use, the Hub switches the pump. If you do not want that, choose Standard for its rooms.': 'Bij een verdeler op Slim die in gebruik is, schakelt de Hub de pomp. Wil je dat niet, kies dan Standaard voor zijn ruimtes.',
   'The Hub did not answer, so the heating circuits cannot be shown. Nothing was changed. Try again in a minute.': 'De Hub gaf geen antwoord, dus de verwarmingscircuits kunnen niet worden getoond. Er is niets gewijzigd. Probeer het over een minuut opnieuw.',
   'Enter a whole number within the limits.': 'Vul een heel getal binnen de grenzen in.',
   'This value is not possible. Use a value within {range}.': 'Deze waarde kan niet. Gebruik een waarde binnen {range}.',
@@ -193,6 +203,8 @@ const ERRORS = {
  e32_plan_invalid: 'The Hub returned a room plan this version cannot read. Update the Hub firmware and the integration together.',
  e32_password_changed: 'The Hub no longer accepts the saved password. Home Assistant asks for the new one: Settings → Devices & services → Emthera → Re-authenticate.',
  heating_circuit_failed: 'The Hub did not store the change. Try again in a minute.',
+ heating_manifold_above_limit: 'The highest temperature in the manifold is at most 50 °C.',
+ heating_pump_not_switched: 'With a Smart manifold in use, the Hub switches the pump. If you do not want that, choose Standard for its rooms.',
  heating_circuit_unreadable: 'The Hub did not answer, so the heating circuits cannot be shown. Nothing was changed. Try again in a minute.',
  whole_number_invalid: 'Enter a whole number within the limits.',
  care_value_invalid: 'This value is not possible. Use a value within {range}.',
@@ -226,6 +238,8 @@ const KNOBS = {
  learned_accept_pct: ['Accepted warm-up time with the learned water temperature', 'More allows a slower warm-up at a lower, more economical water temperature.'],
  night_saving_min_pct: ['Smallest night saving worth advising', 'Below this saving the advice keeps your program\'s own night setback.']};
 const CIRCUITS = {floor: 'Floor circuit', radiators: 'Radiator circuit'};
+// F-2a: a manifold of the Hub's room form is shown under its own name, else the Hub's word (a second one numbered).
+const circuitName = (t, c) => c.slim ? (c.name || (c.n > 1 ? t('Manifold {n}', {n: c.n}) : t('Manifold'))) : t(CIRCUITS[c.kind] || 'Floor circuit');
 const NOW = {standard: 'Lowest water temperature now: {value} (standard).', own: 'Lowest water temperature now: {value} (set by you).',
  learned: 'Lowest water temperature now: {value} (learned).'};
 // What the E32 recognised on the bus (boiler_capabilities.py, the words of Configure → Boiler model).
@@ -255,6 +269,7 @@ border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:point
 .ht-auto>.field{padding:0;margin:0;border:0}.ht-auto .toggle-row{gap:var(--ot-s2)}.ht-auto .label{font-size:var(--ot-text-s);font-weight:400;color:var(--ot-muted)}
 .ht-auto .mark,.ht-auto .help{display:none}
 .ht-sub>.btn{margin:-4px 0 var(--ot-s2) -8px}.ht-why{padding:var(--ot-s1) 0 var(--ot-s2)}
+.ht-fact{margin:var(--ot-s1) 0;font-size:var(--ot-text-m,16px)}
 .ht-actions{display:flex;flex-wrap:wrap;gap:var(--ot-s2);margin-top:var(--ot-s4)}
 .ht-stop{margin-top:var(--ot-s4);display:flex}
 .ht-boiler>.card+.card,.ht-boiler>.card+.ot-card{margin-top:var(--ot-s3)}.ht-boiler .ot-card-head>.btn{margin-left:auto}
@@ -329,7 +344,7 @@ function list(ctx) {
  }
  rows.push(ctx.row({label: t('Water temperature limits'), icon: 'limits', summary: [limits], route: '#heating/limits', data: {item: 'limits'}}));
  if (m.circuits?.length) rows.push(ctx.row({label: t('Heating circuits'), icon: 'floor', route: '#heating/circuits', data: {item: 'circuits'},
-  summary: [m.circuits.map(c => t(CIRCUITS[c.kind] || 'Floor circuit')).join(' · ')]}));
+  summary: [m.circuits.map(c => circuitName(t, c)).join(' · ')]}));
  if (m.care_offered) rows.push(ctx.row({label: t('Comfort and boiler care'), icon: 'thermostat', route: '#heating/care', data: {item: 'care'},
   summary: m.care ? [!m.care.yours ? t('Automatic') : m.care.yours === 1 ? t('1 setting set by you') : t('{n} settings set by you', {n: m.care.yours})] : []}));
  rows.push(ctx.row({label: t('Boiler model'), icon: 'fire', summary: [m.boiler_model || t('No boiler selected yet')], route: '#heating/model', data: {item: 'model'}}));
@@ -360,8 +375,8 @@ function relearnHouse(ctx) {
 /* ---- Smart warm-up and weather compensation ---- */
 function flow(ctx) {
  const {kit, t, values: v} = ctx, parts = [];
- parts.push(ctx.field('toggle', 'smart_warm_up', {label: t('Smart warm-up'), help: t('Warm on time, with the coolest water that does it.'),
-  more: t('The Hub starts heating early, so a room is warm at the time in its week program, with the coolest water that still does it. Off: heating starts at the program time, so a room can stay cool for a while (floor heating an hour or more).')}));
+ parts.push(ctx.field('toggle', 'smart_warm_up', {label: t('Smart warm-up'), help: t('Warm on time, with the lowest water temperature that does it.'),
+  more: t('The Hub starts heating early, so a room is warm at the time in its week program, with the lowest water temperature that still does it. Off: heating starts at the program time, so a room can stay cool for a while (floor heating an hour or more).')}));
  if ('comfort_style' in v) parts.push(ctx.field('segmented', 'comfort_style', {label: t('Comfort style'),
   more: t('What the Hub weighs when it plans the heating: comfort against burner starts and gas.'),
   options: Object.entries(STYLES).map(([value, [label, help]]) => ({value, label: t(label), help: t(help)}))}));
@@ -403,7 +418,14 @@ function limits(ctx) {
 /* ---- the heating circuits ---- */
 function circuits(ctx) {
  const {kit, t, model: m} = ctx;
- return kit.h('div', {}, ...m.circuits.map(c => kit.card({title: t(CIRCUITS[c.kind] || 'Floor circuit'), icon: c.kind === 'radiators' ? 'radiator' : 'floor', cls: 'form',
+ return kit.h('div', {}, ...m.circuits.map(c => c.slim ? kit.card({title: circuitName(t, c), icon: 'floor', cls: 'form', data: {circuit: c.id, manifold: ''}},
+  kit.h('div', {class: 'fields'},
+   // G3: a manifold of the Hub's room form is set on the Hub, at its room; here it is shown, never changed.
+   c.rooms?.length ? kit.h('p', {class: 'ht-fact', 'data-fact': 'rooms'}, t('Rooms: {rooms}', {rooms: c.rooms.map(r => r.name).join(', ')})) : null,
+   kit.h('p', {class: 'ht-fact', 'data-fact': 'highest'}, t('Highest temperature in the manifold: {n} °C', {n: c.highest})),
+   kit.h('p', {class: 'ht-fact', 'data-fact': 'state'}, c.in_use ? t('In use') : t('Not yet mounted')),
+   kit.h('p', {class: 'ht-fact', 'data-fact': 'place'}, t('You change this manifold on the Hub: {place}.', {place: t('Rooms → the room → Heating type')}))))
+  : kit.card({title: circuitName(t, c), icon: c.kind === 'radiators' ? 'radiator' : 'floor', cls: 'form',
   data: {circuit: c.id}}, kit.h('div', {class: 'fields'},
   ctx.field('toggle', `control:${c.id}`, {label: t('Pump control by the Hub'), help: t('The Hub switches the pump itself while it controls the boiler.'),
    more: t('On: the Hub switches the pump on and off itself, but only while it controls the boiler. Off: it only shows what it would do.')}),
@@ -495,7 +517,7 @@ function boiler(ctx) {
   const facts = [r.product != null ? t('product {product}', {product: r.product}) : null, r.version ? t('version {version}', {version: r.version}) : null].filter(Boolean);
   const name = (r.name || t('Unknown model')) + (facts.length ? ` (${facts.join(', ')})` : '');
   status = h('div', {class: 'ht-status', 'data-live': 'recognised'},
-   kit.statusLine(t('Recognised on the bus: {boiler}. {sentence}', {boiler: name, sentence: t(RECOGNISED[r.sentence])}), recognisedTone[r.sentence] || 'rest'));
+   kit.statusLine(t('Recognised on EMS: {boiler}. {sentence}', {boiler: name, sentence: t(RECOGNISED[r.sentence])}), recognisedTone[r.sentence] || 'rest'));
  }
  return h('div', {}, status, kit.card({cls: 'form ht-plain'}, h('div', {class: 'fields'},
   ctx.field('select', 'model', {label: t('Boiler model'), options: [{value: 'none', label: t('No boiler selected yet')}, ...m.options],
@@ -520,7 +542,8 @@ function register() {
  for (const part of parts) part.useErrors?.(errors);
  (window.OpenThermostatSettingsSections ||= []).push(['heating', {
  title: (model, item) => (item === 'boiler' && model?.preview !== false ? 'Boiler settings (preview)' : TITLES[item] || 'Heating and boiler'),
- subtitle: (model, item) => SUBTITLES[item] || null,
+ // F-2a: the introduction of the pump circuits is about the pump switch of an old circuit; a screen of manifolds only does not carry it.
+ subtitle: (model, item) => (item === 'circuits' && model?.circuits?.length && model.circuits.every(c => c.slim) ? null : SUBTITLES[item] || null),
  texts,
  errors,
  cards: true,

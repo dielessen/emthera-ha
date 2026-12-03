@@ -11,10 +11,10 @@
 // What a failed call says: its message when that is a sentence (one of ours, in words); a bare code or Python text never.
 const failedSentence = e => { const m = String(e?.message || '').trim(); return /\s/.test(m) && /[.!?]$/.test(m) ? m : ''; };
 const TEXT = {
- en: {summer: 'Summer mode: the heating stays off until you switch this off; hot water and frost protection stay.',
+ en: {summer: 'Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.',
   off: 'Switch summer mode off', ask: 'Switch summer mode off? The house mode becomes {mode}.', yes: 'Switch off', no: 'Cancel',
   failed: 'Summer mode could not be switched off: {reason}', failed_plain: 'Summer mode could not be switched off. Try again.', modes: {auto: 'Automatic', home: 'At home', away: 'Away', holiday: 'Holiday'}},
- nl: {summer: 'Zomerstand: de verwarming staat uit tot je dit uitzet; warm water en vorstbeveiliging blijven.',
+ nl: {summer: 'Zomerstand: de verwarming staat uit tot je dit uitzet; warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.',
   off: 'Zomerstand uitzetten', ask: 'Zomerstand uitzetten? De huismodus wordt {mode}.', yes: 'Uitzetten', no: 'Annuleren',
   failed: 'Zomerstand uitzetten lukte niet: {reason}', failed_plain: 'Zomerstand uitzetten lukte niet. Probeer het opnieuw.', modes: {auto: 'Automatisch', home: 'Thuis', away: 'Afwezig', holiday: 'Vakantie'}}};
 // Material Design Icons (v7.4.47, Apache 2.0), inline.

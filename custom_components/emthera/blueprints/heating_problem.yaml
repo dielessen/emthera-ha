@@ -9,7 +9,7 @@ blueprint:
     high water pressure, a boiler that short cycles for hours, a warning of
     the Hub's own boiler control, or active control that has waited 10
     minutes for you to confirm that no other thermostat is connected to the boiler (the
-    Hub does not heat until you confirm it on its Rooms page).
+    Hub does not heat until you confirm it on its page System → Installation).
   domain: automation
   input:
     problem:

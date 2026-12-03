@@ -61,7 +61,7 @@ The heating runs in your own home and needs no cloud account.
 - **EMS boilers** (the Bosch group: Bosch, Junkers, Buderus, Nefit): the Hub controls such a boiler after an attended
   boiler test and your own confirmation.
 - **EMS+ boilers** are read, not controlled, until their model is verified. Today none is.
-- **OpenTherm boilers** can be read, because they describe themselves. The Hub does not control OpenTherm boilers yet.
+- **OpenTherm boilers** can be read, because they describe themselves. The Hub is built to control OpenTherm boilers; this has not been tested on a real boiler yet.
 - The [boilers page](https://github.com/dielessen/emthera-ha/blob/main/docs/BOILERS.md) lists the families and says per family what is known: the maker says it has the
   connection, a Hub read it, or it was tested on a real boiler.
 

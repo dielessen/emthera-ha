@@ -110,6 +110,27 @@ def _options(settings):
 
 # -- the list ------------------------------------------------------------------------------------------------------
 
+def _card(hub, circuit_id, circuit):
+    """One circuit of the Heating page row: its kind, and for a manifold (F-2a, G1) its name and number."""
+    card = {"id": circuit_id, "kind": circuit.get("kind")}
+    from .e32_shelly import manifold_label
+    from .floor_circuits import circuits_of, known_record
+    record = known_record(hub)
+    circuits = circuits_of(record) if record is not None else []
+    if manifold_label(hub, circuit_id, "en") is not None:
+        card.update(slim=True, **_manifold_name(circuits, circuit_id))
+    return card
+
+
+def _manifold_name(circuits, circuit_id):
+    """{"name": what the owner called it (alike names told apart), "n": its place among the floor circuits}."""
+    from .floor_circuits import labels, named
+    own = next((c for c in circuits if c["id"] == circuit_id), None)
+    floors_ = [c["id"] for c in circuits if c.get("kind") == "floor"]
+    number = floors_.index(circuit_id) + 1 if circuit_id in floors_ else 1
+    return {"name": labels(circuits, "en").get(circuit_id) if own is not None and named(own) else None, "n": number}
+
+
 def _list(hass, entry):
     from .e32_boiler_settings import offered as boiler_settings_offered
     from .e32_care import care_offered
@@ -126,7 +147,7 @@ def _list(hass, entry):
                   "maximum": flow_shown(high, unit) if type(high) is int else None}
     link = _flow_link(hass, entry)
     settings = getattr(link, "settings", None)
-    circuits = [{"id": circuit_id, "kind": circuit.get("kind")} for circuit_id, circuit in (getattr(hub, "circuits", None) or {}).items()
+    circuits = [_card(hub, circuit_id, circuit) for circuit_id, circuit in (getattr(hub, "circuits", None) or {}).items()
                 if CIRCUIT_ID.fullmatch(str(circuit_id)) and pump_of(circuit) is not None]
     model_id = _state(hass, entry).get("ems_boiler_model")
     from .e32_boiler_model import model_name
@@ -269,8 +290,10 @@ async def _circuit_record(hass, entry, write=False):
         record = await link.async_record()
     except HomeAssistantError as err:
         raise _circuit_failure(err, write=write) from None
+    from .floor_circuits import kind
     pumps = [(c, pump_settings(record, c["id"])) for c in record_circuits(record)]
-    return link, [(c, settings) for c, settings in pumps if settings is not None]
+    # G4: a manifold not yet mounted is not offered. G3: a Smart manifold is shown only (kept in the record).
+    return link, [(c, settings) for c, settings in pumps if settings is not None and kind(c) != "not_mounted"], record
 
 
 # What a failed circuits request says, by the error's translation key (room_plan.LINK_ERRORS, e32_shelly.shelly_error):
@@ -289,23 +312,49 @@ def _circuit_failure(err, write):
         return SettingsError(_CIRCUIT_SENTENCES[key])
     if write and key == "shelly_unconfirmed":
         return SettingsError("e32_settings_unconfirmed")
+    from .e32_shelly import PUMP_REFUSALS, refusal_code
+    if write and refusal_code(err) in PUMP_REFUSALS:  # FLOOR-2A (G7): the Hub's sentence for that rule
+        return SettingsError(PUMP_REFUSALS[refusal_code(err)])
     return SettingsError("heating_circuit_failed" if write else "heating_circuit_unreadable")
 
 
 async def _read_circuits(hass, entry):
-    _link, pumps = await _circuit_record(hass, entry)
-    model = {"circuits": [{"id": c["id"], "kind": c.get("kind")} for c, _ in pumps]}
+    from .floor_circuits import kind, labels, state_word
+    _link, pumps, record = await _circuit_record(hass, entry)
+    hub, cards, model = _hub(hass, entry), [], {}
     for circuit, settings in pumps:
+        if kind(circuit) == "slim":  # G3: read only, from the record: its rooms, its highest temperature, its state
+            rooms = [{"id": r, "name": _room_name(hub, r)} for r in circuit.get("rooms") or []]
+            cards.append({"id": circuit["id"], "kind": circuit.get("kind"), "slim": True, "rooms": rooms,
+                          "highest": settings["max_supply_c"], "in_use": circuit.get("in_use") is not False,
+                          **_manifold_name(record_circuits_of(record), circuit["id"])})
+            continue
+        cards.append({"id": circuit["id"], "kind": circuit.get("kind")})
         for key, value in settings.items():
             model[f"{key}:{circuit['id']}"] = value
+    model["circuits"] = cards
     return model
+
+
+def record_circuits_of(record):
+    from .floor_circuits import circuits_of
+    return circuits_of(record)
+
+
+def _room_name(hub, room_id):
+    item = (getattr(hub, "rooms", None) or {}).get(room_id)
+    name = item.get("name") if type(item) is dict else None
+    return name.strip() if type(name) is str and name.strip() else str(room_id)
 
 
 async def _save_circuits(hass, entry, values):
     from .e32_shelly import pump_changes
-    link, pumps = await _circuit_record(hass, entry)  # a failed read here changed nothing: the read's sentence
+    from .floor_circuits import kind
+    link, pumps, _record = await _circuit_record(hass, entry)  # a failed read here changed nothing: the read's sentence
     writes = []
     for circuit, current in pumps:
+        if kind(circuit) == "slim":
+            continue  # shown only: the Hub's room form owns it, nothing of it is written from here
         cid = circuit["id"]
         changes, errors, _wanted = pump_changes(
             current, values.get(f"control:{cid}", current["control"]),

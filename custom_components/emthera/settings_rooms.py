@@ -87,6 +87,7 @@ FIELD_OF = {"e32_sources_count": "sources", "e32_rejected_sources": "sources", "
             "contacts_invalid": "contacts", "not_contact_sensor": "contacts", "contact_window_and_door": "contacts",
             "contact_delay_invalid": "contacts", "e32_valve_room_limit": "radiator_valves",
             "e32_valve_limit": "radiator_valves", "e32_valves_rejected": "radiator_valves",
+            "e32_valve_is_manifold_valve": "radiator_valves", "e32_manifold_valve_in_room": "radiator_valves",
             "e32_valve_model_missing": "radiator_valves", "notification_invalid": "notifications",
             "notification_kinds_needed": "notifications"}
 LIMIT_KEYS = (("minimum_temperature", "minimum"), ("maximum_temperature", "maximum"))
@@ -642,6 +643,25 @@ def radiator_valves_live(hass, hub, room, status, error):
 
 # -- one room --------------------------------------------------------------------------------------------------------
 
+def _floor_notes(hass, hub, room_id):
+    """F-2a (G9, G10), only on a Hub with the room form (the old gateway's model gets nothing added): where the room's
+    manifold is set, the room's manifold read only, and what leaving it does (the Hub's own sentence), from the last
+    Shelly record read (no request here)."""
+    from . import floor_circuits as floors
+    record = floors.known_record(hub)
+    if not floors.new_place(getattr(hub, "firmware_version", None), record):
+        return {}
+    notes, lang = {}, floors.lang_of(hass)
+    circuit = floors.room_manifold(record, room_id) if record is not None and room_id else None
+    shown = floors.room_floor(record, room_id, lang) if circuit is not None else None
+    notes["floor"] = {"manifold": {"name": shown["name"], "smart": floors.kind(circuit) != "old",
+                                   "in_use": circuit.get("in_use") is not False} if shown is not None else None}
+    leaving = floors.leaving(record, room_id, lang) if circuit is not None else ""
+    if leaving:
+        notes["leaves"] = leaving
+    return notes
+
+
 async def room_state(hass, entry, hub, plan, room):
     """One room's screen (``room`` None: a new room), with the valve context a save needs."""
     editor = RoomEditor(hass, entry, plan)
@@ -671,7 +691,8 @@ async def room_state(hass, entry, hub, plan, room):
     else:
         model["entities"] = _entities(hass, hub, room["id"])
     model["after"] = _after(room)
-    status, config, extra = await _valve_record(hass, entry)
+    status, config, extra = await _valve_record(hass, entry)  # F-2a (S2): this read also brings the Shelly record
+    model.update(_floor_notes(hass, hub, room_id))
     ctx = valve_context(hass, entry, config, room_id, room, extra) if status == "ok" else None
     features["radiator_valves"] = status != "update_required"
     model["radiator_valves"] = await radiator_valves_model(hass, entry, ctx) if ctx is not None else None
@@ -879,6 +900,8 @@ async def save_rooms(hass, entry, item, values):
         except HomeAssistantError as err:
             raise _failure(err) from None
         return {"removed": True, "id": item, "name": room.get("name") or item}
+    if room is not None and room.get("emitter") == "floor" and values.get("emitter") == "radiator":
+        _forget_valve_record(hass, entry)  # F-2a (S2): the save reads the Shelly record again (with the valves, one sign-in)
     state = await room_state(hass, entry, hub, plan, room)
     model = state.model
     if room is None and model["full"]:

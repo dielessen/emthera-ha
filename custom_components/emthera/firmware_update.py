@@ -258,6 +258,20 @@ class E32FirmwareUpdate(UpdateEntity):
         self._sync_device_version()
         return True
 
+    def _sync_device_model(self):
+        """The device's model line follows the board it reported: the Hub shows as the Hub, the old gateway (also a
+        device that reports no board) keeps "E32 V2". Only the model changes: the device, its name, area and entities stay."""
+        product = self.product
+        if getattr(self, "hass", None) is None or self.registry_entry is None or product not in ("hub", "e32v2"):
+            return
+        from homeassistant.helpers import device_registry as dr
+        from .const import GATEWAY_MODEL, HUB_MODEL
+        registry = dr.async_get(self.hass)
+        device = registry.async_get(self.registry_entry.device_id) if self.registry_entry.device_id else None
+        model = HUB_MODEL if product == "hub" else GATEWAY_MODEL
+        if device is not None and device.model != model:
+            registry.async_update_device(device.id, model=model)
+
     def _sync_device_version(self):
         """The E32 device shows its firmware version as its software version (beta.23)."""
         if getattr(self, "hass", None) is None or self.registry_entry is None or not self._attr_installed_version:
@@ -440,6 +454,7 @@ class E32FirmwareUpdate(UpdateEntity):
         if isinstance(status, dict):
             board = status.get("board")
             self._board = board if isinstance(board, str) and 0 < len(board) <= 64 else None
+            self._sync_device_model()
 
     async def _read_version(self):
         """The installed version from the E32. Only a successful read changes it: an unreachable or busy E32

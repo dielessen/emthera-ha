@@ -77,6 +77,9 @@ LIVE_HIDDEN = frozenset({"files_match", "claims_consistent", "consent", "link_kn
 OT_LIVE_HIDDEN = frozenset({"software_versions_ot"})   # the same rule for an OpenTherm Hub
 SHOWN_LEVELS = ("send", "read", "tested")
 LIVE_READS = ("/boiler/match", "/status/boiler/profile", "/status/ems/devices", "/status/boiler")
+# The report's "board": the board id the Hub names in its /status -> the word of the format (the ids of firmware_update.BOARD_PRODUCTS).
+# HUB-TAG-1 round 2: "source" in /status/version said nothing, every firmware of the family has it, the Hub's too.
+BOARDS = {"bbqkees_e32v2": "e32v2", "emthera_hub_v1": "hub"}
 
 TEXT = {
     "en": {
@@ -199,6 +202,27 @@ def _dict(v):
 
 def _list(v, limit=64):
     return v[:limit] if type(v) is list else []
+
+
+def _board(raw, version):
+    """The report's board: the one the Hub names in its /status (raw["/status"], only its board is kept); a Hub that names none
+    (the old gateway up to 1.4.6), or a /status that could not be read: from the version document, as before."""
+    said = _dict(raw.get("/status")).get("board")
+    if type(said) is str and said in BOARDS:
+        return BOARDS[said]
+    return "e32v2" if "source" in version else "hub" if version else "unknown"
+
+
+async def _status_board(client):
+    """{"board": <id>} of the Hub's GET /status ({} when it names none or cannot be read): nothing else of that document is kept
+    (it carries the Hub's addresses)."""
+    from .controller_link import ControllerLinkError
+    try:
+        doc = await client.async_read("/status")
+    except ControllerLinkError:
+        return {}
+    board = _dict(doc).get("board")
+    return {"board": board} if type(board) is str and len(board) <= 64 else {}
 
 
 # ---- the book: the tester code (once per installation) and the run record of each entry ---------------------------------
@@ -437,6 +461,7 @@ class TesterRun:
         self.record = None
         self.sample = None          # the latest live read: {"boiler", "devices", "recording", "at"}
         self.sample_failed = False
+        self._board_doc = None      # {"board": <id>} of the Hub's /status, read once while sampling ({} when it names none)
         self.readiness = None       # {"items": [...], "blocking": bool} from the last readiness read
         self.built = None           # the summary's report: {"doc", "result", "names", "files", "text", "collected"}
         self.lock = asyncio.Lock()
@@ -663,6 +688,9 @@ class TesterRun:
 
         async def read(client):
             out = {"recording": await async_status(client), "/status/version": await client.async_read("/status/version")}
+            if self._board_doc is None:   # the board does not change during a run: once
+                self._board_doc = await _status_board(client)
+            out["/status"] = dict(self._board_doc)
             for path in LIVE_READS:
                 try:
                     out[path] = await client.async_tester_read(path)
@@ -856,7 +884,7 @@ class TesterRun:
         boiler = raw.get("/status/boiler")
         devices = share._telegrams(raw.get("/status/ems/devices"))
         boiler_unit = next((d for d in devices["devices"] if d["bus_address"] == 8), None) or {}
-        board = "e32v2" if "source" in version else "hub" if version else "unknown"
+        board = _board(raw, version)
         status = collected.get("status") or _dict((self.sample or {}).get("recording"))
         file_names = names or pick_names(today.isoformat(), set())
         display = record["display"]
@@ -982,6 +1010,7 @@ class TesterRun:
                 if str(err) != "controller_update_required":
                     raise
                 raw["/status/boiler"] = None
+            raw["/status"] = await _status_board(client)   # the board the report names (only that member is kept)
             return raw, status, data
         raw, status, data = await async_e32_call(link, collect, write=True)
         if not self.record["recording_chosen"]:

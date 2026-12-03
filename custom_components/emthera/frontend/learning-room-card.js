@@ -22,11 +22,11 @@
 // What a failed call says: its message when that is a sentence (one of ours, in words); a bare code or Python text never.
 const failedSentence = e => { const m = String(e?.message || '').trim(); return /\s/.test(m) && /[.!?]$/.test(m) ? m : ''; };
 const OWN = {
- en: {learned: 'Learned', learning: 'Learning', learning_of: 'Learning · {n} of {m} warm-ups', learning_water: 'Learning · the coolest water',
+ en: {learned: 'Learned', learning: 'Learning', learning_of: 'Learning · {n} of {m} warm-ups', learning_water: 'Learning · the lowest water temperature',
   heats_along: 'Heats along', off: 'Off',
   warmup_pre: '1 °C in', warmup_caption: 'warming up with water of {flow} °C', warmup_label: 'warming up',
   per_hour: 'per hour', cooling_caption: 'cooling at {out} °C outside', cooling_label: 'cooling',
-  lowest_caption: 'coolest water that warms in time', lowest_label: 'coolest water',
+  lowest_caption: 'lowest water temperature that warms in time', lowest_label: 'lowest water temperature',
   free_caption: 'free heat {part} (sun, cooking, people)', free_label: 'free heat',
   reach_caption: 'reaches {t} °C ({days} days)', reach_title: 'reaches {t} °C {pct} % of the time ({days} days)', reach_label: 'reaches {t} °C',
   reach_counting: 'still counting: day {n} of {m}', reach_counting_plain: 'still counting',
@@ -35,13 +35,13 @@ const OWN = {
   wait_warmups: '{n} more warm-ups', wait_warmup: '1 more warm-up', wait_other_days: 'warm-ups on other days',
   wait_timing: 'learned; the water follows', wait_after: 'after the warm-up is learned', wait_other_water: 'warm-ups with other water',
   wait_not_found: 'not found yet', wait_cooling: 'after a night without heating', wait_free: 'not seen yet',
-  starts: 'Smart warm-up starts at {at}, so it is {t} °C at {time}', estimate: '(estimate)', learns: 'It learns from every morning.',
+  starts: 'Smart warm-up starts at {at}, so it is {t} °C at {time}', estimate: '(estimate)', learns: 'It learns from the mornings.',
   now: 'Smart warm-up is heating now, so it is {t} °C at {time}', still: 'Smart warm-up is still learning: heating starts at {time} for now',
   still_more: 'Estimate: from {at} it would be {t} °C on time.', held: 'No early start: {why}',
   why: {window_open: 'window open', away: 'away', presence_away: 'nobody home', summer: 'summer mode'},
   off_house: 'Smart warm-up is off: heating starts at {time}', off_room: 'Smart warm-up is off for this room: heating starts at {time}',
-  not_needed: 'Warm enough for {t} °C at {time}; no early start needed', trial: 'In the trial run it would start at {at}, so it is {t} °C at {time}',
-  mornings: 'Warm on time, last 7 mornings', on_time: 'on time', late: '{d} late', early: '{d} early', no_check: 'no check',
+  not_needed: 'Warm enough for {t} °C at {time}; no early start needed', trial: 'While watching only it would start at {at}, so it is {t} °C at {time}',
+  mornings: 'Warm on time, last 7 mornings', on_time: 'on time', within: '{how} (on time)', late: '{d} late', early: '{d} early', no_check: 'no check',
   not_warm: 'not warm within 3 h', when_today: 'Today', when_yesterday: 'Yesterday', when_date: 'On {date}',
   arrival: '{when} warm at {at} ({how}).', arrival_never: '{when} not warm within 3 hours after {at}.',
   next_earlier: 'Next time it starts a little earlier.', next_later: 'Next time it starts a little later.',
@@ -67,11 +67,11 @@ const OWN = {
   none: 'The Hub has not reported what it learned for this room yet.', min: '{n} min', h: '{h} h', h_m: '{h} h {m} min',
   relearn: 'Learn again', relearn_question: 'Clear what the Hub learned for {name}?', relearn_more: 'It learns again by itself; the week program stays.',
   cancel: 'Cancel', relearn_done: 'Cleared: the Hub starts learning {name} again.', failed: 'That did not work: {reason}', failed_plain: 'That did not work. Try again.'},
- nl: {learned: 'Geleerd', learning: 'Leert nog', learning_of: 'Leert nog · {n} van {m} opwarmingen', learning_water: 'Leert nog · het koelste water',
+ nl: {learned: 'Geleerd', learning: 'Leert nog', learning_of: 'Leert nog · {n} van {m} opwarmingen', learning_water: 'Leert nog · de laagste watertemperatuur',
   heats_along: 'Verwarmt mee', off: 'Uit',
   warmup_pre: '1 °C in', warmup_caption: 'opwarmen met water van {flow} °C', warmup_label: 'opwarmen',
   per_hour: 'per uur', cooling_caption: 'afkoelen bij {out} °C buiten', cooling_label: 'afkoelen',
-  lowest_caption: 'koelste water dat op tijd warmt', lowest_label: 'koelste water',
+  lowest_caption: 'laagste watertemperatuur die op tijd warmt', lowest_label: 'laagste watertemperatuur',
   free_caption: 'gratis warmte {part} (zon, koken, mensen)', free_label: 'gratis warmte',
   reach_caption: 'haalt {t} °C ({days} dagen)', reach_title: 'haalt {t} °C in {pct} % van de tijd ({days} dagen)', reach_label: 'haalt {t} °C',
   reach_counting: 'nog aan het tellen: dag {n} van {m}', reach_counting_plain: 'nog aan het tellen',
@@ -80,13 +80,13 @@ const OWN = {
   wait_warmups: 'nog {n} opwarmingen', wait_warmup: 'nog 1 opwarming', wait_other_days: 'opwarmingen op andere dagen',
   wait_timing: 'geleerd; het water volgt', wait_after: 'zodra het opwarmen geleerd is', wait_other_water: 'opwarmingen met ander water',
   wait_not_found: 'nog niet gevonden', wait_cooling: 'na een nacht zonder verwarming', wait_free: 'nog niet gezien',
-  starts: 'Slim opwarmen begint om {at}, zodat het om {time} {t} °C is', estimate: '(schatting)', learns: 'Hij leert van elke ochtend.',
+  starts: 'Slim opwarmen begint om {at}, zodat het om {time} {t} °C is', estimate: '(schatting)', learns: 'Hij leert van de ochtenden.',
   now: 'Slim opwarmen verwarmt nu, zodat het om {time} {t} °C is', still: 'Slim opwarmen leert nog: voorlopig begint verwarmen om {time}',
   still_more: 'Schatting: vanaf {at} zou het op tijd {t} °C zijn.', held: 'Geen vroege start: {why}',
   why: {window_open: 'raam open', away: 'afwezig', presence_away: 'niemand thuis', summer: 'zomerstand'},
   off_house: 'Slim opwarmen staat uit: verwarmen begint om {time}', off_room: 'Slim opwarmen staat uit voor deze ruimte: verwarmen begint om {time}',
-  not_needed: 'Warm genoeg voor {t} °C om {time}; eerder beginnen is niet nodig', trial: 'In de proefperiode zou het om {at} beginnen, zodat het om {time} {t} °C is',
-  mornings: 'Op tijd warm, laatste 7 ochtenden', on_time: 'op tijd', late: '{d} te laat', early: '{d} te vroeg', no_check: 'geen controle',
+  not_needed: 'Warm genoeg voor {t} °C om {time}; eerder beginnen is niet nodig', trial: 'Tijdens het meekijken zou het om {at} beginnen, zodat het om {time} {t} °C is',
+  mornings: 'Op tijd warm, laatste 7 ochtenden', on_time: 'op tijd', within: '{how} (op tijd)', late: '{d} te laat', early: '{d} te vroeg', no_check: 'geen controle',
   not_warm: 'niet warm binnen 3 uur', when_today: 'Vandaag', when_yesterday: 'Gisteren', when_date: 'Op {date}',
   arrival: '{when} warm om {at} ({how}).', arrival_never: '{when} niet warm binnen 3 uur na {at}.',
   next_earlier: 'De volgende keer begint het iets eerder.', next_later: 'De volgende keer begint het iets later.',
@@ -112,8 +112,12 @@ const OWN = {
   none: 'De Hub heeft nog niet gemeld wat hij voor deze ruimte geleerd heeft.', min: '{n} min', h: '{h} u', h_m: '{h} u {m} min',
   relearn: 'Opnieuw leren', relearn_question: 'Wis wat de Hub voor {name} leerde?', relearn_more: 'Het leert vanzelf opnieuw; het weekprogramma blijft.',
   cancel: 'Annuleren', relearn_done: 'Gewist: de Hub begint opnieuw te leren voor {name}.', failed: 'Dat lukte niet: {reason}', failed_plain: 'Dat lukte niet. Probeer het opnieuw.'}};
-// ArrivalLearner (src/control/ArrivalLearner.h): on time between 15 min early and 10 min late; 180 min: not warm within 3 h.
-const LATE_MIN = 10, EARLY_MIN = -15, NOT_WARM_MIN = 180;
+// "On time" is the owner's fixed margin: from 20 minutes early up to and including 10 minutes late. The dot and the words
+// said for a morning follow it from onTime() only. (The E32's own correction thresholds, 15 early and 10 late in
+// ArrivalLearner, are another thing: they decide what it learns, not what this card calls on time.)
+// 180 min: not warm within 3 h (ArrivalLearner's cap).
+const ON_TIME_EARLY_MIN = 20, ON_TIME_LATE_MIN = 10, NOT_WARM_MIN = 180;
+const onTime = minutes => minutes >= -ON_TIME_EARLY_MIN && minutes <= ON_TIME_LATE_MIN;
 const HISTORY_MS = 5 * 60000, PENDING_MS = 2 * 60000, DAY_MS = 86400000, DAYS = 7;
 // Material Design Icons (v7.4.47, Apache 2.0), inline: no ha-icon.
 const ICON_PATHS = {
@@ -567,9 +571,10 @@ class OpenThermostatLearningRoom extends HTMLElement {
    const ms = now - (DAYS - 1 - i) * DAY_MS;
    let wd = '';
    try { wd = new Date(ms).toLocaleDateString(locale(hass), {weekday: 'narrow', timeZone: clockZone(hass)}); } catch (e) { wd = ''; }
-   const state = v === null ? 'none' : v >= LATE_MIN || v <= EARLY_MIN ? 'off' : 'ok';
-   const words = v === null ? this.t('no_check') : v >= NOT_WARM_MIN ? this.t('not_warm') : v > 0 ? this.t('late', {d: this.whole(v)})
-    : v < 0 ? this.t('early', {d: this.whole(v)}) : this.t('on_time');
+   const state = v === null ? 'none' : onTime(v) ? 'ok' : 'off';
+   const how = v === null || v >= NOT_WARM_MIN || v === 0 ? '' : v > 0 ? this.t('late', {d: this.whole(v)}) : this.t('early', {d: this.whole(v)});
+   const words = v === null ? this.t('no_check') : v >= NOT_WARM_MIN ? this.t('not_warm') : v === 0 ? this.t('on_time')
+    : onTime(v) ? this.t('within', {how}) : how;
    let day = '';
    try { day = new Date(ms).toLocaleDateString(locale(hass), {weekday: 'short', day: 'numeric', month: 'short', timeZone: clockZone(hass)}); } catch (e) { day = ''; }
    const box = make('span', {class: 'day', title: day + ': ' + words});

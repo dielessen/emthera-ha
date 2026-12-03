@@ -69,6 +69,7 @@ import re
 import time
 
 from .const import DOMAIN, identifier_pairs
+from .floor_circuits import refusals
 from .settings import SettingsError, register_section
 
 # The longest a Bluetooth search the panel started can take: it waits for the current scan to end (60 s at most with
@@ -107,7 +108,26 @@ def _link(hass, entry):
     return link
 
 
-def _failure(err):
+def _place(hass, entry, record=None):
+    """F-2a (G5): {"place": ...} for the sentences that say where a circuit is set on the Hub."""
+    from .floor_circuits import place_words
+    words = place_words(hass, entry, record)
+    return {"place": words["place"], "on_hub": words["on_hub"]}
+
+
+def _lang(hass):
+    from .floor_circuits import lang_of
+    return lang_of(hass)
+
+
+def _new_place(hass, entry, record):
+    """True on a Hub whose circuits are set at the room (F-2a): the panel then names that place; False: nothing added."""
+    from .floor_circuits import new_place
+    hub = _hub(hass, entry)
+    return new_place(getattr(hub, "firmware_version", None), record)
+
+
+def _failure(err, place=None):
     """A failed E32 request (or a Shelly refusal) as the flow's error key, its field and placeholders."""
     from .e32_devices import ERRORS, FIELDS, Refused
     from .e32_system import failure
@@ -115,6 +135,8 @@ def _failure(err):
         if err.code == "unknown_command":  # firmware before the gateway search
             return SettingsError("e32_settings_update_required", error=err.code)
         key = ERRORS.get(err.code) or PANEL_ERRORS.get(err.code, "shelly_rejected")
+        if place and key in ("shelly_pump_in_use", "shelly_probe_in_use"):
+            return SettingsError(key, FIELDS.get(key, "base"), error=err.code, **place)
         return SettingsError(key, FIELDS.get(key, "base"), error=err.code)
     if str(err) == "controller_update_required":
         return SettingsError("shelly_unsupported")
@@ -252,15 +274,27 @@ def _discovery(hass, entry, value):
     return {"discovery": None, "discovery_ended_s": None, "searching": searching}
 
 
-def _shelly_model(record):
+def _holder(record, lang, **part):
+    """F-2a (G4): {"name", "mounted"} of the manifold that keeps a plug, probe role or valve, or None (an old circuit, or
+    nothing: the model then carries nothing new, so the old gateway's screens are exactly as before)."""
+    from .floor_circuits import holder
+    found = holder(record, lang, **part)
+    return None if found is None else {"name": found[0], "mounted": found[1]}
+
+
+def _shelly_model(record, lang="en"):
     pumps = {c["pump"].get("device") for c in record["circuits"] if type(c.get("pump")) is dict}
     devices = []
     for device in record["devices"]:
         item = {"n": device["n"], "id": device["id"], "kind": device["kind"], "ip": device["ip"],
                 "label": device.get("label") or "", "pump": device["n"] in pumps}
+        if (found := _holder(record, lang, pump=device["n"])) is not None:
+            item["holder"] = found
         if device["kind"] == "gateway":
-            item["valves"] = [{"id": v["id"], "name": v.get("name") or ""} for v in device.get("valves") or []
-                              if type(v) is dict and type(v.get("id")) is int]
+            item["valves"] = [{"id": v["id"], "name": v.get("name") or "",
+                               **({"holder": found} if (found := _holder(record, lang, valve=f"g{device['n']}:{v['id']}"))
+                                  is not None else {})}
+                              for v in device.get("valves") or [] if type(v) is dict and type(v.get("id")) is int]
         devices.append(item)
     return devices
 
@@ -348,9 +382,9 @@ async def _devices(hass, entry, bluetooth=True, shelly=True):
     return link, sensors, record, status, ble
 
 
-def _shelly_part(record):
+def _shelly_part(record, lang="en"):
     from .e32_devices import MAX_DEVICES, MAX_VALVES
-    return None if record is None else {"devices": _shelly_model(record), "max_devices": MAX_DEVICES,
+    return None if record is None else {"devices": _shelly_model(record, lang), "max_devices": MAX_DEVICES,
                                         "max_valves": MAX_VALVES}
 
 
@@ -361,7 +395,7 @@ def _nearby(value):
 
 async def _read_devices(hass, entry):
     _link_, sensors, record, status, ble = await _devices(hass, entry)
-    return {"bluetooth": sensors, "shelly": _shelly_part(record),
+    return {"bluetooth": sensors, "shelly": _shelly_part(record, _lang(hass)),
             "live": {"bluetooth": _ble_live(hass, entry, sensors or [], _nearby(ble)),
                      "shelly": _shelly_live(hass, entry, status), "bus": _bus(hass, entry),
                      "batteries": _batteries_line(hass, entry)}}
@@ -395,10 +429,11 @@ async def _read_item(hass, entry, item):
         _link_, _sensors, record, status, _ble = await _devices(hass, entry, bluetooth=False)
         live = {"shelly": _shelly_live(hass, entry, status)}
         if screen == "shelly":
-            return {"screen": "shelly", "shelly": _shelly_part(record), "live": live}
-        device = next((d for d in _shelly_model(record) if d["id"] == arg), None) if record is not None else None
-        return {"screen": "device", "id": arg, "supported": record is not None, "device": device,
-                "max_valves": MAX_VALVES, "live": live}
+            return {"screen": "shelly", "shelly": _shelly_part(record, _lang(hass)), "live": live}
+        device = next((d for d in _shelly_model(record, _lang(hass)) if d["id"] == arg), None) if record is not None else None
+        shown = {"screen": "device", "id": arg, "supported": record is not None, "device": device,
+                 "max_valves": MAX_VALVES, "live": live}
+        return {**shown, "new_place": True} if _new_place(hass, entry, record) else shown  # F-2a: nothing added before
     _link_, sensors, _record, _status, ble = await _devices(hass, entry, shelly=False)
     nearby, search = _nearby(ble), _discovery(hass, entry, ble)
     paired = [s["address"] for s in sensors or []]
@@ -581,7 +616,9 @@ async def _save_devices(hass, entry, values, item=None):
                 if device is None:
                     raise SettingsError("shelly_rejected", error="unknown_device")
                 if device["n"] in {c["pump"].get("device") for c in record["circuits"] if type(c.get("pump")) is dict}:
-                    raise SettingsError("shelly_pump_in_use")
+                    if _holder(record, _lang(hass), pump=device["n"]) is not None:  # F-2a (G4): the Hub's sentence for a manifold
+                        raise SettingsError(refusals("in_manifold")["unknown_pump_device"])
+                    raise SettingsError("shelly_pump_in_use", **_place(hass, entry, record))
                 stored = await async_change(link, removing(device["id"]))
                 if any(d["id"] == device["id"] for d in stored["devices"]):
                     raise SettingsError("e32_settings_unconfirmed")
@@ -602,7 +639,7 @@ async def _save_devices(hass, entry, values, item=None):
                     raise SettingsError("e32_settings_unconfirmed")
                 done = {"done": "valves_removed", "count": len(gone)}
         except (Refused, ControllerLinkError) as err:
-            raise _failure(err) from None
+            raise _failure(err, _place(hass, entry, record)) from None
     elif action is not None:
         raise SettingsError("shelly_rejected", error="invalid_action")
     else:
@@ -895,19 +932,21 @@ def _the_pill(record, wanted):
     return device
 
 
-def _pill_answer(record, status, device):
+def _pill_answer(record, status, device, lang="en"):
     from .e32_devices import circuit_roles, pill_probes
     from .heating_link import PROBE_ROLES
     state = next((s for s in (status or {}).get("devices") or [] if type(s) is dict and s.get("n") == device["n"]), None)
     probes = pill_probes(device, state)
+    held = {role: found for role in circuit_roles(record) if (found := _holder(record, lang, role=role)) is not None}
     return {"device": {"n": device["n"], "id": device["id"], "label": device.get("label") or ""},
             "probes": probes, "roles": {str(p["c"]): p["role"] for p in probes if p["role"]},
-            "choices": list(PROBE_ROLES), "in_use": circuit_roles(record)}
+            "choices": list(PROBE_ROLES), "in_use": circuit_roles(record), **({"held": held} if held else {})}
 
 
 async def _action_pill_roles(hass, entry, item, values):
     record, status = await _record(_link(hass, entry))
-    return _pill_answer(record, status, _the_pill(record, values.get("device")))
+    answer = _pill_answer(record, status, _the_pill(record, values.get("device")), _lang(hass))
+    return {**answer, "new_place": True} if _new_place(hass, entry, record) else answer  # F-2a: nothing added before
 
 
 async def _action_set_pill_roles(hass, entry, item, values):
@@ -941,12 +980,14 @@ async def _action_set_pill_roles(hass, entry, item, values):
     for role, circuit in circuit_roles(record).items():
         if role not in others and role not in roles.values():
             held = next((p["c"] for p in device.get("probes") or [] if type(p) is dict and p.get("role") == role), None)
-            raise SettingsError("shelly_probe_in_use", f"role:{held}" if held is not None else "roles",
-                                role=role, circuit=circuit)
+            field = f"role:{held}" if held is not None else "roles"
+            if _holder(record, _lang(hass), role=role) is not None:  # F-2a (G4): the Hub's sentence for a manifold
+                raise SettingsError(refusals("in_manifold")["unknown_circuit_probe"], field, role=role, circuit=circuit)
+            raise SettingsError("shelly_probe_in_use", field, role=role, circuit=circuit, **_place(hass, entry, record))
     try:
         stored = await async_change(link, setting_roles(device["id"], roles))
     except (Refused, ControllerLinkError) as err:
-        raise _failure(err) from None
+        raise _failure(err, _place(hass, entry, record)) from None
     after = next((d for d in stored["devices"] if d["id"] == device["id"]), None)
     kept = {p["c"]: p.get("role") for p in (after or {}).get("probes") or [] if type(p) is dict and type(p.get("c")) is int}
     if after is None or kept != roles:

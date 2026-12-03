@@ -33,6 +33,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 
 from .boiler_fields import INDEXES, BoilerFieldCache, spec
+from .night_advice import amounts, tenth
 from .const import DOMAIN
 from .energy_input import CONF_BOILER_KW, CONF_GAS_METER, currency, energy_options, gas_price, kwh_per_m3
 
@@ -278,7 +279,8 @@ def night_saving(night, ctx):
     m3 = night["m3"]
     gas = ctx.get("gas_meter", False)
     price = ctx.get("price")
-    values = {"saving_m3": one(m3, 2), "saving_kwh": one(m3 * ctx.get("kwh_per_m3", GAS_KWH_PER_M3)),
+    # INFO-2B: the m3 and the money are shown as the Hub's House page shows them: gas to 0.1 m3, money to 0.10 (night_advice.py)
+    values = {"saving_m3": one(tenth(m3), 1), "saving_kwh": one(m3 * ctx.get("kwh_per_m3", GAS_KWH_PER_M3)),
               "currency": ctx.get("currency", "EUR")}
     parts = []
     if gas:
@@ -286,7 +288,7 @@ def night_saving(night, ctx):
         if money is None and price is not None:
             money = m3 * price
         if money is not None:
-            values["saving_money"] = one(money, 2)
+            values["saving_money"] = one(tenth(money), 2)
             parts.append("money")
     else:
         parts += ["kwh", "no_gas"]
@@ -316,6 +318,8 @@ def rule_night(samples, ctx):
             continue
         if night.get("name") in (None, "program"):
             continue
+        if night.get("trusted") is not True or amounts({"saving_m3": night.get("m3"), "saving_eur": night.get("eur")})[2]:
+            continue  # INFO-2B: as the Hub's House page: no amount before the Hub trusts its model of the room; no advice for "about the same"
         run = current_run(samples, lambda s, i=room_id, c=night["c"]: ((s.get("nights") or {}).get(i) or {}).get("c") == c
                           and (((s.get("nights") or {}).get(i) or {}).get("m3") or 0) >= NIGHT_MIN_SAVING_M3)
         if span(run) < NIGHT_HOLD_SECONDS:
@@ -461,7 +465,7 @@ TEXT = {
                 "action": "Lower the water temperature to the heating: the boiler maximum or the weather compensation on "
                           "the boiler, or the Hub's highest water temperature. If the water going out and coming back "
                           "are close together, a lower pump speed makes the returning water cooler.",
-                "where": "On the boiler: on many models a knob, on others the boiler menu or its app. Home Assistant: Emthera → Configure → Heating and boiler (or on the Hub: Home → Water temperature limits).",
+                "where": "On the boiler: on many models a knob, on others the boiler menu or its app. Home Assistant: Emthera dashboard → Settings → Heating and boiler (or on the Hub: Home → Water temperature limits).",
             },
             "flow_higher_wasteful": {
                 "title": "{room}: cooler water is enough",
@@ -477,7 +481,7 @@ TEXT = {
                 "action@norule": "No action needed now. Once the Hub controls the boiler, it will ask this lower "
                                  "temperature itself.",
                 "action+maxflow": " It is now {max_flow} °C.",
-                "where": "Home Assistant: Emthera → Configure → Heating and boiler (or on the Hub: Home → Water temperature limits).",
+                "where": "Home Assistant: Emthera dashboard → Settings → Heating and boiler (or on the Hub: Home → Water temperature limits).",
             },
             "flow_lower_too_slow": {
                 "title": "{room} needs warmer water",
@@ -490,8 +494,7 @@ TEXT = {
                 "action": "Check that the Hub's highest water temperature and the boiler maximum "
                           "allow {need} °C, or start heating earlier in the week program.",
                 "action+cap": " The Hub's highest water temperature ({max_flow} °C) is below what this room needs.",
-                "where": "Home Assistant: Emthera → Configure → Heating and boiler (or on the Hub: Home → Water temperature limits). The week program: Configure → Rooms → Edit or remove a "
-                         "room.",
+                "where": "Home Assistant: Emthera dashboard → Settings → Heating and boiler (or on the Hub: Home → Water temperature limits). The week program: Settings → Rooms on the Emthera dashboard → the room's week program.",
             },
             "night_setback": {
                 "title": "{room}: a different night temperature saves gas",
@@ -510,7 +513,7 @@ TEXT = {
                                       "readings.",
                 "action+rough": " Without your boiler's power this is only a rough estimate: set it under "
                                 "Energy and outdoor temperature.",
-                "where": "Home Assistant: Emthera → Configure → Rooms → the room's week program.",
+                "where": "Home Assistant: Emthera dashboard → Settings → Rooms → the room's week program.",
             },
             "dhw_high": {
                 "title": "Hot water hotter than needed",
@@ -519,7 +522,7 @@ TEXT = {
                 "why": "Every degree above about 55 °C costs gas to keep the water warm, adds limescale and "
                        "raises the scalding risk.",
                 "action": "Set the hot water temperature to {suggest} °C. With a hot water tank, keep the "
-                          "boiler's weekly disinfection (thermal legionella protection) switched on.",
+                          "boiler's weekly disinfection (legionella disinfection) switched on.",
                 "where": "Boiler display (hot water temperature), or the hot water setting of a thermostat "
                          "that sets it, if you have one.",
             },
@@ -545,7 +548,7 @@ TEXT = {
             "pressure_high": {
                 "title": "Water pressure high",
                 "observed": "The system pressure has been {pressure} bar for at least {minutes} min.",
-                "why": "Near 3 bar the safety relief valve opens. A high pressure while warm usually means the "
+                "why": "Near 3 bar the pressure relief valve opens. A high pressure while warm usually means the "
                        "expansion vessel has lost its pre-charge.",
                 "action": "Have the expansion vessel and the relief valve checked. A cold system should be at "
                           "1.5–2.0 bar; if it is much higher when cold, let some water out at a radiator.",
@@ -577,7 +580,7 @@ TEXT = {
                 "why": "The water temperature and night estimates scale with the boiler's power; a wrong power gives wrong "
                        "savings.",
                 "action": "Check the nominal heating power on the boiler's type plate and enter it only if it differs.",
-                "where": "Home Assistant: Emthera → Configure → Energy and outdoor temperature.",
+                "where": "Home Assistant: Emthera dashboard → Settings → Energy and outdoor temperature.",
             },
         },
         "missing": {
@@ -639,7 +642,7 @@ TEXT = {
                 "action": "Verlaag de watertemperatuur naar de verwarming: het maximum van de ketel of de weerafhankelijke regeling op de ketel, of "
                           "de hoogste watertemperatuur van de Hub. Liggen het uitgaande en terugkomende water dicht bij elkaar, "
                           "dan maakt een lagere pompstand het terugkomende water koeler.",
-                "where": "Op de ketel: bij veel modellen een draaiknop, bij andere het ketelmenu of de app van de ketel. Home Assistant: Emthera → Configureren → Verwarming en ketel (of op de Hub: Huis → Grenzen watertemperatuur).",
+                "where": "Op de ketel: bij veel modellen een draaiknop, bij andere het ketelmenu of de app van de ketel. Home Assistant: Emthera-dashboard → Instellen → Verwarming en ketel (of op de Hub: Huis → Grenzen watertemperatuur).",
             },
             "flow_higher_wasteful": {
                 "title": "{room}: koeler water is genoeg",
@@ -655,7 +658,7 @@ TEXT = {
                 "action@norule": "Nu niets doen. Zodra de Hub de ketel regelt, vraagt hij zelf deze lagere "
                                  "temperatuur.",
                 "action+maxflow": " Die staat nu op {max_flow} °C.",
-                "where": "Home Assistant: Emthera → Configureren → Verwarming en ketel (of op de Hub: Huis → Grenzen watertemperatuur).",
+                "where": "Home Assistant: Emthera-dashboard → Instellen → Verwarming en ketel (of op de Hub: Huis → Grenzen watertemperatuur).",
             },
             "flow_lower_too_slow": {
                 "title": "{room} heeft warmer water nodig",
@@ -669,8 +672,7 @@ TEXT = {
                           "ketel {need} °C toelaten, of begin eerder met verwarmen in het weekprogramma.",
                 "action+cap": " De hoogste watertemperatuur van de Hub ({max_flow} °C) ligt onder wat deze ruimte nodig "
                               "heeft.",
-                "where": "Home Assistant: Emthera → Configureren → Verwarming en ketel (of op de Hub: Huis → Grenzen watertemperatuur). Het weekprogramma: Configureren → Ruimtes → Ruimte "
-                         "bewerken of verwijderen.",
+                "where": "Home Assistant: Emthera-dashboard → Instellen → Verwarming en ketel (of op de Hub: Huis → Grenzen watertemperatuur). Het weekprogramma: Instellen → Ruimtes op het Emthera-dashboard → het weekprogramma van de ruimte.",
             },
             "night_setback": {
                 "title": "{room}: een andere nachttemperatuur bespaart gas",
@@ -689,7 +691,7 @@ TEXT = {
                                       "gezien.",
                 "action+rough": " Zonder het vermogen van je ketel is dit maar een ruwe schatting: stel het in "
                                 "onder Energie en buitentemperatuur.",
-                "where": "Home Assistant: Emthera → Configureren → Ruimtes → het weekprogramma van de "
+                "where": "Home Assistant: Emthera-dashboard → Instellen → Ruimtes → het weekprogramma van de "
                          "ruimte.",
             },
             "dhw_high": {
@@ -699,7 +701,7 @@ TEXT = {
                 "why": "Elke graad boven ongeveer 55 °C kost gas om het water warm te houden, geeft meer kalk en "
                        "een groter risico op verbranden.",
                 "action": "Zet de ingestelde tapwatertemperatuur op {suggest} °C. Laat bij een warmwaterboiler de wekelijkse "
-                          "desinfectie (thermische legionellabescherming) van de ketel aan staan.",
+                          "desinfectie (legionelladesinfectie) van de ketel aan staan.",
                 "where": "Ketelscherm (warmwatertemperatuur), of de warmwaterinstelling van een thermostaat "
                          "die hem instelt, als je die hebt.",
             },
@@ -760,7 +762,7 @@ TEXT = {
                        "een verkeerde besparing.",
                 "action": "Kijk het nominale verwarmingsvermogen na op het typeplaatje van de ketel en vul het alleen "
                           "in als het afwijkt.",
-                "where": "Home Assistant: Emthera → Configureren → Energie en buitentemperatuur.",
+                "where": "Home Assistant: Emthera-dashboard → Instellen → Energie en buitentemperatuur.",
             },
         },
         "missing": {
@@ -874,6 +876,8 @@ def take_sample(hub, client, now):
               "pr": boiler_field(client, "pump_run_on", 0, 1440),
               "ds": boiler_field(client, "dhw_disinfection_temperature", 40, 90)}
     if hub is not None and hub.fresh:
+        from .learned_overview import room_model_state
+        from .night_advice import TRUSTED
         from .room_advice import room_sample
         status = hub.status
         request = status["request"]
@@ -897,7 +901,8 @@ def take_sample(hub, client, now):
             night = plan.get("night") if type(plan.get("night")) is dict else {}
             if night.get("reason") != "estimated":
                 continue
-            nights[room_id] = {"c": number(night.get("recommended_night_c", night.get("recommended_c")), 5, 30),
+            nights[room_id] = {"trusted": room_model_state(hub.learned.get(room_id)) == TRUSTED,
+                               "c": number(night.get("recommended_night_c", night.get("recommended_c")), 5, 30),
                                "m3": number(night.get("saving_m3"), 0, 100),
                                "eur": number(night.get("saving_eur"), 0, 1000),
                                "name": night.get("recommended") if type(night.get("recommended")) is str else None,
@@ -1006,6 +1011,13 @@ class HeatingAdviceSensor(RestoreEntity, SensorEntity):
     def today(self):
         """Home Assistant's local date now (room_advice reads the records up to it)."""
         return self._today(self.clock())
+
+    def latest_pressure(self):
+        """The boiler's water pressure (bar) of the newest sample, or None: no sample yet (before the restored history
+        is read at a start) or no live boiler value then. The notifier reads it so that "no pressure item" counts as
+        "the pressure is fine" only while a pressure is known (notifications.KIND_INPUTS)."""
+        samples = self.history.samples
+        return samples[-1].get("p") if samples else None
 
     def context(self, now):
         options = energy_options(self.entry)

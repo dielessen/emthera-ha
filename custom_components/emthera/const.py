@@ -19,6 +19,9 @@ MANUFACTURER = "Emthera"
 # Default name of the E32 product device: the product's name, the same in every language. It sets the
 # device's own name only; a name the user gave it in Home Assistant (name_by_user) always stays (R4-22).
 E32_DEVICE_NAME = "Emthera Hub"
+# The device registry's model line: the Hub, or the old gateway's own product name (firmware_update sets it from the board).
+HUB_MODEL = "Emthera Hub"
+GATEWAY_MODEL = "E32 V2"
 # What older releases stored; renamed once at setup (__init__._rename_old_manufacturer).
 OLD_MANUFACTURER = "intuibase"
 CONF_TOPIC_PREFIX = "topic_prefix"

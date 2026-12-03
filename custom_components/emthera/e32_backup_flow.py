@@ -23,8 +23,8 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .controller_link import BackupRejected, ControllerLinkError, controller_address
-from .e32_backup import (RestoreCheck, backups, created_text, credentials, other_e32, other_installation,
-                         reenter_text, record_label, summary_text)
+from .e32_backup import (RestoreCheck, async_created_text, async_record_label, backups, credentials, other_e32,
+                         other_installation, reenter_text, summary_text)
 
 # The E32's refusals (ConfigBackupRoute.cpp) as this form's errors.
 REFUSALS = {
@@ -123,8 +123,13 @@ class E32RestoreSteps:
                 record = manager.record(user_input.get("backup"))
                 if record is None:
                     raise ControllerLinkError("e32_restore_failed")
-                address, password = restore_login(entry, user_input.get("address", ""),
-                                                  user_input.get("password") or "")
+                typed = user_input.get("password") or ""
+                carried = getattr(self, "_restore_carried", None)
+                if not typed and carried is not None and controller_address(user_input.get("address", "")) == carried[0]:
+                    # HA-LINK-1 (L2): the password typed in Hub connection for this very address (never shown, never
+                    # used for another address).
+                    typed = carried[1]
+                address, password = restore_login(entry, user_input.get("address", ""), typed)
             except ControllerLinkError as err:
                 errors["base"] = restore_error(err)
             else:
@@ -138,7 +143,7 @@ class E32RestoreSteps:
             chosen = records[0]["id"]
         schema = vol.Schema({
             vol.Required("backup", default=chosen): selector.SelectSelector({"options": [
-                {"value": r["id"], "label": record_label(r, language)} for r in records]}),
+                {"value": r["id"], "label": await async_record_label(self.hass, r, language)} for r in records]}),
             vol.Required("address", default=address): str,
             # No stored password is ever sent back to a browser.
             vol.Optional("password"): selector.TextSelector({"type": "password"}),
@@ -197,7 +202,7 @@ class E32RestoreSteps:
                 return self._restore_wait("e32_restore_applying", "e32_restore_apply")
         return self.async_show_form(step_id="e32_restore_confirm", errors=errors, data_schema=vol.Schema({
             vol.Required("confirm", default=False): selector.BooleanSelector()}),
-            description_placeholders={"created": created_text(record),
+            description_placeholders={"created": await async_created_text(self.hass, record),
                                       "summary": summary_text(check.summary, self._restore_language())})
 
     async def async_step_e32_restore_adopt(self, user_input=None):
@@ -218,7 +223,7 @@ class E32RestoreSteps:
                 errors["base"] = "e32_restore_adopt_failed"
         return self.async_show_form(step_id="e32_restore_adopt", errors=errors, data_schema=vol.Schema({
             vol.Required("confirm", default=False): selector.BooleanSelector()}),
-            description_placeholders={"address": check.address, "created": created_text(record)})
+            description_placeholders={"address": check.address, "created": await async_created_text(self.hass, record)})
 
     async def async_step_e32_restore_applying(self, user_input=None):
         return await self._restore_progress("e32_restore_applying", "e32_restore_apply", "e32_restore_done")
@@ -231,7 +236,11 @@ class E32RestoreSteps:
     @callback
     def async_remove(self):
         task = getattr(self, "_restore_task", None)
-        # A check may stop; a restore that started is left to finish (the E32 applies it as one).
+        # Home Assistant has already cancelled the flow's progress task before it calls this (data_entry_flow
+        # _async_remove_flow_progress: async_cancel_progress_task, then async_remove): closing the window stops a running
+        # check AND a running restore (both are the progress task). What the Hub already received it applies as one or
+        # not at all; a later check of the same backup says which. The line below stops a check only (then already
+        # stopped, a no-op); it never stops a restore by itself.
         if task is not None and not task.done() and getattr(self, "_restore_check", None) is None:
             task.cancel()
         self._restore_task = None

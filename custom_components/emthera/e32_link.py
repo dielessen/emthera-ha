@@ -30,7 +30,7 @@ from . import controller_link as link
 from .const import CONF_TOPIC_PREFIX, DOMAIN
 from .controller_link import ControllerLinkError, ControllerLoginRejected, ControllerProvisioningError
 
-FIRMWARE_VERSION = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+-e32v2(?:-(?:alpha|beta|rc)\.[0-9]+)?")
+FIRMWARE_VERSION = link.FIRMWARE_VERSION   # the gateway's or the Hub's name (HUB-TAG-1)
 CONTROLLER = re.compile(r"e32_[0-9a-f]{12}")
 EVOLUTION = "native.source.evolution.v1"
 

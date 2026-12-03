@@ -155,6 +155,8 @@ def boiler_sample(client):
 def night_savings(hub):
     """{room id: (m³, money or None)} of tonight's night-setback estimate per room (0 when the program is best)."""
     from .heating_link import number
+    from .learned_overview import room_model_state
+    from .night_advice import TRUSTED, amounts
     result = {}
     for room_id, plan in (hub.warmup.items() if hub is not None and hub.fresh else ()):
         night = plan.get("night") if type(plan.get("night")) is dict else {}
@@ -165,7 +167,14 @@ def night_savings(hub):
             continue
         if night.get("recommended") in (None, "program"):
             m3 = 0.0
+        elif room_model_state(hub.learned.get(room_id)) != TRUSTED:
+            continue  # INFO-2B: as the Hub's House page: no amount before the Hub trusts its model of the room
         money = number(night.get("saving_eur"), 0, 1000) if m3 else None
+        if m3:
+            # The Hub's rounding (gas 0.1 m3, money 0.10); a saving that rounds to nothing counts as none (night_advice.py).
+            m3, money, same = amounts({"saving_m3": m3, "saving_eur": money})
+            if same:
+                m3, money = 0.0, None
         result[room_id] = (m3, money)
     return result
 

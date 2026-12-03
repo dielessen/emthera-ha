@@ -504,7 +504,7 @@ TEXT = {
         "follow.valve_sensor": "No figure: the temperature of {room} comes only from its radiator valve's own sensor, "
                                "which reads too high next to a warm radiator. With a separate thermometer in the room "
                                "this says up to which temperature it heats along for free.",
-        "active": "{room} was the only room asking for heat for about {solo} h a day (last {days} days).",
+        "active": "{room} was alone in asking for heat for about {solo} h a day (last {days} days).",
         "active+much": " In those hours the boiler heats for this room alone; on Heat along only it would get heat "
                        "only while another room asks for it.",
         "active+little": " Heat along only would change little: it hardly ever asks for heat on its own.",
@@ -528,7 +528,7 @@ TEXT = {
         "more.days": "The advice needs 14 days with at least 6 hours of heating along at 15 °C or colder outside, and "
                      "the Hub's learned heat loss of the house. Counting started when this version was installed.",
         "more.active": "Counted over the last {days} days with at least 6 hours at 15 °C or colder outside: the hours "
-                       "in which {room} was the only room asking for heat. On Heat along only a room never makes the "
+                       "in which {room} was alone in asking for heat. On Heat along only a room never makes the "
                        "boiler heat on its own; its valves open while other rooms ask for heat.",
         "model": "At 5 °C outside {room} cools down by about {cool} °C an hour and warms up by about {warm} °C an hour "
                  "with the {emitter}.",
@@ -551,10 +551,10 @@ TEXT = {
                        "staat hier tot welke temperatuur {room} gratis meeverwarmt. Tot nu toe {days} van de 14 "
                        "dagen.",
         "follow.house": "Nog te weinig gegevens: de Hub leert nog hoeveel warmte het huis verliest.",
-        "follow.valve_sensor": "Geen cijfer: de temperatuur van {room} komt alleen van de eigen voeler van de "
+        "follow.valve_sensor": "Geen cijfer: de temperatuur van {room} komt alleen van de eigen sonde van de "
                                "radiatorkraan, en die meet te hoog naast een warme radiator. Met een losse thermometer "
                                "in de ruimte staat hier tot welke temperatuur ze gratis meeverwarmt.",
-        "active": "{room} was ongeveer {solo} uur per dag de enige ruimte die warmte vroeg (laatste {days} dagen).",
+        "active": "{room} vroeg ongeveer {solo} uur per dag als enige ruimte warmte (laatste {days} dagen).",
         "active+much": " In die uren verwarmt de ketel alleen voor deze ruimte; op Alleen meeverwarmen krijgt ze alleen "
                        "warmte als een andere ruimte warmte vraagt.",
         "active+little": " Alleen meeverwarmen zou weinig veranderen: ze vraagt bijna nooit als enige om warmte.",
@@ -582,7 +582,7 @@ TEXT = {
                      "het door de Hub geleerde warmteverlies van het huis. Het tellen begon bij de installatie van deze "
                      "versie.",
         "more.active": "Geteld over de laatste {days} dagen met minstens 6 uur bij 15 °C of kouder buiten: de uren "
-                       "waarin {room} de enige ruimte was die warmte vroeg. Op Alleen meeverwarmen laat een ruimte de "
+                       "waarin {room} als enige ruimte warmte vroeg. Op Alleen meeverwarmen laat een ruimte de "
                        "ketel nooit alleen voor zichzelf verwarmen; haar kranen gaan open als andere ruimtes warmte "
                        "vragen.",
         "model": "Bij 5 °C buiten koelt {room} ongeveer {cool} °C per uur af en warmt met de {emitter} ongeveer {warm} °C "
@@ -592,7 +592,7 @@ TEXT = {
         "model+rough": " Ruw: uit {hours} uur aan gegevens.",
         "model.too_little_data": "Nog te weinig gegevens om te zeggen hoe snel {room} afkoelt en opwarmt ({hours} van "
                                  "de {need} uur).",
-        "model.valve_sensor": "Geen model: de temperatuur van {room} komt alleen van de eigen voeler van de "
+        "model.valve_sensor": "Geen model: de temperatuur van {room} komt alleen van de eigen sonde van de "
                               "radiatorkraan.",
         "emitter.radiator": "radiatoren", "emitter.floor": "vloerverwarming", "emitter.other": "verwarming",
     },

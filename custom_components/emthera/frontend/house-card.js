@@ -63,18 +63,18 @@ const TEXT = {title: 'Your house', heating: 'Heating', status_heating: 'Heating 
 const OWN = {
  en: {house_mode: 'House mode', auto_who: 'Who is home decides', home_means: 'Always the week programs',
   away_means: 'Every room at most {t} °C', away_plain: 'Every room at most the away temperature', holiday_until: 'Until {date}',
-  summer_means: 'The heating stays off until you switch this off; hot water and frost protection stay.',
+  summer_means: 'The heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.',
   next_holiday: 'Next holiday: {from} – {until}', not_measured: 'not measured',
   summer_on: 'Five days above 17 °C outside on average. Switch summer mode on?', summer_off: 'It is getting colder. Switch summer mode off?',
   switch_on: 'Switch summer mode on', switch_off: 'Switch summer mode off', mode_failed: 'The house mode could not be set: {reason}', mode_failed_plain: 'The house mode could not be set. Try again.',
-  modes: {auto: 'Automatic', home: 'At home', away: 'Away', holiday: 'Holiday', summer: 'Summer'}},
+  modes: {auto: 'Automatic', home: 'At home', away: 'Away', holiday: 'Holiday', summer: 'Summer mode'}},
  nl: {house_mode: 'Huismodus', auto_who: 'Wie er thuis is beslist', home_means: 'Altijd de weekprogramma\u2019s',
   away_means: 'Elke ruimte hoogstens {t} °C', away_plain: 'Elke ruimte hoogstens de afwezigheidstemperatuur', holiday_until: 'Tot {date}',
-  summer_means: 'De verwarming staat uit tot je dit uitzet; warm water en vorstbeveiliging blijven.',
+  summer_means: 'De verwarming staat uit tot je dit uitzet; warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.',
   next_holiday: 'Volgende vakantie: {from} – {until}', not_measured: 'niet gemeten',
   summer_on: 'Al vijf dagen gemiddeld boven 17 °C buiten. Zomerstand aanzetten?', summer_off: 'Het wordt kouder. Zomerstand uitzetten?',
   switch_on: 'Zomerstand aanzetten', switch_off: 'Zomerstand uitzetten', mode_failed: 'De huismodus kon niet worden ingesteld: {reason}', mode_failed_plain: 'De huismodus kon niet worden ingesteld. Probeer het opnieuw.',
-  modes: {auto: 'Automatisch', home: 'Thuis', away: 'Afwezig', holiday: 'Vakantie', summer: 'Zomer'}}};
+  modes: {auto: 'Automatisch', home: 'Thuis', away: 'Afwezig', holiday: 'Vakantie', summer: 'Zomerstand'}}};
 const MODE_ICON = {auto: 'mdi:home-account', home: 'mdi:home-account', away: 'mdi:home-export-outline', holiday: 'mdi:home-export-outline',
  summer: 'mdi:white-balance-sunny'};
 // The warm-on-time sensor's value for a room that did not get warm within 3 hours (the firmware's ArrivalLearner cap).
@@ -471,7 +471,7 @@ class OpenThermostatHouse extends OpenThermostatCard {
   this._config = {request: id(config.request), activity: id(config.activity), heating: id(config.heating), flow: id(config.flow),
    hot_water: id(config.hot_water), taps: id(config.taps), gas, starts: id(config.starts), mode: id(config.mode),
    problem: id(config.problem), rooms, modulation: id(config.modulation), code: id(config.code), dhw: id(config.dhw),
-   starts_hour: id(config.starts_hour)};
+   starts_hour: id(config.starts_hour), source: id(config.source)};
   this._key = null; this.reset();
   if (this._hass) { this.track(); this.refresh(); this.render(); }
  }
@@ -519,10 +519,27 @@ class OpenThermostatHouse extends OpenThermostatCard {
   const unit = this.st(id)?.attributes?.unit_of_measurement;
   return typeof unit === 'string' && unit && unit !== '°C' && typeof text === 'string' ? text.replace('°C', unit) : text;
  }
- // Whether the E32 drives the boiler: not in the trial run, nor before the takeover is confirmed (as the Now card).
+ // Whether the E32 drives the boiler. INFO-3: decided from what is SENT (the request's sent_flow_c: null while the Hub does not
+ // drive the boiler: watching only, a takeover not confirmed, the first minutes after a start, another thermostat); a Hub that does
+ // not report it: not in the trial run, nor before the takeover is confirmed (as the Now card).
  driving() {
   const a = this.st(this._config.request)?.attributes || {};
-  return a.mode !== 'shadow' && a.control !== 'awaiting_confirmation';
+  return 'sent_flow_c' in a ? numeric(a.sent_flow_c) !== null : a.mode !== 'shadow' && a.control !== 'awaiting_confirmation';
+ }
+ // INFO-3: what is asked of the boiler, the same answer as the Hub's own pages and the Now card. {asks, would} in the request's
+ // unit: asks is what the boiler is sent (0: the Hub drives it and asks nothing), null while it sends nothing; would is then the
+ // integration's one would-value (would_c of the flow source sensor, config `source`: e32_flow.would_now), never the request itself.
+ // A Hub that does not report what is sent, or a dashboard without the flow source: the request, as before. null without a request.
+ asking() {
+  const c = this._config, request = this.st(c.request), value = known(request) ? numeric(request.state) : null;
+  if (value === null) return null;
+  const a = request.attributes || {}, f = a.unit_of_measurement === '°F', inUnit = v => f ? v * 9 / 5 + 32 : v;
+  if (!('sent_flow_c' in a)) return this.driving() ? {asks: Math.max(0, value), would: null} : {asks: null, would: value > 0 ? value : null};
+  const sent = numeric(a.sent_flow_c);
+  if (sent !== null) return {asks: sent > 0 ? inUnit(sent) : 0, would: null};
+  const s = this.st(c.source), own = !!s && s.state !== 'unavailable' && 'would_c' in (s.attributes || {});
+  const would = own ? numeric(s.attributes.would_c) : value > 0 ? value : null;
+  return {asks: null, would: would === null ? null : own ? inUnit(would) : would};
  }
 
  // -- data: Home Assistant's history and statistics, throttled; never the E32 --------------------------------------
@@ -618,7 +635,8 @@ class OpenThermostatHouse extends OpenThermostatCard {
   const c = this._config, activity = this.st(c.activity), heating = this.st(c.heating), request = this.st(c.request);
   if (known(activity)) return activity.state === 'heating';
   if (known(heating)) return heating.state === 'on';
-  return known(request) && numeric(request.state) !== null && this.driving() ? numeric(request.state) > 0 : null;
+  const ask = this.asking(); // INFO-3: from what is sent
+  return ask && ask.asks !== null ? ask.asks > 0 : null;
  }
  flow() { const st = this.st(this._config.flow); return known(st) ? numeric(st.state) : null; }
  // The band's tone, icon and line: a problem wins; then what the boiler does; without it the boiler's bits or the request.
@@ -645,11 +663,11 @@ class OpenThermostatHouse extends OpenThermostatCard {
   if (bit?.state === 'off' && (!water || water.state === 'off')) return {tone: 'rest', icon: ICON.rest, line: this.t('idle')};
   // Nothing from the boiler itself: the E32's request. In the trial run the old thermostat runs the boiler, so the band
   // stays grey and says what the E32 would ask.
-  const request = this.st(c.request), value = known(request) ? numeric(request.state) : null, driving = this.driving();
-  const asked = key => this.inUnit(this.t(key, {flow: this.degrees(value)}), c.request);
-  if (value !== null && value > 0) return driving ? {tone: 'heat', icon: ICON.heat, line: asked('request'), fromRequest: true}
-   : {tone: 'rest', icon: ICON.rest, line: asked('would_ask'), fromRequest: true};
-  if (value !== null) return {tone: 'rest', icon: ICON.rest, line: this.t(driving ? 'no_request' : 'no_wish'), fromRequest: true};
+  // INFO-3: decided from what is sent (asking): what the boiler is sent as the request, else what the Hub would ask.
+  const ask = this.asking(), asked = (key, v) => this.inUnit(this.t(key, {flow: this.degrees(v)}), c.request);
+  if (ask && ask.asks > 0) return {tone: 'heat', icon: ICON.heat, line: asked('request', ask.asks), fromRequest: true};
+  if (ask && ask.asks === null && ask.would !== null) return {tone: 'rest', icon: ICON.rest, line: asked('would_ask', ask.would), fromRequest: true};
+  if (ask) return {tone: 'rest', icon: ICON.rest, line: this.t(ask.asks === 0 ? 'no_request' : 'no_wish'), fromRequest: true};
   return {tone: 'wait', icon: ICON.wait, line: this.t('waiting')};
  }
  // A value of an entity in the config, or null (missing, unknown, not a number).
@@ -680,10 +698,11 @@ class OpenThermostatHouse extends OpenThermostatCard {
   if (!known(request)) return '';
   const rooms = (Array.isArray(request.attributes?.rooms) ? request.attributes.rooms : [])
    .filter(room => room && room.demand === true && (inlined === undefined || room.id !== inlined));
-  const value = numeric(request.state), out = [];
+  const ask = this.asking(), out = [];
   if (rooms.length) out.push(rooms.length === 1 ? this.t('wants_one') : this.t('wants', {n: this.number(rooms.length)}));
-  if (value !== null && value > 0 && !status.fromRequest)
-   out.push(this.inUnit(this.t(this.driving() ? 'request' : 'would_ask', {flow: this.degrees(value)}), this._config.request));
+  // INFO-3: what is sent as the request, else what the Hub would ask (asking), never the request itself while nothing is sent
+  const shown = !ask || status.fromRequest ? null : ask.asks > 0 ? ['request', ask.asks] : ask.asks === null && ask.would !== null ? ['would_ask', ask.would] : null;
+  if (shown) out.push(this.inUnit(this.t(shown[0], {flow: this.degrees(shown[1])}), this._config.request));
   return out.join(' · ');
  }
 

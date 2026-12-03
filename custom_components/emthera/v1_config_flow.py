@@ -326,7 +326,7 @@ class ShadowOptionsFlow(config_entries.OptionsFlow):
                 "fingerprint":source.policy.profile_digest,"descriptor":canonical(local_device_descriptor(source)),
                 "scope":(("Explicit previous profile "+source.policy.predecessor_profile_digest+
                     " → new profile. Previous config READBACK ONLY; explicit new apply required. ") if source.predecessor else "")+
-                    "Logical shadow profile only; actual device match and config readback still required. Measurement/safety producers UNKNOWN; physical outputs disabled."})
+                    "Logical shadow profile only; actual device match and config readback still required. Measurement producers UNKNOWN; physical outputs disabled."})
 
     async def async_step_hot_water(self, user_input=None):
         if user_input is not None:

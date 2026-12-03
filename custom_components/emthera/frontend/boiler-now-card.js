@@ -406,17 +406,28 @@ class OpenThermostatBoilerNow extends HTMLElement {
   grid.append(...list);
   return grid;
  }
- // What is asked of the boiler: the E32's request while it drives the boiler; in the trial run (or before the
- // takeover is confirmed) what it would ask; nothing said without a request sensor. E32 SL-A: what the boiler got
- // (the request's sent_flow_c, after the boiler's minimum; an attribute in °C) beside it when it differs.
+ // What is asked of the boiler: the E32's request while it drives the boiler; nothing said without a request sensor.
+ // E32 SL-A: what the boiler got (the request's sent_flow_c, after the boiler's minimum; an attribute in °C) beside it
+ // when it differs. INFO-3 (S6): decided from what is SENT, the Hub's own pages' answer: while the boiler is sent nothing
+ // (sent_flow_c null: watching only, a takeover not confirmed, the first minutes after a start, another thermostat), what
+ // the Hub would ask is the integration's one value (would_c of the flow source sensor, config `ceiling`:
+ // e32_flow.would_now, the curve card's too), never the request itself; without it nothing is said. A Hub that does not
+ // report what is sent: the trial run and a takeover not confirmed send nothing and say the request as before.
  asked() {
   const st = this.st(this._config.request), flow = known(st) ? numeric(st.state) : null;
   if (flow === null) return null;
-  const a = st.attributes || {}, driving = a.mode !== 'shadow' && a.control !== 'awaiting_confirmation';
-  if (flow <= 0) return driving ? this.t('no_request') : null;
-  const celsius = numeric(a.sent_flow_c), unit = this.unit(this._config.request);
-  const sent = celsius === null || celsius <= 0 ? null : Math.round(unit === '°F' ? celsius * 9 / 5 + 32 : celsius);
-  const values = {flow: this.number(Math.round(flow))};
+  const a = st.attributes || {}, reported = 'sent_flow_c' in a, celsius = numeric(a.sent_flow_c), unit = this.unit(this._config.request);
+  const driving = reported ? celsius !== null : a.mode !== 'shadow' && a.control !== 'awaiting_confirmation';
+  const shown = c => Math.round(unit === '°F' ? c * 9 / 5 + 32 : c);
+  if (reported && !driving) {
+   const source = this.st(this._config.ceiling), would = source && source.state !== 'unavailable' ? numeric(source.attributes?.would_c) : null;
+   return would === null ? null : this.inUnit(this.t('would_ask', {flow: this.number(shown(would))}), this._config.request);
+  }
+  if (reported ? celsius <= 0 : flow <= 0) return driving ? this.t('no_request') : null;
+  const sent = celsius === null || celsius <= 0 ? null : shown(celsius);
+  // Something is sent without a request of the rooms (frost while a confirmation is awaited): what is sent, as asked.
+  const values = {flow: this.number(flow > 0 ? Math.round(flow) : sent)};
+  if (flow <= 0) return this.inUnit(this.t('asked', values), this._config.request);
   if (driving && sent !== null && sent !== Math.round(flow))
    return this.inUnit(this.t('asked_sent', {...values, sent: this.number(sent)}), this._config.request);
   return this.inUnit(this.t(driving ? 'asked' : 'would_ask', values), this._config.request);

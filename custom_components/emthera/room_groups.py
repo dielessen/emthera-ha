@@ -487,8 +487,8 @@ class RoomGroups:
         remove a room); an older version's item goes at setup (issue_sync.RETIRED)."""
         for room_id in room_ids:
             _LOGGER.warning("The group of Hub room %s was deleted in Home Assistant, but the room is still in "
-                            "the Hub room plan; restoring it. To remove the room, open %s → Configure → Rooms → "
-                            "Edit or remove a room", rooms.get(room_id, room_id), self.entry.title)
+                            "the Hub room plan; restoring it. To remove the room, open the Emthera dashboard (%s) → Settings → Rooms → "
+                            "the room", rooms.get(room_id, room_id), self.entry.title)
         self._restoring = True
         self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
 
