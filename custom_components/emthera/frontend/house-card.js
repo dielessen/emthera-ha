@@ -47,14 +47,15 @@ const failedSentence = e => { const m = String(e?.message || '').trim(); return 
 const TEXT = {title: 'Your house', heating: 'Heating', status_heating: 'Heating · water {flow} °C', status_heating_plain: 'Heating',
  heating_on: 'on · water {flow} °C', heating_on_plain: 'on', heating_off: 'off', request: 'Boiler request {flow} °C',
  no_request: 'No boiler request', wants: '{n} rooms want heat', wants_one: '1 room wants heat', hot_water: 'Hot water',
- taps: '{n} taps today', taps_one: '1 tap today', taps_none: 'no taps yet today', running: 'running now', gas_today: 'Gas today',
+ taps: '{n} taps today', taps_one: '1 tap today', taps_none: 'no taps yet today', running: 'running now', gas_today: 'Gas from the boiler today',
+ other_today: 'Other gas use today: {value} (for example a gas fire or hob)',
  week: 'Last 7 days: {values}', starts_today: 'Burner starts today', idle: 'Boiler resting', attention: 'Attention: {reason}',
  all_reasons: 'All reasons', mode: 'House mode: {mode}', today: 'Today', legend_heating: 'Heating', legend_hot_water: 'Hot water',
  legend_keep_warm: 'Keeping warm', legend_charging: 'Charging the tank', waiting: 'The Hub is not reporting.', now: 'now', warm: '{room} was warm', early: '{m} min early',
  late: '{m} min late', on_time: 'on time', degree_days: 'Degree-days', target: 'target {t} °C', per_day: 'On average {value} a day (last {n} days)',
  today_since: 'Today since midnight', burner: 'burner {n} %', code: 'code {display_code}', water: 'water {t} °C',
  last_hour: '{n} in the last hour', would_ask: 'Hub would ask {flow} °C', no_wish: 'The Hub would not ask for heat',
- tap_open: 'Hot water: tap open', keeping_warm: 'Keeping hot water warm', gas_estimate: 'Gas today (estimate)',
+ tap_open: 'Hot water: tap open', keeping_warm: 'Keeping hot water warm', gas_estimate: 'Gas from the boiler today (estimate)',
  no_warmup: 'no warm-up yesterday', late_hours: '{h} h {m} min late', early_hours: '{h} h {m} min early',
  not_warm: 'not warm within 3 h', yesterday_starts: 'Burner starts per heating hour',
  yesterday_heating: 'Gas for heating (estimate)', warm_on_time: '{room}: warm on time', late_h: '{h} h late', early_h: '{h} h early'};
@@ -955,6 +956,11 @@ class OpenThermostatHouse extends OpenThermostatCard {
   }
   if (average !== null)
    box.append(make('p', {class: 'note', 'data-average': ''}, this.t('per_day', {n: this.number(days), value: this.number(average, 1) + unitText})));
+  // With a gas meter: what the meter rose today beyond the boiler's gas (a gas fire, a hob), one line under the figure,
+  // so the two numbers together are the meter's rise (WP15). Never without a meter, never while it is nothing.
+  const other = estimate ? null : numeric(ids.map(id => this.st(id)?.attributes?.other_today).find(v => numeric(v) !== null));
+  if (other !== null && other > 0)
+   box.append(make('p', {class: 'note', 'data-other': ''}, this.t('other_today', {value: this.number(other, 1) + unitText})));
   return box;
  }
  // The day so far, as the sketch: a 10 px rounded track from midnight to midnight, what the boiler did on it up to now

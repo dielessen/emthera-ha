@@ -42,6 +42,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er, 
 from homeassistant.helpers.device_registry import DeviceInfo
 
 from . import floor_circuits as floors
+from . import valve_learn as vl
 from .const import DOMAIN
 from .failure_log import coded_error
 from .heating_link import CIRCUIT_ID, PROBE_ROLES, HubEntity, add_options, heating_hub, plan_circuits, track_entities
@@ -53,7 +54,9 @@ KEY = "e32_shelly"
 PUMP_REASONS = ("idle", "demand", "run_on", "frost", "exercise", "manual_on", "manual_off", "too_hot",
                 "boiler_too_hot")
 FAULTS = ("unreachable", "wrong_device", "auth_failed", "device_error", "no_power", "probe_missing")
-PROBLEMS = ("none", *FAULTS, "too_hot")
+# VALVE-PAGE-1: the valve that does not open (valve_learn.FAULT) is a problem of the circuit as well, from the telemetry's learn object.
+VALVE_FAULT = vl.FAULT
+PROBLEMS = ("none", *FAULTS, VALVE_FAULT, "too_hot")
 # The select: the E32's own rule, or the owner's on/off for MANUAL_MINUTES (the E32 allows 1-1440).
 PUMP_MODES = ("automatic", "on", "off")
 # ShellyConfig.h: a circuit pump's highest water temperature (max_supply_c, 50 by default; "too hot" is 5 degC above
@@ -81,7 +84,8 @@ PROBES_GONE_SECONDS = 900
 # The Repairs of a circuit's fault (and its too-hot reason); the probes without a circuit share one.
 FAULT_ISSUES = {"unreachable": "circuit_pump_unreachable", "device_error": "circuit_pump_error",
                 "wrong_device": "circuit_pump_wrong_device", "auth_failed": "circuit_pump_password",
-                "no_power": "circuit_pump_no_power", "probe_missing": "circuit_probe_missing"}
+                "no_power": "circuit_pump_no_power", "probe_missing": "circuit_probe_missing",
+                VALVE_FAULT: "circuit_valve_does_not_open"}
 TOO_HOT_ISSUE = "circuit_too_hot"
 PROBE_ISSUE = "probe_no_reading"
 ISSUES = (*FAULT_ISSUES.values(), TOO_HOT_ISSUE, PROBE_ISSUE)
@@ -145,7 +149,9 @@ def problem(circuit):
     does not know."""
     fault = circuit.get("fault")
     if fault is not None:
-        return fault if fault in FAULTS else None
+        return fault if fault in FAULTS or fault == VALVE_FAULT else None
+    if vl.fault(circuit):  # a valve that does not open: only the learn object carries it on MQTT
+        return VALVE_FAULT
     return "too_hot" if (pump_of(circuit) or {}).get("reason") == "too_hot" else "none"
 
 
@@ -240,6 +246,42 @@ class ShellyLink:
         if any(now.get(key) != value for key, value in settings.items()):
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="shelly_unconfirmed")
         return stored
+
+    async def async_valve_learn(self, circuit_id, on):
+        """Switch "The Hub learns the valve" of one manifold: read the record, change that member, POST it back (as
+        async_pump_settings). The Hub may refuse (``valve_learn_valve_not_open``: refusal_code of the error). Returns the stored record."""
+        from .controller_link import ControllerLinkError
+
+        async def change(client):
+            record = await client.async_shelly()
+            document = vl.with_member(record, circuit_id, on)
+            if document is None:
+                raise ControllerLinkError("controller_response_invalid")
+            return await client.async_shelly(document)
+        try:
+            stored = await self.plan.async_call(change, write=True, key=("valve_learn", circuit_id))
+        except ControllerLinkError as err:
+            raise shelly_error(err) from None
+        circuit = next((c for c in record_circuits(stored) if c["id"] == circuit_id), None)
+        if circuit is None or vl.is_on(circuit) is not bool(on):
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="shelly_unconfirmed")
+        return stored
+
+    async def async_valve_position(self, valve):
+        """The position (percent) the Hub's last status gives the gateway valve ``"g<n>:<id>"``, or None (best effort)."""
+        import re
+        found = re.fullmatch(r"g(\d+):(\d+)", valve or "")
+        try:
+            status = await self.plan.async_call(lambda client: client.async_shelly_status())
+        except Exception:  # noqa: BLE001 - only the words of a refusal depend on it
+            return None
+        for device in (status or {}).get("devices") or [] if found else []:
+            if type(device) is dict and device.get("n") == int(found.group(1)):
+                for item in device.get("valves") or []:
+                    if type(item) is dict and item.get("id") == int(found.group(2)):
+                        pos = item.get("pos")
+                        return round(pos) if type(pos) in (int, float) and not isinstance(pos, bool) else None
+        return None
 
 
 def record_circuits(record):

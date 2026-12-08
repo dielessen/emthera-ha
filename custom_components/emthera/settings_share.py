@@ -12,7 +12,8 @@ Assistant ships (the same list the Hub's "Boiler model" pick uses), grouped by b
 Actions (administrators only, like every action of the panel; ``values`` may carry ``language``):
 
 - ``share_state`` -> ``{"share": None | {"doc", "text", "version", "boilers"}}``
-- ``share_permission {on: bool}`` -> the same; ``on: true`` sends the text's version, the Hub refuses another one
+- ``share_permission {on: bool, text_version}`` -> the same; ``on: true`` carries the version of the text the panel showed (``version`` of
+  share_state), the Hub refuses another one
 - ``share_pick {brand, model} | {other} | {}`` -> the same (``{}`` clears the pick)
 - ``share_forget`` -> the same: switches sharing off and asks Emthera to delete what this Hub shared (``POST /share/forget`` with ``{}``; AUTO-4B).
   The document's ``forget`` member says how far the request is: null, or ``{state, asked_at, sent_at, last_try}``.
@@ -24,7 +25,7 @@ import re
 from .settings import SettingsError, language
 
 # The members of the Hub's document the panel may see (the contract's names, unchanged; `row` names a control-table row and stays on the Hub).
-DOC_KEYS = ("supported", "configured", "permission", "boiler", "state", "seen", "waiting_for", "days_left", "sent_at", "last_try", "reference", "forget")
+DOC_KEYS = ("supported", "configured", "link", "expired", "permission", "boiler", "state", "seen", "waiting_for", "days_left", "sent_at", "last_try", "reference", "forget", "days_sent")
 OTHER_MAX = 40
 PHRASE = re.compile(r"^[A-Za-z0-9 \-/.]{1,40}$")  # what the Hub accepts for a brand, a model or a free text
 
@@ -67,7 +68,8 @@ async def _view(hass, entry, doc, values):
     if clean is None:
         return None
     lang = language(hass, values.get("language") if isinstance(values, dict) else None)
-    text = await hass.async_add_executor_job(_text, lang)
+    # the form of the text of the Hub's own link (EISEN-MEEKIJKEN-TESTERS A4, step 2: an OpenTherm Hub sends its round, an EMS Hub a half hour)
+    text = await hass.async_add_executor_job(_text, lang, "opentherm" if clean.get("link") == "opentherm" else "ems")
     # the boiler catalogue is a packaged file (ems_devices.products): read once, never in the event loop
     return {"doc": clean, "text": text, "version": await hass.async_add_executor_job(_version),
             "boilers": await hass.async_add_executor_job(_boilers)}
@@ -86,7 +88,7 @@ async def _call(hass, entry, call, write):
         # 409: a link without a collector (not_supported), else the Hub is busy (a boiler test runs; the answer is a text or device_busy)
         key = ("share_no_storage" if (err.status, err.error) == (503, "no_storage") else "share_refused" if err.status != 409 else "share_not_supported" if err.error == "not_supported"
                else "share_permission_off" if err.error == "permission_off" else "share_nothing_sent" if err.error == "nothing_sent"
-               else "share_forget_pending" if err.error == "forget_pending" else "share_busy")
+               else "share_forget_pending" if err.error == "forget_pending" else "share_forget_not_arrived" if err.error == "forget_not_arrived" else "share_busy")
         raise SettingsError(key, error=err.error) from None
     except ControllerLinkError:
         if write:
@@ -103,7 +105,13 @@ async def share_permission(hass, entry, item, values):
     if type(on) is not bool:
         raise SettingsError("setup_invalid", "on")
     from .controller_link import SHARE_PERMISSION
-    document = {"on": True, "text_version": await hass.async_add_executor_job(_version)} if on else {"on": False}
+    document = {"on": False}
+    if on:
+        # Controleur N7: the version of the text the panel SHOWED (it came with share_state), not of the file now; the Hub refuses another version
+        shown = values.get("text_version")
+        if type(shown) is not int or not 1 <= shown <= 999:
+            raise SettingsError("setup_invalid", "text_version")
+        document = {"on": True, "text_version": shown}
     doc = await _call(hass, entry, lambda c: c.async_share(SHARE_PERMISSION, document), True)
     return {"share": await _view(hass, entry, doc, values)}
 

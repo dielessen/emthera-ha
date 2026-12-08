@@ -102,6 +102,20 @@ FIRMWARE_PRODUCTS = ("e32v2", "hub")   # the products this module installs (hub-
 SLOT_BYTES = {"e32v2": 3670016,  # the gateway's smaller OTA slot (0x380000)
               "hub": 3932160}    # the Hub's OTA slots (0x3C0000, layout v2)
 SLOT_MAX = max(SLOT_BYTES.values())   # the bound before the product is known
+# 1.4.10 (G7): a Hub that reports the size of its next update slot (app_slot_bytes in /status/version) is offered a
+# release up to the smaller of this ceiling and that slot. A Hub that reports none (1.4.9 and older), or a report that
+# is not a positive whole number (0 is what the Hub says when it has no slot), keeps 3,932,160. The gateway never has it.
+HUB_SIZE_CEILING = 5898240
+
+
+def size_bound(product, device=None):
+    """The largest release file, in bytes, this device may be offered and sent (the list's size bound)."""
+    hi = SIZE_BOUNDS[product][1]
+    if product == "hub" and isinstance(device, dict):
+        slot = device.get("app_slot_bytes")
+        if type(slot) is int and slot > 0:
+            return min(HUB_SIZE_CEILING, slot)
+    return hi
 RANK = {"alpha": 0, "beta": 1, "rc": 2, None: 3}
 CLOCK_FLOOR = "2026-01-01T00:00:00Z"   # the epoch of `generation` (D12): an earlier clock is not trusted
 
@@ -423,7 +437,7 @@ def release_usable(product, rel, device):
     f = rel.get("file")
     if not (isinstance(f, str) and FILE_RE.fullmatch(f) and ".." not in f):
         return "file"
-    lo, hi = SIZE_BOUNDS[product]
+    lo, hi = SIZE_BOUNDS[product][0], size_bound(product, device)
     if not is_int(rel.get("size")) or not lo <= rel["size"] <= hi:
         return "size"
     if not (isinstance(rel.get("sha256"), str) and HEX64.fullmatch(rel["sha256"])):
@@ -631,7 +645,10 @@ def verify_firmware(data, keys, device=None, rehearsal=False):
     version key or None, "stored_floor": a version key or None}; checks 9 and 11 run only with it. rehearsal: True for
     a rehearsal reader (it accepts slot 2 and the rehearsal flag).
     """
-    info, reason = parse_trailer(data, SLOT_BYTES.get(device.get("product")) if device else None)
+    slot = None
+    if device:
+        slot = size_bound("hub", device) if device.get("product") == "hub" else SLOT_BYTES.get(device.get("product"))
+    info, reason = parse_trailer(data, slot)
     if info is None:
         return reason, None
     image = bytes(data[:-TRAILER_BYTES])
@@ -851,17 +868,20 @@ class CatalogClient:
         return data, doc
 
     # -- the file and the notes -------------------------------------------------------------------------------------
-    async def async_fetch_file(self, session, release, product, installed):
+    async def async_fetch_file(self, session, release, product, installed, facts=None):
         """The firmware file of ``release`` (a release of a CatalogCheck), verified in full: its size and SHA-256 from
         the list, then the trailer (the order of section 6.3, with the device's facts), then the binding to the list
-        entry. Returns (bytes, info). Raises CatalogError with the stable name of the first failed check."""
+        entry. Returns (bytes, info). Raises CatalogError with the stable name of the first failed check.
+        facts: what the device reported (the Hub's app_slot_bytes: the size bound follows it, as in the selection)."""
         device = dict(device_for(product) or {})
+        if isinstance(facts, dict) and "app_slot_bytes" in facts:
+            device["app_slot_bytes"] = facts["app_slot_bytes"]
         installed_key = parse_installed(product, installed)
         device["installed"] = installed_key
         device["stored_floor"] = None                       # the device keeps its own floor; the device checks it
         size = release["size"]
-        lo, hi = SIZE_BOUNDS[product]
-        if not is_int(size) or not lo <= size <= min(hi, SLOT_BYTES[product]):
+        lo, hi = SIZE_BOUNDS[product][0], size_bound(product, device)
+        if not is_int(size) or not lo <= size <= hi:
             raise CatalogError("size_out_of_range")
         data = await self._get(session, release["file"], size, FILE_TIMEOUT)
         if len(data) != size:

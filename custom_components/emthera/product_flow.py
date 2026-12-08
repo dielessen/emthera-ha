@@ -574,7 +574,10 @@ class ProductOptionsFlow(MenuNavigation, NotificationOptionsSteps, HouseHeatingS
                 continue
             for actuator in review["actuators"]:
                 cap = actuator.get("capability")
-                text = actuator["entity_id"] + ": "
+                # The valve's own name as Home Assistant shows it; its id only when it has no name (proefgebruiker F16).
+                shown = self.hass.states.get(actuator["entity_id"])
+                name = str(shown.attributes.get("friendly_name") or "").strip() if shown is not None else ""
+                text = (name or actuator["entity_id"]) + ": "
                 if cap and actuator["status"] != "unknown":
                     text += f"{cap['minimum']:g}–{cap['maximum']:g} {cap['unit']}; "
                     text += f"{words['step']} {cap['step']:g} {cap['unit']}"

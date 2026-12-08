@@ -906,7 +906,7 @@ class ShadowClient:
             self.receive_boiler_state(topic, raw, retained)
             return
         if topic == "fw/availability" and raw in ("online", "offline"):
-            self.boiler_fields.availability(raw == "online", self.clock())
+            self.boiler_fields.availability(raw == "online", self.clock(), retained)
         # The retained hello (beta.19) lets a restarted HA open a session at once.
         if (retained and topic != "fw/hello") or self.graph_source_review_required or self.native_plan_fenced:
             return

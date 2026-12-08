@@ -1,3 +1,61 @@
+# HA 1.4.10 — linking to a Hub without a detour, a clearer overview, OpenTherm on the Hub, and fewer false "not available"
+<!-- user-release-notes:v2:en -->
+
+This version links to an Emthera Hub with fewer steps, makes the overview and the boiler texts plainer, follows the
+Hub's OpenTherm pages, and no longer shows a short hiccup of the Hub as "not available". It works with the Hub
+software 1.4.10 and with firmware 1.4.6 on the BBQKees Gateway E32 V2. No firmware is part of
+this release. Needs Home Assistant 2026.10.0 or newer.
+
+## New
+
+- **Linking a Hub.** Home Assistant puts the MQTT login on the Hub itself and finishes the first link after the Hub
+  restarts. A Hub that says its MQTT connection works keeps its own settings.
+- **Overview.** There is one heating-curve line, the one the Hub asks. A cold morning says only what happened. The
+  weather line names a reason for a higher water temperature only when the Hub gives one. The "Now" part no longer
+  disappears, and the Diagnostics tab says when and why the Hub last started. If the Hub started again from the
+  standard heating curve, one sentence says so.
+- **Gas.** The number is called "Gas of the boiler today". With a gas meter and gas the boiler does not explain, the
+  card adds "Other gas use today" (for example a gas fire or a cooker). Entities stay; days from before the update are
+  not recalculated.
+- **OpenTherm Hub.** The panel shows a boiler fault and a maintenance message the way it does for an EMS boiler, and no
+  "H code". Numbers the Hub does not know become sensors only when you switch them on, per number, in the Hub's page.
+  The diagnostics file lists the boiler's rows and what the boiler says about itself.
+- **Updating the Hub's software** is offered up to the room the Hub reports for its update slot.
+- **Texts.** Dutch room texts say "kraan" instead of "klep". Notification texts no longer repeat their title, and four
+  causes read better. A valve shows by its name in a room's setup.
+- **Sharing with Emthera (only if you switch it on).** On the Hub's Boiler page you can share boiler data with
+  Emthera: half an hour of recording, then a short report each night. Home Assistant shows what the Hub's page shows,
+  and asks nothing while sharing cannot work. What you typed yourself never goes along. One switch turns it all off.
+  This needs a Hub with an access code; without one the question does not appear. It was seen on a test board with a
+  made-up EMS boiler; the nightly report and a real receiver were not.
+
+## Fixed
+
+- **A short hiccup of the Hub** no longer makes entities "not available": that happens only after about 3.5 minutes
+  without a sign of life. The notice "Hub does not report" stays away for a short hiccup. A change you make during a
+  hiccup says "The Hub did not answer, so nothing was changed."
+- **The panel tries a failed read of a settings section again** by itself, and says so.
+- **Notification texts** no longer repeat their first sentence.
+
+## Updating
+
+- Update Emthera in the Marketplace and restart Home Assistant. If the cards look as before, reload the page once.
+- Update the Hub's software from its own page or from the Firmware entity, as before.
+- The new parts (OpenTherm in the panel, sharing, the higher update limit) need Hub software 1.4.10. With a Hub on
+  1.4.9 this version was not tried.
+
+## Limitations
+
+- OpenTherm was tried only against made-up boilers and in tests, not on a real boiler and not in a house.
+- Not tried in a real house with the new linking.
+- After a short Wi-Fi hiccup a pump switch can stay wrong for about a minute and a valve for about ten minutes (read
+  from the code, not measured).
+- The boiler's learned lowest water temperature is not repaired: only a cold radiator room is no longer held back by it.
+- The day overview that came back from an older copy after a restart: the cause is not proven; the Hub now writes one
+  log line per reason.
+- If you go back from Hub software 1.4.10 to 1.4.9 and use 1.4.9's old button to go forward again, learned values can
+  be lost. Go forward with "Update firmware" instead.
+
 # HA 1.4.9 — a list of your boiler's messages, a heating-curve card that matches the device, quiet messages after a restart, and linking to a Hub
 <!-- user-release-notes:v2:en -->
 

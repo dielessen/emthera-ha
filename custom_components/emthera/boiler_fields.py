@@ -153,8 +153,9 @@ CATALOG_BASE = 70
 GROUPS_V2 = GROUPS + (len(CATALOG_FIELDS) + PER_GROUP - 1) // PER_GROUP
 INDEXES = tuple(range(len(FIELDS))) + tuple(range(CATALOG_BASE, CATALOG_BASE + len(CATALOG_FIELDS)))
 INDEX_SET = frozenset(INDEXES)
-# Retained state (E32 beta.19): valid while the E32 is online and its heartbeat
-# (every 60 s) is current; three missed heartbeats make it unavailable.
+# Retained state (E32 beta.19): valid while the E32's heartbeat (every 60 s) is
+# current; three missed heartbeats make it unavailable (its last will only before
+# it was heard in this run, 1.4.10: BoilerFieldCache.alive).
 STATE_STALE_SECONDS = 3 * 60 + 15
 
 
@@ -423,6 +424,12 @@ class BoilerFieldCache:
         self.ot = OtFieldCache()
         self.link = None
         self.hello_link = None   # what the last hello said; a retained document that says otherwise is stale
+        # Whether the E32 is there (fw/availability, the heartbeat): about the E32, not about its values, so no reset
+        # clears it (1.4.10: a retained will before the first value document still counts). ``heard``: a live heartbeat
+        # or a live "online" came in this Home Assistant run (alive).
+        self.online = None
+        self.heartbeat_at = None
+        self.heard = False
         self.reset()
 
     @property
@@ -471,8 +478,6 @@ class BoilerFieldCache:
 
     def reset(self):
         self.state_mode = False
-        self.online = None
-        self.heartbeat_at = None
         self.first_state_at = None
         self.sampled_by_index = {}
         self.read_at = {}  # index: (E32 snapshot ms, local time it arrived) of the field's latest report (source_age_ms)
@@ -531,8 +536,10 @@ class BoilerFieldCache:
                 self.retired[index] = max(self.retired.get(index, -1), field[2])
 
     def alive(self, now):
-        """Retained state: online and heard (from the first state until the first heartbeat)."""
-        if self.online is False:
+        """Retained state: heard within STATE_STALE_SECONDS, a live heartbeat or a live "online" (from the first state
+        until the first one). 1.4.10 (EISEN-HAPERING-HA-1410), the rule of heating_link.HeatingHub.alive: the last will
+        ("offline") counts only while the E32 was not heard in this run; once heard, the clock alone decides."""
+        if self.online is False and not self.heard:
             return False
         since = self.heartbeat_at if self.heartbeat_at is not None else self.first_state_at
         return since is not None and 0 <= now - since <= STATE_STALE_SECONDS
@@ -543,11 +550,15 @@ class BoilerFieldCache:
                 and uptime_s * 1000 + 60000 < max(self.sampled_by_index.values())):
             self.records, self.sampled_by_index, self.read_at = {}, {}, {}
             self.ot.clear()
-        self.heartbeat_at, self.online = now, True
+        self.heartbeat_at, self.online, self.heard = now, True, True
 
-    def availability(self, online, now):
+    def availability(self, online, now, retained=False):
+        """fw/availability: a live "online" is a sign of life (the E32 connected again); a retained one only starts
+        the clock when nothing was heard yet."""
         self.online = online
-        if online and self.heartbeat_at is None:
+        if online and not retained:
+            self.heartbeat_at, self.heard = now, True
+        elif online and self.heartbeat_at is None:
             self.heartbeat_at = now
 
     def accept_state(self, value, group, now):

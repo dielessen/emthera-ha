@@ -37,6 +37,7 @@ from __future__ import annotations
 
 from homeassistant.exceptions import HomeAssistantError
 
+from . import valve_learn as vl
 from .const import DOMAIN
 from .settings import SettingsError, register_section
 
@@ -321,18 +322,25 @@ def _circuit_failure(err, write):
 async def _read_circuits(hass, entry):
     from .floor_circuits import kind, labels, state_word
     _link, pumps, record = await _circuit_record(hass, entry)
-    hub, cards, model = _hub(hass, entry), [], {}
+    hub, cards, model, live = _hub(hass, entry), [], {}, {}
     for circuit, settings in pumps:
-        if kind(circuit) == "slim":  # G3: read only, from the record: its rooms, its highest temperature, its state
+        if kind(circuit) == "slim":  # G3: its rooms, its highest temperature and its state are read only, from the record
             rooms = [{"id": r, "name": _room_name(hub, r)} for r in circuit.get("rooms") or []]
-            cards.append({"id": circuit["id"], "kind": circuit.get("kind"), "slim": True, "rooms": rooms,
-                          "highest": settings["max_supply_c"], "in_use": circuit.get("in_use") is not False,
-                          **_manifold_name(record_circuits_of(record), circuit["id"])})
+            card = {"id": circuit["id"], "kind": circuit.get("kind"), "slim": True, "rooms": rooms,
+                    "highest": settings["max_supply_c"], "in_use": circuit.get("in_use") is not False,
+                    **_manifold_name(record_circuits_of(record), circuit["id"])}
+            doc = (getattr(hub, "circuits", None) or {}).get(circuit["id"])
+            if vl.offered(circuit) and vl.capable(hub, circuit, doc):  # VALVE-PAGE-1: the one switch of the valve's learning, and what the Hub says about it (not in the token)
+                model[f"{circuit['id']}:valve_learn"] = vl.is_on(circuit)
+                live[f"learn:{circuit['id']}"] = vl.lines(circuit, doc)
+            cards.append(card)
             continue
         cards.append({"id": circuit["id"], "kind": circuit.get("kind")})
         for key, value in settings.items():
             model[f"{key}:{circuit['id']}"] = value
     model["circuits"] = cards
+    if live:
+        model["live"] = live
     return model
 
 
@@ -352,9 +360,15 @@ async def _save_circuits(hass, entry, values):
     from .floor_circuits import kind
     link, pumps, _record = await _circuit_record(hass, entry)  # a failed read here changed nothing: the read's sentence
     writes = []
+    learn = []
     for circuit, current in pumps:
         if kind(circuit) == "slim":
-            continue  # shown only: the Hub's room form owns it, nothing of it is written from here
+            # shown only: the Hub's room form owns the manifold; the one thing written from here is the valve's learning
+            wanted = values.get(f"{circuit['id']}:valve_learn")
+            if (vl.offered(circuit) and type(wanted) is bool and wanted is not vl.is_on(circuit)
+                    and vl.capable(_hub(hass, entry), circuit, (getattr(_hub(hass, entry), "circuits", None) or {}).get(circuit["id"]))):
+                learn.append((circuit, wanted))
+            continue
         cid = circuit["id"]
         changes, errors, _wanted = pump_changes(
             current, values.get(f"control:{cid}", current["control"]),
@@ -369,6 +383,17 @@ async def _save_circuits(hass, entry, values):
         try:
             await link.async_pump_settings(cid, changes)
         except HomeAssistantError as err:
+            raise _circuit_failure(err, write=True) from None
+    for circuit, wanted in learn:
+        try:
+            await link.async_valve_learn(circuit["id"], wanted)
+        except HomeAssistantError as err:
+            from .e32_shelly import refusal_code
+            if refusal_code(err) == "valve_learn_valve_not_open":  # the valve's position, when the Hub tells it
+                pos = await link.async_valve_position(circuit["manifold"]["valve"])
+                field = f"{circuit['id']}:valve_learn"
+                raise (SettingsError("heating_valve_not_open", field, n=pos) if pos is not None
+                       else SettingsError("heating_valve_not_open_unknown", field)) from None
             raise _circuit_failure(err, write=True) from None
     return None
 

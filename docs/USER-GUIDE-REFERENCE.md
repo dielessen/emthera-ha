@@ -81,6 +81,7 @@ devices, Dashboard and name, Advanced and diagnostics).
 | Shelly devices (Plug, The Pill, BLU Gateway) and the gateway's valves (Look for valves at the gateway, or by number) (firmware 1.1) | Hub: System → Devices → Shelly devices | Settings → Devices → Shelly devices (add or remove a device, the probe roles, looking for valves at the gateway, adding a valve) |
 | Heating circuits (floor pump, its probes) and Pump control by the Hub (firmware 1.1) | Hub: Home → Heating settings → Heating circuits | The circuit on the Hub page; Pump control by the Hub under Settings → Heating and boiler → Heating circuits |
 | The floor's highest water temperature and the run-on while the water is warm (firmware 1.1) | Hub: Home → Heating settings → Heating circuits → the circuit → Advanced | Settings → Heating and boiler → Heating circuits |
+| The Hub learns a manifold's valve (the switch and what the Hub says about it) | Hub: Rooms → the room → Floor heating, the manifold | Settings → Heating and boiler → Heating circuits |
 | Lowest and highest water temperature for the boiler request; the lowest automatic (standard) or set by you | Hub: Home → Water temperature limits | Settings → Heating and boiler → Water temperature limits |
 | Smart warm-up and Weather compensation, both on by default | Hub: Home → Heating settings → Advanced | Settings → Heating and boiler → Smart warm-up and weather compensation, or the switches on the Hub device |
 | Smart warm-up of a single room: as the house (standard), on or off (firmware 1.4) | Hub: Rooms → the room → Week program → Smart warm-up | Settings → Rooms → the room → Week program (in the planner) |
@@ -405,8 +406,7 @@ has few sections, so since 1.4.4 each of them spans two columns and the tab fill
 large monitor; only a section of half-width tiles side by side (Comparison's
 **Hub and thermostat**) keeps one column.
 While the house mode is **Summer**, every tab starts with a grey banner: "Summer
-mode: the heating stays off until you switch this off; hot water and frost
-protection stay." with the button **Switch summer mode off**, which asks once
+mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat." with the button **Switch summer mode off**, which asks once
 ("The house mode becomes Automatic.") before it switches.
 
 - **Overview**, from top to bottom: the **house card**, then **Rooms**,
@@ -482,8 +482,7 @@ protection stay." with the button **Switch summer mode off**, which asks once
     the line says so ("Tomorrow Living room is warm enough for 20.5 °C at
     07:00; if it cools down before then, the warm-up starts earlier"); in the
     first days, before the Hub has measured the room, the start is marked
-    "(estimate)". A room that is off says that only frost protection keeps it
-    warm. Under it one line on the water, for example "Outdoor 6.7 °C: the Hub
+    "(estimate)". A room that is off says that it asks for heat only when it is below 8 °C. Under it one line on the water, for example "Outdoor 6.7 °C: the Hub
     asks 42 °C water", with ", on the line it learned for your house" added
     only when the line is the learned one (1.4.3; when no room asks for heat,
     what it would send once one does). How the Hub comes to that figure is on the **Learning** tab, under
@@ -713,7 +712,7 @@ A new E32 first needs the Emthera firmware over USB; see
 [installing the firmware](INSTALL.md#2-install-the-firmware-on-the-e32-first-time-over-usb).
 
 1. Power the Hub. Without Wi-Fi settings it opens its own setup network
-   **OpenThermostat-xxxxxx** (password `openthermostat`).
+   **Emthera-xxxxxx** (password `emtherahub`; an E32 V2: **OpenThermostat-xxxxxx**, password `openthermostat`).
 2. Join that network with a phone or laptop. The setup page opens by itself;
    otherwise open `http://10.10.10.1/`.
 3. Choose your **2.4 GHz** home network and enter its password. Settings are
@@ -1011,7 +1010,7 @@ explained at the room's temperature sources). This is the complete list.
 | Room measurements paused: the clock of Home Assistant jumped | Home Assistant's clock ran backwards or jumped | By itself, once new measurements arrive |
 | Heating needs attention | One of the heating problems of the **Heating problem** sensor ([Daily summary and warnings](#daily-summary-and-warnings)) | By itself |
 | Boiler water pressure low | The boiler reports a low water pressure | By itself, above 1 bar |
-| Confirm again that the Hub may control the boiler | The Hub controlled the boiler, but a firmware with new takeover rules asks again; it waits for you, with frost protection only. An ordinary update keeps the takeover (a firmware of 1.4.5 or older asked after every update) | Fix, or the Hub Boiler page → Boiler test and takeover |
+| Confirm again that the Hub may control the boiler | The Hub controlled the boiler, but a firmware with new takeover rules asks again; it waits for you and only asks for heat for a room below 8 °C. An ordinary update keeps the takeover (a firmware of 1.4.5 or older asked after every update) | Fix, or the Hub Boiler page → Boiler test and takeover |
 | Another boiler: confirm the takeover again | The Hub hears a different boiler (another model or version) than the one the takeover was confirmed for (firmware 1.4.6) | Fix, or the Hub Boiler page |
 | The Hub talks to the boiler differently: confirm the takeover again | The boiler reports in another protocol, or the firmware uses another route to ask it for heat (firmware 1.4.6) | Fix, or the Hub Boiler page |
 | The Hub could not check the boiler: confirm the takeover again | After a restart the Hub could not check that it is still the same boiler: the boiler did not tell its model and version within 15 minutes, or the stored confirmation could not be read (firmware 1.4.6) | Fix, or the Hub Boiler page |
@@ -1034,6 +1033,7 @@ explained at the room's temperature sources). This is the complete list.
 | *circuit*: another device answers at the Plug's address | Another device answers at the Plug's address | By itself |
 | *circuit*: the Plug refuses the Hub's password | The Plug refuses the password the Hub has for it | By itself |
 | *circuit*: the pump takes no power | The Plug is on, but the pump took almost no power for 2 minutes | By itself |
+| *circuit*: the valve does not open | While the Hub learns a manifold's valve, the valve did not reach its open position for a long time | By itself |
 | *circuit*: the supply probe gives no reading | The supply probe gave no reading for 5 minutes | By itself |
 | *circuit*: the probe in the manifold gives no reading | The probe in a Smart manifold gave no reading for 5 minutes (the same item as the line above, in the Hub's words for a manifold) | By itself |
 | *circuit*: water too hot, pump off | The water stayed more than 5 °C above the circuit's maximum for 2 minutes | By itself |
@@ -1136,8 +1136,7 @@ Nothing is overwritten silently.
 ### Temporary changes, open windows and away
 
 These work on top of the room plan and never change it. They only change a
-room's **target**: the water temperature limits, the boiler's own limit and frost
-protection stay as they are. During the trial run they are computed and shown, like
+room's **target**: the water temperature limits, the boiler's own limit and the rule that a room below 8 °C always asks for heat stay as they are. During the trial run they are computed and shown, like
 everything else.
 
 - **A manual change** (the temperature control on the Hub overview page, or the
@@ -1193,13 +1192,12 @@ everything else.
     are back (from what it learned, else 45 minutes per °C for radiators and 2
     hours per °C for floor heating).
   - **Summer** (firmware 1.4.1 and newer): the heating stays off until you switch
-    this off; hot water and frost protection stay. See
+    this off; hot water stays on and a room below 8 °C still asks for heat. See
     [summer mode](#summer-mode).
 
   The away temperature is **Temperature when nobody is home** (15 °C by
   default): on the Hub device, on the Hub Home page and in **Settings → House →
-  Presence and away temperature**, all three the same setting. Frost protection always stays on.
-  On holiday the **Temperature on holiday** counts instead (see the
+  Presence and away temperature**, all three the same setting. A room below 8 °C always asks for heat. On holiday the **Temperature on holiday** counts instead (see the
   [holiday planner](#holiday-planner)).
 
 In Home Assistant each Hub room has a thermostat: current temperature,
@@ -1216,8 +1214,7 @@ room's state.
 
 ### Windows and doors
 
-An open window or door pauses a room: it drops to frost protection (only heats
-below 8 °C) and asks for no heat. When all its windows and doors are closed
+An open window or door pauses a room: it asks for no heat, unless it is below 8 °C. When all its windows and doors are closed
 again, it follows its program at once. Any sensor works that Home Assistant
 knows as a window, door, opening or garage door sensor, of any brand (Zigbee,
 Z-Wave, Shelly, Bluetooth, a template).
@@ -1310,7 +1307,7 @@ house away temperature in rule 2.
 - **At home** ignores who is home. No room cools down, also when everyone is
   out (for guests or a babysitter).
 - An open window still pauses the room. That always comes first.
-- Frost protection always stays on: any room below 8 °C asks for heat.
+- A room below 8 °C always asks for heat.
 - A person counts as away only after the away delay (15 minutes by
   default). Someone whose place is not known counts as home: in doubt, the
   room stays warm.
@@ -1366,8 +1363,7 @@ the Hub page then do not show the field, and every room uses the house value.
 Plan holidays ahead, up to 8, each with a start and an end (back home). A
 holiday starts and ends by itself. During it every room stays at most the
 **Temperature on holiday** (5–25 °C); until you set one, that is the away
-temperature (**Temperature when nobody is home**). Frost protection always
-stays on. The Hub warms the rooms up before the end, so the house is warm when
+temperature (**Temperature when nobody is home**). A room below 8 °C always asks for heat. The Hub warms the rooms up before the end, so the house is warm when
 you are back, and afterwards the house mode is what it was before the holiday.
 
 **In Home Assistant:** **Settings → House → House mode and holiday**. The
@@ -1407,8 +1403,7 @@ Good to know:
 ### Summer mode
 
 The fifth house mode, for the months without heating: "Summer mode: the
-heating stays off until you switch this off; hot water and frost protection
-stay." It has no end date and no temperature. It needs Hub firmware 1.4.1 or
+heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat." It has no end date and no temperature. It needs Hub firmware 1.4.1 or
 newer; with older firmware Home Assistant does not offer it.
 
 **Switch it on:** the **House mode** control (the **Overview**'s **Home or
@@ -1421,8 +1416,7 @@ planned; one that was running continues while its end is ahead.
 What it does:
 
 - No room gets more than its frost limit: week programs, reset times, manual
-  changes, Smart warm-up, Away and Holiday do not apply. A room that is off
-  stays off. Frost protection works as always.
+  changes, Smart warm-up, Away and Holiday do not apply. A room that is off stays off. A room below 8 °C asks for heat as always.
 - Hot water is untouched: the boiler makes it as always.
 - Every Monday at 12:00 the Hub opens the valves it drives by position (the
   floor loops behind the BLU Gateway) fully and runs its circuit pumps for one
@@ -1435,7 +1429,7 @@ What it does:
   scoreboard's verdict) skips summer days; the day figures are still counted.
 
 **On the dashboard:** a banner starts every tab ("Summer mode: the heating stays
-off until you switch this off; hot water and frost protection stay.") with the
+off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.") with the
 button **Switch summer mode off**, which asks once; the room cards say **Summer**
 in grey instead of their state.
 
@@ -1581,7 +1575,7 @@ they open while the room is cooler. But the room never asks the boiler for
 heat, and its shortfall never raises the water temperature. It warms while the
 boiler runs for the other rooms. An open window still pauses it.
 
-**Frost protection stays.** Below 8 °C a room on Heat along only asks for heat
+**A cold room still gets heat.** Below 8 °C a room on Heat along only asks for heat
 after all, only to keep it above 8 °C: from 7.8 °C until it is back at 8.2 °C,
 with 8 °C as its target for the boiler. Its card and Reason sensor then say
 "Heats along; below 8 °C it asks for heat".
@@ -1634,7 +1628,7 @@ Heat along only needs Hub firmware 1.3 or later; Home Assistant offers it (also
 as the preset) only to such a Hub.
 
 **An Off room still shows its temperature** (Hub firmware 1.4). An **Off** room
-asks for no heat at all, and its valves only protect against frost (8 °C). The
+asks for no heat at all, and its valves only open for heat when the room is below 8 °C. The
 Hub keeps reading its sensors and reports the temperature and where it comes
 from, without a target. The room's card on the Hub, the Overview ("Now 17.2 °C"),
 the room's thermostat and card in Home Assistant, its page on the **Rooms** tab
@@ -1675,8 +1669,7 @@ then drag or tap the marker, see
    warms the room in time for the program's next switch time, also from a
    reset time's temperature.
 5. **Order.** Away, holiday and the house mode stay on top (at most their
-   temperature), an open window still pauses the room and frost protection
-   stays. A reset time on the same minute as a switch time of the week program
+   temperature), an open window still pauses the room and a room below 8 °C still asks for heat. A reset time on the same minute as a switch time of the week program
    wins (the switch time comes first).
 6. **Without a clock** nothing happens, as with the week program. After a
    restart, or as soon as the clock is known, the Hub applies the latest reset
@@ -3131,7 +3124,7 @@ control* (`boiler_test_summary` and the other `boiler_test` attributes).
 Safeguards in active control: the Hub stops and warns when another thermostat
 still sends boiler requests; a room without a reading for 30 minutes no longer
 asks for heat itself and heats along with the rooms that measure; without any
-room measurement the Hub asks for no heat until a reading returns; frost protection switches on below 8 °C; the
+room measurement the Hub asks for no heat until a reading returns; a room below 8 °C asks for heat; the
 requested water temperature never exceeds the plan maximum (at most 80 °C) or the boiler's own
 maximum heating temperature setting. While the Hub controls the boiler, the
 installer check (System → Diagnostics and system log → For the installer: readings, zero-only check) is refused; the
@@ -3363,8 +3356,7 @@ All of this must be true, every time:
 
 **Tested by you** is not enough today. Whether a passed test on your own boiler
 may let the Hub control it, before a review, is still an open question for the
-project owner. Frost protection follows the same rule: on an EMS+ boiler that
-is not verified, the Hub does not heat for frost protection either. Your
+project owner. A room below 8 °C follows the same rule: on an EMS+ boiler that is not verified, the Hub does not ask for heat for it either. Your
 thermostat does.
 
 **While the Hub controls a verified EMS+ boiler** (no boiler today):

@@ -102,13 +102,13 @@ SOURCES = ["rule", "curve", "learned", "optimum_start", "plan"]  # "plan": the E
 GAS_STATUSES = ["no_meter", "collecting", "calibrated", "meter_stale"]
 # The Learning view's cards (E32 rc.5), the sixth card module (week_planner.card_modules), versioned with the
 # manifest like the other card URLs: "Water temperature by outdoor temperature" and what the E32 knows (a ring).
-CURVE_CARD_URL = "/emthera/heating-curve-card-1.4.9.js"
+CURVE_CARD_URL = "/emthera/heating-curve-card-1.4.10.js"
 CURVE_CARD_TYPE = "custom:openthermostat-heating-curve"
 KNOWLEDGE_CARD_TYPE = "custom:openthermostat-knowledge"
 # 1.4.3 (LEARN-TAB, CONTRACT-1.4.3 §3): what the E32 learned from the boiler, as tiles (the same module as the curve).
 BOILER_LEARNED_CARD_TYPE = "custom:openthermostat-boiler-learned"
 # 1.4.3: the Learning view's card per room (frontend/learning-room-card.js), its own module, versioned like the others.
-LEARNING_ROOM_CARD_URL = "/emthera/learning-room-card-1.4.9.js"
+LEARNING_ROOM_CARD_URL = "/emthera/learning-room-card-1.4.10.js"
 LEARNING_ROOM_CARD_TYPE = "custom:openthermostat-learning-room"
 # WeatherCurve (src/control/WeatherCurve.h): the standard slope follows the water temperature in hard frost
 # (−10 °C outside) for a 20 °C room; automatic is floor heating 40 °C, radiators 55 °C; the slope's limits.
@@ -770,6 +770,11 @@ def curve_chart(settings, plan, learned, rooms, outdoor_c, curve=None, boiler_ma
              "maximum_flow_c": min(*highest, FLOW_CEILING_C) if highest else None,
              "base_c": round(base, 1) if base is not None else None, "flow_c": _flow(curve.get("flow_c"))}
     if lowest is not None:
+        # 1.4.10 (the owner's rule): the heating curve a user sees IS what the Hub asks: where the line lies below the lowest water
+        # temperature in effect, its values are the lowest (a raw learned 38 °C under a lowest of 49 °C is 49 °C here).
+        for key in ("flow_c", "base_c"):
+            if chart[key] is not None:
+                chart[key] = max(chart[key], lowest[0])
         asked, decides = asks if asks is not None else (None, None)
         chart.update(lowest_flow_c=lowest[0], lowest_flow_source=lowest[1], lowest_flow_automatic=lowest[2],
                      asks_c=asked, asks_source=decides, would_c=would, held_c=held)
@@ -917,8 +922,12 @@ class FlowTemperatureSensor(RestoreEntity, FlowSummarySensor):
         return _flow((self._block() or {}).get(self.field))
 
     def _value(self):
-        """What the sensor shows: the E32's value; for KEEPS the last one reported while it reports none; else None."""
+        """What the sensor shows: the E32's value; for KEEPS the last one reported while it reports none; else None.
+
+        1.4.10: the heating curve's value is the line as the Hub uses it: never below the lowest water temperature in effect."""
         value = self._reported()
+        if self._attr_translation_key == "flow_curve" and value is not None and (lowest := lowest_in_effect(self.data)) is not None:
+            return max(value, lowest[0])
         if not self.key_kept:
             return value
         if value is not None:
@@ -1002,6 +1011,11 @@ class FlowTemperatureSensor(RestoreEntity, FlowSummarySensor):
             windows = block.get("windows")
             attributes.update(slope=number(block.get("slope"), 0, 10), slope_source=_text(block, "slope_source"),
                               windows=windows if type(windows) is int and windows >= 0 else None)
+            again = block.get("started_again")
+            if type(again) in (int, float) and number(again, 0, 10) is not None:
+                # WP14: the Hub began again from the standard line at the update (flow.curve.started_again, the slope it forgot).
+                # Only the fact, no number; absent from a Hub that does not say it and once it learned a line again.
+                attributes["started_again"] = True
             attributes.update(self._chart(block))  # E32 rc.5: the heating-curve card
         return attributes
 

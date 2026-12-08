@@ -168,7 +168,7 @@ class RetainedBoilerSource:
         if topic == "fw/availability":
             if raw not in ("online", "offline"):
                 return
-            self.boiler_fields.availability(raw == "online", self.clock())
+            self.boiler_fields.availability(raw == "online", self.clock(), retained)
             changed = True
         else:
             changed, _ = apply_boiler_state(self.boiler_fields, topic, raw, retained, self.clock())

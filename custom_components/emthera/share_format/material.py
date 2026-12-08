@@ -140,8 +140,8 @@ def _walk(p, path, v, node, depth):
             if k in v:
                 _walk(p, f"{path}.{k}" if path else k, v[k], sub, depth + 1)
     elif kind == "list":
-        if type(v) is not list or len(v) > node["max"]:
-            p.add(path, "size", f"must be a list of at most {node['max']}")
+        if type(v) is not list or len(v) > node["max"] or len(v) < node.get("min", 0):
+            p.add(path, "size", f"must be a list of {node.get('min', 0)} to {node['max']}")
             return
         for idx, item in enumerate(v):
             _walk(p, f"{path}[{idx}]", item, node["items"], depth + 1)
@@ -178,9 +178,11 @@ def phases_of(window):
 # ---- the cross checks ------------------------------------------------------------------------------------------------------------
 
 EMS_ONLY = ("match", "profile", "devices", "boiler")
-OT_ONLY = ("ot_link", "ot_run", "ot_groups")
+OT_ONLY = ("ot_link",)
 EMS_OPTIONAL = ("readiness", "plus_probe")      # what the Hub already saved of an attended test (the wizard's own test, the EMS+ probe); absent when there is none
-OT_OPTIONAL = ("ot_test",)
+# EISEN-MEEKIJKEN-TESTERS C (step 2): the Hub's own OpenTherm bundle carries the boiler's identity and the round that reads every number (ot_scan), without
+# a recorded half hour; the material of an attended OpenTherm run (ot_run, ot_groups, ot_test) may be there as well.
+OT_OPTIONAL = ("ot_run", "ot_groups", "ot_test", "ot_scan")
 
 
 def validate(doc):
@@ -258,7 +260,7 @@ def _cross(p, doc):
 # ---- the filter: only the boiler's own telegrams (decision 2) ---------------------------------------------------------------------
 
 def _keeps(kind, hexes, boiler=BOILER_ADDRESS):
-    """One record of an emsrec text: kept only when the boiler is its sender or its receiver.
+    """One record of an emsrec text: kept only when the boiler is its sender or its receiver, and its data holds no text (_holds_text).
 
     R and T (a telegram heard, a telegram the Hub sent) and X (a damaged one): the first byte is the sender, the second the
     receiver, each without the read bit (0x80). So a telegram of the boiler to everyone (a broadcast of the boiler) stays, a
@@ -267,7 +269,29 @@ def _keeps(kind, hexes, boiler=BOILER_ADDRESS):
     frame = [int(h, 16) for h in hexes.split()]
     if kind == "P":
         return len(frame) == 1 and frame[0] & 0x7F == boiler
-    return len(frame) >= 2 and (frame[0] & 0x7F == boiler or frame[1] & 0x7F == boiler)
+    return len(frame) >= 2 and (frame[0] & 0x7F == boiler or frame[1] & 0x7F == boiler) and not _holds_text(frame)
+
+
+TEXT_RUN = 6     # src/tester/ShareFilter.h textRunBytes
+TEXT_ALNUM = 4   # src/tester/ShareFilter.h textAlnumBytes
+
+
+def _holds_text(frame):
+    """EISEN-MEEKIJKEN-TESTERS M3: whether the data of a telegram (after its first four bytes, without its check byte) holds TEXT_RUN or more
+    letters, digits or spaces in a row, or (N6) TEXT_RUN printable characters in a row (0x20 to 0x7E) of which TEXT_ALNUM or more are letters or
+    digits ("J.de.Vries", a number with dashes): the name of a device, a serial number written out, any text a person can read. Such a telegram never
+    leaves the house, whatever its type (src/tester/ShareFilter.h holdsText, the same rule)."""
+    data = frame[4:-1] if len(frame) > 5 else []
+    alnum = lambda b: 0x30 <= b <= 0x39 or 0x41 <= b <= 0x5A or 0x61 <= b <= 0x7A
+    run = printable = 0
+    for i, b in enumerate(data):
+        run = run + 1 if (alnum(b) or b == 0x20) else 0
+        if run >= TEXT_RUN:
+            return True
+        printable = printable + 1 if 0x20 <= b <= 0x7E else 0
+        if printable >= TEXT_RUN and sum(1 for c in data[i + 1 - TEXT_RUN:i + 1] if alnum(c)) >= TEXT_ALNUM:
+            return True
+    return False
 
 
 def _records(data):

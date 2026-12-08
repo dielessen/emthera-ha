@@ -50,24 +50,25 @@ const TEXTS = {
   'The Hub has not reported any rooms yet.': 'De Hub heeft nog geen ruimtes gemeld.',
   'The rooms could not be read. Reload the page.': 'De ruimtes konden niet worden gelezen. Laad de pagina opnieuw.',
   'Boiler fault': 'Ketelstoring',
-  'The Hub is not reporting for 10 minutes, and when it is back': 'De Hub meldt zich 10 minuten niet, en als hij er weer is',
+  'The Hub is out of reach for 10 minutes': 'De Hub is 10 minuten niet bereikbaar',
   'The Hub waits for your confirmation to control the boiler': 'De Hub wacht op je bevestiging om de ketel te regelen',
   'A room is below 8 °C': 'Een ruimte is onder 8 °C',
   'Water pressure low': 'Waterdruk te laag',
-  'Boiler asks for maintenance (H code)': 'Ketel vraagt om onderhoud (H-code)',
+  'Boiler asks for maintenance': 'Ketel vraagt om onderhoud',
+  'The boiler itself says that maintenance is needed.': 'De ketel meldt zelf dat er onderhoud nodig is.',
   'New version of the Hub firmware or of this integration': 'Nieuwe versie van de Hub-firmware of van deze integratie',
   'Daily backup of the Hub settings keeps failing': 'Dagelijkse back-up van de Hub-instellingen mislukt steeds',
   'The Hub is ready to plan the heating (asks for your confirmation once)': 'De Hub is klaar om de verwarming te plannen (vraagt één keer je bevestiging)',
   'Season: switch summer mode on or off?': 'Seizoen: zomerstand aan- of uitzetten?',
-  'The boiler reports a fault.': 'De ketel meldt een storing.',
-  'The Hub has not reported for 10 minutes; a second message when it is back.': 'De Hub meldt zich al 10 minuten niet; een tweede bericht als hij er weer is.',
-  'The Hub waits for your confirmation before it controls the boiler.': 'De Hub wacht op je bevestiging voordat hij de ketel regelt.',
-  'A room cooled below 8 °C, so the Hub heats against frost.': 'Een ruimte is afgekoeld tot onder 8 °C, dus de Hub verwarmt tegen vorst.',
-  'The water pressure of the heating is too low.': 'De waterdruk van de verwarming is te laag.',
-  'The boiler asks for maintenance (an H code).': 'De ketel vraagt om onderhoud (een H-code).',
-  'A new version of the Hub firmware or of this integration is available.': 'Er is een nieuwe versie van de Hub-firmware of van deze integratie.',
-  'The daily backup of the Hub settings has failed for more than 3 days.': 'De dagelijkse back-up van de Hub-instellingen mislukt al meer dan 3 dagen.',
-  'The Hub is ready to plan the heating and asks for your confirmation once.': 'De Hub is klaar om de verwarming te plannen en vraagt één keer je bevestiging.',
+  'When the boiler reports a fault.': 'Zodra de ketel een storing meldt.',
+  'A second message follows when it is back.': 'Je krijgt een tweede bericht als hij er weer is.',
+  'Until you confirm, the Hub does not control the boiler.': 'Tot je bevestigt, regelt de Hub de ketel niet.',
+  'The Hub then asks the boiler for heat.': 'De Hub vraagt dan de ketel om warmte.',
+  'As soon as the water pressure of the heating is too low.': 'Zodra de waterdruk van de verwarming te laag is.',
+  'The boiler shows a maintenance code (an H with a number).': 'De ketel laat een onderhoudscode zien (een H met een nummer).',
+  'For the Hub or for this integration. You can install it when it suits you.': 'Voor de Hub of voor deze integratie. Installeren kan wanneer het jou uitkomt.',
+  'When there has been no new backup for more than 3 days.': 'Zodra er al meer dan 3 dagen geen nieuwe back-up is.',
+  'The Hub is ready to plan the heating; you confirm once.': 'De Hub is klaar om de verwarming te plannen; jij bevestigt één keer.',
   'Five days above 17 °C outside, or three cold days while summer mode is on.': 'Vijf dagen boven 17 °C buiten, of drie koude dagen terwijl de zomerstand aan staat.',
   'Choose at least one message, or switch notifications off.': 'Kies minstens één bericht, of zet de meldingen uit.',
   'Choose one of the phones in the list.': 'Kies een van de telefoons in de lijst.',
@@ -78,26 +79,29 @@ const TEXTS = {
 // CAUSES by cause_key, glossary block 1.4.1 NOTIFY-BACKEND).
 const KINDS = {
  boiler_fault: 'Boiler fault',
- e32_offline: 'The Hub is not reporting for 10 minutes, and when it is back',
+ e32_offline: 'The Hub is out of reach for 10 minutes',
  awaiting_confirmation: 'The Hub waits for your confirmation to control the boiler',
  frost: 'A room is below 8 °C',
  pressure_low: 'Water pressure low',
- maintenance: 'Boiler asks for maintenance (H code)',
+ maintenance: 'Boiler asks for maintenance',
  update: 'New version of the Hub firmware or of this integration',
  backup: 'Daily backup of the Hub settings keeps failing',
  plan_ready: 'The Hub is ready to plan the heating (asks for your confirmation once)',
  season: 'Season: switch summer mode on or off?'};
 const CAUSES = {
- cause_boiler_fault: 'The boiler reports a fault.',
- cause_e32_offline: 'The Hub has not reported for 10 minutes; a second message when it is back.',
- cause_awaiting_confirmation: 'The Hub waits for your confirmation before it controls the boiler.',
- cause_frost: 'A room cooled below 8 °C, so the Hub heats against frost.',
- cause_pressure_low: 'The water pressure of the heating is too low.',
- cause_maintenance: 'The boiler asks for maintenance (an H code).',
- cause_update: 'A new version of the Hub firmware or of this integration is available.',
- cause_backup: 'The daily backup of the Hub settings has failed for more than 3 days.',
- cause_plan_ready: 'The Hub is ready to plan the heating and asks for your confirmation once.',
+ cause_boiler_fault: 'When the boiler reports a fault.',
+ cause_e32_offline: 'A second message follows when it is back.',
+ cause_awaiting_confirmation: 'Until you confirm, the Hub does not control the boiler.',
+ cause_frost: 'The Hub then asks the boiler for heat.',
+ cause_pressure_low: 'As soon as the water pressure of the heating is too low.',
+ cause_maintenance: 'The boiler shows a maintenance code (an H with a number).',
+ cause_update: 'For the Hub or for this integration. You can install it when it suits you.',
+ cause_backup: 'When there has been no new backup for more than 3 days.',
+ cause_plan_ready: 'The Hub is ready to plan the heating; you confirm once.',
  cause_season: 'Five days above 17 °C outside, or three cold days while summer mode is on.'};
+// 1.4.10: an OpenTherm boiler has no H code: the backend names its maintenance row with these keys (label_key, cause_key;
+// settings_notifications.OPENTHERM_WORDS, glossary block 1.4.1 NOTIFY-BACKEND).
+const OPENTHERM = {maintenance_ot: 'Boiler asks for maintenance', cause_maintenance_ot: 'The boiler itself says that maintenance is needed.'};
 const ERRORS = {
  notification_kinds_needed: 'Choose at least one message, or switch notifications off.',
  notification_phone_invalid: 'Choose one of the phones in the list.',
@@ -162,14 +166,15 @@ function houseWho(t, overviewModel) {
 const kindsField = (kit, t, rows) => o => {
  const {h} = kit, id = 'nn-' + o.key, inputs = [];
  const group = h('div', {class: 'choices', role: 'group', 'aria-labelledby': id + '-label'});
- for (const {kind, cause_key: cause} of rows) {
+ for (const {kind, cause_key: cause, label_key: label} of rows) {
+  const word = OPENTHERM[label] || KINDS[kind], help = CAUSES[cause] || OPENTHERM[cause];
   const input = h('input', {type: 'checkbox', value: kind, disabled: o.disabled, 'data-fk': `${o.key}:${kind}`});
   input.checked = (o.value || []).includes(kind);
   input.addEventListener('change', () => o.onChange?.(inputs.filter(i => i.checked).map(i => i.value)));
   inputs.push(input);
   group.append(h('label', {class: 'choice', 'data-kind': kind}, input, h('span', {class: 'choice-text'},
-   h('span', {class: 'choice-label', text: KINDS[kind] ? t(KINDS[kind]) : kind}),
-   CAUSES[cause] ? h('span', {class: 'choice-help', text: t(CAUSES[cause])}) : null)));
+   h('span', {class: 'choice-label', text: word ? t(word) : kind}),
+   help ? h('span', {class: 'choice-help', text: t(help)}) : null)));
  }
  const api = kit.shell('kinds', {...o, id}, group, false);
  api.target = () => group;

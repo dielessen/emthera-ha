@@ -4,8 +4,13 @@
    parts to its section through window.OpenThermostatSettingsParts, and the section registers once it is here. */
 const TEXTS = {
  nl: {
+  'The old Home Assistant rooms were removed, but no message from the Hub has come in over MQTT yet. On the Hub page, check System → Settings → Home Assistant → MQTT broker: the same broker as Home Assistant, and a user name and password the broker accepts. Then choose Finish removing the old room.': 'De oude Home Assistant-ruimtes zijn verwijderd, maar er is nog geen bericht van de Hub via MQTT binnengekomen. Controleer op de pagina van de Hub Systeem → Instellingen → Home Assistant → MQTT-broker: dezelfde broker als Home Assistant, en een gebruikersnaam en wachtwoord die de broker accepteert. Kies daarna Verwijderen van de oude ruimte afronden.',
 }};
+// WP2 round 3 (S3): what the removal of the old rooms says when the Hub's first message did not come (the removal's
+// only route to this code, legacy_rooms_flow.removal_failure). Configure's own sentence asks to submit a form; here the
+// rooms are already gone and the next button is "Finish removing the old room".
 const ERRORS = {
+ controller_mqtt_unconfirmed: 'The old Home Assistant rooms were removed, but no message from the Hub has come in over MQTT yet. On the Hub page, check System → Settings → Home Assistant → MQTT broker: the same broker as Home Assistant, and a user name and password the broker accepts. Then choose Finish removing the old room.',
 };
 
 // What the section shares with this part (its screens' state and helpers) comes in once, when the section registers.

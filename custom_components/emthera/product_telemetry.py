@@ -17,6 +17,10 @@ async def async_setup_sensors(hass, entry, async_add_entities, *, native_metrics
     # None for an E32 installation (R4-25): it runs no legacy HeatingTracker.
     tracker = hass.data[DOMAIN][entry.entry_id].get("heating_tracker")
     online = False
+    # 1.4.10 (EISEN-HAPERING-HA-1410), native only: a live packet or a live "online" came in this Home Assistant run.
+    # Once heard, the Hub's last will changes nothing (heating_link.HeatingHub.alive); the trial's request keeps its own
+    # lifetime (ControllerRequestSensor.snapshot_ttl_seconds).
+    heard = False
     entities = {}
     command_entity = None
     # The DHW presentation reads legacy ems_status, which modern firmware never sends.
@@ -39,8 +43,13 @@ async def async_setup_sensors(hass, entry, async_add_entities, *, native_metrics
 
     @callback
     def availability(message):
-        nonlocal online
-        online = message.payload == ("online" if native_metrics else "on")
+        nonlocal online, heard
+        said = message.payload == ("online" if native_metrics else "on")
+        if native_metrics and said and not getattr(message, "retain", False):
+            heard = True
+        elif native_metrics and not said and heard:
+            return  # heard in this run: the will changes nothing
+        online = said
         if command_entity is not None:
             command_entity.set_online(online)
         for entity in entities.values():
@@ -49,7 +58,7 @@ async def async_setup_sensors(hass, entry, async_add_entities, *, native_metrics
     def handler(topic):
         @callback
         def receive(message):
-            nonlocal command_entity, online
+            nonlocal command_entity, online, heard
             if len(message.payload) > 8192:
                 return
             try:
@@ -62,7 +71,7 @@ async def async_setup_sensors(hass, entry, async_add_entities, *, native_metrics
                 if native_metrics and not getattr(message, 'retain', False):
                     # Native availability is emitted on firmware connect only.
                     # A live packet also proves liveness after an HA-only restart.
-                    online = True
+                    online = heard = True
                 from .controller_request import ControllerRequestSensor, supported
                 from .native_entity_cleanup import (hide_never_reported, note_value, value_gate_due,
                                                     value_gated_enabled_default)

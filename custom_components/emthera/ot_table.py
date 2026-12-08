@@ -49,7 +49,7 @@ ROWS = (
     (56, 'dhwset', True, 'spec22', 'f88', 'none', 'parameter'),
     (57, 'maxchset', True, 'spec22', 'f88', 'none', 'parameter'),
     (58, 'hcratio', False, 'unverified', 'f88', 'none', 'parameter'),
-    (70, 'vhstatus', True, 'community', 'flag8', 'flag8', 'ventilation'),
+    (70, 'vhstatus', False, 'community', 'flag8', 'flag8', 'ventilation'),
     (71, 'vset', False, 'unverified', 'none', 'u8', 'ventilation'),
     (72, 'vhasf', False, 'unverified', 'flag8', 'u8', 'ventilation'),
     (73, 'vhdiag', False, 'unverified', 'u16', 'none', 'ventilation'),

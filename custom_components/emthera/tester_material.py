@@ -32,10 +32,24 @@ def _status(bundle):
     return {"state": r["state"], "seconds": r["seconds"], "frames": r["frames"], "polls": r["polls"], "dropped": r["dropped"]}
 
 
+SCAN_SUPPORT = {"v": "supported", "n": "noValue", "u": "unsupported", "x": "untried"}      # what the scan's outcome letter says about a number
+
+
+def _run_from_scan(documents):
+    """The Hub's run document for a bundle that has none (step 2: an OpenTherm Hub that read every number but recorded no half hour).
+    Only what the scan says, in the shape the builder reads; what the scan cannot say (the limit, the settings, the fault state, the line
+    counters) is unknown, never a guess. A number that was not asked (c, w, s, -) is not listed; one nobody answered is `untried`."""
+    scan = documents.get("ot_scan") or {}
+    support = [{"id": i, "state": SCAN_SUPPORT[c]} for i, c in enumerate(str(scan.get("outcomes") or "")[:128]) if c in SCAN_SUPPORT]
+    return {"state": "idle", "support": support, "summary": [], "limit": {"c": None, "source": "none"},
+            "config": {k: None for k in ("hot_water", "modulating", "cooling", "storage", "pump", "ch2")},
+            "fault": {"none_seen": False, "flags": None, "oem_code": None, "diagnostic": None}, "line": None}
+
+
 def _raw(bundle):
     d = bundle["documents"]
     if bundle["link"] == "opentherm":
-        return {"/status/version": d["version"], ot.OT_LINK: d["ot_link"], ot.OT_RUN: d["ot_run"], ot.OT_TEST: d.get("ot_test"),
+        return {"/status/version": d["version"], ot.OT_LINK: d["ot_link"], ot.OT_RUN: d["ot_run"] if d.get("ot_run") is not None else _run_from_scan(d), ot.OT_TEST: d.get("ot_test"),
                 "groups": d.get("ot_groups") or []}
     return {"/status/version": d["version"], "/boiler/match": d["match"], "/status/boiler/profile": d["profile"],
             "/status/ems/devices": d["devices"], "/status/boiler": d["boiler"], "/boiler/plus-probe": d.get("plus_probe")}

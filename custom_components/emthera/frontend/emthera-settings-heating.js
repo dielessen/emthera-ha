@@ -33,6 +33,34 @@ const TEXTS = {
   'In use': 'In gebruik',
   'Not yet mounted': 'Nog niet gemonteerd',
   'You change this manifold on the Hub: {place}.': 'Je wijzigt deze verdeler op de Hub: {place}.',
+  'The Hub learns the valve': 'De Hub leert de kraan kennen',
+  'The Hub closes the valve when the floor\'s pump is off and the boiler heats for something else, and once a day it runs a short test of 7 minutes. What limits the water to your floor stays as it is.': 'De Hub zet de kraan dicht als de pomp van de vloer uit is en de ketel voor iets anders stookt, en doet één keer per dag een korte proef van 7 minuten. Wat het water naar je vloer begrenst, blijft zoals het is.',
+  'The Hub switches off the valve\'s own regulation and keeps it open at its position now. If the valve regulated by itself until now, that changes.': 'De Hub zet de eigen regeling van de kraan uit en houdt hem open op de stand van nu. Regelde de kraan tot nu toe zelf, dan verandert dat.',
+  'The valve is now at {n} %. Open it first (at least 40 %); then the Hub can learn it.': 'De kraan staat nu op {n} %. Zet hem eerst open (minstens 40 %); dan kan de Hub hem leren kennen.',
+  'Open the valve first (at least 40 %); then the Hub can learn it.': 'Zet de kraan eerst open (minstens 40 %); dan kan de Hub hem leren kennen.',
+  'Not measured yet. The first test comes when the floor heats calmly.': 'Nog niet gemeten. De eerste proef komt als de vloer rustig stookt.',
+  'Test running: the valve stands at {p} % for 7 minutes.': 'Proef bezig: de kraan staat 7 minuten op {p} %.',
+  'once': 'Eén keer',
+  '{k} times': '{k} keer',
+  'less than a minute': 'minder dan een minuut',
+  'about 1 minute': 'ongeveer 1 minuut',
+  'about {d} minutes': 'ongeveer {d} minuten',
+  'Measured {times}. At {step} % the valve makes the water in the manifold {word} cooler, after {delay}.': '{times} gemeten. Op {step} % maakt de kraan het water in de verdeler {word} koeler, na {delay}.',
+  'barely': 'nauwelijks',
+  'a little': 'iets',
+  'clearly': 'duidelijk',
+  'much': 'veel',
+  'Measured {times}. The water in the manifold shows a change after {delay}.': '{times} gemeten. Het water in de verdeler reageert na {delay}.',
+  'Measured {times}.': '{times} gemeten.',
+  'Closed: the boiler makes hot water.': 'Dicht: de ketel maakt warm water.',
+  'Closed: the boiler heats for other rooms.': 'Dicht: de ketel stookt voor andere ruimtes.',
+  'Held open: a room is colder than 10 °C.': 'Open gehouden: een ruimte is kouder dan 10 °C.',
+  'The Hub does not close the valve now: it cannot remember it (storage full).': 'De Hub zet de kraan nu niet dicht: hij kan het niet onthouden (opslag vol).',
+  'This valve does not seem to change the water. The Hub runs no more tests until you switch it on again.': 'Deze kraan lijkt het water niet te veranderen. De Hub doet geen proeven meer tot je het opnieuw aanzet.',
+  'The valve\'s open position is {n} %. That is too little for the floor. Switch it off, open the valve and switch it on again.': 'De open stand van de kraan is {n} %. Dat is te weinig voor de vloer. Zet het uit, zet de kraan open en zet het weer aan.',
+  'The valve\'s open position is too little for the floor. Switch it off, open the valve and switch it on again.': 'De open stand van de kraan is te weinig voor de vloer. Zet het uit, zet de kraan open en zet het weer aan.',
+  'The valve does not open. The floor may stay cold. Check that the valve is within reach and that its battery is full.': 'De kraan gaat niet open. De vloer kan koud blijven. Kijk of de kraan bereikbaar is en of de batterij vol is.',
+  'The valve stays at its open position; its own regulation is off.': 'De kraan blijft op zijn open stand staan; zijn eigen regeling staat uit.',
   'Rooms → the room → Heating type': 'Ruimtes → de ruimte → Verwarmingstype',
   'Comfort and boiler care': 'Comfort en zorg voor de ketel',
   'Automatic': 'Automatisch',
@@ -203,6 +231,8 @@ const ERRORS = {
  e32_plan_invalid: 'The Hub returned a room plan this version cannot read. Update the Hub firmware and the integration together.',
  e32_password_changed: 'The Hub no longer accepts the saved password. Home Assistant asks for the new one: Settings → Devices & services → Emthera → Re-authenticate.',
  heating_circuit_failed: 'The Hub did not store the change. Try again in a minute.',
+ heating_valve_not_open: 'The valve is now at {n} %. Open it first (at least 40 %); then the Hub can learn it.',
+ heating_valve_not_open_unknown: 'Open the valve first (at least 40 %); then the Hub can learn it.',
  heating_manifold_above_limit: 'The highest temperature in the manifold is at most 50 °C.',
  heating_pump_not_switched: 'With a Smart manifold in use, the Hub switches the pump. If you do not want that, choose Standard for its rooms.',
  heating_circuit_unreadable: 'The Hub did not answer, so the heating circuits cannot be shown. Nothing was changed. Try again in a minute.',
@@ -270,6 +300,8 @@ border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:point
 .ht-auto .mark,.ht-auto .help{display:none}
 .ht-sub>.btn{margin:-4px 0 var(--ot-s2) -8px}.ht-why{padding:var(--ot-s1) 0 var(--ot-s2)}
 .ht-fact{margin:var(--ot-s1) 0;font-size:var(--ot-text-m,16px)}
+/* VALVE-PAGE-1: the valve's learning is read on a phone: its label and the Hub's lines are 16 px, its two explanations 14 px */
+[data-learn] .label,[data-learn] [data-learn-line]{font-size:16px}[data-learn] [data-fact=learn-about],[data-learn] [data-fact=learn-before]{font-size:14px}
 .ht-actions{display:flex;flex-wrap:wrap;gap:var(--ot-s2);margin-top:var(--ot-s4)}
 .ht-stop{margin-top:var(--ot-s4);display:flex}
 .ht-boiler>.card+.card,.ht-boiler>.card+.ot-card{margin-top:var(--ot-s3)}.ht-boiler .ot-card-head>.btn{margin-left:auto}
@@ -416,6 +448,41 @@ function limits(ctx) {
 }
 
 /* ---- the heating circuits ---- */
+// VALVE-PAGE-1: what the Hub says about its learning of a manifold's valve, one line per [key, parameters] of the model's
+// live.learn:<id> (valve_learn.py lines); the sentences are the Hub's own (data/html/floor.js).
+function learnLine(ctx, key, p) {
+ const {t, lang} = ctx, n = v => fmt(lang, v);
+ const times = k => (k === 1 ? t('once') : t('{k} times', {k: n(k)}));
+ const delay = d => (d < 0.5 ? t('less than a minute') : Math.round(d) === 1 ? t('about 1 minute') : t('about {d} minutes', {d: n(Math.round(d))}));
+ const word = share => (share < 10 ? t('barely') : share < 35 ? t('a little') : share <= 70 ? t('clearly') : t('much'));
+ if (key === 'fault') return t('The valve does not open. The floor may stay cold. Check that the valve is within reach and that its battery is full.');
+ if (key === 'after_off') return t('The valve stays at its open position; its own regulation is off.');
+ if (key === 'too_low') return typeof p.n === 'number' ? t('The valve\'s open position is {n} %. That is too little for the floor. Switch it off, open the valve and switch it on again.', {n: n(p.n)})
+  : t('The valve\'s open position is too little for the floor. Switch it off, open the valve and switch it on again.');
+ if (key === 'no_effect') return t('This valve does not seem to change the water. The Hub runs no more tests until you switch it on again.');
+ if (key === 'stepping') return t('Test running: the valve stands at {p} % for 7 minutes.', {p: n(p.p)});
+ if (key === 'closed_hot') return t('Closed: the boiler makes hot water.');
+ if (key === 'closed_others') return t('Closed: the boiler heats for other rooms.');
+ if (key === 'held') return t('Held open: a room is colder than 10 °C.');
+ if (key === 'no_closing') return t('The Hub does not close the valve now: it cannot remember it (storage full).');
+ if (key === 'learned') {
+  if (typeof p.share === 'number') return t('Measured {times}. At {step} % the valve makes the water in the manifold {word} cooler, after {delay}.', {times: times(p.k), step: n(p.step), word: word(p.share), delay: delay(p.delay)});
+  return typeof p.delay === 'number' ? t('Measured {times}. The water in the manifold shows a change after {delay}.', {times: times(p.k), delay: delay(p.delay)}) : t('Measured {times}.', {times: times(p.k)});
+ }
+ return t('Not measured yet. The first test comes when the floor heats calmly.');
+}
+// The one switch of the valve's learning (the Hub's own page has the same, where the manifold is changed), what it does, the line
+// shown before switching on, and what the Hub says now.
+function learnBlock(ctx, c) {
+ const {kit, t, model: m} = ctx, key = `${c.id}:valve_learn`;
+ const before = kit.h('p', {class: 'ht-fact', 'data-fact': 'learn-before'}, t('The Hub switches off the valve\'s own regulation and keeps it open at its position now. If the valve regulated by itself until now, that changes.'));
+ before.hidden = ctx.values[key] === true;
+ return kit.h('div', {class: 'fields', 'data-learn': ''},
+  ctx.field('toggle', key, {label: t('The Hub learns the valve'), onChange: on => { before.hidden = on === true; }}),
+  kit.h('p', {class: 'ht-fact', 'data-fact': 'learn-about'}, t('The Hub closes the valve when the floor\'s pump is off and the boiler heats for something else, and once a day it runs a short test of 7 minutes. What limits the water to your floor stays as it is.')),
+  before,
+  ...(m.live?.[`learn:${c.id}`] || []).map(([line, p]) => kit.h('p', {class: 'ht-fact', 'data-learn-line': line}, learnLine(ctx, line, p))));
+}
 function circuits(ctx) {
  const {kit, t, model: m} = ctx;
  return kit.h('div', {}, ...m.circuits.map(c => c.slim ? kit.card({title: circuitName(t, c), icon: 'floor', cls: 'form', data: {circuit: c.id, manifold: ''}},
@@ -424,7 +491,8 @@ function circuits(ctx) {
    c.rooms?.length ? kit.h('p', {class: 'ht-fact', 'data-fact': 'rooms'}, t('Rooms: {rooms}', {rooms: c.rooms.map(r => r.name).join(', ')})) : null,
    kit.h('p', {class: 'ht-fact', 'data-fact': 'highest'}, t('Highest temperature in the manifold: {n} °C', {n: c.highest})),
    kit.h('p', {class: 'ht-fact', 'data-fact': 'state'}, c.in_use ? t('In use') : t('Not yet mounted')),
-   kit.h('p', {class: 'ht-fact', 'data-fact': 'place'}, t('You change this manifold on the Hub: {place}.', {place: t('Rooms → the room → Heating type')}))))
+   kit.h('p', {class: 'ht-fact', 'data-fact': 'place'}, t('You change this manifold on the Hub: {place}.', {place: t('Rooms → the room → Heating type')})),
+   `${c.id}:valve_learn` in m ? learnBlock(ctx, c) : null))
   : kit.card({title: circuitName(t, c), icon: c.kind === 'radiators' ? 'radiator' : 'floor', cls: 'form',
   data: {circuit: c.id}}, kit.h('div', {class: 'fields'},
   ctx.field('toggle', `control:${c.id}`, {label: t('Pump control by the Hub'), help: t('The Hub switches the pump itself while it controls the boiler.'),

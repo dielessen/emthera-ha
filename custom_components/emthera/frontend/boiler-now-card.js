@@ -22,11 +22,11 @@
    until white words on it read at 4.5:1 at least, in the light and the dark theme (the house card's rule). */
 const PREFIX = 'component.emthera.entity.sensor.';
 const CARD = 'boiler_activity.state_attributes.card.state.';
-const TEXT = {title: 'The boiler now', no_data: 'No data from the boiler', boiler: 'Boiler', code: 'Display code {display_code}: {meaning}',
+const TEXT = {title: 'The boiler now', no_data: 'No values are coming from the boiler at the moment.', boiler: 'Boiler', code: 'Display code {display_code}: {meaning}',
  code_bare: 'Display code {display_code}', code_fault: '{severity} · display code {display_code}', link: 'connection with the boiler: {state}', link_good: 'good',
  link_none: 'none', dhw: 'hot water: {state}', yes: 'yes', no: 'no', flow: 'Water to heating', asked: 'Hub asks {flow} °C',
  asked_sent: 'Hub asks {flow} °C, sent {sent} °C',
- would_ask: 'Hub would ask {flow} °C', no_request: 'no request', ceiling: 'at most {flow} °C', back: 'Water back',
+ would_ask: 'Hub would ask {flow} °C', no_request: 'no request', ceiling: 'normally at most {flow} °C', back: 'Water back',
  difference: 'difference {n} °C', power: 'Burner power', power_off: 'burner off', power_low: 'low fire, calm', power_mid: 'medium fire',
  power_full: 'full fire', power_above: 'hot water can go above 100 %', starts: 'Starts in the last hour', calm: 'calm', often: 'switching on and off too often', today: 'today {n}',
  no_e32: 'No data from the Hub', resting: 'Resting'};
@@ -126,6 +126,13 @@ const numeric = value => { const n = typeof value === 'string' && value.trim() !
 const together = text => typeof text === 'string' ? text.replace(/ (°C|%)/g, NBSP + '$1') : text;
 // In a line under a figure a number stays with the word before it ("today 14", "at most 40 °C"), and the dot between
 // two parts stays at the end of a line: a phone breaks between the parts, never inside one.
+// A note part that must not break inside ("Hub asks 47 °C", "at most 50 °C"): the line breaks between the parts. With
+// ``lead`` the first word ("normally") may stay on the line above, so a narrow card never splits "at most 50 °C".
+const whole = (text, lead) => {
+ if (!text) return text;
+ const i = lead ? text.indexOf(' ') : -1;
+ return i < 0 ? text.replace(/ /g, NBSP) : text.slice(0, i + 1) + text.slice(i + 1).replace(/ /g, NBSP);
+};
 const bind = text => text.replace(/ (?=[−-]?\d)/g, NBSP);
 const SEP = NBSP + '· ';
 const known = st => !!st && typeof st.state === 'string' && !['unknown', 'unavailable', ''].includes(st.state);
@@ -377,7 +384,7 @@ class OpenThermostatBoilerNow extends HTMLElement {
   const flow = this.value(c.flow), back = this.value(c.return);
   const flowWhole = flow === null ? null : Math.round(flow), backWhole = back === null ? null : Math.round(back);
   if (c.flow) list.push(this.figure('flow', c.flow, this.t('flow'), flowWhole === null ? null : this.number(flowWhole), this.unit(c.flow),
-   [this.asked(), this.ceiling()]));
+   [whole(this.asked()), whole(this.ceiling(), true)]));
   if (c.return) {
    // The difference of the two numbers as they are shown (41 and 34: 7), never one the eye cannot check.
    const difference = flowWhole !== null && backWhole !== null ? this.inUnit(this.t('difference', {n: this.number(flowWhole - backWhole)}), c.return) : null;

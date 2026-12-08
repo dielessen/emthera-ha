@@ -24,9 +24,9 @@ _LOGGER = logging.getLogger(__name__)
 _KEY = DOMAIN + "_week_frontend"
 # Versioned like the card and editor URLs (the manifest version): a changed module is never taken
 # from the browser cache. The older URLs stay served for pages loaded before an update.
-URL = "/emthera/week-planner-1.4.9.js"
+URL = "/emthera/week-planner-1.4.10.js"
 # The Emthera icon set and the sidebar icon swap (DASH-ICON-1): a small script of its own, loaded on every page, first.
-ICON_URL = "/emthera/emthera-icons-1.4.9.js"
+ICON_URL = "/emthera/emthera-icons-1.4.10.js"
 LEGACY_URLS = ("/emthera/week-planner-0.4.0b4.js", "/emthera/week-planner-0.4.0.dev41.js")
 ROOM_CARD_TYPE = "custom:openthermostat-room-editor-v42"
 

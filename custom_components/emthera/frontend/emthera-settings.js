@@ -57,7 +57,9 @@ const TEXTS = {
   'A day of the week program has more than 6 switch times. Remove some under Week program, then save again.': 'Een dag van het weekprogramma heeft meer dan 6 schakeltijden. Verwijder er een paar bij Weekprogramma en sla daarna opnieuw op.',
   'The Hub has no storage space left for the room plan. Remove a room you no longer use, or a few switch times from the week programs, and save again. Nothing was saved.': 'De Hub heeft geen opslagruimte meer voor het ruimteplan. Verwijder een ruimte die je niet meer gebruikt, of een paar schakeltijden uit de weekprogramma\'s, en sla opnieuw op. Er is niets opgeslagen.',
   'A device can be the room\'s setting device or a radiator valve the Hub drives, not both. Choose one.': 'Een apparaat kan het instelapparaat van de ruimte zijn óf een kraan die de Hub aanstuurt, niet allebei. Kies er één.',
-  'This room is no longer on the Hub.': 'Deze ruimte staat niet meer op de Hub.'}};
+  'This room is no longer on the Hub.': 'Deze ruimte staat niet meer op de Hub.',
+  'These settings could not be read from the Hub.': 'Deze instellingen konden niet van de Hub worden gelezen.',
+  'Try again': 'Opnieuw proberen'}};
 // The sentence of each error code the backend sends (settings.py); a section adds its own (spec.errors).
 const ERRORS = {
  e32_unreachable: 'The Hub cannot be reached. Check the connection and try again.',
@@ -82,6 +84,11 @@ const ERRORS = {
  device_two_roles: 'A device can be the room\'s setting device or a radiator valve the Hub drives, not both. Choose one.',
  // A room another screen names (Notifications → a room) that the E32 no longer has.
  e32_room_missing: 'This room is no longer on the Hub.'};
+// 1.4.10: a read that fails when a section opens, with one of these codes ("the Hub did not answer", the catch-all of the
+// backend), is tried again by the panel itself, READ_RETRIES more times after READ_PAUSE_MS, before an error is shown. Never
+// a save. A refusal a retry cannot cure (password, update, no free session) is shown at once, as before.
+const READ_RETRY_CODES = new Set(['e32_unreachable', 'e32_settings_unreachable']);
+const READ_RETRIES = 2, READ_PAUSE_MS = 1200;
 const STATES = {active: ['On', 'heat', 'fire'], follow: ['Heat along only', 'along', 'thermometer'], inactive: ['Off', 'rest', 'close']};
 // What the boiler does (the boiler activity sensor), in the Boiler now card's words: the sensor's own state words through
 // Home Assistant ("Resting" for idle, as the card's band); this table [en, nl] only when Home Assistant has none. A state
@@ -330,15 +337,25 @@ class OpenThermostatSettings extends HTMLElement {
   if (status) { this._page = {key, section, item, status}; this._renderPage(); this._renderList(); return; }
   const page = this._page = {key, section, item, spec, status: 'loading', errors: {}, conflicts: new Set()};
   this._renderPage(); this._renderList();
-  try {
-   const result = await this._ws({type: 'emthera/settings/get', section, item});
-   if (this._page !== page) return;
-   this._ready(page, result, this._drafts.get(key));
-   this._drafts.delete(key);
-  } catch (err) {
-   if (this._page !== page) return;
-   const {code, data} = errorOf(err);
-   page.status = 'error'; page.baseError = code; page.basePlaceholders = data.placeholders;
+  for (let attempt = 0; ; attempt++) {
+   try {
+    const result = await this._ws({type: 'emthera/settings/get', section, item});
+    if (this._page !== page) return;
+    this._ready(page, result, this._drafts.get(key));
+    this._drafts.delete(key);
+    break;
+   } catch (err) {
+    if (this._page !== page) return;
+    const {code, data} = errorOf(err);
+    if (READ_RETRY_CODES.has(code) && attempt < READ_RETRIES) {   // the loading state stays; the next try follows after a pause
+     await new Promise(done => setTimeout(done, this._readPause ?? READ_PAUSE_MS));
+     if (this._page !== page) return;
+     continue;
+    }
+    page.status = 'error'; page.baseError = code; page.basePlaceholders = data.placeholders;
+    page.readFailed = READ_RETRY_CODES.has(code);   // its own sentence and the Try again button (not the save's sentence)
+    break;
+   }
   }
   this._renderPage(); this._renderList();
  }
@@ -626,6 +643,10 @@ class OpenThermostatSettings extends HTMLElement {
    else body.append(this._reloadNotice('The settings could not be loaded. Reload the page.', 'info'));
   } else if (p.status === 'loading' || p.status === 'waiting') {
    body.append(h('div', {class: 'loading', role: 'status', 'aria-label': this.t('Loading…')}, KIT.skeleton(spec?.skeleton || 'rows', 3)));
+  } else if (p.status === 'error' && p.readFailed) {
+   // 1.4.10: a read that still fails after the tries says only that; it says nothing about saving.
+   body.append(KIT.notice(this.t('These settings could not be read from the Hub.'), 'error',
+    button(this.t('Try again'), () => this._openPage(), 'outlined', {'data-retry': ''})));
   } else if (p.status === 'error') {
    // A sentence that says to reload the page gets the button for it.
    const english = spec?.errors?.[p.baseError] || ERRORS[p.baseError] || 'These settings could not be read. Reload the page.';

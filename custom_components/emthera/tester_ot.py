@@ -44,14 +44,14 @@ TEXT = {
     "nl": {
         "family.opentherm": "OpenTherm",
         "ready.ot_thermostat": "De Hub leest alleen je ketel en verandert niets. Je hoeft niets los te halen.",
-        "ready.ot_run_busy": "De Hub neemt al een run op. Rond die eerst af of verwijder hem, of wacht tot hij vanzelf stopt (hooguit 30 minuten).",
+        "ready.ot_run_busy": "De Hub neemt al een testronde op. Rond die eerst af of verwijder hem, of wacht tot hij vanzelf stopt (hooguit 30 minuten).",
         "line.ot_boiler_maker": "merkcode {member}", "line.ot_boiler_type": "type {type}",
         "line.ot_values": "Wat de ketel meldde, in rust, tijdens het verwarmen en tijdens het maken van warm water: {names}.",
         "line.ot_states": "De Hub zag de ketel {rest} {rest:minuut|minuten} in rust, {heating} {heating:minuut|minuten} verwarmen en {hot_water} {hot_water:minuut|minuten} warm water maken.",
         "line.ot_log": "Het logboek van de waarden zoals ze veranderden: {entries} wijzigingen in {minutes} {minutes:minuut|minuten}. Er staan geen kamertemperaturen in.",
         "line.ot_no_log": "Geen logboek van de veranderende waarden. Je melding kan toch compleet zijn; we kunnen hem later alleen niet met nieuwere software opnieuw lezen.",
-        "lost.ot_run": "De Hub is tijdens je run opnieuw gestart, daarom is de opname verloren gegaan en kan ze voor deze run niet opnieuw worden gemaakt. De melding wordt als onvolledig gemarkeerd.",
-        "lost.ot_run.action": "Start een nieuwe run en laat de Hub aan staan tot de run klaar is.",
+        "lost.ot_run": "De Hub is tijdens je testronde opnieuw gestart, daarom is de opname verloren gegaan en kan ze voor deze testronde niet opnieuw worden gemaakt. De melding wordt als onvolledig gemarkeerd.",
+        "lost.ot_run.action": "Start een nieuwe testronde en laat de Hub aan staan tot de testronde klaar is.",
         "msg.ready.ot": "De Hub heeft je ketel lang genoeg bekeken. Open Instellen, Installatie, Testerprogramma en rond je melding af. Er wordt niets verstuurd.",
     },
 }

@@ -117,6 +117,10 @@ async def async_setup_device_diagnostics(hass, entry, async_add_entities, **add_
                 for metric in HUB_METRICS["device_status"] if metric != "rtc_temperature"]
     async_add_entities(entities, **add_options)
     online = False
+    # 1.4.10 (EISEN-HAPERING-HA-1410): a live packet or a live "online" came in this Home Assistant run. Once heard,
+    # the Hub's last will changes nothing: its values stay for their window (three missed heartbeats), as
+    # heating_link.HeatingHub.alive; before that a will (retained at start) makes them unavailable at once.
+    heard = False
     peak = {"max": None}  # the highest MQTT queue peak since Home Assistant started (HA-3)
     received = None      # (monotonic receipt of the last packet, current until)
     available = False
@@ -135,8 +139,13 @@ async def async_setup_device_diagnostics(hass, entry, async_add_entities, **add_
 
     @callback
     def availability(message):
-        nonlocal online, received
-        online = message.payload == "online"
+        nonlocal online, received, heard
+        said = message.payload == "online"
+        if said and not getattr(message, "retain", False):
+            heard = True
+        elif not said and heard:
+            return  # heard in this run: the will changes nothing, the window decides (refresh)
+        online = said
         if not online:
             received = None
         refresh()
@@ -144,7 +153,7 @@ async def async_setup_device_diagnostics(hass, entry, async_add_entities, **add_
     def receiver(decoder, stale_seconds):
         @callback
         def receive(message):
-            nonlocal received, available, online
+            nonlocal received, available, online, heard
             if getattr(message, "retain", False):
                 return  # Retained diagnostics never establish current freshness.
             payload = decoder(message.payload)
@@ -156,7 +165,7 @@ async def async_setup_device_diagnostics(hass, entry, async_add_entities, **add_
             received = (now, until if received is None or now < received[0] else max(until, received[1]))
             # Non-retained native availability is emitted on firmware connect only.
             # A new live packet also proves liveness after an HA-only restart.
-            online = True
+            online = heard = True
             available = True
             counters = payload.get("mqtt")
             if counters and "queue_peak_bytes" in counters:

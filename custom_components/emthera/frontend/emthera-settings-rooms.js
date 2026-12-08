@@ -166,8 +166,8 @@ const TEXTS = {
   'The first one with a fresh value is used; the others are backups.': 'De eerste met een actuele waarde wordt gebruikt; de andere zijn reserve.',
   'A thermostat or valve you set the room with.': 'Een thermostaat of kraan waarmee je de ruimte instelt.',
   'The target temperature, the temperature without a week program and the program stay within these limits.': 'De gewenste temperatuur, de temperatuur zonder weekprogramma en het programma blijven binnen deze grenzen.',
-  'Minimum temperature': 'Minimumtemperatuur',
-  'Maximum temperature': 'Maximumtemperatuur',
+  'Lowest room temperature': 'Laagste temperatuur',
+  'Highest room temperature': 'Hoogste temperatuur',
   'The week planner is not loaded on this page.': 'De weekplanner is op deze pagina niet geladen.',
   'Leave without saving the week program?': 'Weggaan zonder het weekprogramma op te slaan?',
   'What you changed in the week program of {name} is lost.': 'Wat je in het weekprogramma van {name} hebt gewijzigd, gaat verloren.',
@@ -468,8 +468,8 @@ function roomPage(ctx) {
  if (v.minimum_temperature != null) {
   const range = {unit, step: unit === '°F' ? 1 : 0.5, min: m.limits?.lowest ?? (unit === '°F' ? 41 : 5), max: m.limits?.highest ?? (unit === '°F' ? 95 : 35)};
   parts.push(fold('limits', h('p', {class: 'help rr-why', text: t('The target temperature, the temperature without a week program and the program stay within these limits.')}),
-   ctx.field('stepper', 'minimum_temperature', {label: t('Minimum temperature'), ...range}),
-   ctx.field('stepper', 'maximum_temperature', {label: t('Maximum temperature'), ...range})));
+   ctx.field('stepper', 'minimum_temperature', {label: t('Lowest room temperature'), ...range}),
+   ctx.field('stepper', 'maximum_temperature', {label: t('Highest room temperature'), ...range})));
  }
  // 10. Learning (1.4.4): Learn again, only on firmware that offers it (the plan's feature relearn), for an administrator.
  if (!isNew && !ctx.readOnly && m.features?.relearn) parts.push(fold('learning', relearnBlock(ctx)));

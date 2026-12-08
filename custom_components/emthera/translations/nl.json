@@ -218,8 +218,8 @@
             "presence_entity": "Persoon (optioneel; onbekend is niet afwezig)"
           },
           "data_description": {
-            "temperature_entity": "Kies een aparte ruimtetemperatuursensor (sensor-entiteit), geen radiatorkraan, klepstand of doeltemperatuur. Een radiatorkraan kan vlak bij de radiator anders meten.",
-            "actuator_entities": "Kies climate-radiatorkranen voor de climate-TRV-modus. Laat leeg voor een ruimte met alleen schema; stel gewenste vloer-/klepuitgangen in bij Verwarmingsgroepen. Geen apparaat wordt bediend.",
+            "temperature_entity": "Kies een aparte ruimtetemperatuursensor, geen radiatorkraan, kraanstand of doeltemperatuur. Een radiatorkraan kan vlak bij de radiator anders meten.",
+            "actuator_entities": "Kies radiatorkranen (climate) voor de modus met radiatorkranen. Laat leeg voor een ruimte met alleen schema; stel gewenste vloer-/kraanuitgangen in bij Verwarmingsgroepen. Geen apparaat wordt bediend.",
             "schedule_entity": "Optioneel: kies een bestaande Home Assistant Schedule-helper. Laat leeg voor de lokale weekeditor of alleen de basistemperatuur. Een helper en lokaal weekprogramma kunnen niet tegelijk actief zijn.",
             "setpoint_entity": "Optioneel: kies een wandthermostaat of number/climate-entiteit die het gewenste ruimtedoel levert. Dit is NIET de radiatorkraan/actuator en GEEN gemeten temperatuur. Laat leeg voor bediening vanuit Home Assistant zonder extra wandapparaat.",
             "base_temperature": "Ruimtedoel in programmagaten of zonder programma of tijdelijke afwijking. Dit veld alleen verstuurt geen opdracht naar de radiatorkraan.",
@@ -446,8 +446,8 @@
             "presence_entity": "Persoon (optioneel; onbekend is niet afwezig)"
           },
           "data_description": {
-            "temperature_entity": "Kies een aparte ruimtetemperatuursensor (sensor-entiteit), geen radiatorkraan, klepstand of doeltemperatuur. Een radiatorkraan kan vlak bij de radiator anders meten.",
-            "actuator_entities": "Kies climate-radiatorkranen voor de climate-TRV-modus. Laat leeg voor een ruimte met alleen schema; stel gewenste vloer-/klepuitgangen in bij Verwarmingsgroepen. Geen apparaat wordt bediend.",
+            "temperature_entity": "Kies een aparte ruimtetemperatuursensor, geen radiatorkraan, kraanstand of doeltemperatuur. Een radiatorkraan kan vlak bij de radiator anders meten.",
+            "actuator_entities": "Kies radiatorkranen (climate) voor de modus met radiatorkranen. Laat leeg voor een ruimte met alleen schema; stel gewenste vloer-/kraanuitgangen in bij Verwarmingsgroepen. Geen apparaat wordt bediend.",
             "schedule_entity": "Optioneel: kies een bestaande Home Assistant Schedule-helper. Laat leeg voor de lokale weekeditor of alleen de basistemperatuur. Een helper en lokaal weekprogramma kunnen niet tegelijk actief zijn.",
             "setpoint_entity": "Optioneel: kies een wandthermostaat of number/climate-entiteit die het gewenste ruimtedoel levert. Dit is NIET de radiatorkraan/actuator en GEEN gemeten temperatuur. Laat leeg voor bediening vanuit Home Assistant zonder extra wandapparaat.",
             "base_temperature": "Ruimtedoel in programmagaten of zonder programma of tijdelijke afwijking. Dit veld alleen verstuurt geen opdracht naar de radiatorkraan.",
@@ -1156,7 +1156,7 @@
     },
     "tester_text": {
       "options": {
-        "switched_on": "Het testerprogramma staat aan. Start de run onder Instellen → Installatie → Testerprogramma."
+        "switched_on": "Het testerprogramma staat aan. Start de testronde onder Instellen → Installatie → Testerprogramma."
       }
     },
     "notification_room_kind": {
@@ -1170,11 +1170,11 @@
     "notification_house_kind": {
       "options": {
         "boiler_fault": "Ketelstoring",
-        "e32_offline": "De Hub meldt zich 10 minuten niet, en als hij er weer is",
+        "e32_offline": "De Hub is 10 minuten niet bereikbaar",
         "awaiting_confirmation": "De Hub wacht op je bevestiging om de ketel te regelen",
         "frost": "Een ruimte is onder 8 °C",
         "pressure_low": "Waterdruk te laag",
-        "maintenance": "Ketel vraagt om onderhoud (H-code)",
+        "maintenance": "Ketel vraagt om onderhoud",
         "update": "Nieuwe versie van de Hub-firmware of van deze integratie",
         "backup": "Dagelijkse back-up van de Hub-instellingen mislukt steeds",
         "plan_ready": "De Hub is klaar om de verwarming te plannen (vraagt één keer je bevestiging)",
@@ -1230,6 +1230,12 @@
         "month_10": "oktober",
         "month_11": "november",
         "month_12": "december"
+      }
+    },
+    "hub_link_text": {
+      "options": {
+        "mqtt_line": "Vul een MQTT-gebruikersnaam en -wachtwoord in: Home Assistant zet ze met het brokeradres hieronder op de Hub. Staat MQTT al goed op de Hub? Laat ze dan leeg.",
+        "mqtt_hub_line": "Home Assistant laat de MQTT-instellingen van deze Hub zoals ze zijn. Wijzig ze op de eigen pagina van de Hub."
       }
     }
   },
@@ -1749,19 +1755,25 @@
       },
       "controller_connection": {
         "title": "Hub-verbinding",
-        "description": "Koppel deze installatie aan je Hub. Je hebt eerst twee dingen nodig:\n\n1. Een gebruikersnaam en wachtwoord voor de Hub op de Mosquitto-add-on (de berichtenserver van Home Assistant). Elke Home Assistant-gebruiker werkt: voeg er een toe via Instellingen → Personen → Gebruikers (Gebruikers zie je als Geavanceerde modus aan staat in je gebruikersprofiel).\n2. De Hub op die server: open op de webpagina van de Hub Systeem → Instellingen → Home Assistant → MQTT-broker, vink “Verbinding met de MQTT-broker” aan, vul het adres van Home Assistant in, poort 1883 en die gebruikersnaam en dat wachtwoord, sla op en laat de Hub herstarten.\n\nVervangt deze Hub een ouder apparaat? Zet het oude apparaat dan eerst uit: twee apparaten met dezelfde naam verstoren elkaar.\n\nIn Home Assistant is nog geen ruimte nodig: voeg de ruimtes daarna toe op het tabblad Instellen van het Emthera-dashboard. Een eerste koppeling kan de Hub eenmaal herstarten. Het Hub-wachtwoord wordt bij deze integratie bewaard; wijzig je het later op de Hub, dan vraagt Home Assistant om het nieuwe. Koppelen verandert niets aan hoe de Hub je huis verwarmt.",
+        "description": "Vul het adres en het wachtwoord van de Hub in.\n\n{mqtt}\n\nDe Hub herstart zo nodig één keer. Home Assistant wacht en maakt het koppelen zelf af.",
         "data": {
           "address": "Webadres van de Hub",
-          "password": "Hub-wachtwoord"
+          "password": "Hub-wachtwoord",
+          "mqtt_username": "MQTT-gebruikersnaam",
+          "mqtt_password": "MQTT-wachtwoord",
+          "mqtt_broker": "Adres van de MQTT-broker"
         },
         "data_description": {
           "address": "Het adres waarmee je de webpagina van de Hub opent. Voor een versleutelde verbinding (https) voer je het https-adres van de Hub in; Home Assistant vraagt dan om de vingerafdruk te bevestigen. Een verbinding die je eerder maakte blijft zoals ze is tot je dat doet.",
-          "password": "Het wachtwoord dat je bij het eerste gebruik van de Hub koos (gebruikersnaam admin; wijzigen kan op de Hub onder Systeem → Wachtwoord). Laat leeg om het bewaarde wachtwoord te houden."
+          "password": "Het wachtwoord dat je bij het eerste gebruik van de Hub koos (gebruikersnaam admin; wijzigen kan op de Hub onder Systeem → Wachtwoord). Laat leeg om het bewaarde wachtwoord te houden.",
+          "mqtt_username": "Een gebruiker die de MQTT-broker kent. Bij de Mosquitto-add-on is dat een gebruiker van Home Assistant (Instellingen → Personen → Gebruikers). Home Assistant maakt die niet voor je aan.",
+          "mqtt_password": "Het wachtwoord van die gebruiker. Home Assistant zet het op de Hub en bewaart het zelf niet.",
+          "mqtt_broker": "Het adres waarop de Hub de broker bereikt, met :poort als het niet 1883 is. Home Assistant vult het in als hij het weet. Het wordt alleen gebruikt met een gebruikersnaam en wachtwoord."
         }
       },
       "controller_connecting": {
         "title": "Hub en ruimteplan controleren",
-        "description": "De Hub wordt gecontroleerd en Home Assistant wacht op het eerste bericht via MQTT. Dit kan tot twee minuten duren."
+        "description": "Home Assistant controleert de Hub, laat hem zo nodig herstarten en wacht op zijn eerste bericht via MQTT. Dit kan ongeveer 10 minuten duren."
       },
       "controller_other_hub": {
         "title": "Deze Hub voortaan gebruiken?",
@@ -1887,12 +1899,12 @@
             "name": "Temperatuurgrenzen",
             "description": "De gewenste temperatuur, de temperatuur zonder weekprogramma en het programma blijven binnen deze grenzen.",
             "data": {
-              "minimum_temperature": "Minimumtemperatuur",
-              "maximum_temperature": "Maximumtemperatuur"
+              "minimum_temperature": "Laagste temperatuur",
+              "maximum_temperature": "Hoogste temperatuur"
             },
             "data_description": {
               "minimum_temperature": "De laagste gewenste temperatuur die deze ruimte kan krijgen ({range}).",
-              "maximum_temperature": "De hoogste gewenste temperatuur die deze ruimte kan krijgen ({range}, niet lager dan het minimum)."
+              "maximum_temperature": "De hoogste gewenste temperatuur die deze ruimte kan krijgen ({range}, niet lager dan de laagste temperatuur)."
             }
           },
           "persons": {
@@ -2588,7 +2600,7 @@
       },
       "tester": {
         "title": "Testerprogramma",
-        "description": "Help Emthera testen met jouw ketel. Meedoen is één run onder Instellen → Installatie → Testerprogramma op het Emthera-dashboard: een opname van 30 minuten, een paar tikken en een foto van het typeplaatje. Home Assistant verstuurt zelf nooit iets: jij bewaart één bestand en stuurt het zelf.\n\nUit: er wordt niets opgenomen en er wordt niets voor gelezen. Uitzetten verwijdert de run en zijn bestanden.",
+        "description": "Help Emthera testen met jouw ketel. Meedoen is één testronde onder Instellen → Installatie → Testerprogramma op het Emthera-dashboard: een opname van 30 minuten, een paar tikken en een foto van het typeplaatje. Home Assistant verstuurt zelf nooit iets: jij bewaart één bestand en stuurt het zelf.\n\nUit: er wordt niets opgenomen en er wordt niets voor gelezen. Uitzetten verwijdert de testronde en zijn bestanden.",
         "data": {
           "tester_enabled": "Meedoen met het testerprogramma"
         },
@@ -2598,7 +2610,7 @@
       },
       "tester_menu": {
         "title": "Testerprogramma",
-        "description": "{saved}De testerrun staat onder Instellen → Installatie → Testerprogramma op het Emthera-dashboard. Hier kun je het testerprogramma uitzetten; dat verwijdert de run en zijn bestanden.",
+        "description": "{saved}De testronde staat onder Instellen → Installatie → Testerprogramma op het Emthera-dashboard. Hier kun je het testerprogramma uitzetten; dat verwijdert de testronde en zijn bestanden.",
         "menu_options": {
           "tester_off": "Testerprogramma uitzetten",
           "back": "← Terug",
@@ -2795,13 +2807,13 @@
       "controller_changed": "Tijdens het verbinden antwoordde een andere Hub of andere firmware op dit adres (bijvoorbeeld na een update). Controleer het adres en verstuur opnieuw.",
       "controller_room_configuration_invalid": "De ruimtes die in Home Assistant bewaard zijn passen niet bij deze Hub-verbinding. Biedt Instellen → Installatie → Onderhoud op het Emthera-dashboard Oude Home Assistant-ruimtes verwijderen aan (zonder dashboard: Configureren → Geavanceerd en diagnose), doe dat dan eerst; verbind daarna opnieuw.",
       "controller_runtime_off_required": "De vorige verbinding wordt nog gestopt. Wacht een minuut en verstuur opnieuw.",
-      "controller_boot_unconfirmed": "De Hub kwam na zijn herstart niet op tijd terug. Wacht tot zijn webpagina weer opent en verstuur dan opnieuw.",
+      "controller_boot_unconfirmed": "De Hub antwoordde niet binnen 3 minuten na zijn herstart. Zijn nieuwe instellingen zijn opgeslagen. Wacht tot zijn webpagina weer opent en verstuur dan opnieuw.",
       "controller_connection_failed": "De verbinding kon niet worden afgerond. Controleer of de Hub aan staat en zijn webpagina opent, wacht een minuut en verstuur opnieuw. Blijft het misgaan, dan staat de reden op de webpagina van de Hub onder Systeem → Diagnose en systeemlog.",
       "controller_connection_unconfirmed": "Home Assistant hoorde niet op tijd iets terug van de Hub. Controleer op de webpagina van de Hub onder Systeem → Instellingen → Home Assistant → MQTT-broker dat hij dezelfde broker gebruikt als Home Assistant en dat zijn gebruikersnaam en wachtwoord worden geaccepteerd; verstuur daarna opnieuw.",
       "controller_connection_changed": "De Hub-verbinding veranderde terwijl het ruimteplan werd opgeslagen, bijvoorbeeld door een herstart of een tweede keer Hub verbinden. Wacht een minuut en verstuur opnieuw.",
       "controller_plan_pending": "Een eerdere wijziging van het ruimteplan is nog niet klaar. Kijk op de Hub wat is opgeslagen voordat je iets anders wijzigt.",
       "controller_plan_unconfirmed": "De Hub heeft het ruimteplan niet op tijd bevestigd. Wacht tot de Hub terug is na zijn herstart (zijn webpagina opent weer) en verstuur dan opnieuw.",
-      "controller_partial_connection": "Het verbinden stopte halverwege: een deel van de instellingen kan al op de Hub staan. Verstuur opnieuw om de verbinding af te maken; Home Assistant controleert wat er al staat.",
+      "controller_partial_connection": "Het verbinden stopte nadat Home Assistant was begonnen de Hub aan te passen. Wacht tot de webpagina van de Hub weer opent en verstuur dan opnieuw.",
       "setup_changed": "De installatie is tijdens het verbinden gewijzigd. Controleer de huidige instellingen voordat je opnieuw verbindt.",
       "installation_native_settings_only": "Dit verbonden profiel ondersteunt de installatienaam, het dashboard en gedeelde watergrenzen. Weerregeling en andere instellingen vragen een ander profiel.",
       "installation_limits_conflict": "Deze grenzen botsen met een bestaand circuit of een terugvaltemperatuur. Kies passende grenzen; de huidige installatie is niet gewijzigd.",
@@ -2848,7 +2860,7 @@
       "e32_flow_limits_floor_warning": "Een ruimte heeft vloerverwarming. Boven {floor_maximum} kan vloerverwarming zonder mengklep te heet worden. Sla opnieuw op om dit maximum te houden.",
       "e32_flow_limits_above_boiler": "Dit maximum ligt boven het eigen maximum van je ketel; de ketel gaat toch niet hoger. Sla opnieuw op om het te houden, of verlaag het.",
       "controller_ha_version_unsupported": "Deze integratie heeft Home Assistant 2026.10.0 of nieuwer nodig (getest met 2026.10.2 tot en met 2026.11.0). Werk Home Assistant bij; is jouw versie nieuwer, kijk dan of er een integratie-update is. Er is niets aangepast.",
-      "controller_mqtt_unconfirmed": "De Hub is herstart met de Home Assistant-instellingen, maar Home Assistant heeft binnen 90 seconden niets van de Hub via MQTT ontvangen. Controleer op de Hub Systeem → Instellingen → Home Assistant → MQTT-broker: dezelfde broker als de MQTT-integratie in Home Assistant, en een gebruikersnaam en wachtwoord die de broker accepteert.",
+      "controller_mqtt_unconfirmed": "Home Assistant kreeg via MQTT geen bericht van de Hub. Controleer op de pagina van de Hub Systeem → Instellingen → Home Assistant → MQTT-broker: dezelfde broker als Home Assistant, en een gebruikersnaam en wachtwoord die de broker accepteert. Verstuur daarna opnieuw.",
       "legacy_rooms_plan_changed": "Het ruimteplan van de Hub is veranderd sinds dit overzicht gemaakt is (op de Hub-pagina of elders). Er is niets verwijderd. Bekijk het bijgewerkte overzicht en verstuur opnieuw.",
       "legacy_rooms_plan_failed": "De Hub heeft het bijgewerkte ruimteplan niet opgeslagen, dus er is niets verwijderd. Controleer of de Hub klaar is en probeer het opnieuw.",
       "legacy_rooms_plan_unreadable": "Het ruimteplan van de Hub kon niet gelezen worden, dus er is niets verwijderd. Controleer of de Hub aan staat en verbonden is en probeer het opnieuw.",
@@ -2946,6 +2958,8 @@
       "boiler_setting_store_failed": "De Hub kon dit niet opslaan. Probeer het opnieuw.",
       "boiler_setting_refused": "De Hub weigerde de wijziging.",
       "heating_circuit_failed": "De Hub heeft de wijziging niet opgeslagen. Probeer het over een minuut opnieuw.",
+      "heating_valve_not_open": "De kraan staat nu op {n} %. Zet hem eerst open (minstens 40 %); dan kan de Hub hem leren kennen.",
+      "heating_valve_not_open_unknown": "Zet de kraan eerst open (minstens 40 %); dan kan de Hub hem leren kennen.",
       "heating_manifold_above_limit": "De hoogste temperatuur in de verdeler is hoogstens 50 °C.",
       "heating_pump_not_switched": "Bij een verdeler op Slim die in gebruik is, schakelt de Hub de pomp. Wil je dat niet, kies dan Standaard voor zijn ruimtes.",
       "heating_circuit_unreadable": "De Hub gaf geen antwoord, dus de verwarmingscircuits kunnen niet worden getoond. Er is niets gewijzigd. Probeer het over een minuut opnieuw.",
@@ -2984,7 +2998,20 @@
       "controller_probe_failed": "Home Assistant kon geen versleutelde verbinding met dit adres openen. Controleer het adres en of de versleutelde verbinding (https) van de Hub aanstaat.",
       "controller_signature_invalid": "Het apparaat bewees niet dat het het wachtwoord kent, dus Home Assistant is gestopt. Controleer of het adres bij het juiste apparaat hoort.",
       "controller_sign_in_downgrade": "Dit apparaat bood eerder de sterkere aanmelding aan en nu niet meer, dus Home Assistant heeft geen wachtwoord gestuurd. Heb je een oudere firmware teruggezet, bevestig dat dan onder Instellingen → Reparaties.",
-      "confirm_required": "Zet het vinkje om te bevestigen."
+      "confirm_required": "Zet het vinkje om te bevestigen.",
+      "controller_changed_during_pairing": "Tijdens het koppelen veranderde er iets op de Hub of in deze installatie. Home Assistant is daarom gestopt. Verstuur opnieuw om het koppelen af te maken.",
+      "mqtt_login_incomplete": "Vul de MQTT-gebruikersnaam én het wachtwoord in, of laat ze allebei leeg.",
+      "mqtt_broker_required": "Vul het adres van de MQTT-broker in: een naam of nummer, met :poort als het niet 1883 is. Er is niets naar de Hub gestuurd.",
+      "mqtt_login_refused": "De MQTT-broker weigert deze gebruikersnaam of dit wachtwoord. Er is niets naar de Hub gestuurd. Controleer de gebruikersnaam en het wachtwoord en verstuur opnieuw.",
+      "mqtt_broker_unreachable": "Home Assistant kon de MQTT-broker op dit adres niet bereiken om de login te controleren. Er is niets naar de Hub gestuurd. Controleer hieronder het adres van de broker en verstuur opnieuw.",
+      "controller_mqtt_login_needed": "De Hub heeft nog geen MQTT-login. Er is niets veranderd. Vul de MQTT-gebruikersnaam en het wachtwoord in en verstuur opnieuw.",
+      "controller_mqtt_unconfirmed_login": "De Hub kreeg de MQTT-login en het adres {broker}, maar Home Assistant kreeg geen bericht van hem. De broker accepteerde de login van Home Assistant; de Hub bereikt {broker} dus waarschijnlijk niet. Controleer hieronder het adres van de broker en verstuur opnieuw met de MQTT-login.",
+      "controller_mqtt_unconfirmed_fields": "Home Assistant kreeg via MQTT geen bericht van de Hub. De Hub gebruikt waarschijnlijk een andere broker of login. Vul hier de MQTT-gebruikersnaam en het wachtwoord in en verstuur opnieuw.",
+      "controller_no_answer_after_change": "De Hub antwoordde niet meer nadat Home Assistant was begonnen hem aan te passen. Wacht tot zijn webpagina weer opent en verstuur dan opnieuw.",
+      "controller_mqtt_working": "Home Assistant heeft al berichten van deze Hub via MQTT gekregen en laat zijn MQTT-instellingen daarom zoals ze zijn. Er is niets veranderd. Verstuur opnieuw om het koppelen af te maken.",
+      "mqtt_broker_not_for_hub": "De Hub kan dit adres van de broker niet gebruiken. Hij heeft het adres nodig waarop andere apparaten in je thuisnetwerk de broker bereiken: een IP-adres, of een naam met een punt. Er is niets naar de Hub gestuurd. Vul zo'n adres in en verstuur opnieuw.",
+      "controller_mqtt_refused_by_hub": "De Hub weigerde de instellingen die Home Assistant met de MQTT-login stuurde. Er is niets veranderd. Controleer het adres van de broker en verstuur opnieuw.",
+      "controller_mqtt_connected": "Deze Hub heeft al een werkende MQTT-verbinding, dus Home Assistant liet zijn MQTT-instellingen zoals ze waren. Die kun je wijzigen op de eigen pagina van de Hub. Er is niets veranderd. Verstuur opnieuw om het koppelen af te maken."
     },
     "abort": {
       "comfort_saved": "De comfortinstellingen zijn opgeslagen en gelden meteen.",
@@ -3025,7 +3052,7 @@
       "configuration_status_closed": "Status gesloten.",
       "product_upgrade_required": "Deze oude inrichting moet eerst worden overgenomen naar de normale productconfiguratie.",
       "controller_connection_complete": "De Hub-verbinding en het ruimteplan zijn bevestigd.",
-      "controller_connection_cancelled": "Verbinden geannuleerd. Een deel van de instellingen kan al op de Hub staan: open Configureren → Hub-verbinding opnieuw om de verbinding af te maken.",
+      "controller_connection_cancelled": "Het koppelen is gestopt voordat het af was. Open Configureren → Hub-verbinding opnieuw om het af te maken.",
       "installation_applied": "Installatie opgeslagen en gecontroleerd tegen het Hub-plan. Fysieke ketel- en kraanuitvoer blijven uitgeschakeld.",
       "installation_apply_pending": "Een eerdere profielwijziging is nog niet bevestigd. Open Hub-verbinding en pas de opgeslagen instellingen toe voordat je de installatie opnieuw wijzigt.",
       "e32_rooms_unavailable": "Verbind eerst de Hub (Hub-verbinding) zodat Home Assistant het ruimteplan kan bewerken.",
@@ -3092,7 +3119,7 @@
       "heating_circuit_saved": "Opgeslagen op de Hub.",
       "heating_manifold_shown": "Hier valt niets op te slaan. Wijzig deze verdeler op de Hub: {place}.",
       "tester_unchanged": "Niets veranderd.",
-      "tester_switched_off": "Het testerprogramma staat uit. De run en zijn bestanden zijn uit Home Assistant verwijderd.",
+      "tester_switched_off": "Het testerprogramma staat uit. De testronde en zijn bestanden zijn uit Home Assistant verwijderd.",
       "notifications_saved": "Meldingen opgeslagen.",
       "notifications_unchanged": "Niets veranderd.",
       "notifications_no_people": "Er zijn nog geen personen in Home Assistant. Voeg een persoon toe onder Instellingen → Personen en kies daarna hier de telefoon.",
@@ -3101,13 +3128,17 @@
       "shelly_device_added": "{name} toegevoegd.",
       "shelly_device_removed": "{name} verwijderd.",
       "shelly_valve_added": "{name} toegevoegd.",
-      "shelly_valves_removed": "Kranen verwijderd: {count}."
+      "shelly_valves_removed": "Kranen verwijderd: {count}.",
+      "mqtt_missing": "Home Assistant heeft nog geen MQTT, en de Hub praat via MQTT met Home Assistant. Voeg het eerst toe: Instellingen → Apparaten en diensten → Integratie toevoegen → MQTT.",
+      "mqtt_not_running": "MQTT werkt nu niet in Home Assistant. Open Instellingen → Apparaten en diensten → MQTT, los het daar op en koppel opnieuw."
     },
     "progress": {
-      "controller_connect": "Verbinden met de Hub…",
+      "controller_connect": "Verbinden met de Hub. Het hele koppelen kan ongeveer 10 minuten duren.",
       "legacy_rooms_remove": "Oude ruimtes verwijderen en de Hub opnieuw koppelen…",
       "e32_restore_check": "De Hub controleert de back-up…",
-      "e32_restore_apply": "Instellingen terugzetten en wachten op de Hub…"
+      "e32_restore_apply": "Instellingen terugzetten en wachten op de Hub…",
+      "controller_restart": "De Hub herstart. Home Assistant wacht maximaal 3 minuten tot hij weer antwoordt.",
+      "controller_first_message": "Wacht op het eerste bericht van de Hub via MQTT. Dit kan tot 7 minuten duren."
     }
   },
   "entity": {
@@ -3465,7 +3496,8 @@
               "taps_one": "1× getapt vandaag",
               "taps_none": "vandaag nog niet getapt",
               "running": "loopt nu",
-              "gas_today": "Gas vandaag",
+              "gas_today": "Gas van de ketel vandaag",
+              "other_today": "Ander gasverbruik vandaag: {value} (bijvoorbeeld een gashaard of fornuis)",
               "week": "Afgelopen 7 dagen: {values}",
               "starts_today": "Branderstarts vandaag",
               "idle": "Ketel in rust",
@@ -3495,7 +3527,7 @@
               "no_wish": "De Hub zou geen warmte vragen",
               "tap_open": "Warm water: kraan open",
               "keeping_warm": "Warm water warmhouden",
-              "gas_estimate": "Gas vandaag (schatting)",
+              "gas_estimate": "Gas van de ketel vandaag (schatting)",
               "no_warmup": "gisteren niet opgewarmd",
               "late_hours": "{h} u {m} min te laat",
               "early_hours": "{h} u {m} min te vroeg",
@@ -4240,7 +4272,7 @@
             "name": "Rust na vasthouden (min)"
           },
           "ceiling_c": {
-            "name": "Dicht bij de doeltemperatuur vraagt de Hub hoogstens (°C)"
+            "name": "De Hub vraagt normaal hoogstens (°C)"
           },
           "absorbed_kw": {
             "name": "Warmte die het huis opneemt (kW)"
@@ -4308,20 +4340,23 @@
               "slope_standard": "Voorlopig de standaardlijn: het water wordt ongeveer {s} °C warmer voor elke graad kouder buiten.",
               "rooms_add": "+{n} °C voor de ruimtes",
               "hub_asks": "Wat de Hub vraagt",
-              "line": "De lijn van je huis",
-              "line_learned": "De lijn van je huis (geleerd)",
-              "line_house": "De lijn van je huis (geschat)",
-              "line_standard": "De lijn van je huis (standaard)",
               "why_boiler": "Je ketel brandt pas rustig door vanaf {floor} °C.",
               "why_start": "Je ketel begint pas te verwarmen vanaf {floor} °C.",
               "why_set": "De laagste watertemperatuur staat op {floor} °C.",
+              "why_plan": "De laagste watertemperatuur van de Hub is {floor} °C.",
               "why_part": "Minder vraagt de Hub niet; daarom blijft het water boven {x} °C buiten op {floor} °C.",
-              "why_whole": "Minder vraagt de Hub niet; daarom vraagt hij nu bij elke buitentemperatuur {floor} °C. De lijn van je huis telt weer mee zodra ze daarboven komt.",
+              "why_whole": "Minder vraagt de Hub niet; daarom vraagt hij nu bij elke buitentemperatuur {floor} °C.",
               "now_would": "{outdoor} °C buiten → zou {flow} °C vragen",
               "hub_would_ask": "Wat de Hub zou vragen",
               "why_part_would": "Minder zou de Hub niet vragen; daarom zou het water boven {x} °C buiten op {floor} °C blijven.",
-              "why_whole_would": "Minder zou de Hub niet vragen; daarom zou hij nu bij elke buitentemperatuur {floor} °C vragen. De lijn van je huis telt weer mee zodra ze daarboven komt.",
-              "ceiling_held": "Vraagt hoogstens (geleerd van je ketel)"
+              "why_whole_would": "Minder zou de Hub niet vragen; daarom zou hij nu bij elke buitentemperatuur {floor} °C vragen.",
+              "ceiling_held": "Vraagt normaal hoogstens (geleerd van je ketel)",
+              "limit_steady": "Je ketel brandt rustig vanaf {floor} °C",
+              "limit_start": "Je ketel gaat verwarmen vanaf {floor} °C",
+              "limit_set": "Laagste watertemperatuur ingesteld: {floor} °C",
+              "now_line": "Het water is nu {flow} °C: de lijn van je huis bij {outdoor} °C buiten.",
+              "now_line_would": "De Hub zou nu {flow} °C vragen: de lijn van je huis bij {outdoor} °C buiten.",
+              "started_again": "De stooklijn was geleerd terwijl je ketel op zijn laagste temperatuur stookte; de Hub begint weer bij de standaardlijn."
             }
           },
           "design_flow_c": {
@@ -4499,7 +4534,7 @@
           "card": {
             "state": {
               "title": "De ketel nu",
-              "no_data": "Geen gegevens van de ketel",
+              "no_data": "Er komen op dit moment geen waarden van de ketel.",
               "boiler": "Ketel",
               "code": "Code {display_code}: {meaning}",
               "code_bare": "Code {display_code}",
@@ -4515,7 +4550,7 @@
               "asked_sent": "Hub vraagt {flow} °C, gestuurd {sent} °C",
               "would_ask": "Hub zou {flow} °C vragen",
               "no_request": "geen vraag",
-              "ceiling": "hoogstens {flow} °C",
+              "ceiling": "normaal hoogstens {flow} °C",
               "back": "Water terug",
               "difference": "verschil {n} °C",
               "power": "Brandervermogen",
@@ -4622,6 +4657,7 @@
           "device_error": "De Plug meldt een fout",
           "no_power": "De pomp neemt geen stroom",
           "probe_missing": "De aanvoersonde geeft geen meting",
+          "valve_does_not_open": "De kraan gaat niet open",
           "too_hot": "Vloerwater te heet"
         }
       },
@@ -4661,6 +4697,7 @@
           "device_error": "De Plug meldt een fout",
           "no_power": "De pomp neemt geen stroom",
           "probe_missing": "De aanvoersonde geeft geen meting",
+          "valve_does_not_open": "De kraan gaat niet open",
           "too_hot": "Water te heet"
         }
       },
@@ -4878,6 +4915,9 @@
       },
       "heating_plan": {
         "name": "Verwarmingsplan"
+      },
+      "scan_value": {
+        "name": "Ketelwaarde {id}"
       },
       "ot_flame": {
         "name": "Brander aan",
@@ -5527,6 +5567,10 @@
     "circuit_pump_no_power": {
       "title": "{circuit}: de pomp neemt geen stroom",
       "description": "De Plug staat aan, maar de pomp neemt al 2 minuten bijna geen stroom. Meestal houdt de eigen schakelaar van de pomp (een thermostaat op de leiding) hem nog tegen: laat die overbruggen of op de laagste stand zetten. Controleer anders de stekker van de pomp en de pomp zelf."
+    },
+    "circuit_valve_does_not_open": {
+      "title": "{circuit}: de kraan gaat niet open",
+      "description": "De kraan gaat niet open. De vloer kan koud blijven. Kijk of de kraan bereikbaar is en of de batterij vol is."
     },
     "circuit_probe_missing": {
       "title": "{circuit}: de aanvoersonde geeft geen meting",

@@ -22,6 +22,7 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .const import CONF_TOPIC_PREFIX, DOMAIN
 from .ot_fields import OWN_POINTS, STAGES
+from .ot_scan import OtScanReader, unique_id as scan_unique_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -161,6 +162,56 @@ class BoilerLinkSensor(_OtEntity, SensorEntity):
                 "hot_water_present": document["config"]["dhw"], "modulating": document["config"]["modulating"]}
 
 
+class OtScanSensor(_OtEntity, SensorEntity):
+    """The raw value of a number the Hub has no name for, that the owner switched on (ot_scan.py): the number is in the name."""
+    _attr_translation_key = "scan_value"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, prefix, client, ot_id, reader, product=True):
+        super().__init__(prefix, client, product)
+        self.ot_id, self.reader = ot_id, reader
+        self._attr_unique_id = scan_unique_id(prefix, ot_id)
+        self._attr_translation_placeholders = {"id": str(ot_id)}
+
+    def value(self):
+        record = self.reader.values.get(self.ot_id)
+        return None if record is None else record[0]
+
+    @property
+    def native_value(self):
+        return self.value()
+
+    @property
+    def extra_state_attributes(self):
+        record = self.reader.values.get(self.ot_id)
+        raw = record[0] if record else None
+        return {"data_role": "read_only_boiler_field", "control_qualified": False, "source_protocol": "opentherm",
+                "opentherm_id": self.ot_id, "high_byte": None if raw is None else raw >> 8,
+                "low_byte": None if raw is None else raw & 255, "changed_since_first_read": bool(record and record[1])}
+
+    def write_if_changed(self):
+        signature = (self.signature(), (self.extra_state_attributes or {}).get("changed_since_first_read"))
+        if signature != self.written:
+            self.written = signature
+            self.async_write_ha_state()
+
+
+def boiler_link(hass, entry):
+    """The boiler bus the entry's Hub says it has ("ems", "opentherm" or "none"), or None while that is not known: from
+    the client the OpenTherm values come from (as _client chooses it), without making one (1.4.10: the messages read an
+    OpenTherm boiler from its own values, notifications.py)."""
+    from .v1_boiler_fields import SOURCE_KEY
+    state = hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
+    runtime, connection = state.get("v1_runtime"), state.get("v1_connection")
+    if getattr(runtime, "enabled", False) and getattr(connection, "client", None) is not None:
+        client = connection.client
+    else:
+        client = state.get(SOURCE_KEY)
+    link = getattr(getattr(client, "boiler_fields", None), "link", None)
+    return link if link in ("ems", "opentherm", "none") else None
+
+
 async def _client(hass, entry):
     """(client, add_listener) of a product entry: the running link's, else the retained source; or None."""
     from .v1_boiler_fields import async_retained_source
@@ -190,9 +241,38 @@ async def _async_setup(hass, entry, async_add_entities, binary):
     points = [point for point in OWN_POINTS if (point.kind == "bit") == binary]
     entities = {}
     link = []
+    reader = None
 
     def unloading():
         return getattr(state.get("heating_hub"), "closed", False)
+
+    def add_new(new):
+        if new and product:
+            from .installation_group import ensure_installation_group
+            from .ems_devices import ensure_boiler_device
+            group = ensure_installation_group(hass, entry)
+            ensure_boiler_device(hass, entry, group)  # the boiler device of the other boiler values
+            async_add_entities(new, config_subentry_id=group)
+        elif new:
+            async_add_entities(new)
+
+    async def fetch():
+        from .controller_link import OT_SCAN, ControllerLinkError
+        from .e32_system import async_e32_call, link_for
+        plan = link_for(hass, entry)
+        if plan is None:
+            raise ControllerLinkError("controller_unreachable")
+        return await async_e32_call(plan, lambda c: c.async_tester_read(OT_SCAN), write=False)
+
+    def scan_tick(cache):
+        """The Hub's round, only on an OpenTherm boiler (the numbers the owner switched on); an EMS boiler never asks for it."""
+        if reader is None:
+            return
+        if cache.link == "ems":
+            if not reader.settled:
+                reader.forget_all()
+        elif cache.link == "opentherm":
+            reader.kick()
 
     def refresh():
         if unloading():
@@ -208,15 +288,9 @@ async def _async_setup(hass, entry, async_add_entities, binary):
                 and cache.ot.link["link"] == "opentherm"):
             link.append(BoilerLinkSensor(prefix, client, product))
             new.append(link[0])
-        if new and product:
-            from .installation_group import ensure_installation_group
-            from .ems_devices import ensure_boiler_device
-            group = ensure_installation_group(hass, entry)
-            ensure_boiler_device(hass, entry, group)  # the boiler device of the other boiler values
-            async_add_entities(new, config_subentry_id=group)
-        elif new:
-            async_add_entities(new)
-        for entity in [*entities.values(), *link]:
+        add_new(new)
+        scan_tick(cache)
+        for entity in [*entities.values(), *link, *(reader.entities.values() if reader else ())]:
             if not entity.added:
                 continue
             signature = entity.signature()
@@ -227,6 +301,9 @@ async def _async_setup(hass, entry, async_add_entities, binary):
     @callback
     def check_stale(_now=None):
         refresh()  # three missed heartbeats (or offline) make the values unavailable without a new message
+    if not binary:
+        state["ot_scan"] = reader = OtScanReader(hass, prefix, fetch, lambda ot_id: OtScanSensor(prefix, client, ot_id, reader, product),
+                              add_new, client.clock)
     entry.async_on_unload(add_listener(refresh))
     entry.async_on_unload(async_track_time_interval(hass, check_stale, STALE_CHECK))
     refresh()

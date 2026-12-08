@@ -648,7 +648,7 @@ Documents:
 What the manual says about OpenTherm:
 
 - If the hot water temperature can be set on the thermostat, the boiler supplies that temperature, at most the value set in the boiler. (page 54)
-- With an OpenTherm thermostat (for example the eTwist) no frost thermostat can be put in parallel on the R-Bus terminals; frost protection then has to be done with an outdoor sensor. (page 55)
+- With an OpenTherm thermostat (for example the eTwist) no frost thermostat can be put in parallel on the R-Bus terminals; keeping the installation from freezing then has to be done with an outdoor sensor. (page 55)
 - An OpenTherm controller can use the outdoor sensor of the boiler; the wanted heating curve is then set on the controller (the boiler uses its own curve with an on/off thermostat). (page 55)
 - The counter list of the boiler has an entry "OpenTherm controller present? 0 = no, 1 = yes". (page 95)
 
@@ -666,7 +666,7 @@ Documents:
 
 What the manual says about OpenTherm:
 
-- With an OpenTherm thermostat no frost thermostat can be put in parallel on the R-Bus terminals; frost protection then has to be done with an outdoor sensor. (page 34)
+- With an OpenTherm thermostat no frost thermostat can be put in parallel on the R-Bus terminals; keeping the installation from freezing then has to be done with an outdoor sensor. (page 34)
 - An OpenTherm controller can also use the outdoor sensor on the terminals "Tout"; the wanted heating curve is then set on the controller (with an on/off thermostat the boiler uses its internal curve). (page 35)
 - The flow temperature is adjusted automatically when a weather-dependent controller, an OpenTherm controller or an eTwist modulating thermostat is used. (page 73)
 

@@ -8,7 +8,7 @@ Assistant keeps these settings (the entry's options); nothing is read from the E
 
 The items of ``settings/get {section: "notifications", item}``:
 
-- ``None`` (the overview): ``status`` for the one status line at the top ("Messages go to Mark (Pixel 8) · house
+- ``None`` (the overview): ``status`` for the one status line at the top ("Messages go to Sam (Pixel 8) · house
   messages to nobody."; ``status.line`` is that line in EN/NL), ``people_count``, ``house_on``, ``rooms_on``
   (names). It has no save.
 - ``people``: ``{people: [{person, name, phone, phone_label, phone_kind, house_too, suggested}]}``.
@@ -69,15 +69,15 @@ CAUSES = {
                   "battery for 24 hours.",
         "battery": "A thermometer, radiator valve, window or door contact or the setting device of the room reports "
                    "a battery below the limit under Devices (20 % unless you change it); once more after 7 days.",
-        "boiler_fault": "The boiler reports a fault.",
-        "e32_offline": "The Hub has not reported for 10 minutes; a second message when it is back.",
-        "awaiting_confirmation": "The Hub waits for your confirmation before it controls the boiler.",
-        "frost": "A room cooled below 8 °C, so the Hub heats against frost.",
-        "pressure_low": "The water pressure of the heating is too low.",
-        "maintenance": "The boiler asks for maintenance (an H code).",
-        "update": "A new version of the Hub firmware or of this integration is available.",
-        "backup": "The daily backup of the Hub settings has failed for more than 3 days.",
-        "plan_ready": "The Hub is ready to plan the heating and asks for your confirmation once.",
+        "boiler_fault": "When the boiler reports a fault.",
+        "e32_offline": "A second message follows when it is back.",
+        "awaiting_confirmation": "Until you confirm, the Hub does not control the boiler.",
+        "frost": "The Hub then asks the boiler for heat.",
+        "pressure_low": "As soon as the water pressure of the heating is too low.",
+        "maintenance": "The boiler shows a maintenance code (an H with a number).",
+        "update": "For the Hub or for this integration. You can install it when it suits you.",
+        "backup": "When there has been no new backup for more than 3 days.",
+        "plan_ready": "The Hub is ready to plan the heating; you confirm once.",
         "season": "Five days above 17 °C outside, or three cold days while summer mode is on.",
     },
     "nl": {
@@ -87,15 +87,15 @@ CAUSES = {
                   "met een batterij al 24 uur niet.",
         "battery": "Een thermometer, radiatorkraan, raam- of deurcontact of het instelapparaat van de ruimte meldt een "
                    "batterij onder de grens bij Apparaten (20 % tenzij je die verandert); na 7 dagen nog één keer.",
-        "boiler_fault": "De ketel meldt een storing.",
-        "e32_offline": "De Hub meldt zich al 10 minuten niet; een tweede bericht als hij er weer is.",
-        "awaiting_confirmation": "De Hub wacht op je bevestiging voordat hij de ketel regelt.",
-        "frost": "Een ruimte is afgekoeld tot onder 8 °C, dus de Hub verwarmt tegen vorst.",
-        "pressure_low": "De waterdruk van de verwarming is te laag.",
-        "maintenance": "De ketel vraagt om onderhoud (een H-code).",
-        "update": "Er is een nieuwe versie van de Hub-firmware of van deze integratie.",
-        "backup": "De dagelijkse back-up van de Hub-instellingen mislukt al meer dan 3 dagen.",
-        "plan_ready": "De Hub is klaar om de verwarming te plannen en vraagt één keer je bevestiging.",
+        "boiler_fault": "Zodra de ketel een storing meldt.",
+        "e32_offline": "Je krijgt een tweede bericht als hij er weer is.",
+        "awaiting_confirmation": "Tot je bevestigt, regelt de Hub de ketel niet.",
+        "frost": "De Hub vraagt dan de ketel om warmte.",
+        "pressure_low": "Zodra de waterdruk van de verwarming te laag is.",
+        "maintenance": "De ketel laat een onderhoudscode zien (een H met een nummer).",
+        "update": "Voor de Hub of voor deze integratie. Installeren kan wanneer het jou uitkomt.",
+        "backup": "Zodra er al meer dan 3 dagen geen nieuwe back-up is.",
+        "plan_ready": "De Hub is klaar om de verwarming te plannen; jij bevestigt één keer.",
         "season": "Vijf dagen boven 17 °C buiten, of drie koude dagen terwijl de zomerstand aan staat.",
     },
 }
@@ -110,21 +110,21 @@ SHORT = {
            "battery": "batterij bijna leeg"},
 }
 
-# The parts of the status line, joined with " · " and ended with a full stop:
-# "Messages go to Mark (Pixel 8) · Anna without a phone · house messages to nobody."; somebody with the tick "Also
-# messages about the house" but no phone is named with "no_phone" ("house messages to Anna (no phone: in Home
-# Assistant)": they show in Home Assistant).
+# The parts of the status line, each one a sentence ended with a full stop (1.4.10, proefgebruiker F13), joined with a space:
+# "Messages go to Sam (Pixel 8). Anna: no phone; those messages show in Home Assistant. House messages go to nobody.";
+# somebody with the tick "Also messages about the house" but no phone is named with "no_phone" ("House messages go to
+# Anna (no phone: in Home Assistant).": they show in Home Assistant).
 STATUS = {
     "en": {"to": "Messages go to {people}", "to_nobody": "No phone chosen yet, so messages show in Home Assistant",
-           "without": "{people} without a phone", "gone": "{people}: phone not found",
-           "house": "house messages to {people}", "house_nobody": "house messages to nobody",
-           "house_off": "house messages off", "no_people": "No people in Home Assistant yet",
+           "without": "{people}: no phone; those messages show in Home Assistant", "gone": "{people}: phone not found",
+           "house": "House messages go to {people}", "house_nobody": "House messages go to nobody",
+           "house_off": "House messages are off", "no_people": "No people in Home Assistant yet",
            "no_phone": "{name} (no phone: in Home Assistant)"},
     "nl": {"to": "Berichten gaan naar {people}",
            "to_nobody": "Nog geen telefoon gekozen, dus berichten verschijnen in Home Assistant",
-           "without": "{people} zonder telefoon", "gone": "{people}: telefoon niet gevonden",
-           "house": "huisberichten naar {people}", "house_nobody": "huisberichten naar niemand",
-           "house_off": "huisberichten uit", "no_people": "Nog geen personen in Home Assistant",
+           "without": "{people}: geen telefoon; die berichten staan in Home Assistant", "gone": "{people}: telefoon niet gevonden",
+           "house": "Huisberichten gaan naar {people}", "house_nobody": "Huisberichten gaan naar niemand",
+           "house_off": "Huisberichten staan uit", "no_people": "Nog geen personen in Home Assistant",
            "no_phone": "{name} (geen telefoon: in Home Assistant)"},
 }
 
@@ -149,9 +149,23 @@ def cause_key(kind):
     return f"cause_{kind}"
 
 
-def kind_rows(kinds):
-    """[{kind, cause_key}] of message kinds in their order (the panel shows CAUSES[lang][kind] under each)."""
-    return [{"kind": kind, "cause_key": cause_key(kind)} for kind in kinds]
+# 1.4.10: an OpenTherm boiler has no H code. While the Hub says its boiler is an OpenTherm one (v1_ot_fields.boiler_link)
+# its maintenance row carries these keys (label_key, cause_key) and the panel shows these words (its OPENTHERM; the
+# glossary block "1.4.1 NOTIFY-BACKEND"); an EMS boiler keeps the words with the H code.
+OPENTHERM_WORDS = {
+    "en": {"maintenance_ot": "Boiler asks for maintenance", "cause_maintenance_ot": "The boiler itself says that maintenance is needed."},
+    "nl": {"maintenance_ot": "Ketel vraagt om onderhoud", "cause_maintenance_ot": "De ketel meldt zelf dat er onderhoud nodig is."},
+}
+
+
+def kind_rows(kinds, opentherm=False):
+    """[{kind, cause_key}] of message kinds in their order (the panel shows CAUSES[lang][kind] under each); at an
+    OpenTherm boiler the maintenance row also has its own label (label_key) and cause (OPENTHERM_WORDS)."""
+    rows = [{"kind": kind, "cause_key": cause_key(kind)} for kind in kinds]
+    for row in rows if opentherm else ():
+        if row["kind"] == "maintenance":
+            row.update(cause_key="cause_maintenance_ot", label_key="maintenance_ot")
+    return rows
 
 
 def phone_shown(service, apps):
@@ -198,13 +212,13 @@ def _people(hass, entry, settings, apps):
 
 
 def _names(names, lang):
-    """"Mark", "Mark and Anna", "Mark, Anna and Lotte" (EN), "… en …" (NL)."""
+    """"Sam", "Sam and Anna", "Sam, Anna and Lotte" (EN), "… en …" (NL)."""
     words = RECIPIENTS[lang]
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + words["and"] + names[-1]
 
 
 def recipients_line(hass, entry, settings, room_id, room_name):
-    """{en, nl}: who gets this room's messages: "Messages about Badkamer go to Mark and Anna." (someone without a phone
+    """{en, nl}: who gets this room's messages: "Messages about Badkamer go to Sam and Anna." (someone without a phone
     as "Anna (no phone: in Home Assistant)"), "… to everyone with a phone." (never chosen, or everyone chosen is gone),
     "… to nobody; they show in Home Assistant only." (an empty list); a chosen person Home Assistant no longer knows
     is named after it ("Not found in Home Assistant: person.lotte.")."""
@@ -289,7 +303,7 @@ def status_line(status, house_on, people_count):
                 for name in status["house_recipients"])))
         else:
             parts.append(words["house_nobody"])
-        out[lang] = " · ".join(parts) + "."
+        out[lang] = " ".join(f"{part}." for part in parts)
     return out
 
 
@@ -328,10 +342,12 @@ def read_notifications(hass, entry, item=None):
     if item == "people":
         return {"people": _people(hass, entry, settings, apps)}
     if item == "house":
-        house = settings["house"]
+        from .v1_ot_fields import boiler_link
+        house, opentherm = settings["house"], boiler_link(hass, entry) == "opentherm"
         return {"on": house["on"], "problems": [k for k in house["kinds"] if k in HOUSE_PROBLEMS],
                 "maintenance": [k for k in house["kinds"] if k in HOUSE_MAINTENANCE],
-                "kinds": {"problems": kind_rows(HOUSE_PROBLEMS), "maintenance": kind_rows(HOUSE_MAINTENANCE)}}
+                "kinds": {"problems": kind_rows(HOUSE_PROBLEMS),
+                          "maintenance": kind_rows(HOUSE_MAINTENANCE, opentherm)}}
     if item == "rooms":
         rooms = []
         for room_id, name in notify_rooms(hass, entry):

@@ -29,6 +29,9 @@ STAGES = ("reading", "testing", "awaiting_confirmation", "active", "stopping")
 CONTACTS = ("never", "in_contact", "lost")
 LIMIT_SOURCES = ("reported", "assumed", "none")
 VALUE, NO_VALUE, STALE = 0, 1, 2
+# Ids the Hub no longer reads or reports (70: its read carries the master's ventilation status; EISEN-EERSTE-HUIS punt 4), but that a Hub
+# on older software still sends in its group document. Such a row is not an error: the document is accepted and the row is left out.
+RETIRED_IDS = frozenset({70})
 
 Point = namedtuple("Point", "id part kind bit key unit show concept factor cls device_class en nl")
 POINT_LIST = tuple(Point(*row) for row in POINTS)
@@ -81,7 +84,7 @@ def validate_group(value, group):
         last = ot_id
         if ot_id not in ROW_BY_ID:
             raise ValueError("ot field unknown id")
-        if not readable(ot_id):
+        if not readable(ot_id) and ot_id not in RETIRED_IDS:
             raise ValueError("ot field not allowed")
         if ot_id // 16 != group:
             raise ValueError("ot field in the wrong group")
@@ -203,14 +206,15 @@ def apply_group(cache, value, group, now):
         cache.reset()
         cache.state_mode = True
     ot.sampled[group] = sampled
-    listed = {field[0] for field in value["fields"]}
+    fields = [field for field in value["fields"] if field[0] not in RETIRED_IDS]
+    listed = {field[0] for field in fields}
     for gone in [ot_id for ot_id in ot.records if ot_id // 16 == group and ot_id not in listed]:
         # No longer supported by the boiler (a group document lists every supported id of its bucket).
         del ot.records[gone]
         for point in POINTS_BY_ID.get(gone, ()):
             if point.concept:
                 _store(cache, point, (INDEX_BY_NAME[point.concept], None, None, 0, 0), None, sampled, now)
-    for ot_id, raw, age, state in value["fields"]:
+    for ot_id, raw, age, state in fields:
         observed = sampled - age if age is not None else None
         ot.records[ot_id] = (raw, observed, state)
         for point in POINTS_BY_ID.get(ot_id, ()):
@@ -239,3 +243,21 @@ def _store(cache, point, field, deadline, sampled, now):
     cache.records[index] = (tuple(field), deadline)
     cache.sampled_by_index[index] = sampled
     cache.read_at[index] = (sampled, now)
+
+
+def diagnostic_rows(cache):
+    """The OpenTherm part of the diagnostics file: every id that answered (raw value, age at the Hub's sampling, state
+    0 value, 1 the boiler has no value, 2 stale) and what the boiler says about itself. Numbers only: no names, no
+    addresses."""
+    ot = cache.ot
+    rows = []
+    for ot_id in sorted(ot.records):
+        raw, observed, state = ot.records[ot_id]
+        sampled = ot.sampled.get(ot_id // 16)
+        age = sampled - observed if observed is not None and sampled is not None else None
+        rows.append({"id": ot_id, "raw": raw, "age_ms": age, "state": state})
+    link = ot.link or {}
+    identity = link.get("identity") or {}
+    return {"rows": rows,
+            "boiler": {key: identity.get(key) for key in ("member", "type", "version", "ot")},
+            "link": {key: link.get(key) for key in ("stage", "contact")}}

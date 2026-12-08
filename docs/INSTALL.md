@@ -215,8 +215,8 @@ A new Hub has no Wi-Fi settings yet, so it opens its own temporary setup
 network for you to connect to.
 
 1. Power the Hub (USB is fine for now). After a few seconds a Wi-Fi network
-   called **`OpenThermostat-xxxxxx`** appears, where `xxxxxx` is the end of the
-   Hub's hardware address. Its password is **`openthermostat`**.
+   called **`Emthera-xxxxxx`** appears, where `xxxxxx` is the end of the
+   Hub's hardware address (an E32 V2 shows `OpenThermostat-xxxxxx`). The Hub's password is **`emtherahub`** (an E32 V2: `openthermostat`).
 2. Join that network with your phone or laptop. The page **Connect to your
    WiFi** usually opens by itself; if not, open `http://10.10.10.1/` in a
    browser. If your phone asks whether to stay on a network without internet,
@@ -793,7 +793,7 @@ On the dashboard's **Settings** tab (without the dashboard: the same items under
 **Configure**):
 
 - **Window and door contacts**: sensors that pause a room while a window or
-  door is open (it drops to frost protection and asks for no heat). Choose
+  door is open (it asks for no heat, unless the room is below 8 °C). Choose
   them per room under **Settings → Rooms → the room → Windows and doors** (in
   Configure's room form: section **Windows and doors**).
 - **Settings → House → Presence and away temperature**: the people of the
@@ -814,8 +814,7 @@ On the dashboard's **Settings** tab (without the dashboard: the same items under
   plan up to 8 holidays ahead,
   each with a start and an end (back home, at most a year ahead). A holiday
   starts and ends by itself. During it every room stays at most **Temperature
-  on holiday** (5–25 °C; until you set one it is the away temperature; frost
-  protection stays on), the rooms warm up before the end, and afterwards the
+  on holiday** (5–25 °C; until you set one it is the away temperature; a room below 8 °C always asks for heat), the rooms warm up before the end, and afterwards the
   house mode is as before. While a holiday runs, removing it from **Planned
   holidays** ends it at once (Configure without the dashboard: **House → Stop
   holiday**; on the Hub in the **Holidays** block). A holiday
@@ -1087,7 +1086,7 @@ first, then the firmware.**
    two minutes after its restart, as after any restart. Only when something
    changed (another boiler, another way to talk to it, a boiler it could not
    check, or a firmware with new takeover rules) does the Hub ask again, and
-   until you confirm it keeps only frost protection. Home Assistant then shows a
+   until you confirm it only asks for heat for a room below 8 °C. Home Assistant then shows a
    repair that says why (Settings → System → Repairs): choose **Fix**, or confirm
    on the Hub **Boiler** page under **Boiler test and takeover**. Up to 1.4.5
    every firmware update asked again.
@@ -1353,7 +1352,7 @@ What the update changes in an existing installation:
   room's screen (**Settings → Rooms**, the room); every link that led to the tab
   now opens that screen.
 - **Summer mode** is a fifth house mode (needs Hub firmware 1.4.1): the heating
-  stays off until you switch it off; hot water and frost protection stay. A
+  stays off until you switch it off; hot water stays on and a room below 8 °C still asks for heat. A
   banner on every dashboard tab says so, and once a week the Hub exercises the
   floor valves and pumps for a minute. After five warm days Home Assistant asks
   once whether to switch it on. Switch summer mode off before you go back to an
@@ -1637,8 +1636,8 @@ steps make a big difference.
    broker over TLS (usually port 8883). The Hub itself connects without TLS on
    port 1883 for now; keep that port reachable only from your home network,
    never from the internet.
-4. **The setup network.** The setup Wi-Fi `OpenThermostat-xxxxxx` uses the
-   password `openthermostat` for every Hub. It only opens on a new Hub without
+4. **The setup network.** The setup Wi-Fi `Emthera-xxxxxx` (`OpenThermostat-xxxxxx` on an E32 V2) uses the
+   password `emtherahub` for every Hub (`openthermostat` on an E32 V2). It only opens on a new Hub without
    Wi-Fi settings, or after the `setup` command over USB, and closes itself
    after about 15 minutes. Finish the setup in one go, and do not leave a
    new Hub powered and unconfigured where others can reach it.
@@ -1664,7 +1663,7 @@ so nobody can use them over the network.
      `admin` / `admin`; the page asks for a new password at once. Home
      Assistant then asks for the new password.
    - **`setup`** restarts the Hub into the setup network
-     `OpenThermostat-xxxxxx` for 15 minutes, also when a Wi-Fi network is
+     `Emthera-xxxxxx` for 15 minutes, also when a Wi-Fi network is
      saved or the Hub uses Ethernet. Use it after a router or Wi-Fi password
      change. The old network settings stay until a new connection works.
 
@@ -1686,7 +1685,7 @@ While the Hub still works on your network, you can also change Wi-Fi from
   `setup` command ([section 16](#16-forgotten-password-and-wi-fi-recovery-over-usb)).
 - In Ethernet mode, check the cable and the router; the setup network does not
   open by itself.
-- Never set up yet? Look for the `OpenThermostat-xxxxxx` network and open
+- Never set up yet? Look for the `Emthera-xxxxxx` network (`OpenThermostat-xxxxxx` on an E32 V2) and open
   `http://10.10.10.1/`.
 
 ### I cannot sign in on the Hub

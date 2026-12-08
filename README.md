@@ -31,7 +31,7 @@ The heating runs in your own home and needs no cloud account.
 - A thermostat per room with Comfort, Eco, Night and Boost.
 - A week program per room, set in a planner card: drag a time, copy a day.
 - Away and holiday modes: when everyone is out the rooms go cooler. A summer mode keeps the heating off and leaves hot
-  water and frost protection on.
+  water on; a room below 8 °C still asks for heat.
 - A room can go back to a set temperature at a fixed time, or heat along only: it never asks the boiler for heat itself.
 - Window and door contacts pause a room while a window is open.
 - Radiator valves per room: any valve Home Assistant knows, and Zigbee2MQTT valves that the Hub drives itself.

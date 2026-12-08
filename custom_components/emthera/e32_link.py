@@ -134,10 +134,58 @@ class RoomPlanLink:
     needs_reboot: bool
     room_ids: tuple
     clears_native_source: bool
+    # WP2 (1.4.10): the MQTT broker and login Home Assistant puts on the Hub with the link (hub_mqtt.HubBroker), or
+    # None: the Hub keeps its own MQTT settings.
+    broker: object = field(default=None, repr=False, compare=False)
 
 
-def room_plan_link(entry, *, version, status, updates, settings, etag, heating):
-    """Check the authenticated E32 reads and derive the settings to save; no I/O."""
+def as_read_back(settings):
+    """The settings as the Hub reads them back: it never sends the MQTT password ("")."""
+    result = deepcopy(settings)
+    if type(result.get("mqtt")) is dict and "password" in result["mqtt"]:
+        result["mqtt"]["password"] = ""
+    return result
+
+
+def has_broker_login(mqtt):
+    """The Hub's MQTT settings hold a complete broker login: on, an address, a port and a user name. The Hub never
+    sends its password back, so "" here means "stored"."""
+    return (type(mqtt) is dict and mqtt.get("enabled") is True
+            and type(mqtt.get("brokerAddress")) is str and bool(mqtt["brokerAddress"])
+            and type(mqtt.get("brokerPort")) is int and 1 <= mqtt["brokerPort"] <= 65535
+            and type(mqtt.get("username")) is str and bool(mqtt["username"])
+            and mqtt.get("password") == "")
+
+
+def mqtt_left_alone(mqtt, hub_status):
+    """WP2 round 3 (S1): the Hub itself says its MQTT connection is up (/status/heating ha.broker_connected, firmware
+    HeatingTelemetry addHaLink) and it holds a complete login: Home Assistant sends it no MQTT settings.
+
+    hub_status None (a Hub that does not answer the question, older software) or without that fact: False, so the rule
+    of before decides. Outside Home Assistant mode the Hub always says false (its modern transport is off)."""
+    ha = hub_status.get("ha") if type(hub_status) is dict else None
+    return type(ha) is dict and ha.get("broker_connected") is True and has_broker_login(mqtt)
+
+
+async def async_read_hub_status(client):
+    """The Hub's /status/heating, read for mqtt_left_alone only; None when the Hub does not answer it in a form Home
+    Assistant can read (an older Hub). Any other failure (away, signed out, too large) is raised as it is."""
+    try:
+        status = await client.async_read(link.HUB_STATUS)
+    except ControllerLinkError as err:
+        if str(err) in ("controller_response_invalid", "controller_update_required"):
+            return None
+        raise
+    return status if type(status) is dict else None
+
+
+def room_plan_link(entry, *, version, status, updates, settings, etag, heating, broker=None, hub_status=None):
+    """Check the authenticated E32 reads and derive the settings to save; no I/O.
+
+    broker (WP2, 1.4.10): an MQTT broker and login to save with the link (EISEN-EERSTE-HUIS 2.1); then the Hub
+    needs no MQTT login of its own beforehand. Never for a Hub that says its MQTT connection is up and holds a login
+    (hub_status: its /status/heating, mqtt_left_alone; WP2 round 3): refused with controller_mqtt_connected. This is
+    the one place a broker goes into the settings sent to the Hub, so the rule holds on every route."""
     from .v1_wire import canonical
     from .room_plan import decode_plan
     from .v1_wire import identifier
@@ -160,13 +208,13 @@ def room_plan_link(entry, *, version, status, updates, settings, etag, heating):
             or updates.get("reboot_required") is not False or updates.get("reboot_scheduled") is not False):
         raise ControllerLinkError("controller_busy_or_conflict")
     mqtt = settings.get("mqtt")
-    # The E32 only connects to a broker with its own login (user name and
-    # password); it never sends the password back, so "" here means "stored".
-    if (type(mqtt) is not dict or mqtt.get("enabled") is not True
-            or type(mqtt.get("brokerAddress")) is not str or not mqtt["brokerAddress"]
-            or type(mqtt.get("brokerPort")) is not int or not 1 <= mqtt["brokerPort"] <= 65535
-            or type(mqtt.get("username")) is not str or not mqtt["username"]
-            or mqtt.get("password") != ""):
+    # The E32 only connects to a broker with its own login (user name and password).
+    if broker is not None:
+        if type(mqtt) is not dict:
+            raise ControllerLinkError("controller_response_invalid")
+        if mqtt_left_alone(mqtt, hub_status):
+            raise ControllerLinkError("controller_mqtt_connected")
+    elif not has_broker_login(mqtt):
         raise ControllerLinkError("controller_broker_setup_required")
     controller = mqtt.get("native_source_device_id")
     adapter, prefix = _adapter(entry), entry.data.get(CONF_TOPIC_PREFIX)
@@ -186,6 +234,9 @@ def room_plan_link(entry, *, version, status, updates, settings, etag, heating):
         raise ControllerLinkError("controller_source_conflict")
     candidate = deepcopy(current)
     candidate["mqtt"].update(modern_shadow=True, adapter_id=adapter, base=prefix)
+    if broker is not None:
+        candidate["mqtt"].update(enabled=True, brokerAddress=broker.host, brokerPort=broker.port,
+                                 username=broker.username, password=broker.password)
     if source is not None:
         candidate["mqtt"]["native_shadow_source"] = None  # explicit clear, never an empty profile
     if len(json.dumps(candidate, ensure_ascii=True, separators=(",", ":")).encode()) >= 2048:
@@ -196,11 +247,11 @@ def room_plan_link(entry, *, version, status, updates, settings, etag, heating):
     return RoomPlanLink(configuration_snapshot(entry), native_entry_state(entry), controller, current,
                         candidate, etag, {k: version[k] for k in ("version", "source", "sha256", "web_sha256")},
                         unchanged, not (unchanged and status.get("controlMode") == "shadow"),
-                        tuple(sorted(room["id"] for room in plan["rooms"])), source is not None)
+                        tuple(sorted(room["id"] for room in plan["rooms"])), source is not None, broker)
 
 
-async def async_prepare_room_plan_link(hass, entry, client):
-    """Bounded authenticated reads and the checks above; no writes."""
+async def async_prepare_room_plan_link(hass, entry, client, broker=None):
+    """Bounded authenticated reads and the checks above; no writes. broker: see room_plan_link."""
     from .native_plan import native_entry_state
     from .product import configuration_snapshot
     before, private_before = configuration_snapshot(entry), native_entry_state(entry)
@@ -220,7 +271,18 @@ async def async_prepare_room_plan_link(hass, entry, client):
             observed[key], observed["etag"] = value
         else:
             observed[key] = value
-    return room_plan_link(entry, **observed)
+    if broker is not None:  # WP2 round 3 (S1): does the Hub say its MQTT works? (room_plan_link, mqtt_left_alone)
+        observed["hub_status"] = await async_read_hub_status(client)
+        link._link_guard(hass, entry, before, private_entry_state=private_before)
+    return room_plan_link(entry, **observed, broker=broker)
+
+
+# WP2 (1.4.10): what a restarting Hub may answer before it is fully up (away; its web server half up with an answer
+# that is not JSON; sign-ins or sessions not free yet; busy). The wait goes on, within LINK_BOOT_TIMEOUT. Before,
+# any of these stopped the first pairing halfway. A Hub may restart once more: up to RESTART_SIGN_INS sign-ins.
+RESTART_ANSWERS = frozenset(("controller_unreachable", "controller_response_invalid", "controller_try_again_later",
+                             "controller_session_capacity", "controller_busy_or_conflict"))
+RESTART_SIGN_INS = 3
 
 
 async def async_provision_room_plan(hass, entry, client, plan, password):
@@ -235,7 +297,7 @@ async def async_provision_room_plan(hass, entry, client, plan, password):
 
     try:
         guard()
-        fresh = await async_prepare_room_plan_link(hass, entry, client)
+        fresh = await async_prepare_room_plan_link(hass, entry, client, broker=plan.broker)
         guard()
         if (fresh.etag != plan.etag or fresh.firmware_identity != plan.firmware_identity
                 or fresh.controller_id != plan.controller_id
@@ -262,11 +324,13 @@ async def async_provision_room_plan(hass, entry, client, plan, password):
             saved, _ = await client.async_read("/config/device")
             guard()
             actual, _ = link._saved_link_settings(saved, plan.controller_id)
-            if canonical(actual) != canonical(plan.settings):
+            if canonical(actual) != canonical(as_read_back(plan.settings)):
                 raise ControllerLinkError("controller_settings_changed")
         if fresh.needs_reboot:
             changed = True
             guard()
+            from .controller_connection import pairing_phase
+            pairing_phase("restart")  # the progress step: "The Hub is restarting"
             try:
                 await client.async_reboot()
                 rebooted = True
@@ -274,7 +338,7 @@ async def async_provision_room_plan(hass, entry, client, plan, password):
                 if str(err) != "controller_unreachable":
                     raise
                 # A lost answer may mean the restart began; never send a second one.
-        reauthenticated = False
+        sign_ins = 0
         try:
             async with asyncio.timeout(link.LINK_BOOT_TIMEOUT):
                 while True:
@@ -286,10 +350,16 @@ async def async_provision_room_plan(hass, entry, client, plan, password):
                         saved, _ = await client.async_read("/config/device")
                     except ControllerLinkError as err:
                         guard()
-                        if fresh.needs_reboot and str(err) == "controller_auth_failed" and not reauthenticated:
-                            await client.async_login(password)
-                            reauthenticated = True
-                        elif str(err) != "controller_unreachable":
+                        if (fresh.needs_reboot and str(err) == "controller_auth_failed"
+                                and sign_ins < RESTART_SIGN_INS):
+                            # The restart ended the session: sign in again (a Hub may restart once more).
+                            sign_ins += 1
+                            try:
+                                await client.async_login(password)
+                            except ControllerLinkError as again:
+                                if str(again) not in RESTART_ANSWERS:
+                                    raise  # also a password the Hub refuses (401 on the sign-in itself)
+                        elif str(err) not in RESTART_ANSWERS:
                             raise
                         await asyncio.sleep(link.LINK_POLL_INTERVAL)
                         continue
@@ -299,7 +369,7 @@ async def async_provision_room_plan(hass, entry, client, plan, password):
                     if {k: version.get(k) for k in plan.firmware_identity} != plan.firmware_identity:
                         raise ControllerLinkError("controller_changed")
                     actual, _ = link._saved_link_settings(saved, plan.controller_id)
-                    if canonical(actual) != canonical(plan.settings):
+                    if canonical(actual) != canonical(as_read_back(plan.settings)):
                         raise ControllerLinkError("controller_settings_changed")
                     if (status.get("controlMode") == "shadow" and updates.get("busy") is False
                             and updates.get("boot_pending") is False and updates.get("reboot_required") is False

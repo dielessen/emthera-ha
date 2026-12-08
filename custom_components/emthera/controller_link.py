@@ -16,6 +16,7 @@ import logging
 import re
 import secrets
 import socket
+import time
 from urllib.parse import urlsplit
 import weakref
 
@@ -296,6 +297,12 @@ BLUETOOTH = "/config/bluetooth"
 # in the GET's "nearby_devices".
 BLUETOOTH_SCAN = "/config/bluetooth/scan"
 BLUETOOTH_RESPONSE_BYTES = 32768
+# The Hub's heating status as its own pages read it (REST.h heatingStatus: rooms, plan, boiler values; larger than the
+# 8 KiB of an ordinary answer). The pairing reads it for one fact, ha.broker_connected (e32_link.mqtt_left_alone).
+# The limit is 256 KiB: the Hub puts no cap on this answer, and with eight rooms it is estimated at 35 to 42 kB (an
+# estimate, not measured). A larger answer still stops with controller_response_too_large.
+HUB_STATUS = "/status/heating"
+HUB_STATUS_RESPONSE_BYTES = 262144
 # The boiler's own settings (E32 V2 with track W, ClassicBoilerSettingsService.h): GET the table with the values
 # and the open change; POST one write, a keep / put back (confirm) or the owner's switch (persistent). Every answer
 # carries the whole GET document (about 7 KB), refusals too: {"accepted", "duplicate", "error", "settings"}.
@@ -329,10 +336,11 @@ OT_RUN_START = "/opentherm/run/start"
 OT_RUN_STOP = "/opentherm/run/stop"
 OT_RUN_LOG = "/opentherm/run/log"
 OT_TEST = "/config/boiler-link/test"
+OT_SCAN = "/config/boiler-link/scan"   # the round over every number of the boiler (ot_scan.py); a Hub without it answers 404
 OT_RUN_POSTS = frozenset((OT_RUN_START, OT_RUN_STOP))
 OT_LOG_MAX_BYTES = 2 * 1024 * 1024
 TESTER_READS = frozenset((BOILER_MATCH, PLUS_PROBE, EMS_DEVICES, BOILER_PROFILE, BOILER_STATUS, RECORDING_STATUS,
-                          OT_LINK, OT_RUN, *OT_RUN_GROUPS, OT_TEST))
+                          OT_LINK, OT_RUN, *OT_RUN_GROUPS, OT_TEST, OT_SCAN))
 RECORDING_POSTS = frozenset((RECORDING_START, RECORDING_STOP))
 # TESTER-AUTO-5: sharing the boiler's data (design TESTER-AUTO 7b). The Hub's own collector sends; Home Assistant only reads the state and writes the
 # permission and the pick. A Hub without the routes (the old gateway, an older Hub) answers 404: controller_update_required, and the panel shows nothing.
@@ -507,6 +515,35 @@ def _object_pairs(pairs):
 
 def _nonfinite(_):
     raise ValueError
+
+
+# 1.4.10: a failed READ of the Hub leaves one warning line in the log: which request and how it failed (a timeout, a refused or
+# lost connection, the status code, an answer that is too large or not understood). Never the address, a password, a token or an
+# entity name: the path is one of the fixed paths of this module. The same request failing the same way again within 5 s (the
+# panel's own tries) is one line.
+_READ_LOGGED = {}
+READ_LOG_EVERY_S = 5
+
+
+def _log_read_failure(path, how):
+    now = time.monotonic()
+    if now - _READ_LOGGED.get((path, how), -READ_LOG_EVERY_S) < READ_LOG_EVERY_S:
+        return
+    if len(_READ_LOGGED) > 200:
+        _READ_LOGGED.clear()
+    _READ_LOGGED[(path, how)] = now
+    _LOGGER.warning("Emthera: reading %s from the Hub failed: %s", path, how)
+
+
+def _how_it_failed(err):
+    """The kind of a failed request, in a few fixed words (never the text of the network library, which may hold an address)."""
+    if isinstance(err, TimeoutError):
+        return "timeout"
+    if isinstance(err, aiohttp.ClientConnectorError):
+        return "connection refused or not reachable"
+    if isinstance(err, aiohttp.ServerDisconnectedError):
+        return "connection closed by the Hub"
+    return "network error (%s)" % type(err).__name__
 
 
 def _decode(raw):
@@ -729,7 +766,9 @@ async def async_prepare_controller_link(hass, entry, client):
     return plan
 
 
-LINK_BOOT_TIMEOUT = 60
+# How long a link waits for the Hub to answer again after the restart it asked for. WP2 (1.4.10): 60 s was short
+# for a Hub (its radio chip and the house network come up first); the pairing then stopped halfway.
+LINK_BOOT_TIMEOUT = 180
 LINK_POLL_INTERVAL = 1
 
 
@@ -847,7 +886,7 @@ class ControllerClient:
 
     _reads = frozenset(("/auth/session", "/auth/version", "/status/version", "/status", "/updates/status",
                         "/config/device", HEATING_PLAN, HEATING_COMFORT, HEATING_FLOW,
-                        HEATING_TRV, "/status/heating", LOGGING, BOILER_DISPLAY, BLUETOOTH, BOILER_SETTINGS, SHARE,
+                        HEATING_TRV, HUB_STATUS, LOGGING, BOILER_DISPLAY, BLUETOOTH, BOILER_SETTINGS, SHARE,
                         SHELLY_CONFIG, SHELLY_STATUS, RADIO_STATUS, RADIO_IMAGE, *TESTER_READS))
     _writes = frozenset(("/auth/login", "/auth/challenge", "/auth/logout", "/auth/password", "/config/device", "/updates/reboot",
                          HEATING_PLAN, HEATING_COMFORT, HEATING_FLOW, HEATING_HANDOVER, HEATING_PLAN_MODE,
@@ -945,6 +984,7 @@ class ControllerClient:
         backup = path == CONFIG_BACKUP
         settings = path == BOILER_SETTINGS or path in BOILER_SETTINGS_POSTS
         limit = (CONFIG_BACKUP_RESPONSE_BYTES if backup else BLUETOOTH_RESPONSE_BYTES if path == BLUETOOTH
+                 else HUB_STATUS_RESPONSE_BYTES if path == HUB_STATUS
                  else BOILER_SETTINGS_RESPONSE_BYTES if settings
                  else TESTER_RESPONSE_BYTES if path in TESTER_READS else 8192)
         extra = {"timeout": aiohttp.ClientTimeout(total=CONFIG_BACKUP_TIMEOUT)} if backup else {}
@@ -1047,10 +1087,14 @@ class ControllerClient:
                             else {200, 202} if method == "POST" and settings
                             else {200})
                 if response.status not in accepted:
+                    if method == "GET":
+                        _log_read_failure(path, "status %d" % response.status)
                     raise ControllerLinkError("controller_response_invalid")
                 body = bytearray()
                 async for chunk in response.content.iter_chunked(2048):
                     if len(body) + len(chunk) > limit:
+                        if method == "GET":
+                            _log_read_failure(path, "answer too large")
                         raise ControllerLinkError("controller_response_too_large")
                     body.extend(chunk)
                 return bytes(body), response.headers.get("ETag"), response.status
@@ -1058,12 +1102,18 @@ class ControllerClient:
             # The peer's key is not the pinned one: not a network fault, and never retried or accepted silently.
             _emit("pin_mismatch", self.address, bytes(err.got) if isinstance(err.got, (bytes, bytearray)) else b"")
             raise ControllerPinMismatch(bytes(err.got) if isinstance(err.got, (bytes, bytearray)) else b"") from None
-        except (aiohttp.ClientError, TimeoutError):
+        except (aiohttp.ClientError, TimeoutError) as err:
+            if method == "GET":
+                _log_read_failure(path, _how_it_failed(err))
             raise ControllerLinkError("controller_unreachable") from None
 
     async def async_read(self, path):
         raw, tag, _ = await self._request("GET", path)
-        value = _decode(raw)
+        try:
+            value = _decode(raw)
+        except ControllerLinkError:
+            _log_read_failure(path, "answer not understood")
+            raise
         if path == "/config/device":
             if type(value) is not dict or type(tag) is not str or re.fullmatch(r'"[0-9a-f]{64}"', tag) is None:
                 raise ControllerLinkError("controller_update_required")
@@ -1540,12 +1590,12 @@ class ControllerClient:
         (the device web server does not accept chunked bodies) and paced 2 KiB
         blocks: the device erases flash sector by sector while it writes.
 
-        The bound is the largest app slot of any board (the Hub's 0x3C0000); the bound of the device's own board is
+        The bound is the largest app slot of any board (the Hub's 0x5A0000 from 1.4.10); the bound of the device's own board is
         checked before this call (firmware_update.MAX_IMAGE per product) and again by the device, which refuses an
         image larger than its slot.
         """
         if (self._session is None or self._session.closed or not self._csrf
-                or type(image) is not bytes or not 1000000 <= len(image) <= 0x3C0000):
+                or type(image) is not bytes or not 1000000 <= len(image) <= 0x5A0000):
             raise ControllerLinkError("controller_request_invalid")
         boundary = "OTFirmware" + secrets.token_hex(12)
         prefix = (f'--{boundary}\r\nContent-Disposition: form-data; name="type"\r\n\r\nfirmware\r\n'

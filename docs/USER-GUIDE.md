@@ -74,8 +74,8 @@ Good to know:
 
 **Do**
 
-1. Switch on the Hub. The Wi-Fi network **OpenThermostat-xxxxxx** appears.
-2. Join that network with your phone or laptop. The password is `openthermostat`.
+1. Switch on the Hub. The Wi-Fi network **Emthera-xxxxxx** appears (an E32 V2 shows **OpenThermostat-xxxxxx**).
+2. Join that network with your phone or laptop. The password is `emtherahub` (an E32 V2: `openthermostat`).
 3. The page **Connect to your WiFi** opens. If not, open `http://10.10.10.1/`.
 4. Choose **Find networks** and pick your home network.
 5. Type the **WiFi password** and choose **Connect**.
@@ -503,7 +503,7 @@ Without the dashboard: **Configure → House → Presence and away temperature**
 #### Summer
 
 In summer the house needs no heating. The house mode **Summer** keeps it off
-until you switch it off; hot water and frost protection stay.
+until you switch it off; hot water stays on and a room below 8 °C still asks for heat.
 
 **Do**
 
@@ -513,8 +513,7 @@ until you switch it off; hot water and frost protection stay.
 2. When it gets colder, choose the mode you had before again. The banner at the
    top of the dashboard has a button for it.
 
-**You see:** "Summer mode: the heating stays off until you switch this off; hot
-water and frost protection stay." Each room says **Summer** and its thermostat
+**You see:** "Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat." Each room says **Summer** and its thermostat
 is off.
 
 **If not:** no **Summer** in the list? The Hub needs firmware 1.4.1 or newer.
@@ -683,7 +682,7 @@ shows them with each update).
 
 **You see:** the new version on the **Firmware** entity, and no repair.
 
-**If not:** while a repair asks you to confirm, the Hub only keeps frost protection. A new
+**If not:** while a repair asks you to confirm, the Hub only asks for heat for a room below 8 °C. A new
 firmware that does not start goes back by itself
 ([automatic rollback](INSTALL.md#135-automatic-rollback)). Coming from an older
 version? The [update chain](INSTALL.md#131-update-order) says what each release
@@ -1033,7 +1032,7 @@ doing. This is what you see.
 - **The first night.** The rooms follow their week program. In the morning
   the Hub starts heating early so the room is warm at your program time; in the
   first days that start is an estimate, so a room can be warm a little early or
-  late. Frost protection is on all the time.
+  late. A room below 8 °C always asks for heat.
 - **The next morning.** On the **Learning** tab each room says how the morning
   went ("Yesterday warm at 06:34 (4 min late)") and **The Hub knows your
   house** shows a percentage that rises by itself. A tile that says what it
@@ -1095,7 +1094,7 @@ heats again.
 house is warm again when you come back.
 
 **Summer.** Tap **Home or away** on the **Overview** and choose **Summer**: the
-heating stays off until you switch it off; hot water and frost protection stay.
+heating stays off until you switch it off; hot water stays on and a room below 8 °C still asks for heat.
 After five warm days the Hub asks you, as a house message, whether to switch it
 on, and in summer after three cold days whether to switch it off. It never
 switches by itself.
@@ -1104,20 +1103,22 @@ More: [temporary changes, windows and away](USER-GUIDE-REFERENCE.md#temporary-ch
 
 ## The status light
 
-The Hub has a small light on its board. It stays dark until you tell the Hub
-which board you have: **System → Settings → Advanced → Status light**. Choose
-**E32 V2** or **E32 V2.2**, the name printed on the board, and **Save
-settings**. The light starts at once.
+The Hub has a small light on its board. It is on from the first start; at night
+it is dimmed (22:00 to 07:00). You can switch it off or on again at **System →
+Settings → Advanced → Status light**: choose **Off** or **On** and **Save
+settings**. The light changes at once.
 
 | The light | What it means |
 | --- | --- |
-| On | All is well: the network, the MQTT broker and the boiler. |
-| Slow blink (1 s on, 1 s off) | The Hub has no network or no MQTT broker, or has not heard the boiler for a minute. Also: Home Assistant has sent nothing for 15 minutes while a room measures only through it. |
-| Fast blink | An update is running. Leave the power on. |
-| Two short flashes every 2 s | The Hub waits for you to confirm that it may control the boiler. |
+| White, three short flashes every 2 seconds | The Hub waits to be set up: the setup network is on, you have not yet set your own password, or the wizard is not finished yet. The light stops being white when you finish the wizard or choose "Finish later". |
+| Blue, fast blink | An update is running. Leave the power on. |
+| Green, steady | All works: the network, the MQTT broker and the boiler. |
+| Orange, two flashes every 2 s | The Hub waits for you to confirm that it may control the boiler. |
+| Red, slow blink (1 s on, 1 s off) | Something is wrong: the Hub has no network, has not heard the boiler for a minute, or Home Assistant has sent nothing for 15 minutes while a room measures only through it. |
 
-From 22:00 to 07:00 the light is dimmed. The E32 V2.2 light also has a colour:
-green (all is well), red (no connection), blue (update), amber (waiting).
+If more than one is true, the light shows the first of these: an update (blue),
+setting up (white), something wrong (red), waiting for your confirmation
+(orange), and otherwise green.
 
 ## Notifications
 
@@ -1127,7 +1128,7 @@ you switch it on.
 **Do**
 
 1. Open the dashboard tab **Settings → Notifications**. The line at the top says
-   where messages go now ("Messages go to Anna (Pixel 8) · house messages to
+   where messages go now ("Messages go to Anna (Pixel 8). House messages go to
    nobody."). Two questions follow.
 2. **Who gets messages**: tap a person. Choose their **Phone or app**: the
    Home Assistant app on their own phone stands chosen already as the suggestion;
@@ -1167,9 +1168,8 @@ Assistant (the bell) instead; the same for someone with the tick but no phone
   the setting device. The message names the device, and comes once more after
   7 days if the battery stays low. The limit (20 % unless you change it) is
   under **Settings → Devices → Batteries**, where all batteries are listed.
-- **The house, Problems:** a boiler fault, the Hub is not reporting for 10 minutes
-  (and when it is back), the Hub waiting for your confirmation, frost protection
-  and low water pressure. Day and night.
+- **The house, Problems:** a boiler fault, the Hub out of reach for 10 minutes
+  (and a second message when it is back), the Hub waiting for your confirmation, a room below 8 °C and low water pressure. Day and night.
 - **The house, Maintenance:** the boiler asking for maintenance (its H code,
   once per code), a new version of the Hub firmware or of this integration
   (once per version), the daily backup of the Hub settings that keeps
@@ -1239,7 +1239,7 @@ the cause is gone. Still stuck? See [troubleshooting](INSTALL.md#17-troubleshoot
 | The Hub is not reporting | Home Assistant has not heard the Hub for 10 minutes. | Check the Hub's power and Wi-Fi. |
 | The Hub sends no values | The Hub is online but sends no room and boiler values. | Restart the Hub: **System → Restart device**. |
 | Home Assistant lost the Hub | Rooms get no new targets from Home Assistant. | Choose **Configure → Hub connection** again. |
-| Confirm again that the Hub may control the boiler | The Hub controlled your boiler, but something it was confirmed for changed (another boiler, another way to talk to it, a boiler it could not check, or a firmware with new takeover rules). Since 1.4.6 an ordinary update keeps the takeover. It waits for you, with frost protection only. | Choose **Fix** and confirm, or on the Hub: **Boiler → Boiler test and takeover**. |
+| Confirm again that the Hub may control the boiler | The Hub controlled your boiler, but something it was confirmed for changed (another boiler, another way to talk to it, a boiler it could not check, or a firmware with new takeover rules). Since 1.4.6 an ordinary update keeps the takeover. It waits for you and only asks for heat for a room below 8 °C. | Choose **Fix** and confirm, or on the Hub: **Boiler → Boiler test and takeover**. |
 | Waiting for your confirmation | The Hub waits until you confirm that it may control the boiler. | On the Hub: **Rooms → Active control**, and confirm. |
 | Another thermostat is still active | Another thermostat still asks the boiler for heat. | Disconnect it from the boiler. |
 | Boiler does not respond / Cannot reach the boiler | The Hub cannot get its request to the boiler. | Check the boiler cable, and that the boiler is on. |

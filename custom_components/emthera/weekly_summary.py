@@ -30,6 +30,7 @@ TEXT = {
         "taps": " {taps} taps.",
         "keep_warm": " Of that, keeping the hot water warm: {m3} m³ ({rounds} rounds).",
         "charges": " Tank charges: {charges}.",
+        "other": "Other gas use: {m3} m³ (for example a gas fire or hob).",
         "share": "Heating was {share} % of the boiler's gas.",
         "less": "That is {change} % less than the week before.",
         "more": "That is {change} % more than the week before.",
@@ -64,6 +65,7 @@ TEXT = {
         "taps": " {taps} keer getapt.",
         "keep_warm": " Daarvan voor warmhouden van het warme water: {m3} m³ ({rounds} keer).",
         "charges": " Ladingen van het vat: {charges}.",
+        "other": "Ander gasverbruik: {m3} m³ (bijvoorbeeld een gashaard of fornuis).",
         "share": "Verwarmen was {share} % van het gas van de ketel.",
         "less": "Dat is {change} % minder dan de week ervoor.",
         "more": "Dat is {change} % meer dan de week ervoor.",
@@ -132,6 +134,9 @@ def figures(records, today, *, unit="m³", rough=False, price=None, currency="EU
     rounds = [day["keep_warm_rounds"] for day in week if type(day.get("keep_warm_rounds")) is int]
     result["keep_warm_m3"] = _round(_sum(week, "keep_warm_m3"), 2) if rounds or _sum(week, "keep_warm_m3") else None
     result["keep_warm_rounds"] = sum(rounds) if rounds else None
+    # WP15: the gas meter's rise beyond the boiler's gas (a hob, a gas fire); only on days measured with a meter.
+    other = _sum([day for day in week if day.get("meter")], "other_m3")
+    result["other_m3"] = _round(other, 2) if other >= 0.05 else None
     # A storage tank (1.4.2): its charges; its gas is hot water only, so there is no keeping-warm part.
     charges = [day["charges"] for day in week if type(day.get("charges")) is int]
     result["tank_charges"] = sum(charges) if charges else None
@@ -172,6 +177,8 @@ def message(result, advice_titles, lang):
             if kind == "hot_water" and result.get("tank_charges") is not None:
                 line += t["charges"].format(charges=n(result["tank_charges"]))
             lines.append(line)
+        if result.get("other_m3") and not kwh:
+            lines.append(t["other"].format(m3=n(result["other_m3"])))
         if result["heating_share_pct"] is not None:
             share = t["share"].format(share=n(result["heating_share_pct"]))
             change = result["change_pct"]

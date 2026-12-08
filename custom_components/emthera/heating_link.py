@@ -38,8 +38,10 @@ most 1.5 KB, sent on a real change (deadbands), at most every 10 s, else every
 
 The hub assembles them into the status the entities always read (``status``,
 the shape of ``/status/heating``), so a restarted Home Assistant is complete at
-once from the retained messages. Values stay available until the E32 says it
-is offline or three heartbeats are missed (``STALE_SECONDS``). HA forwards
+once from the retained messages. Values stay available until three heartbeats
+are missed (``STALE_SECONDS`` after the last sign of life, a heartbeat or a live
+"online"); the last will ("offline") counts at once only while the E32 was not
+heard in this Home Assistant run (1.4.10, ``HeatingHub.alive``). HA forwards
 exactly the listed entities' temperature and target to ``ha/heating_input`` on
 every change and every five minutes, so a steady thermostat stays fresh (1.4.2:
 never the target of a room's setting device, ``target_kept``). Every
@@ -49,7 +51,7 @@ checks against the E32's ``ha.input_age_s`` that they arrive (P22).
 One ``HeatingHub`` per entry holds the latest state. Every platform (sensor,
 binary_sensor, select, number, datetime) creates its entities from it for the
 room and Bluetooth ids it actually reports; all of them are unavailable while
-the E32 is offline or silent.
+the E32 is silent (or offline before it was heard in this run).
 """
 import asyncio
 import json
@@ -81,13 +83,16 @@ REFRESH_SECONDS = 300
 # thermostat, a valve) at least on every change. A setpoint helper (input_number/number) is a setting, never silent.
 SOURCE_SILENT_S = 3 * 3600
 MAX_ENTITIES = 40  # the E32 plan: 8 rooms x (4 sources + setpoint entity)
-# fw/heartbeat every 60 s: unavailable after three missed ones (or fw/availability offline).
+# fw/heartbeat every 60 s: unavailable after three missed ones, counted from the last sign of life (a heartbeat or a
+# live "online"). 1.4.10 (EISEN-HAPERING-HA-1410 H1): the broker sends the E32's last will ("offline") some 20 s after
+# it lost it (wifi gone for half a minute, a restart, an update); once the E32 was heard in this Home Assistant run
+# that changes nothing, only this clock does. Without any sign of life in this run a retained will counts at once (H5).
 HEARTBEAT_SECONDS = 60
 STALE_SECONDS = 3 * HEARTBEAT_SECONDS + 15
 STALE_CHECK = timedelta(seconds=15)
-# One E32 restart, one resend: its last will ("offline"), "online" again (published once it listens to
-# ha/heating_input again) and the new run's first heartbeat with a lower uptime arrive within seconds. "Online"
-# already sent everything to the new run, so a lower uptime this soon after it sends nothing again.
+# One E32 restart or reconnect, one resend: its last will ("offline"), "online" again (published once it listens to
+# ha/heating_input again) and, after a restart, the new run's first heartbeat with a lower uptime arrive within
+# seconds. "Online" already sent everything, so a lower uptime this soon after it sends nothing again.
 RESTART_RESEND_S = 30
 # fw/state/heating comes at least every 5 minutes (the firmware's TelemetryPolicy stateCadence). Three missed while
 # the heartbeat still runs (R4-33): the E32's control has stalled, and its frozen room values are unavailable.
@@ -732,6 +737,12 @@ class HeatingHub:
         self.readiness = None
         self.shadow_received = self.readiness_received = None
         self.online = None  # fw/availability: None until known
+        # 1.4.10: when the last live "online" arrived (monotonic), None before one; with heartbeat_received the E32's
+        # signs of life in this Home Assistant run (heard). Retained messages are no sign of life.
+        self.online_received = None
+        # 1.4.10: live "online" messages: the E32 connected to the broker again (a new broker session), so what Home
+        # Assistant sent while it was away was lost there; the forwarders send everything again (async_setup_heating_link).
+        self.reconnects = 0
         self.heartbeat = None
         self.boots = 0  # E32 restarts seen as a falling heartbeat uptime (DhwCarry)
         # 1.4.2 (HA-REREAD, plan 3.2): the E32's firmware version as the room-plan link last read it together with
@@ -802,11 +813,24 @@ class HeatingHub:
         return revision if type(revision) is int else None
 
     @property
+    def heard(self):
+        """The E32's last sign of life in this Home Assistant run (monotonic): its last live heartbeat or live "online",
+        None before the first (1.4.10)."""
+        signs = [at for at in (self.heartbeat_received, self.online_received) if at is not None]
+        return max(signs) if signs else None
+
+    @property
     def alive(self):
-        """Online and heard: a heartbeat within STALE_SECONDS (from HA start until the first one)."""
-        if self.online is False:
+        """Heard within STALE_SECONDS: a live heartbeat or a live "online" (from HA start until the first one).
+
+        1.4.10 (EISEN-HAPERING-HA-1410): one rule for every value. The last will ("offline") counts only while the
+        E32 was not heard in this run (a retained will at HA start: a Hub that is off never looks alive, H5). Once
+        heard, a will changes nothing: a short hiccup (wifi away, a restart or an update) leaves every value as it
+        is, and the clock from the last sign of life alone makes them unavailable (H1)."""
+        heard = self.heard
+        if self.online is False and heard is None:
             return False
-        since = self.heartbeat_received if self.heartbeat_received is not None else self.started
+        since = heard if heard is not None else self.started
         return 0 <= self.clock() - since <= STALE_SECONDS
 
     @property
@@ -1021,7 +1045,10 @@ class HeatingHub:
                 return
             self.online = payload == "online"
             if self.online and not retained:
-                self.last_seen = self.clock()
+                self.last_seen = self.online_received = self.clock()
+                self.reconnects += 1
+            elif not self.online and self.heard is not None:
+                return  # 1.4.10 (H1): heard in this run, so its will changes nothing; the clock decides (alive)
         elif suffix == HEARTBEAT_TOPIC:
             beat = decode_heartbeat(payload)
             if beat is None or retained:
@@ -3423,6 +3450,7 @@ async def async_setup_heating_link(hass, entry, async_add_entities, **options):
         forecast.check()
 
     boots = hub.boots
+    reconnects = hub.reconnects
     resent_at = None  # hub.clock() of the last resend to a returning or restarted E32 (RESTART_RESEND_S)
     seen = False  # the E32 was fresh before: a "back" after that is a return, not the first status after setup
 
@@ -3430,15 +3458,16 @@ async def async_setup_heating_link(hass, entry, async_add_entities, **options):
     def follow():
         """After every hub change: track exactly the plan's entities; send all at once when new or back.
 
-        Back: the E32 was offline or silent, or it restarted (its uptime went down, ``hub.boots``; a restart
-        shorter than STALE_SECONDS never makes it silent). A restarted E32 has no room reading until Home
-        Assistant sends one, so the rooms and the energy values go out at once, not at the next refresh. The
-        comfort forwarder sends the contacts and presence itself when the E32 is back (hub_changed); after a
-        quick restart it is told here. Once per restart: a lower uptime within RESTART_RESEND_S of the E32
-        coming back (online again after its last will, or heard again) is the same restart, and everything
-        already went out then.
+        Back: the E32 was silent, or it restarted (its uptime went down, ``hub.boots``; a restart shorter than
+        STALE_SECONDS never makes it silent), or (1.4.10) it connected to the broker again (a live "online",
+        ``hub.reconnects``): what went out while it was away was lost at the broker, and a short hiccup no longer
+        makes it silent (EISEN-HAPERING-HA-1410 H6). A restarted E32 has no room reading until Home Assistant sends
+        one, so the rooms and the energy values go out at once, not at the next refresh. The comfort forwarder sends
+        the contacts and presence itself when the E32 is back (hub_changed); after a quick restart or a reconnect it
+        is told here. Once per restart: a lower uptime within RESTART_RESEND_S of the E32 coming back (online again
+        after its last will, or heard again) is the same restart, and everything already went out then.
         """
-        nonlocal forwarded, unsubscribe_states, was_fresh, boots, resent_at, seen
+        nonlocal forwarded, unsubscribe_states, was_fresh, boots, reconnects, resent_at, seen
         status = hub.status
         back = status is not None and not was_fresh
         was_fresh = status is not None
@@ -3446,14 +3475,16 @@ async def async_setup_heating_link(hass, entry, async_add_entities, **options):
             return
         returned, seen = back and seen, True
         restarted, boots = hub.boots != boots, hub.boots
+        reconnected, reconnects = hub.reconnects != reconnects, hub.reconnects
         now = hub.clock()
         if returned:
             resent_at = now
-        elif restarted and not back:
-            if resent_at is not None and 0 <= now - resent_at <= RESTART_RESEND_S:
+        elif (restarted or reconnected) and not back:
+            if not reconnected and resent_at is not None and 0 <= now - resent_at <= RESTART_RESEND_S:
                 restarted = False  # the same restart: sent when it came back online
             else:
-                resent_at = now
+                # A restart, or a new broker session (every one: what went out while it was away is gone).
+                restarted, resent_at = True, now
                 comfort = state.get("comfort_forwarder")
                 if comfort is not None:
                     comfort.publish()

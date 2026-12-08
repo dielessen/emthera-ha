@@ -150,6 +150,7 @@ class ForecastForwarder:
         self.sent_at = None      # monotonic: the last forecast sent
         self.tried_at = None     # monotonic: the last attempt (sent or failed)
         self.boots = None        # the hub's E32 restarts when it was last sent
+        self.reconnects = None   # 1.4.10: the hub's reconnects of the E32 when it was last sent
         self.last = None         # the last message sent (a dict)
         self.error = None        # why the last attempt sent nothing
         self._task = None
@@ -160,13 +161,15 @@ class ForecastForwarder:
         return forecast_entity(getattr(self.entry, "options", None) or {})
 
     def _due(self, now):
-        """Another entity, never sent, the E32 restarted (it lost the forecast) or an hour since the last one;
-        never twice within RETRY_S (a failure waits for the next five-minute refresh)."""
+        """Another entity, never sent, the E32 restarted (it lost the forecast) or connected again (1.4.10: one sent
+        while it was away was lost at the broker; a short hiccup no longer stops the sending), or an hour since the
+        last one; never twice within RETRY_S (a failure waits for the next five-minute refresh)."""
         if self._entity != self.entity:
             return True
         if self.tried_at is not None and 0 <= now - self.tried_at < RETRY_S:
             return False
-        if self.sent_at is None or self.boots != getattr(self.hub, "boots", 0):
+        if (self.sent_at is None or self.boots != getattr(self.hub, "boots", 0)
+                or self.reconnects != getattr(self.hub, "reconnects", 0)):
             return True
         return now - self.sent_at >= FORECAST_EVERY_S - 60
 
@@ -218,6 +221,7 @@ class ForecastForwarder:
             return None
         self.error, self.last = None, payload
         self.sent_at, self.boots = self.clock(), getattr(self.hub, "boots", 0)
+        self.reconnects = getattr(self.hub, "reconnects", 0)
         self.send(encode(payload))
         return payload
 

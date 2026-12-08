@@ -120,7 +120,12 @@ def telemetry(hub, clock=time.monotonic):
     return {"fresh": hub.fresh, "status_age_s": age(hub.last_seen), "status": hub.status,
             "summary_age_s": age(hub.summary_received), "summary": hub.summary,
             "learned": hub.learned, "plans": hub.warmup,
-            "learned_messages_age_s": {room: age(at) for room, (at, _, _) in hub.learned_messages.items()}}
+            "learned_messages_age_s": {room: age(at) for room, (at, _, _) in hub.learned_messages.items()},
+            # 1.4.10: a short hiccup no longer shows in any entity, so here: whether the broker holds the E32's last
+            # will now, its last sign of life, and how often it connected again or restarted in this run.
+            "link": {"will_offline": getattr(hub, "online", None) is False,
+                     "heard_age_s": age(getattr(hub, "heard", None)),
+                     "reconnects": getattr(hub, "reconnects", None), "restarts": getattr(hub, "boots", None)}}
 
 
 def inputs(hass, entry, hub):

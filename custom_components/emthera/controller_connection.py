@@ -6,12 +6,57 @@ introduced. The current saved installation must remain exact throughout.
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import contextvars
 
 from .const import DOMAIN
 from .controller_link import ControllerLinkError
 from .product import configuration_snapshot
 
 CONNECTION_TIMEOUT = 90
+# WP2 (1.4.10, EISEN-EERSTE-HUIS 5.1): after the restart the link asked for, the Hub's first report may take minutes:
+# its broker attempts back off (5, 10, 20, 40, then 60 s; firmware BrokerRetry). 90 s stopped first pairings halfway.
+FIRST_REPORT_TIMEOUT = 300
+
+
+class PairingAttempt:
+    """One pairing the user started: what its progress step shows, and whether the Hub restarted in it."""
+
+    __slots__ = ("listener", "restarted")
+
+    def __init__(self, listener=None):
+        self.listener, self.restarted = listener, False
+
+
+_ATTEMPT = contextvars.ContextVar("emthera_pairing_attempt", default=None)
+
+
+@contextlib.contextmanager
+def pairing_attempt(listener=None):
+    """Work started inside (a task created here) belongs to one pairing; listener(phase) hears its phases."""
+    token = _ATTEMPT.set(PairingAttempt(listener))
+    try:
+        yield
+    finally:
+        _ATTEMPT.reset(token)
+
+
+def current_attempt():
+    return _ATTEMPT.get()
+
+
+def pairing_phase(phase):
+    """The pairing reached its next phase: "restart" (the Hub restarts) or "first_message" (waiting for its first
+    report). Outside a pairing nothing happens."""
+    attempt = _ATTEMPT.get()
+    if attempt is None:
+        return
+    if phase == "restart":
+        attempt.restarted = True
+    if attempt.listener is not None:
+        attempt.listener(phase)
+
+
 
 
 def _guard(hass, entry, source, expected, private_expected=None):
@@ -46,8 +91,10 @@ def _connection(hass, entry, source):
 
 
 async def async_wait_controller_connection(hass, entry, source, expected, *, private_expected=None,
-                                           previous_connection=None):
-    """Wait for the existing entry-update listener's reload, never start another."""
+                                           previous_connection=None, guard=None):
+    """Wait for the existing entry-update listener's reload, never start another.
+
+    guard: called instead of the exact entry check (the room plan link guards only what it saved)."""
     from homeassistant.config_entries import ConfigEntryState
     changed = asyncio.Event()
     remove = entry.async_on_state_change(changed.set)
@@ -55,7 +102,10 @@ async def async_wait_controller_connection(hass, entry, source, expected, *, pri
         async with asyncio.timeout(CONNECTION_TIMEOUT):
             while True:
                 changed.clear()
-                _guard(hass, entry, source, expected, private_expected)
+                if guard is not None:
+                    guard()
+                else:
+                    _guard(hass, entry, source, expected, private_expected)
                 connection = _connection(hass, entry, source)
                 if connection is not None and connection is not previous_connection:
                     return connection
@@ -182,22 +232,34 @@ async def async_wait_room_plan_link(hass, entry, expected, *, private_expected=N
     state arrives at this installation's MQTT prefix (the retained
     fw/state/heating and fw/config/plan, with the E32 online: its heartbeat
     comes every 60 s): the E32 is on the same broker as Home Assistant.
+
+    The entry is exactly this link's when the wait starts; from then on only what the link saved is guarded
+    (controller_setup_flow.room_plan_link_state). After a restart in a pairing the user started (the Hub
+    connection form) the first report gets FIRST_REPORT_TIMEOUT.
     """
+    from .controller_setup_flow import room_plan_link_guard, room_plan_link_state
+    _guard(hass, entry, None, expected, private_expected)
+    own = room_plan_link_state(entry)
+
+    def guard():
+        room_plan_link_guard(hass, entry, own)
     connection = await async_wait_controller_connection(hass, entry, None, expected,
-                                                        private_expected=private_expected)
+                                                        private_expected=private_expected, guard=guard)
+    attempt = current_attempt()
+    window = FIRST_REPORT_TIMEOUT if attempt is not None and attempt.restarted else CONNECTION_TIMEOUT
     try:
-        async with asyncio.timeout(CONNECTION_TIMEOUT):
+        async with asyncio.timeout(window):
             while True:
-                _guard(hass, entry, None, expected, private_expected)
+                guard()
                 current = _connection(hass, entry, None)
                 if current is not connection:
                     # A reload this link's own saves queued (the link switched off,
                     # the old rooms removed, switched on) replaced the connection:
-                    # follow the new one instead of reporting a failure. The saved
-                    # entry itself is still exactly this link's (_guard).
+                    # follow the new one instead of reporting a failure. What the
+                    # link saved is still exactly as it saved it (guard).
                     connection = current if current is not None else await async_wait_controller_connection(
                         hass, entry, None, expected, private_expected=private_expected,
-                        previous_connection=connection)
+                        previous_connection=connection, guard=guard)
                     continue
                 hub = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("heating_hub")
                 if hub is not None and hub.fresh:

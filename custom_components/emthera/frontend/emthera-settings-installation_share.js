@@ -17,6 +17,7 @@ const TEXTS = {
   'Choose a type': 'Kies een type',
   'Brand and type of your boiler': 'Merk en type van je ketel',
   'Use at most 40 characters: letters, digits, spaces and - / .': 'Gebruik hooguit 40 tekens: letters, cijfers, spaties en - / .',
+  'What you type here stays on the Hub: it is not sent.': 'Wat je hier typt, blijft op de Hub: het wordt niet verstuurd.',
   'My boiler is not in the list': 'Mijn ketel staat er niet bij',
   'Choose from the list instead': 'Kies toch uit de lijst',
   'Choose the type of your boiler too, or leave the brand empty.': 'Kies ook het type van je ketel, of laat het merk leeg.',
@@ -27,7 +28,7 @@ const TEXTS = {
   'Share data with Emthera': 'Gegevens delen met Emthera',
   'Sharing on': 'Delen aan',
   'Sharing off': 'Delen uit',
-  'Nothing is recorded and nothing is sent.': 'Er wordt niets opgenomen en niets verstuurd.',
+  'The Hub records nothing and sends nothing.': 'De Hub legt niets vast en verstuurt niets.',
   'You do not share anything. You can switch this on whenever you like.': 'Je deelt niets. Je kunt dit aanzetten wanneer je wilt.',
   'Brand and type': 'Merk en type',
   'Read by the Hub': 'Gelezen',
@@ -54,6 +55,8 @@ const TEXTS = {
   'Emthera did not accept the data of {date}.': 'Emthera heeft de gegevens van {date} niet aangenomen.',
   'Emthera did not accept the data.': 'Emthera heeft de gegevens niet aangenomen.',
   'The Hub gave up sending the data.': 'De Hub heeft het versturen opgegeven.',
+  'Stopped': 'Gestopt',
+  'This version of the Hub software can no longer share. After an update it can again; the heating does not notice it.': 'Deze versie van de Hub-software kan niet meer delen. Na een update kan het weer; het verwarmen merkt er niets van.',
   'Sent on {date}. The Hub is waiting for a better half hour.': 'Verstuurd op {date}. De Hub wacht op een beter half uur.',
   'The data was sent on {date}. The Hub still waits for one half hour in which it sees the boiler heat and make hot water. It then sends once more by itself.': 'De gegevens zijn verstuurd op {date}. De Hub wacht nog op één half uur waarin hij de ketel ziet verwarmen en warm water maken. Daarna verstuurt hij ze nog één keer vanzelf.',
   'Sharing is off. Switch it on to choose your boiler.': 'Delen staat uit. Zet het aan om je ketel te kiezen.',
@@ -62,9 +65,9 @@ const TEXTS = {
   'This boiler connection cannot share data yet.': 'Deze ketelaansluiting kan nog geen gegevens delen.',
   'The Hub is busy. Try again in a moment.': 'De Hub is bezig. Probeer het zo opnieuw.',
   'The Hub records by itself. You do not have to do anything. This can take a few days.': 'De Hub neemt zelf op. Jij hoeft niets te doen. Dit kan een paar dagen duren.',
-  'In {n} days at the latest the Hub sends the best half hour it has by then.': 'Uiterlijk over {n} dagen verstuurt de Hub het beste half uur dat hij dan heeft.',
-  'Tomorrow at the latest the Hub sends the best half hour it has by then.': 'Uiterlijk morgen verstuurt de Hub het beste half uur dat hij dan heeft.',
-  'Today at the latest the Hub sends the best half hour it has.': 'Uiterlijk vandaag verstuurt de Hub het beste half uur dat hij heeft.',
+  'Within {n} days at the latest the Hub sends half an hour of what it has seen of your heating by then.': 'Uiterlijk over {n} dagen verstuurt de Hub een half uur van wat hij dan van je verwarming heeft gezien.',
+  'Tomorrow at the latest the Hub sends half an hour of what it has seen of your heating by then.': 'Uiterlijk morgen verstuurt de Hub een half uur van wat hij dan van je verwarming heeft gezien.',
+  'Today at the latest the Hub sends half an hour of what it has seen of your heating.': 'Uiterlijk vandaag verstuurt de Hub een half uur van wat hij van je verwarming heeft gezien.',
   'The Hub has not recorded a full half hour yet.': 'De Hub heeft nog geen vol half uur opgenomen.',
   'The Hub is waiting for a connection to the internet.': 'De Hub wacht op een verbinding met internet.',
   'Sending did not work on {date}. The Hub tries again later.': 'Versturen lukte niet op {date}. De Hub probeert het later opnieuw.',
@@ -72,7 +75,7 @@ const TEXTS = {
   'Thank you. You do not have to do anything more.': 'Dank je wel. Je hoeft verder niets te doen.',
   'There is nothing you can do about this yourself. If you want us to look into it, send us the reference below.': 'Hier kun je zelf niets aan doen. Wil je dat wij ernaar kijken, stuur ons dan de verwijzing hieronder.',
   'There is nothing you can do about this yourself.': 'Hier kun je zelf niets aan doen.',
-  'Extra functions for your boiler come with a later update, after we have looked at the data.': 'Extra functies voor jouw ketel komen met een latere update, nadat wij de gegevens hebben bekeken.',
+  'With this data Emthera can see what your boiler can do.': 'Met deze gegevens kan Emthera zien wat jouw ketel kan.',
   'Delete what I shared': 'Wis wat ik heb gedeeld',
   'Everything your Hub shared with Emthera is deleted. Sharing is also switched off.': 'Alles wat je Hub met Emthera heeft gedeeld wordt gewist. Het delen gaat ook uit.',
   'Yes, delete': 'Ja, wissen',
@@ -82,11 +85,26 @@ const TEXTS = {
   'The Hub is sending your request now.': 'De Hub verstuurt je verzoek nu.',
   'Your request to delete was sent on {date}. We delete your data as soon as we process it.': 'Je verzoek om te wissen is verstuurd op {date}. Wij wissen je gegevens zodra we het verwerken.',
   'Your request to delete was sent. We delete your data as soon as we process it.': 'Je verzoek om te wissen is verstuurd. Wij wissen je gegevens zodra we het verwerken.',
-  'Emthera did not accept your request to delete. Try again.': 'Emthera heeft je verzoek om te wissen niet aangenomen. Probeer het opnieuw.',
-  'Your request to delete could not be sent. Try again.': 'Je verzoek om te wissen kon niet worden verstuurd. Probeer het opnieuw.',
-  'Nothing is recorded any more.': 'Er wordt niets meer opgenomen.',
+  'The Hub no longer records anything.': 'De Hub legt niets meer vast.',
   'Once it has been sent, you can switch sharing on again.': 'Zodra het verstuurd is, kun je het delen weer aanzetten.',
   'Your request to delete has not been sent yet. After that you can switch sharing on again.': 'Je verzoek om te wissen is nog niet verstuurd. Daarna kun je het delen weer aanzetten.',
+  // S1 (pakket 13): an OpenTherm Hub, as the Hub's own page says it (data/html/ui-messages-share.js, the same Dutch)
+  'The boiler\'s numbers': 'De nummers van je ketel',
+  'Read out': 'Uitgelezen',
+  'Not read out yet': 'Nog niet uitgelezen',
+  'The Hub waits until it has read out all the numbers of your boiler. This takes 20 to 35 minutes and happens by itself.': 'De Hub wacht tot hij alle nummers van je ketel heeft uitgelezen. Dat duurt 20 tot 35 minuten en gebeurt vanzelf.',
+  'Reading the boiler has stopped and does not start again by itself. Start it again with \'Read everything\' on the Boiler page. After that the Hub sends the result by itself.': 'Het uitlezen van de ketel is gestopt en begint niet vanzelf opnieuw. Start het opnieuw met \'Alles uitlezen\' op de pagina Ketel. Daarna verstuurt de Hub de uitkomst vanzelf.',
+  'Sent on {date}. The Hub is waiting until it has read out all the numbers of your boiler.': 'Verstuurd op {date}. De Hub wacht tot hij alle nummers van je ketel heeft uitgelezen.',
+  'The Hub has read out your boiler and sends it by itself.': 'De Hub heeft je ketel uitgelezen en verstuurt het vanzelf.',
+  'This starts by itself as soon as the Hub has read out the numbers of your boiler.': 'Dat gaat vanzelf zodra de Hub de nummers van je ketel heeft uitgelezen.',
+  'The data was sent on {date}. The Hub still waits until it has read out all the numbers of your boiler. It then sends once more by itself.': 'De gegevens zijn verstuurd op {date}. De Hub wacht nog tot hij alle nummers van je ketel heeft uitgelezen. Daarna verstuurt hij vanzelf nog een keer.',
+  'The Hub reads out your boiler by itself. You do not have to do anything.': 'De Hub leest je ketel zelf uit. Jij hoeft niets te doen.',
+  'The Hub waits at most {n} more days for the readout.': 'De Hub wacht hooguit nog {n} dagen op het uitlezen.',
+  'The Hub waits at most 1 more day for the readout.': 'De Hub wacht hooguit nog 1 dag op het uitlezen.',
+  'In {n} days at the latest the Hub sends what it has read by then.': 'Uiterlijk over {n} dagen verstuurt de Hub wat hij dan heeft uitgelezen.',
+  'Tomorrow at the latest the Hub sends what it has read by then.': 'Uiterlijk morgen verstuurt de Hub wat hij dan heeft uitgelezen.',
+  'Today at the latest the Hub sends what it has read.': 'Uiterlijk vandaag verstuurt de Hub wat hij heeft uitgelezen.',
+  'Your request to delete has not arrived yet. Tap \'Try sending again\'. After that you can share again.': 'Je verzoek om te wissen is nog niet aangekomen. Tik op \'Opnieuw proberen\'. Daarna kun je weer delen.',
   'There is nothing to delete: your Hub has not sent anything.': 'Er is niets om te wissen: je Hub heeft niets verstuurd.',
   'Reference:': 'Verwijzing:',
   'The Hub could not store your request. Sharing is off. Try deleting again.': 'De Hub kon je verzoek niet bewaren. Het delen staat wel uit. Probeer het wissen opnieuw.',
@@ -120,8 +138,10 @@ const build = ({notice}) => {
   return memos.get(ctx.entry_id);
  };
  const dateOf = (ctx, seconds) => (Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000).toLocaleDateString(ctx.hass?.locale?.language || ctx.lang || 'en', {day: 'numeric', month: 'long', year: 'numeric'}) : '');
- const daysSentence = (t, n) => (n > 1 ? t('In {n} days at the latest the Hub sends the best half hour it has by then.', {n}) : n === 1
-  ? t('Tomorrow at the latest the Hub sends the best half hour it has by then.') : t('Today at the latest the Hub sends the best half hour it has.'));
+ const daysSentence = (t, n, ot) => ot ? (n > 1 ? t('In {n} days at the latest the Hub sends what it has read by then.', {n}) : n === 1
+  ? t('Tomorrow at the latest the Hub sends what it has read by then.') : t('Today at the latest the Hub sends what it has read.'))
+  : (n > 1 ? t('Within {n} days at the latest the Hub sends half an hour of what it has seen of your heating by then.', {n}) : n === 1
+  ? t('Tomorrow at the latest the Hub sends half an hour of what it has seen of your heating by then.') : t('Today at the latest the Hub sends half an hour of what it has seen of your heating.'));
 
  // The rows and sentences of a Hub that shares. Every sentence is true for the state it is shown in: with configured false nothing leaves the house,
  // so nothing says that something is sent, waits to be sent or was sent.
@@ -133,35 +153,45 @@ const build = ({notice}) => {
    h('span', {class: 'sh-val', 'data-tone': tone}, h('span', {class: 'sh-dot'}), value));
   const gone = name => !waits.includes(name);
   const identity = seen.identity === true && gone('identity'), heat = seen.heating_s > 0 && gone('heating'), water = seen.hot_water_s > 0 && gone('hot_water');
+  // S1 (pakket 13): an OpenTherm Hub reads out the boiler's numbers (waiting_for "scan"; K5: "scan_stopped") and records no half hour: the panel says
+  // what the Hub's own page says (data/html/boiler-share.js status()), row for row and sentence for sentence
+  const ot = doc.link === 'opentherm', scanStopped = waits.includes('scan_stopped'), scanned = gone('scan') && !scanStopped;
   const state = sending ? doc.state : 'collecting', date = dateOf(ctx, doc.sent_at), tried = doc.last_try ? dateOf(ctx, doc.last_try.at) : '';
-  const rows = [
+  // H5 (pakket 13): the key of this software expired; nothing is recorded or sent until an update, so only the one row says so
+  const rows = state === 'expired' ? [] : [
    row(t('Brand and type'), identity ? 'ok' : 'accent', identity ? t('Read by the Hub') : t('Waiting'),
     chose ? t('You chose: {boiler}', {boiler: chose}) : (identity ? null : t('Not read yet. The Hub reads them as soon as the boiler passes them on.'))),
+   ...(ot ? [row(t('The boiler\'s numbers'), scanned ? 'ok' : 'accent', scanned ? t('Read out') : t('Not read out yet'),
+    scanned ? null : scanStopped ? t('Reading the boiler has stopped and does not start again by itself. Start it again with \'Read everything\' on the Boiler page. After that the Hub sends the result by itself.')
+     : t('The Hub waits until it has read out all the numbers of your boiler. This takes 20 to 35 minutes and happens by itself.'))] : [
    row(t('The boiler heats'), heat ? 'ok' : 'accent', heat ? t('Seen by the Hub') : t('Waiting'), heat ? null : t('Not seen yet. This comes by itself as soon as the boiler heats.')),
-   row(t('The boiler makes hot water'), water ? 'ok' : 'accent', water ? t('Seen by the Hub') : t('Waiting'), water ? null : t('Not seen yet. This comes by itself as soon as someone uses hot water.'))];
+   row(t('The boiler makes hot water'), water ? 'ok' : 'accent', water ? t('Seen by the Hub') : t('Waiting'), water ? null : t('Not seen yet. This comes by itself as soon as someone uses hot water.'))])];
   const again = sending && state === 'collecting' && Number.isFinite(doc.sent_at);
   rows.push(!sending ? row(t('Sending'), 'rest', t('Not sent yet'), t('This version of the Hub does not send anything yet.'))
    : state === 'sent' ? row(t('Sending'), 'ok', t('Sent'), date ? t('Sent on {date}.', {date}) : null)
    : state === 'sending' ? row(t('Sending'), 'accent', t('Busy'), t('The Hub is sending the data now.'))
    : state === 'refused' ? row(t('Sending'), 'error', t('Not accepted'), tried ? t('Emthera did not accept the data of {date}.', {date: tried}) : t('Emthera did not accept the data.'))
    : state === 'given_up' ? row(t('Sending'), 'error', t('Given up'), t('The Hub gave up sending the data.'))
-   : again ? row(t('Sending'), 'ok', t('Sent'), t('Sent on {date}. The Hub is waiting for a better half hour.', {date}))
-   : state === 'ready' ? row(t('Sending'), 'accent', t('Soon'), t('The Hub has a good half hour and sends it by itself.'))
-   : row(t('Sending'), 'rest', t('Not sent yet'), t('This starts by itself as soon as everything has been seen.')));
+   : state === 'expired' ? row(t('Sending'), 'rest', t('Stopped'), t('This version of the Hub software can no longer share. After an update it can again; the heating does not notice it.'))
+   : again ? row(t('Sending'), 'ok', t('Sent'), ot ? t('Sent on {date}. The Hub is waiting until it has read out all the numbers of your boiler.', {date}) : t('Sent on {date}. The Hub is waiting for a better half hour.', {date}))
+   : state === 'ready' ? row(t('Sending'), 'accent', t('Soon'), ot ? t('The Hub has read out your boiler and sends it by itself.') : t('The Hub has a good half hour and sends it by itself.'))
+   : row(t('Sending'), 'rest', t('Not sent yet'), ot ? t('This starts by itself as soon as the Hub has read out the numbers of your boiler.') : t('This starts by itself as soon as everything has been seen.')));
   const lines = [];
   if (!sending) lines.push(notice(ctx, t('This version of the Hub does not send anything yet.') + ' ' + t('Nothing leaves your home.'), 'warning'));
   else if (state === 'collecting' || state === 'ready') {
-   if (state === 'collecting' && again) lines.push(h('p', {class: 'sh-quiet', 'data-part': 'share-again', text: t('The data was sent on {date}. The Hub still waits for one half hour in which it sees the boiler heat and make hot water. It then sends once more by itself.', {date})}));
-   else lines.push(h('p', {class: 'sh-quiet', text: t('The Hub records by itself. You do not have to do anything. This can take a few days.')}));
-   if (state === 'collecting' && Number.isInteger(doc.days_left)) lines.push(h('p', {class: 'sh-quiet', text: again ? (doc.days_left > 1 ? t('The Hub waits at most {n} more days for a better half hour.', {n: doc.days_left}) : t('The Hub waits at most 1 more day for a better half hour.')) : daysSentence(t, doc.days_left)}));
-   if (waits.includes('length')) lines.push(h('p', {class: 'sh-quiet', text: t('The Hub has not recorded a full half hour yet.')}));
+   if (state === 'collecting' && again) lines.push(h('p', {class: 'sh-quiet', 'data-part': 'share-again', text: ot ? t('The data was sent on {date}. The Hub still waits until it has read out all the numbers of your boiler. It then sends once more by itself.', {date})
+    : t('The data was sent on {date}. The Hub still waits for one half hour in which it sees the boiler heat and make hot water. It then sends once more by itself.', {date})}));
+   else if (!(ot && scanStopped)) lines.push(h('p', {class: 'sh-quiet', text: ot ? t('The Hub reads out your boiler by itself. You do not have to do anything.') : t('The Hub records by itself. You do not have to do anything. This can take a few days.')}));
+   if (state === 'collecting' && Number.isInteger(doc.days_left)) lines.push(h('p', {class: 'sh-quiet', text: again ? (ot ? (doc.days_left > 1 ? t('The Hub waits at most {n} more days for the readout.', {n: doc.days_left}) : t('The Hub waits at most 1 more day for the readout.'))
+    : doc.days_left > 1 ? t('The Hub waits at most {n} more days for a better half hour.', {n: doc.days_left}) : t('The Hub waits at most 1 more day for a better half hour.')) : daysSentence(t, doc.days_left, ot)}));
+   if (!ot && waits.includes('length')) lines.push(h('p', {class: 'sh-quiet', text: t('The Hub has not recorded a full half hour yet.')}));
    if (waits.includes('network')) lines.push(h('p', {class: 'sh-quiet', text: t('The Hub is waiting for a connection to the internet.')}));
    const last = doc.last_try && doc.last_try.result === 'try_later' ? doc.last_try : null;
    if (last) lines.push(h('p', {class: 'sh-quiet', text: Number.isFinite(last.at) ? t('Sending did not work on {date}. The Hub tries again later.', {date: dateOf(ctx, last.at)}) : t('Sending did not work. The Hub tries again later.')}));
   } else if (state === 'sent') lines.push(h('p', {class: 'sh-quiet', text: t('Thank you. You do not have to do anything more.')}));
   else if (state === 'refused') lines.push(h('p', {class: 'sh-quiet', text: t('There is nothing you can do about this yourself. If you want us to look into it, send us the reference below.')}));
   else if (state === 'given_up') lines.push(h('p', {class: 'sh-quiet', text: t('There is nothing you can do about this yourself.')}));
-  if (sending) lines.push(notice(ctx, t('Extra functions for your boiler come with a later update, after we have looked at the data.'), 'info'));
+  if (sending) lines.push(notice(ctx, t('With this data Emthera can see what your boiler can do.'), 'info'));
   return {rows: h('ul', {class: 'sh-rows', 'data-part': 'share-rows'}, rows), lines};
  }
 
@@ -180,7 +210,8 @@ const build = ({notice}) => {
      options: [{value: '', label: t('Choose a type')}, ...types.map(x => ({value: x, label: x}))], onChange: v => { p.model = v; p.error = ''; }}).el);
   } else {
    parts.push(kit.fields.text({key: 'share-other', hass: ctx.hass, label: t('Brand and type of your boiler'), value: p.other, maxlength: 40, disabled: ctx.readOnly,
-    help: t('Use at most 40 characters: letters, digits, spaces and - / .'), onChange: v => { p.other = v; p.error = ''; }}).el);
+    help: t('Use at most 40 characters: letters, digits, spaces and - / .'), onChange: v => { p.other = v; p.error = ''; }}).el,
+    h('p', {class: 'sh-quiet', 'data-part': 'share-other-stays', text: t('What you type here stays on the Hub: it is not sent.')}));   // N5: what is typed here never leaves the house
   }
   if (boilers.length && !ctx.readOnly) parts.push(kit.button(p.useOther ? t('Choose from the list instead') : t('My boiler is not in the list'), () => { p.useOther = !p.useOther; p.error = ''; redraw(); }, 'text', {'data-action': 'share-other-toggle', class: 'btn text sh-link'}));
   parts.push(error);
@@ -217,15 +248,16 @@ const build = ({notice}) => {
   else if (state === 'sent') {
    const at = [f.sent_at, f.last_try && f.last_try.at, f.asked_at].find(x => Number.isFinite(x) && x > 0);   // 0 is "unknown" (no clock yet): never a date
    status.push(say('share-forget-state', Number.isFinite(at) ? t('Your request to delete was sent on {date}. We delete your data as soon as we process it.', {date: dateOf(ctx, at)}) : t('Your request to delete was sent. We delete your data as soon as we process it.')));
-  } else if (state === 'refused') status.push(say('share-forget-state', t('Emthera did not accept your request to delete. Try again.')));
-  else if (state === 'given_up') status.push(say('share-forget-state', t('Your request to delete could not be sent. Try again.')));
+  } else if (state === 'refused') status.push(say('share-forget-state', t('Your request to delete has not arrived yet. Tap \'Try sending again\'. After that you can share again.')));
+  else if (state === 'given_up') status.push(say('share-forget-state', t('Your request to delete has not arrived yet. Tap \'Try sending again\'. After that you can share again.')));
   const buttons = [], pending = state === 'waiting' || state === 'sending';
   if (state === 'refused' || state === 'given_up') buttons.push(kit.button(t('Try sending again'), () => send('share_forget', {}), 'outlined', {'data-action': 'share-forget-again', disabled: m.working}));
-  else if (doc.reference && !f && (doc.sent_at !== null && doc.sent_at !== undefined || doc.state === 'sending' || doc.permission.on === false)) buttons.push(kit.button(t('Delete what I shared'), () => { m.confirming = true; m.error = ''; paint(); }, 'outlined', {'data-action': 'share-forget', disabled: m.working}));
+  else if (doc.reference && !f && (doc.sent_at !== null && doc.sent_at !== undefined || doc.state === 'sending' || doc.permission.on === false || doc.days_sent === true)) buttons.push(kit.button(t('Delete what I shared'), () => { m.confirming = true; m.error = ''; paint(); }, 'outlined', {'data-action': 'share-forget', disabled: m.working}));
   const confirm = [notice(ctx, t('Everything your Hub shared with Emthera is deleted. Sharing is also switched off.'), 'warning'),
    h('div', {class: 'sh-actions'}, kit.button(t('Yes, delete'), async () => { m.confirming = false; await send('share_forget', {}); }, 'filled', {'data-action': 'share-forget-yes', disabled: m.working}),
     kit.button(t('Cancel'), () => { m.confirming = false; paint(); }, 'outlined', {'data-action': 'share-forget-cancel'}))];
-  return {status, buttons, confirm, pending};
+  // The Hub refuses the question (409 forget_not_arrived) while the request to delete was not accepted or given up: then it is not offered either.
+  return {status, buttons, confirm, pending, undelivered: state === 'refused' || state === 'given_up'};
  }
 
  // The block. `host` is its card; it stays out of the page (hidden, empty) until the Hub answers with a document.
@@ -241,7 +273,8 @@ const build = ({notice}) => {
    catch (e) {
     m.error = e?.code === 'share_not_supported' ? t('This boiler connection cannot share data yet.') : e?.code === 'share_busy' ? t('The Hub is busy. Try again in a moment.')
      : e?.code === 'share_nothing_sent' ? t('There is nothing to delete: your Hub has not sent anything.')
-     : e?.code === 'share_forget_pending' ? t('Your request to delete has not been sent yet. After that you can switch sharing on again.') : t('The Hub could not save this. Try again.');
+     : e?.code === 'share_forget_pending' ? t('Your request to delete has not been sent yet. After that you can switch sharing on again.')
+     : e?.code === 'share_forget_not_arrived' ? t('Your request to delete has not arrived yet. Tap \'Try sending again\'. After that you can share again.') : t('The Hub could not save this. Try again.');
     if (name === 'share_forget' && e?.code === 'share_no_storage') m.error = t('The Hub could not store your request. Sharing is off. Try deleting again.');
     if (name === 'share_forget') {
      // whatever the answer was the Hub may have changed (a 503 has switched sharing off already): read what it says and draw that
@@ -276,16 +309,20 @@ const build = ({notice}) => {
     else kids.push(h('div', {class: 'sh-actions'}, kit.button(words.off, () => send('share_permission', {on: false}), 'outlined', {'data-action': 'share-off', disabled: m.working}), ...forget.buttons));
    } else {
     const known = doc.boiler.recognised === true;
-    kids.push(h('p', {class: 'sh-quiet', text: m.declined ? t('You do not share anything. You can switch this on whenever you like.') : forget.pending ? t('Nothing is recorded any more.') : t('Nothing is recorded and nothing is sent.')}));
+    if (!forget.undelivered) kids.push(h('p', {class: 'sh-quiet', text: m.declined ? t('You do not share anything. You can switch this on whenever you like.') : forget.pending ? t('The Hub no longer records anything.') : t('The Hub records nothing and sends nothing.')}));
     if (!known) kids.push(notice(ctx, t('The Hub does not know this boiler yet.') + ' ' + t('The boiler only passes on numbers, not a name. Choose your boiler below.'), 'warning'));
     if (known) kids.push(kit.button(t('Choose your boiler yourself'), () => { m.wrongOpen = true; paint(); }, 'text', {'data-action': 'share-wrong', hidden: m.wrongOpen || !!(doc.boiler.pick && (doc.boiler.pick.other || doc.boiler.pick.brand)), class: 'btn text sh-link'}));
     if (!known || m.wrongOpen || (doc.boiler.pick && (doc.boiler.pick.other || doc.boiler.pick.brand))) kids.push(pick.el);
     kids.push(...forget.status);
+    // N2: the key of this software expired: the one line stays with sharing off as well (a request to delete still goes)
+    if (doc.expired === true) kids.push(h('p', {class: 'sh-quiet', 'data-part': 'share-expired', text: t('This version of the Hub software can no longer share. After an update it can again; the heating does not notice it.')}));
     if (m.confirming) kids.push(...forget.confirm);
     else if (forget.buttons.length) kids.push(h('div', {class: 'sh-actions'}, ...forget.buttons));
-    // While the request to delete is still on its way the question is not offered (the Hub would refuse it): the sentence takes its place.
-    if (forget.pending) {
-     kids.push(h('p', {class: 'sh-quiet', 'data-part': 'share-forget-pending', text: t('Once it has been sent, you can switch sharing on again.')}), problem);
+    // While the request to delete is on its way, or did not arrive, or the key of this software expired, the question is not offered (the Hub would
+    // refuse it): one sentence (for an undelivered request: the state's own) and, where there is one, the button that works take its place.
+    if (forget.pending || forget.undelivered || doc.expired === true) {
+     if (forget.pending) kids.push(h('p', {class: 'sh-quiet', 'data-part': 'share-forget-pending', text: t('Once it has been sent, you can switch sharing on again.')}));
+     kids.push(problem);
      host.replaceChildren(...kids.filter(Boolean));
      return;
     }
@@ -294,7 +331,7 @@ const build = ({notice}) => {
     kids.push(kit.fold({key: 'share-sent', title: t('What is sent?'), icon: 'info', open: false, data: {section: 'share-sent'}}, h('dl', null, (words.paragraphs || []).flatMap(p => [h('dt', {text: p.title}), h('dd', {text: p.text})]))));
     kids.push(problem);
     if (!ctx.readOnly) kids.push(h('div', {class: 'sh-actions'},
-     kit.button(words.yes, async () => { if (pick.check()) { m.declined = false; /* the Hub keeps a pick only while the permission is on: the permission first, the pick after it */ if (await send('share_permission', {on: true})) await pick.commit(); } paint(); }, 'filled', {'data-action': 'share-yes', disabled: m.working}),
+     kit.button(words.yes, async () => { if (pick.check()) { m.declined = false; /* the Hub keeps a pick only while the permission is on: the permission first, the pick after it */ if (await send('share_permission', {on: true, text_version: view.version})) await pick.commit(); } paint(); }, 'filled', {'data-action': 'share-yes', disabled: m.working}),
      kit.button(words.no, () => { m.declined = true; paint(); }, 'outlined', {'data-action': 'share-no'})));
    }
    host.replaceChildren(...kids.filter(Boolean));

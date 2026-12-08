@@ -71,14 +71,19 @@ TEXT = {
         "missing.track": "Its predictions for {room} still have to be good for a few days.",
         "missing.plant": "It is still finding out your boiler's lowest flame and the water temperature at which it burns steadily.",
         "missing.outlook": "It still needs a weather forecast or a few days of outdoor temperatures.",
-        "boiler.learned_both": "Your boiler holds about {flow} °C and rests {rest}; near the target the Hub asks at most "
-                               "{ceiling} °C.",
-        "boiler.learned_ceiling": "Your boiler holds about {flow} °C; near the target the Hub asks at most {ceiling} °C.",
+        "boiler.learned_both": "Your boiler holds about {flow} °C and rests {rest}. Normally the Hub does not ask "
+                               "for more than {ceiling} °C. If a room with radiators is still too cold, it asks for "
+                               "warmer water for a while. You do not need to do anything.",
+        "boiler.learned_ceiling": "Your boiler holds about {flow} °C. Normally the Hub does not ask for more than "
+                                  "{ceiling} °C. If a room with radiators is still too cold, it asks for warmer "
+                                  "water for a while. You do not need to do anything.",
         "boiler.learned_held_rest": "Your boiler holds about {flow} °C and rests {rest}.",
         "boiler.learned_held": "Your boiler holds about {flow} °C.",
         "boiler.learned_rest": "Your boiler rests {rest} each time it reaches its temperature.",
         "boiler.learned": "The Hub has learned how your boiler holds its temperature.",
-        "boiler.ceiling_off": "With Smart warm-up on, the Hub would ask at most {ceiling} °C near the target.",
+        "boiler.ceiling_off": "With Smart warm-up on, the Hub would normally not ask for more than {ceiling} °C. If "
+                              "a room with radiators is still too cold, it would ask for warmer water for a while. "
+                              "You do not need to do anything.",
         "boiler.collecting": "The Hub is still listening to how your boiler holds its temperature.",
         "boiler.collecting_output": "Your boiler has not held a water temperature by itself yet; every degree the water "
                                     "is warmer than the rooms gives your house about {kw} kW. The Hub keeps listening.",
@@ -137,16 +142,19 @@ TEXT = {
         "missing.track": "Zijn voorspellingen voor {room} moeten nog een paar dagen goed zijn.",
         "missing.plant": "Hij zoekt nog uit wat de kleinste vlam van je ketel is en bij welke watertemperatuur hij rustig doorbrandt.",
         "missing.outlook": "Hij heeft nog een weersverwachting of een paar dagen buitentemperaturen nodig.",
-        "boiler.learned_both": "Je ketel houdt ongeveer {flow} °C vast en rust {rest}; dicht bij de doeltemperatuur vraagt "
-                               "de Hub hoogstens {ceiling} °C.",
-        "boiler.learned_ceiling": "Je ketel houdt ongeveer {flow} °C vast; dicht bij de doeltemperatuur vraagt de Hub "
-                                  "hoogstens {ceiling} °C.",
+        "boiler.learned_both": "Je ketel houdt ongeveer {flow} °C vast en rust {rest}. Normaal vraagt de Hub niet "
+                               "meer dan {ceiling} °C. Is een ruimte met radiatoren nog te koud, dan vraagt hij "
+                               "tijdelijk warmer water. Daar hoef je niets voor te doen.",
+        "boiler.learned_ceiling": "Je ketel houdt ongeveer {flow} °C vast. Normaal vraagt de Hub niet meer dan "
+                                  "{ceiling} °C. Is een ruimte met radiatoren nog te koud, dan vraagt hij tijdelijk "
+                                  "warmer water. Daar hoef je niets voor te doen.",
         "boiler.learned_held_rest": "Je ketel houdt ongeveer {flow} °C vast en rust {rest}.",
         "boiler.learned_held": "Je ketel houdt ongeveer {flow} °C vast.",
         "boiler.learned_rest": "Je ketel rust {rest} telkens als hij zijn temperatuur bereikt.",
         "boiler.learned": "De Hub heeft geleerd hoe je ketel zijn temperatuur vasthoudt.",
-        "boiler.ceiling_off": "Met Slim opwarmen aan zou de Hub dicht bij de doeltemperatuur hoogstens {ceiling} °C "
-                              "vragen.",
+        "boiler.ceiling_off": "Met Slim opwarmen aan zou de Hub normaal niet meer dan {ceiling} °C vragen. Is een "
+                              "ruimte met radiatoren nog te koud, dan zou hij tijdelijk warmer water vragen. Daar "
+                              "hoef je niets voor te doen.",
         "boiler.collecting": "De Hub luistert nog hoe je ketel zijn temperatuur vasthoudt.",
         "boiler.collecting_output": "Je ketel heeft nog niet zelf een watertemperatuur vastgehouden; elke graad dat het "
                                     "water warmer is dan de ruimtes, geeft je huis ongeveer {kw} kW. De Hub blijft "
@@ -418,9 +426,10 @@ def boiler_sentence(values, lang, cap=None, smart=None):
     """The boiler's response in one sentence (two when the learned ceiling waits for Smart warm-up), or None while
     its state is unknown.
 
-    ``cap``: the ceiling in effect (ceiling_in_effect); only then does the sentence say "near the target the E32 asks
-    at most", with that number: the ceiling holds only near the target temperatures (a room 1 °C or more below its
-    target gets the full water temperature) and only with Smart warm-up on. ``smart`` False: Smart warm-up is off, so
+    ``cap``: the ceiling in effect (ceiling_in_effect); only then does the sentence say "the Hub normally asks
+    at most", with that number: the ceiling holds only with Smart warm-up on, and it steps aside for a room that is
+    short (a radiator room 0.3 °C or more below its target in ordinary heating with weather compensation on; 1 °C or
+    more otherwise). ``smart`` False: Smart warm-up is off, so
     a learned ceiling is told as what the E32 would ask with it on. A boiler still "collecting" whose emitter output per
     K is already known (it counts as learned in Knowledge) says that figure.
     """
@@ -548,8 +557,8 @@ class KnowledgeSensor(_InsightSensor):
 
 
 class BoilerResponseSensor(_InsightSensor):
-    """What the E32 learned from the boiler itself: the temperature it holds, how long it rests and the most the E32
-    asks of it near the target."""
+    """What the E32 learned from the boiler itself: the temperature it holds, how long it rests and the most the Hub
+    normally asks of it."""
 
     _attr_translation_key = "boiler_response"
     _attr_entity_category = EntityCategory.DIAGNOSTIC

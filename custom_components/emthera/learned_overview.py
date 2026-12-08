@@ -46,6 +46,10 @@ from .night_advice import TRUSTED, amounts as night_amounts, known_percent
 LOG_KEPT = 20  # one evaluation can step all ten knobs (E32 SL-A sends the whole newest day): a day and more
 STATE_MAX = 255
 REFERENCE_OUTDOOR_C, REFERENCE_ROOM_C = 5, 20  # "loses about .. per hour at 5 °C outside"
+# SMALL-FIXES-1 (point 6): a ready bin the learned table does not show ("shown": false in the room's ``curve``, FlowLearner) at a rate under
+# this (degC per hour) is slower than any floor can warm (LearnBounds floorRateMin 0.25), so unlikely for every emitter. The Hub still
+# steers with it; the figures are shown again, with a note.
+UNLIKELY_SLOW_C_PER_H = 0.25
 WARMUPS_TO_LEARN = 6                           # FlowLearner::Params::roomSegments
 
 TEXT = {
@@ -84,6 +88,7 @@ TEXT = {
         "learning_timing": "Warm-up time learned; the lowest water temperature is still being learned",
         "learning_first": "It learns each time this room warms up.",
         "learning_mean": "Until then its start times are estimates.",
+        "slow_unlikely": "Unlikely to be this slow; the Hub learns this again.",
         "warms": "Warms about 1 °C in {d} with water of {flow} °C.",
         "warms_mean": "The Hub plans the start of every warm-up with this.",
         "lowest": "The lowest water temperature that still warms it in time: {flow} °C.",
@@ -206,9 +211,6 @@ TEXT = {
         "warmup_trial_now": "Smart warm-up while watching only: it would be heating now so it is {target} °C at {time}.",
         "free_heat_later": "So the warm-up starts {m} min later than without the free heat.",
         "arrival_not_warm": "{when} not warm within 3 hours after {time}.",
-        "arrival_not_warm_earlier": "{when} not warm within 3 hours after {time}; next time it starts a little earlier.",
-        "arrival_not_warm_earlier_min": "{when} not warm within 3 hours after {time}; next time it starts about {n} earlier.",
-        "arrival_not_warm_earlier_slow": "{when} not warm within 3 hours after {time}; next time it starts a little earlier (at most a quarter of an hour a morning).",
         "saving_eur_once": "about {m3} m³ gas ({eur})",
         "saving_once": "about {m3} m³ gas",
         "night_hold_until": "Keeping it at {night} °C until {time} is cheaper than letting it cool down: {saving}.",
@@ -281,6 +283,7 @@ TEXT = {
         "learning_timing": "Opwarmtijd geleerd; de laagste watertemperatuur leert hij nog",
         "learning_first": "Hij leert elke keer dat deze ruimte opwarmt.",
         "learning_mean": "Tot dan zijn de begintijden een schatting.",
+        "slow_unlikely": "Onwaarschijnlijk traag; de Hub leert dit opnieuw.",
         "warms": "Warmt ongeveer 1 °C op in {d} met water van {flow} °C.",
         "warms_mean": "Hiermee plant de Hub de start van elke keer opwarmen.",
         "lowest": "De laagste watertemperatuur die nog op tijd opwarmt: {flow} °C.",
@@ -401,9 +404,6 @@ TEXT = {
         "warmup_trial_now": "Slim opwarmen tijdens het meekijken: het zou nu verwarmen, zodat het om {time} {target} °C is.",
         "free_heat_later": "Daardoor begint het opwarmen {m} min later dan zonder de gratis warmte.",
         "arrival_not_warm": "{when} niet warm binnen 3 uur na {time}.",
-        "arrival_not_warm_earlier": "{when} niet warm binnen 3 uur na {time}; de volgende keer begint het iets eerder.",
-        "arrival_not_warm_earlier_min": "{when} niet warm binnen 3 uur na {time}; de volgende keer begint het ongeveer {n} eerder.",
-        "arrival_not_warm_earlier_slow": "{when} niet warm binnen 3 uur na {time}; de volgende keer begint het iets eerder (hooguit een kwartier per ochtend).",
         "saving_eur_once": "ongeveer {m3} m³ gas ({eur})",
         "saving_once": "ongeveer {m3} m³ gas",
         "night_hold_until": "Tot {time} op {night} °C houden is goedkoper dan laten afkoelen: {saving}.",
@@ -562,6 +562,15 @@ def settings(values, manual, lang):
         mine = key in manual if auto else value != default
         out[t["knob." + key]] = knob_value(key, value, lang) + " " + t["yours" if mine else "automatic" if auto else "standard"]
     return out
+
+
+def unlikely_slow(learned):
+    """True when the room's learned table (``curve``) holds a ready bin it does not show ("shown": false) that warms slower than any
+    emitter can (UNLIKELY_SLOW_C_PER_H): the value is unlikely and the Hub learns it again, but it still steers with it."""
+    curve = learned.get("curve") if type(learned) is dict else None
+    return type(curve) is list and any(
+        type(b) is dict and b.get("shown") is False and _ok(b.get("rate_c_per_h")) and 0 <= b["rate_c_per_h"] < UNLIKELY_SLOW_C_PER_H
+        for b in curve)
 
 
 def _line(text, meaning):
@@ -746,9 +755,9 @@ def arrival_line(arrival, lang, clock, day=None, today=None, start=None, slow=Fa
     suffix = "_slow" if slow is True else ""
     meaning = t["arrival_mean" + suffix]
     if minutes >= NOT_WARM_MIN:
-        key = (("arrival_not_warm_earlier_min" if n else "arrival_not_warm_earlier" + suffix) if earlier
-               else "arrival_not_warm")
-        return t[key].format(when=when, time=clock(at), n=n), meaning
+        # 1.4.10: only what happened. The Hub caps the lead of a room that has not counted as learned yet after the learner's
+        # step, which Home Assistant cannot see, so nothing is said about the next start here.
+        return t["arrival_not_warm"].format(when=when, time=clock(at)), meaning
     how = (t["how_late"].format(d=whole_minutes(minutes, lang)) if minutes > 0
            else t["how_early"].format(d=whole_minutes(-minutes, lang)) if minutes < 0 else t["how_on_time"])
     key = "arrival_earlier" if earlier else "arrival_later" if later else "arrival"
@@ -1008,14 +1017,20 @@ def room_overview(name, learned, plan, lang, clock, smart=None, day=None, today=
         lines.append(_line(t["learning_first"], t["learning_mean"] if smart is not False else None))
     advice = next((a for a in learned.get("advice") or [] if type(a) is dict and a.get("shortfall_c") == 1), None)
     summary = None
-    if ready and advice and _ok(advice.get("rule_warmup_h")) and _ok(advice.get("rule_flow_c")):
+    # A learned warm-up value the table does not show because it is unlikely slow still steers: its figures are shown, with a note.
+    unlikely = not ready and unlikely_slow(learned)
+    if (ready or unlikely) and advice and _ok(advice.get("rule_warmup_h")) and _ok(advice.get("rule_flow_c")):
         values = {"d": duration(advice["rule_warmup_h"] * 60, lang), "flow": number(advice["rule_flow_c"], lang, 0)}
         lines.append(_line(t["warms"].format(**values), t["warms_mean"]))
-        summary = t["learned_warms"].format(**values)
-        facts["warmup"] = {"hours": round(advice["rule_warmup_h"], 2), "flow_c": round(advice["rule_flow_c"])}
-    if ready and advice and _ok(advice.get("flow_c")) and advice.get("reason") in ("learned", "lowest_learned"):
+        if unlikely:
+            lines.append(_line(t["slow_unlikely"], None))
+        else:
+            summary = t["learned_warms"].format(**values)
+            facts["warmup"] = {"hours": round(advice["rule_warmup_h"], 2), "flow_c": round(advice["rule_flow_c"])}
+    if (ready or unlikely) and advice and _ok(advice.get("flow_c")) and advice.get("reason") in ("learned", "lowest_learned"):
         lines.append(_line(t["lowest"].format(flow=number(advice["flow_c"], lang, 0)), t["lowest_mean"]))
-        facts["lowest_flow_c"] = round(advice["flow_c"])
+        if not unlikely:
+            facts["lowest_flow_c"] = round(advice["flow_c"])
     # A loss that rounds to 0 °C per hour ("loses about 0 °C") says nothing: left out.
     if (rate := cooling_rate(learned)) is not None:
         lines.append(_line(t["cools"].format(rate=number(rate, lang, 2), out=REFERENCE_OUTDOOR_C), t["cools_mean"]))
@@ -1158,12 +1173,30 @@ def arrival_fact(arrival, clock, day=None, today=None, start=None, slow=False):
     factor = factor if _ok(factor) else None
     earlier, later = _judged(minutes, factor, slow)
     late = min(minutes, NOT_WARM_MIN)
+    # 1.4.10: a room not warm within 3 hours: the moment the 3 hours were up (the switch time plus 3 h, "at 12:00 still
+    # below 20 °C") and the step's target, which is known while the next rise is the judged one's on a later day.
+    not_warm = late >= NOT_WARM_MIN
     return {"at": clock(at if late >= NOT_WARM_MIN else at + minutes * 60), "minutes_late": late,
+            **({"not_warm_at": clock(at + NOT_WARM_MIN * 60), "target_c": same_rise_target(start, at)} if not_warm else {}),
             "day": "today" if on == today else "yesterday" if on == today - timedelta(days=1) else on.isoformat(),
             "next": "earlier" if earlier else "later" if later else None,
             "next_min": arrival_shift(late, start, at, slow) if earlier or later else None,
             # E32 1.4.6: no figure, only the bound ("at most a quarter of an hour a morning")
             **({"next_slow": True} if slow is True and (earlier or later) else {})}
+
+
+def same_rise_target(start, at):
+    """The target of the next rise (``optimum_start.next_switch.target_c``) while that rise is the judged one's on a later
+    day (as arrival_shift tells it), else None: the target of another step is not the one that was missed."""
+    start = start if type(start) is dict else {}
+    switch = start.get("next_switch") if type(start.get("next_switch")) is dict else {}
+    rise, target = switch.get("utc"), switch.get("target_c")
+    if not _ok(rise) or not _ok(target) or not _ok(at) or rise <= at:
+        return None
+    apart = (rise - at) % 86400
+    if min(apart, 86400 - apart) > SAME_RISE_S or rise - at < 86400 - SAME_RISE_S:
+        return None
+    return target
 
 
 def advice_fact(advice):

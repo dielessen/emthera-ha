@@ -43,17 +43,22 @@ const CURVE_TEXT = {title: 'Water temperature by outdoor temperature', standard:
  slope_house: 'Estimated from your house: the water gets about {s} °C warmer for every degree colder outside.',
  slope_standard: 'The standard line for now: the water gets about {s} °C warmer for every degree colder outside.',
  // CURVE-1: what the Hub asks (the lowest water temperature in effect over the line of the house), the line of the house, why.
- hub_asks: 'What the Hub asks', line: 'The line of your house', line_learned: 'The line of your house (learned)',
- line_house: 'The line of your house (estimated)', line_standard: 'The line of your house (standard)',
- why_boiler: 'Your boiler only burns steadily from {floor} °C.', why_start: 'Your boiler only starts heating from {floor} °C.', why_set: 'The lowest water temperature is set to {floor} °C.',
+ hub_asks: 'What the Hub asks',
+ why_boiler: 'Your boiler only burns steadily from {floor} °C.', why_start: 'Your boiler only starts heating from {floor} °C.', why_set: 'The lowest water temperature is set to {floor} °C.', why_plan: "The Hub's lowest water temperature is {floor} °C.",
  why_part: 'The Hub does not ask for less, so above {x} °C outside the water stays at {floor} °C.',
- why_whole: 'The Hub does not ask for less, so it asks {floor} °C at every outdoor temperature now; the line of your house counts again once it rises above that.',
+ why_whole: 'The Hub does not ask for less, so it asks {floor} °C at every outdoor temperature now.',
  // INFO-2 (T2): the Hub asks the boiler nothing now: what it would ask; in watching only the legend and the sentence too. (T4) Why
  // "Now" is off the thick line: the learned ceiling (the rooms' correction is rooms_add).
  now_would: '{outdoor} °C outside → would ask {flow} °C', hub_would_ask: 'What the Hub would ask',
  why_part_would: 'The Hub would not ask for less, so above {x} °C outside the water would stay at {floor} °C.',
- why_whole_would: 'The Hub would not ask for less, so it would ask {floor} °C at every outdoor temperature now; the line of your house counts again once it rises above that.',
- ceiling_held: 'Asks at most (learned from your boiler)'};
+ why_whole_would: 'The Hub would not ask for less, so it would ask {floor} °C at every outdoor temperature now.',
+ ceiling_held: 'Normally asks at most (learned from your boiler)',
+ // SMALL-FIXES-1 (point 93): the boiler's lowest water is a limit of the boiler (dotted line, one legend entry); one sentence says what the
+ // water is now while the line of the house decides.
+ limit_steady: 'Your boiler burns steadily from {floor} °C', limit_start: 'Your boiler starts heating from {floor} °C', limit_set: 'Lowest water temperature set: {floor} °C',
+ now_line: 'The water is now {flow} °C: the line of your house at {outdoor} °C outside.',
+ now_line_would: 'The Hub would now ask {flow} °C: the line of your house at {outdoor} °C outside.',
+ started_again: 'The heating curve was learned while your boiler was heating at its lowest temperature; the Hub starts again from the standard curve.'};
 // INFO-2 (T2), INFO-3 (M3, S5): these texts take their would-form whenever the Hub asks the boiler nothing (decided from what is sent:
 // asks_c null), never while something is sent; a Hub that does not send the lowest: in the trial run and before the takeover is confirmed.
 const WOULD = {asks: 'would_ask', hub_asks: 'hub_would_ask', why_part: 'why_part_would', why_whole: 'why_whole_would'};
@@ -64,11 +69,11 @@ const KNOWLEDGE_TEXT = {title: 'The Hub knows your house', ring: 'The Hub knows 
  waiting: 'The Hub has not reported what it knows yet.', path: 'What it learns', learned: '{name}: learned', busy: '{name}: still learning'};
 // openthermostat-boiler-learned's own words (1.4.3), English and Dutch, in the viewer's language.
 const BOILER_TEXT = {
- en: {ceiling: 'highest water {when}; the Hub asks at most {asks}', ceiling_off: 'highest water {when}; with Smart warm-up on the Hub would ask at most {asks}',
+ en: {ceiling: 'highest water {when}; normally the Hub does not ask for more than {asks}', ceiling_off: 'highest water {when}; with Smart warm-up on the Hub would normally not ask for more than {asks}',
   band_low: 'below {high} °C outside', band: 'at {low} to {high} °C outside', band_high: 'from {low} °C outside', band_none: 'at today’s outdoor temperature',
   rest: 'rest each time it reaches its temperature', steady: 'burns steadily from this water', start: 'starts heating from this water',
   min: '{n} min'},
- nl: {ceiling: 'hoogste water {when}; de Hub vraagt hooguit {asks}', ceiling_off: 'hoogste water {when}; met Slim opwarmen aan vraagt de Hub hooguit {asks}',
+ nl: {ceiling: 'hoogste water {when}; normaal vraagt de Hub niet meer dan {asks}', ceiling_off: 'hoogste water {when}; met Slim opwarmen aan zou de Hub normaal niet meer dan {asks} vragen',
   band_low: 'onder {high} °C buiten', band: 'bij {low} tot {high} °C buiten', band_high: 'vanaf {low} °C buiten', band_none: 'bij de buitentemperatuur van nu',
   rest: 'rust telkens als hij zijn temperatuur bereikt', steady: 'brandt rustig door vanaf dit water', start: 'begint te verwarmen vanaf dit water',
   min: '{n} min'}};
@@ -108,14 +113,14 @@ p{margin:0;line-height:1.45}.muted{color:var(--hc-muted);font-size:.9rem}@media(
 const CURVE_STYLE = `${BASE}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:2px 0 6px;padding:0;list-style:none;font-size:.875rem;color:var(--hc-muted)}
 .legend li{display:inline-flex;align-items:center;gap:6px;max-width:100%}
-.key{display:inline-block;flex:none;width:18px;border-top:2px solid var(--hc-learned)}.key.asks{border-top:6px solid var(--hc-asks);border-radius:3px}.key.standard{border-top:2px dashed var(--hc-muted)}
+.key{display:inline-block;flex:none;width:18px;border-top:2px solid var(--hc-learned)}.key.asks{border-top:6px solid var(--hc-asks);border-radius:3px}.key.standard{border-top:2px dashed var(--hc-muted)}.key.limit{border-top:2px dotted var(--ot-fg)}
 .key.now{width:10px;height:10px;border:0;border-radius:50%;background:var(--hc-now);box-shadow:0 0 0 3px var(--hc-now-soft)}
 .plot{position:relative;touch-action:pan-y}svg{display:block;max-width:100%;height:auto;overflow:visible;-webkit-tap-highlight-color:transparent}
 svg:focus{outline:none}svg:focus-visible{outline:2px solid var(--primary-color);outline-offset:4px;border-radius:4px}
 .grid{stroke:var(--hc-grid);stroke-width:1;shape-rendering:crispEdges}.tick{font-size:12px;fill:var(--hc-muted);font-variant-numeric:tabular-nums}
 .axis-title{font-size:12px;fill:var(--hc-muted)}.band{fill:var(--hc-learned-soft);stroke:none}
 .line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.line.learned{stroke:var(--hc-learned)}.line.asks{stroke:var(--hc-asks);stroke-width:6}
-.line.standard{stroke:var(--hc-muted);stroke-dasharray:6 5}.point{stroke:var(--hc-surface);stroke-width:2}
+.line.standard{stroke:var(--hc-muted);stroke-dasharray:6 5}.line.limit{stroke:var(--ot-fg);stroke-width:2;stroke-dasharray:1 5}.point{stroke:var(--hc-surface);stroke-width:2}
 .point.learned,.point.asks{fill:var(--hc-learned)}.point.standard{fill:var(--hc-muted)}.point.now{fill:var(--hc-now)}.halo{fill:var(--hc-now-soft)}
 .label{font-size:12.5px;font-weight:600;fill:var(--primary-text-color);paint-order:stroke;stroke:var(--hc-surface);stroke-width:4px;stroke-linejoin:round}
 .label .sub{font-weight:400;fill:var(--hc-muted)}.leader{stroke:var(--hc-muted);stroke-width:1}
@@ -164,6 +169,11 @@ const make = (tag, attrs = {}, text) => {
  if (text !== undefined) e.textContent = text;
  return e;
 };
+// SMALL-FIXES-1 (point 93): the words of the boiler's lowest water as a limit, only where it is news (the boiler's own lowest or one the
+// user set, not the plan's built-in one); null otherwise.
+const limitOf = data => data.lowest !== null && data.lowest <= (data.high ?? Infinity)
+ && (data.lowestSource === 'boiler' || data.lowestSource === 'steady' || (data.lowestSource === 'plan' && data.lowestAutomatic === false))
+ ? (data.lowestSource === 'plan' ? 'limit_set' : data.lowestSource === 'boiler' ? 'limit_start' : 'limit_steady') : null;
 // WeatherCurve::baseCentiC as the E32 computes it, within the water temperature limits where they are known.
 const water = (slope, room, low, high) => outdoor =>
  Math.min(high ?? Infinity, Math.max(low ?? -Infinity, room + slope * Math.max(0, room - outdoor)));
@@ -196,19 +206,24 @@ function drawCurve(host, data, t, n, keep = {at: null, focus: false}) {
  // and what the Hub asks is the highest of the two, never above the highest water temperature. A Hub that does not send it
  // is drawn as before (the lines within the plan's limits).
  const modern = data.lowest !== null;
- const standard = data.standardSlope !== null ? water(data.standardSlope, data.room, modern ? null : data.low, data.high) : null;
- const own = data.learned ? water(data.slope, data.room, modern ? null : data.low, data.high) : null;
- const house = own || standard;
- const askLine = modern ? v => Math.min(data.high ?? Infinity, Math.max(house(v), data.lowest)) : null;
+ const standard0 = data.standardSlope !== null ? water(data.standardSlope, data.room, modern ? null : data.low, data.high) : null;
+ const own0 = data.learned ? water(data.slope, data.room, modern ? null : data.low, data.high) : null;
+ const house = own0 || standard0;
+ // 1.4.10 (the owner's rule): the heating curve a user sees IS what the Hub asks: there is one line, the thick one of the house;
+ // the raw line below the lowest, the standard line and the dotted lowest are not drawn. Without the lowest water temperature
+ // (an older Hub) the line is the house line within the plan's limits (already applied by water() above).
+ const standard = null, own = null;
+ const askLine = modern ? v => Math.min(data.high ?? Infinity, Math.max(house(v), data.lowest)) : house;
  // INFO-2 (T5): a figure of a line is what the Hub asks there: the engine rounds the line UP (FlowPolicy: (base + 99) / 100, base to
  // 0.01 °C), before the lowest and the highest; the drawn lines stay exact.
  const up = v => Math.ceil(v - 0.005), lineAt = f => v => modern ? up(f(v)) : Math.min(data.high ?? Infinity, Math.max(data.low ?? -Infinity, up(f(v))));
- const askAt = modern ? v => Math.min(data.high ?? Infinity, Math.max(up(house(v)), data.lowest)) : null;
+ const askAt = modern ? v => Math.min(data.high ?? Infinity, Math.max(up(house(v)), data.lowest)) : lineAt(house);
  const sample = f => { const out = []; for (let v = x0; v <= x1 + 1e-9; v += 0.25) out.push([px(v), py(f(v))]); return out; };
  const path = points => 'M' + points.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L');
  const lines = [];
  if (standard && own) marks.append(make('svg:path', {class: 'band', d: path([...sample(own), ...sample(standard).reverse()]) + 'Z'}));
  if (askLine) { const s = sample(askLine); lines.push(s); marks.append(make('svg:path', {class: 'line asks', 'data-line': 'asks', d: path(s)})); }
+ const limitKey = limitOf(data);
  if (standard) { const s = sample(standard); lines.push(s); marks.append(make('svg:path', {class: 'line standard', 'data-line': 'standard', d: path(s)})); }
  if (own) { const s = sample(own); lines.push(s); marks.append(make('svg:path', {class: 'line learned', 'data-line': 'learned', d: path(s)})); }
  // The hard-frost point of what the Hub asks (the line in use without a lowest), and the gain over the standard, told only
@@ -227,8 +242,8 @@ function drawCurve(host, data, t, n, keep = {at: null, focus: false}) {
  // boiler's own lowest or the user's setting, not the plan's built-in one.
  let why = '';
  const quiet = modern ? !asking : data.trial === true, wouldKey = key => quiet && WOULD[key] ? WOULD[key] : key;
- if (modern && data.lowest <= (data.high ?? Infinity)
-  && (data.lowestSource === 'boiler' || data.lowestSource === 'steady' || (data.lowestSource === 'plan' && data.lowestAutomatic === false))) {
+ // 1.4.10: where the line is flat, one note says why, whatever the source of the lowest (plan, boiler, steady).
+ if (modern && ['plan', 'boiler', 'steady'].includes(data.lowestSource) && data.lowest <= (data.high ?? Infinity)) {
   let below = 0, count = 0, cross = null;
   for (let v = x0; v <= x1 + 1e-9; v += 0.25) {
    count++;
@@ -237,11 +252,11 @@ function drawCurve(host, data, t, n, keep = {at: null, focus: false}) {
   const floor = n(Math.round(data.lowest));
   // INFO-2 (T4): "does not ask for less" is not said while what the Hub sends lies under the lowest (a hard floor limit).
   const less = asking && data.asks < data.lowest - 0.5;
-  if (below) why = t(data.lowestSource === 'plan' ? 'why_set' : data.lowestSource === 'boiler' ? 'why_start' : 'why_boiler', {floor})
+  if (below) why = t(data.lowestSource === 'plan' ? (data.lowestAutomatic === false ? 'why_set' : 'why_plan') : data.lowestSource === 'boiler' ? 'why_start' : 'why_boiler', {floor})
    + (less ? '' : ' ' + (below === count ? t(wouldKey('why_whole'), {floor}) : t(wouldKey('why_part'), {floor, x: n(Math.ceil(cross - 1e-9) || 0)})));
  }
  const solid = data.house ? 'house' : 'learned'; // the solid line's words: learned, or estimated from the house
- marks.append(make('svg:circle', {class: 'point ' + (own ? 'learned' : 'standard'), 'data-point': 'frost', cx: px(FROST), cy: py(used(FROST)), r: 4.5}));
+ marks.append(make('svg:circle', {class: 'point ' + (own0 ? 'learned' : 'standard'), 'data-point': 'frost', cx: px(FROST), cy: py(used(FROST)), r: 4.5}));
  // "Now" sits on the line: the E32's own value of it (base_c), else the line here at the outdoor temperature now;
  // what weather compensation asks with the room correction (flow_c) is told beside it when it differs.
  // CURVE-1 (C3): with the lowest, "Now" stands on what the Hub asks now: its own request while it heats (asks_c), else what it
@@ -332,7 +347,13 @@ function drawCurve(host, data, t, n, keep = {at: null, focus: false}) {
  const frostBox = place({'data-label': 'frost'}, frostRows,
   [[fx + 10, upper - 14 - 15 * (frostRows.length - 1), 'start'], ...around(fx, fy, 10, 10), ...around(fx, fy, 10, 30)], true, [fx, fy]);
  if (frostBox) leader(fx, fy, 5, frostBox);
- // Direct labels at the cold end, where the lines are furthest apart.
+ // Direct labels at the cold end, where the lines are furthest apart. With the lowest there is one line, and the label of the
+ // house ("Learned for your house") belongs to it.
+ if (askLine) {
+  const x = px(x0) + 6, y = py(askLine(x0 + 0.5));
+  place({'data-label': own0 ? 'learned' : 'standard'}, [t(own0 ? solid : 'standard')],
+   [[x, y - 9, 'start'], [x, y + 19, 'start'], [x, y - 24, 'start'], [x, y + 34, 'start']], true, [x, y]);
+ }
  for (const [f, key] of [[own, 'learned'], [standard, 'standard']]) {
   if (!f) continue;
   const x = px(x0) + 6, y = py(f(x0 + 0.5));
@@ -388,7 +409,11 @@ function drawCurve(host, data, t, n, keep = {at: null, focus: false}) {
  // A redraw keeps what the viewer had: the crosshair where it was, the keyboard focus on the chart.
  if (refocus) svg.focus({preventScroll: true});
  if (was !== null) show(was);
- return {standard, own, frost, gain, x0, x1, solid, house, askLine, askAt, lineAt, why, asksWord: wouldKey('hub_asks')};
+ // Beside the limit, while it does not decide: one sentence says what the water is now when the line of the house is what is asked.
+ const nowLine = !why && limitKey !== null && data.outdoor !== null && (asking || would !== null) && !SOURCE_TEXT[data.source] && idle !== null
+  && Math.round(base) === idle && up(house(data.outdoor)) >= data.lowest
+  ? t(asking ? 'now_line' : 'now_line_would', {flow: n(Math.round(base)), outdoor: n(data.outdoor, 1)}) : '';
+ return {standard, own, frost, gain, x0, x1, solid, house, askLine, askAt, lineAt, why, nowLine, asksWord: wouldKey('hub_asks')};
 }
 
 function table(model, t, n) {
@@ -397,14 +422,14 @@ function table(model, t, n) {
  const head = make('tr');
  head.append(make('th', {scope: 'col'}, t('outside')));
  // CURVE-1 (C5): with the lowest, both columns: the line of the house and what the Hub asks.
- if (model.askLine) head.append(make('th', {scope: 'col'}, t('line')), make('th', {scope: 'col'}, t(model.asksWord)));
+ if (model.askLine) head.append(make('th', {scope: 'col'}, t(model.asksWord)));
  else for (const key of ['standard', 'learned']) if (model[key === 'learned' ? 'own' : 'standard']) head.append(make('th', {scope: 'col'}, t(key === 'learned' ? model.solid : key)));
  body.append(head);
  for (let v = Math.ceil(model.x0 / 5) * 5; v <= model.x1; v += 5) {
   const row = make('tr');
   row.append(make('td', {}, n(v) + ' °C'));
   // INFO-2 (T5): rounded up, as the Hub asks
-  for (const f of model.askLine ? [model.lineAt(model.house), model.askAt] : [model.standard && model.lineAt(model.standard), model.own && model.lineAt(model.own)])
+  for (const f of model.askLine ? [model.askAt] : [model.standard && model.lineAt(model.standard), model.own && model.lineAt(model.own)])
    if (f) row.append(make('td', {}, n(f(v)) + ' °C'));
   body.append(row);
  }
@@ -492,15 +517,8 @@ class OpenThermostatHeatingCurve extends OpenThermostatCard {
   if (data.lowest !== null) quiet = data.asks === null;
   const legend = make('ul', {class: 'legend'});
   const key = (cls, label) => { const li = make('li', {'data-key': cls}); li.append(make('i', {class: 'key ' + cls}), label); legend.append(li); };
-  if (data.lowest !== null) {
-   // C2: the legend names both lines: what the Hub asks (thick) and the line of the house (thin), with the word behind it.
-   key('asks', t(quiet ? WOULD.hub_asks : 'hub_asks'));
-   key(data.learned ? 'learned' : 'standard', t(data.learned ? (data.house ? 'line_house' : 'line_learned') : 'line_standard'));
-   if (data.learned && data.standardSlope !== null) key('standard', t('standard'));
-  } else {
-   if (data.standardSlope !== null) key('standard', t('standard'));
-   if (data.learned) key('learned', t(data.house ? 'house' : 'learned'));
-  }
+  // 1.4.10: one line: what the Hub asks, which is the line of the house; the chart labels it with the words of the house.
+  key('asks', t(quiet ? WOULD.hub_asks : 'hub_asks'));
   if (data.outdoor !== null) key('now', t('now'));
   const plot = make('div', {class: 'plot'});
   const whyBox = make('p', {class: 'why', 'data-why': '', hidden: ''});
@@ -512,10 +530,12 @@ class OpenThermostatHeatingCurve extends OpenThermostatCard {
     t(data.learned ? (data.house ? 'slope_house' : 'slope_learned') : 'slope_standard', {s: n(steep, 2)})));
   card.append(make('p', {class: 'caption'}, t('caption')));
   if (a.state === 'advice') card.append(make('p', {class: 'note'}, t('off')));
+  // WP14: the update made the Hub start again from the standard line; one sentence, no number, only while the Hub says so.
+  if (a.started_again === true) card.append(make('p', {class: 'note', 'data-started-again': ''}, t('started_again')));
   const draw = () => {
    this._width = plot.clientWidth;
    const model = drawCurve(plot, data, t, n, this._keep), old = card.querySelector('details.values'), values = table(model, t, n);
-   whyBox.textContent = model.why; whyBox.hidden = !model.why;
+   whyBox.textContent = model.why || model.nowLine; whyBox.hidden = !(model.why || model.nowLine);
    values.open = !!old?.open; // an open table stays open over a new width
    old?.remove();
    card.append(values);

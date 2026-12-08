@@ -297,6 +297,7 @@ TEXT = {
         "send_unreachable": "Home Assistant could not reach the broker",
         "send_waiting": "too many messages were waiting for the broker",
         "link_firmware": "Firmware: {version}, up to date.",
+        "link_firmware_unread": "Firmware: {version}. The update list could not be read, so the Hub does not know whether a newer version exists.",
         "link_firmware_new": "Firmware: {version}; {latest} is available under Settings → Updates.",
         "link_firmware_skipped": "Firmware: {version}; you skipped {latest}.",
         "link_firmware_installing": "Firmware: installing {latest} now.",
@@ -374,6 +375,7 @@ TEXT = {
         "missed_series": "Missed comfort",
         "day_burner": "Burner {h} h, {starts}{short}.",
         "day_gas": "Gas: heating {heating}, hot water {hot_water}.",
+        "day_other": "Other gas use: {other} (for example a gas fire or hob).",
         "day_room": "{room}: asked for heat {h} h; warm after {ttt} min on average; missed comfort {missed} min.",
         "day_room_no_step": "{room}: asked for heat {h} h; missed comfort {missed} min.",
         "day_room_plain": "{room}: asked for heat {h} h; warm after {ttt} min on average.",
@@ -463,9 +465,22 @@ TEXT = {
         "arrived_early": "{day} it was warm {m} minutes early.",
         "arrived_early_one": "{day} it was warm 1 minute early.", "arrived_on_time": "{day} it was warm on time.",
         # 1.4.3 (design 4.3): Today says only what the E32 asks; the arithmetic of the line is on the Learning tab.
+        # 1.4.10 (K5): the Diagnostics view says when the Hub last started and why (the "Last restart" sensor).
+        "restart_power": "Last started {date} at {time}: the Hub was switched on.",
+        "restart_restart": "Last started {date} at {time}: the Hub was restarted.",
+        "restart_automatic": "Last started {date} at {time}: the Hub restarted itself.",
+        "restart_crash": "Last started {date} at {time}: the Hub crashed and restarted.",
+        "restart_plain": "Last started {date} at {time}.",
+        "restart_crash_kept": "The Hub still holds a crash from before this restart.",
         "weather_outside": "Outdoor {outdoor} °C", "weather_asks": "the Hub asks {flow} °C water",
+        # 1.4.10: one number, what the Hub asks; a reason follows only when the data names it (the lowest water temperature in
+        # effect and its source), without a second number.
+        "weather_why_plan": "that is the lowest water temperature in the settings",
+        "weather_why_boiler": "the Hub learned that the boiler needs at least that",
+        "weather_why_steady": "lower, your boiler does not burn steadily",
         "weather_off": "weather compensation is off; it would ask for {flow} °C water",
         "line_learned": "on the line it learned for your house",
+        "curve_started_again": "The heating curve was learned while your boiler was heating at its lowest temperature; the Hub starts again from the standard curve.",
         # rc7: the sentences review (R1, R3): Today in every case, Yesterday in figures, the Learning view.
         "cycling_info_shadow": "Your current thermostat lets the burner switch on and off often; the Hub will lengthen the rest once it controls the boiler.",
         "day_starts": "{n} starts",
@@ -497,7 +512,11 @@ TEXT = {
         "day_on": "On {date}",
         "arrived_late_long": "{day} it was warm {d} late.",
         "arrived_early_long": "{day} it was warm {d} early.",
-        "arrived_not_warm": "{day} it did not get warm within 3 hours.",
+        "arrived_not_warm": "{day} {room} did not get warm within 3 hours.",
+        # 1.4.10: the sentence says which room and when it was still too cold (the three hours count from the switch time),
+        # and says nothing about the next start. Without the room's learned facts the line above is said.
+        "arrived_not_warm_at": "{day} {room} was still below {target} °C at {at}.",
+        "arrived_not_warm_at_plain": "{day} {room} was not warm enough yet at {at}.",
         "weather_idle": "when a room asks for heat, the Hub asks {flow} °C water",
     },
     "nl": {
@@ -578,6 +597,7 @@ TEXT = {
         "send_unreachable": "Home Assistant bereikte de broker niet",
         "send_waiting": "er wachtten te veel berichten op de broker",
         "link_firmware": "Firmware: {version}, actueel.",
+        "link_firmware_unread": "Firmware: {version}. De updatelijst kon niet worden gelezen, dus de Hub weet niet of er een nieuwere versie is.",
         "link_firmware_new": "Firmware: {version}; {latest} staat klaar onder Instellingen → Updates.",
         "link_firmware_skipped": "Firmware: {version}; je hebt {latest} overgeslagen.",
         "link_firmware_installing": "Firmware: {latest} wordt nu geïnstalleerd.",
@@ -654,6 +674,7 @@ TEXT = {
         "missed_series": "Gemist comfort",
         "day_burner": "Brander {h} uur, {starts}{short}.",
         "day_gas": "Gas: verwarmen {heating}, warm water {hot_water}.",
+        "day_other": "Ander gasverbruik: {other} (bijvoorbeeld een gashaard of fornuis).",
         "day_room": "{room}: vroeg {h} uur warmte; gemiddeld na {ttt} min op temperatuur; gemist comfort {missed} min.",
         "day_room_no_step": "{room}: vroeg {h} uur warmte; gemist comfort {missed} min.",
         "day_room_plain": "{room}: vroeg {h} uur warmte; gemiddeld na {ttt} min op temperatuur.",
@@ -735,9 +756,19 @@ TEXT = {
         "arrived_late_one": "{day} was het 1 minuut te laat warm.",
         "arrived_early": "{day} was het {m} minuten te vroeg warm.",
         "arrived_early_one": "{day} was het 1 minuut te vroeg warm.", "arrived_on_time": "{day} was het op tijd warm.",
+        "restart_power": "Laatst gestart op {date} om {time}: de Hub werd aangezet.",
+        "restart_restart": "Laatst gestart op {date} om {time}: de Hub is herstart.",
+        "restart_automatic": "Laatst gestart op {date} om {time}: de Hub herstartte zichzelf.",
+        "restart_crash": "Laatst gestart op {date} om {time}: de Hub is vastgelopen en herstart.",
+        "restart_plain": "Laatst gestart op {date} om {time}.",
+        "restart_crash_kept": "De Hub bewaart nog een vastloper van vóór deze herstart.",
         "weather_outside": "Buiten {outdoor} °C", "weather_asks": "de Hub vraagt {flow} °C water",
+        "weather_why_plan": "dat is de laagste watertemperatuur in de instellingen",
+        "weather_why_boiler": "de Hub heeft geleerd dat de ketel minstens zoveel nodig heeft",
+        "weather_why_steady": "lager brandt je ketel niet rustig door",
         "weather_off": "de weerafhankelijke regeling staat uit; die zou {flow} °C water vragen",
         "line_learned": "op de lijn die hij voor jouw huis leerde",
+        "curve_started_again": "De stooklijn was geleerd terwijl je ketel op zijn laagste temperatuur stookte; de Hub begint weer bij de standaardlijn.",
         # rc7: the sentences review (R1, R3): Today in every case, Yesterday in figures, the Learning view.
         "cycling_info_shadow": "Je huidige thermostaat laat de brander vaak aan en uit gaan; de Hub verlengt de rusttijd zodra hij de ketel regelt.",
         "day_starts": "{n} starts",
@@ -769,7 +800,9 @@ TEXT = {
         "day_on": "Op {date}",
         "arrived_late_long": "{day} was het {d} te laat warm.",
         "arrived_early_long": "{day} was het {d} te vroeg warm.",
-        "arrived_not_warm": "{day} werd het binnen 3 uur niet warm.",
+        "arrived_not_warm": "{day} werd {room} binnen 3 uur niet warm.",
+        "arrived_not_warm_at": "{day} was {room} om {at} nog geen {target} °C.",
+        "arrived_not_warm_at_plain": "{day} was {room} om {at} nog niet warm genoeg.",
         "weather_idle": "als een ruimte warmte vraagt, vraagt de Hub {flow} °C water",
     },
 }
@@ -1236,7 +1269,9 @@ def _connection_section(t, request, update=None, errors=None):
             # Skipped only when Home Assistant recorded the skip: a development build is no older release.
             + "{% elif l and l == state_attr(" + u + ", 'skipped_version') %}"
             + line("link_ok", say("link_firmware_skipped", version="v", latest="l"))
-            + "{% else %}" + line("link_ok", say("link_firmware", version="v")) + "{% endif %}{% endif %}")
+            # "Up to date" only after a verified update list was read (catalog_status "ok"); otherwise the Hub does not know.
+            + "{% elif state_attr(" + u + ", 'catalog_status') == 'ok' %}" + line("link_ok", say("link_firmware", version="v"))
+            + "{% else %}" + line("link_wait", say("link_firmware_unread", version="v")) + "{% endif %}{% endif %}")
     more = (
         "{% if h is mapping %}{% set d = namespace(lines=[]) %}"
         "{% if h.last_sent %}{% set d.lines = d.lines + [" + _jinja_text(t["link_sent"], at="at(h.last_sent)") + "] %}"
@@ -1304,6 +1339,15 @@ def _energy_section(t, hub, tank=False):
         note))
 
 
+def _metered(entry, gas_state):
+    """Whether the gas is measured with a gas meter: chosen in the energy options (known when the dashboard is built,
+    also before the gas sensor has a state) or said so by the sensor. Then "yesterday" shows the meter's figures, never
+    the boiler's own estimate."""
+    from .energy_input import CONF_GAS_METER, energy_options
+    chosen = bool(entry is not None and energy_options(entry).get(CONF_GAS_METER))
+    return chosen or (gas_state is not None and gas_state.attributes.get("estimate") is False)
+
+
 def _summary_lines(t, summary, gas_unit, scoreboard_gas=None):
     """Yesterday's daily summary (daily_summary.py) as list lines of "Yesterday in figures": the burner, the gas
     (unless ``scoreboard_gas`` has a value: then the scoreboard's line says it, once) and the outdoor range, then
@@ -1336,7 +1380,8 @@ def _summary_lines(t, summary, gas_unit, scoreboard_gas=None):
         + "{% if " + gas + " %} "
         + fill(t["day_gas"], heating=number("d.gas.heating") + " ~ '" + unit + "'",
                hot_water=number("d.gas.hot_water") + " ~ '" + unit + "'")
-        + "{% endif %}{% if d.outdoor %} "
+        + "{% if d.gas.other %} " + fill(t["day_other"], other=number("d.gas.other") + " ~ '" + unit + "'")
+        + "{% endif %}{% endif %}{% if d.outdoor %} "
         # One outdoor temperature all day (a sensor that did not change): not "Outdoor 5 to 5 °C".
         + "{% if d.outdoor.min == d.outdoor.max %}" + fill(t["day_outdoor_one"], low=number("d.outdoor.min"))
         + "{% else %}" + fill(t["day_outdoor"], low=number("d.outdoor.min"), high=number("d.outdoor.max"))
@@ -1527,9 +1572,10 @@ def _boiler_now(t, hub, fields, essential, flow_source=None):
     burner power and its starts in the last hour (calm or not, and today's starts).
 
     The card reads only the entities it is given and draws what it has (a figure without its entity is left out, one
-    without a value says "—"). The section hides as a whole while none of the display code, what the boiler does, the
-    water to the heating or back and the burner power or its starts has a value, so its heading never stands over
-    nothing. (_boiler_sections lays it across the whole width on a wide screen.)
+    without a value says "—"). It is built only when one of the display code, what the boiler does, the water to the
+    heating or back and the burner power or its starts exists for the installation, and then never hidden at runtime
+    (1.4.10): while none has a value the band says that no values are coming from the boiler. (_boiler_sections lays it
+    across the whole width on a wide screen.)
 
     flow_source: the "Water temperature set by" sensor (e32_flow.FlowSourceSensor), whose ``ceiling_c`` is the most
     the E32 asks near the target now."""
@@ -1547,9 +1593,11 @@ def _boiler_now(t, hub, fields, essential, flow_source=None):
              "hot_water": fields.get("dhw_active") or hub.get("boiler_hot_water_active"), "code": code, "flow": flow,
              "return": back, "modulation": modulation, "starts": starts, "starts_today": hub.get("daily_burner_starts"),
              "cycling": hub.get("burner_short_cycling"), "request": hub.get("heat_request"), "ceiling": flow_source}
-    return _section_known(shown, _heading(t["now"], ICONS["now"]),
-                          {"type": BOILER_NOW_CARD_TYPE, "grid_options": {"columns": "full"},
-                           **{key: value for key, value in reads.items() if value}})
+    # 1.4.10 (K4): built for an installation (above), the section is never hidden at runtime: a moment in which none of its values is
+    # known (an OpenTherm boiler feeds it fewer) leaves the card in place, its figures "—", and its band says that no values come.
+    return _section(_heading(t["now"], ICONS["now"]),
+                    {"type": BOILER_NOW_CARD_TYPE, "grid_options": {"columns": "full"},
+                     **{key: value for key, value in reads.items() if value}})
 
 
 def _boiler_messages(t, entry_id, code):
@@ -1699,6 +1747,25 @@ HELD_COMFORT = {"away": "holiday", "presence_away": "house_away", "window_open":
 NOT_WARM_MIN = 180  # ArrivalLearner: a room not warm within 3 hours counts as 3 hours late
 
 
+def _restart_card(t, entity_id):
+    """K5 (1.4.10): one markdown line for the Hub section of Diagnostics: when the Hub last started and why, from the "Last restart"
+    sensor (last_restart.py): its state is the start (a time stamp), ``reason`` power / restart / automatic / crash (any other: no
+    reason), ``earlier_crash`` a crash kept from before this start (it carries no time). Shown only while the sensor has a value
+    (an older Hub reports no boot: no row)."""
+    q = json.dumps(entity_id)
+    values = {"date": _date(t, "s"), "time": _clock("s")}
+    return {"type": "markdown", "visibility": _known(entity_id), "content": (
+        "{% set s = as_datetime(states(" + q + "), none) %}{% if s is not none %}{% set s = as_local(s) %}"
+        "{% set r = state_attr(" + q + ", 'reason') %}"
+        "{% if r == 'power' %}{{ " + _jinja_text(t["restart_power"], **values) + " }}"
+        "{% elif r == 'restart' %}{{ " + _jinja_text(t["restart_restart"], **values) + " }}"
+        "{% elif r == 'automatic' %}{{ " + _jinja_text(t["restart_automatic"], **values) + " }}"
+        "{% elif r == 'crash' %}{{ " + _jinja_text(t["restart_crash"], **values) + " }}"
+        "{% else %}{{ " + _jinja_text(t["restart_plain"], **values) + " }}{% endif %}"
+        "{% if state_attr(" + q + ", 'earlier_crash') is mapping %}\n\n{{ " + _jinja_text(t["restart_crash_kept"])
+        + " }}{% endif %}{% endif %}")}
+
+
 def _held_line(t, text, room, reason):
     """Jinja: Today's line for a held room (HELD_REASONS). An open window names its kind when the E32 does (1.0.1, the
     Reason sensor's ``opening``: "Living room is paused: a door is open."); 1.0.0 does not tell them apart."""
@@ -1710,22 +1777,34 @@ def _held_line(t, text, room, reason):
             + _jinja_text(t["today_window_window"], room=room) + ") }}{% else %}" + plain + "{% endif %}")
 
 
-def _arrived(t, warm):
+def _arrived(t, warm, room=None, learned=None):
     """Jinja: how the room's last judged warm-up turned out, from its "Warm on time" (scoreboard.py: minutes after the
     switch time, negative early). Today's figure once this morning was judged ("Today it was warm 2 minutes late."),
     else yesterday's ("Yesterday ..."; "On 3 Nov ..." while the E32's last scored day is an older one); an hour or
-    more in hours and minutes; 3 hours or more is "did not get warm within 3 hours" (the E32 counts that as 3 h)."""
+    more in hours and minutes; 3 hours or more is "did not get warm within 3 hours" (the E32 counts that as 3 h).
+
+    1.4.10: 3 hours or more says which room, when it was still too cold and what the Hub does about it, from the
+    room's facts of the learned overview (learned_overview.arrival_fact: ``not_warm_at`` is the switch time plus 3 h,
+    ``target_c`` the step's target while the next rise is the judged one's): "Yesterday Living room was still below 20 °C
+    at 12:00." Nothing is said about the next start (see _not_warm). Facts that are missing, or of another morning than the
+    figure, give the plain line."""
     q = json.dumps(warm)
+    name = json.dumps(room, ensure_ascii=False) if room is not None else '""'
     yesterday = json.dumps(t["day_yesterday"], ensure_ascii=False)
     months = json.dumps(t["months"].split(","), ensure_ascii=False)
     older = _jinja_text(t["day_on"], date="(yd[8:10] | int) ~ ' ' ~ " + months + "[(yd[5:7] | int) - 1]")
-    return ("{% set tm = state_attr(" + q + ", 'today') %}{% if is_number(tm) %}{% set m = tm %}"
+    fa = ""
+    if learned:
+        fa = ("{% set fa = ((state_attr(" + json.dumps(learned) + ", 'rooms') or []) | selectattr('name', 'eq', " + name
+              + ") | list | first | default({})).get('facts', {}).get('arrival') %}")
+    return ("{% set tm = state_attr(" + q + ", 'today') %}{% if is_number(tm) %}{% set m = tm %}{% set tf = true %}"
             "{% set dd = " + json.dumps(t["day_today"], ensure_ascii=False) + " %}"
-            "{% else %}{% set m = states(" + q + ") %}{% set yd = state_attr(" + q + ", 'day') %}"
+            "{% else %}{% set tf = false %}{% set m = states(" + q + ") %}{% set yd = state_attr(" + q + ", 'day') %}"
             "{% set dd = " + yesterday + " if not yd or yd is not string or yd | length != 10"
             " or yd == (now() - timedelta(days=1)).strftime('%Y-%m-%d') else (" + older + ") %}{% endif %}"
             "{% if is_number(m) %}{% set m = m | float | round(0) | int %} "
-            "{% if m >= " + str(NOT_WARM_MIN) + " %}{{ " + _jinja_text(t["arrived_not_warm"], day="dd") + " }}"
+            "{% if m >= " + str(NOT_WARM_MIN) + " %}" + (fa + _not_warm(t, name) if learned else "{{ "
+            + _jinja_text(t["arrived_not_warm"], day="dd", room=name) + " }}") +
             "{% elif m >= 60 %}{{ " + _jinja_text(t["arrived_late_long"], day="dd", d=_duration(t, "m")) + " }}"
             "{% elif m > 1 %}{{ " + _jinja_text(t["arrived_late"], day="dd", m="m") + " }}"
             "{% elif m == 1 %}{{ " + _jinja_text(t["arrived_late_one"], day="dd") + " }}"
@@ -1735,7 +1814,23 @@ def _arrived(t, warm):
             "{% else %}{{ " + _jinja_text(t["arrived_on_time"], day="dd") + " }}{% endif %}{% endif %}")
 
 
-def _warm_up_line(t, name, start, state=None, warm=None, smart=None, reason=None, request=None):
+def _not_warm(t, room):
+    """Jinja (after ``fa`` is set): the sentence of a morning the room did not get warm within 3 hours, whole or, without
+    the facts of that morning, the plain line. ``fa`` must be of the same morning as the figure (``tf``: today's).
+
+    It says only what happened: the room, the clock time the 3 hours were up and the temperature when it is known. It says
+    nothing about the next start: for a room that has not counted as learned yet the Hub caps the lead after the learner's
+    step (WarmupPlanner.h), which Home Assistant cannot see, so "starts earlier" could be untrue."""
+    plain = "{{ " + _jinja_text(t["arrived_not_warm"], day="dd", room=room) + " }}"
+    where = {"day": "dd", "room": room, "at": "fa.not_warm_at"}
+    return ("{% if fa is mapping and fa.minutes_late == " + str(NOT_WARM_MIN) + " and fa.not_warm_at and (fa.day == 'today') == tf %}"
+            "{% if fa.target_c is number %}{{ "
+            + _jinja_text(t["arrived_not_warm_at"], target=_degrees(t, "fa.target_c"), **where)
+            + " }}{% else %}{{ " + _jinja_text(t["arrived_not_warm_at_plain"], **where) + " }}{% endif %}"
+            "{% else %}" + plain + "{% endif %}")
+
+
+def _warm_up_line(t, name, start, state=None, warm=None, smart=None, reason=None, request=None, learned=None):
     """One line of Today for a room that is switched on: when it warms up and for what ("Tomorrow Living room warms
     up from 06:10 to be 20.5 °C at 07:00."), then how its last warm-up turned out ("Yesterday it was warm 4 minutes
     early.", _arrived).
@@ -1821,7 +1916,7 @@ def _warm_up_line(t, name, start, state=None, warm=None, smart=None, reason=None
             "{% else %}{{ " + _jinja_text(t["warm_up_from"], when=_when(t, "d", "b"), room=room, start=_clock("b")) + " }}"
             "{% endif %}")
     if warm:  # the last judged warm-up: minutes late, early or on time
-        line += _arrived(t, warm)
+        line += _arrived(t, warm, name, learned)
     return line + "\n\n{% endif %}"
 
 
@@ -1839,20 +1934,36 @@ def _weather_line(t, curve, request=None):
     # One decimal as the House row, a true minus sign: "Outdoor −3.6 °C".
     outside = _jinja_text(t["weather_outside"], outdoor="('%.1f' % ((o | round(1)) + 0)) | replace('-', '−') | replace('.', "
                           + json.dumps(t["decimal"]) + ")")
-    main = ("(" + _jinja_text(t["weather_off"], flow="f") + ") if advice else (" + _jinja_text(t["weather_idle"], flow="f")
-            + ") if idle else (" + _jinja_text(t["weather_asks"], flow="f") + ")")
+    # 1.4.10 (the owner's rule): the heating curve IS what the Hub asks: one number. That is what the Hub sends (the heat
+    # request's sent_flow_c) when it reports it, else the line as the Hub uses it: never below the lowest water temperature in
+    # effect (the curve sensor's lowest_flow_c, from the Hub's flow.minimum_flow). A reason follows only when the data names it:
+    # the number is that lowest and the curve's own value is below it; lowest_flow_source says which (plan, boiler, steady).
+    # Any other reason for a difference is not in the data: none is said, and never a second number.
+    main = ("(" + _jinja_text(t["weather_off"], flow="v") + ") if advice else (" + _jinja_text(t["weather_idle"], flow="v")
+            + ") if idle else (" + _jinja_text(t["weather_asks"], flow="shown") + ")")
+    why = ("(" + _jinja_text(t["weather_why_plan"]) + ") if ls == 'plan' else (" + _jinja_text(t["weather_why_boiler"])
+           + ") if ls == 'boiler' else (" + _jinja_text(t["weather_why_steady"]) + ")")
     idle = ("not (states(" + json.dumps(request) + ") | float(0) > 0)") if request else "false"
+    sent = ("state_attr(" + json.dumps(request) + ", 'sent_flow_c')") if request else "none"
     return ("{% set f = state_attr(" + q + ", 'flow_c') %}{% if f is number %}{% set f = f | round(0) | int %}"
+            "{% set s = " + sent + " %}{% set s = s | round(0) | int if s is number else 0 %}"
+            "{% set lc = state_attr(" + q + ", 'lowest_flow_c') %}{% set lc = lc | round(0) | int if lc is number else none %}"
+            "{% set ls = state_attr(" + q + ", 'lowest_flow_source') %}"
+            "{% set v = [f, lc] | max if lc is not none else f %}"
             "{% set o = state_attr(" + q + ", 'outdoor_c') %}"
             "{% set advice = state_attr(" + q + ", 'state') == 'advice' %}{% set idle = " + idle + " %}"
+            "{% set shown = s if s > 0 else v %}"
+            "{% set named = lc is not none and ls in ['plan', 'boiler', 'steady'] and shown == lc and f < lc and not advice and not idle %}"
             "{% set main = " + main + " %}" + _icon("weather") + " "
             # Without an outdoor temperature the sentence starts with what it asks, from a capital.
             "{% if o is number %}{{ " + outside + " }}: {{ main }}{% else %}{{ main[:1] | upper }}{{ main[1:] }}{% endif %}"
-            "{% if not advice and state_attr(" + q + ", 'slope_source') == 'learned' %}, {{ " + _jinja_text(t["line_learned"])
-            + " }}{% endif %}.{% endif %}")
+            "{% if named %}; {{ " + why + " }}"
+            "{% elif not advice and state_attr(" + q + ", 'slope_source') == 'learned' %}, {{ " + _jinja_text(t["line_learned"])
+            + " }}{% endif %}.{% if state_attr(" + q + ", 'started_again') == true %} {{ "
+            + _jinja_text(t["curve_started_again"]) + " }}{% endif %}{% endif %}")
 
 
-def _today_section(t, rooms, curve=None, smart=None, request=None):
+def _today_section(t, rooms, curve=None, smart=None, request=None, learned=None):
     """Today (rc.5, the owner's sketch), on the Overview: per room that is switched on, when it warms up and how
     its last warm-up went (_warm_up_line), then what weather compensation asks now (_weather_line), in one card.
 
@@ -1864,7 +1975,7 @@ def _today_section(t, rooms, curve=None, smart=None, request=None):
     """
     shown, content = [], ""
     for name, start, state, warm, *reason in rooms:
-        content += _warm_up_line(t, name, start, state, warm, smart, reason[0] if reason else None, request)
+        content += _warm_up_line(t, name, start, state, warm, smart, reason[0] if reason else None, request, learned)
         on = [{"condition": "state", "entity": state, "state_not": "inactive"}] if state else []
         shown.append({"condition": "and", "conditions": _known(start) + on})
     if curve:
@@ -2307,7 +2418,10 @@ class RoomDashboard:
         # changes; the hub reports often enough to notice it within seconds.
         from .v1_boiler_fields import boiler_cache
         cache = boiler_cache(self.hass, self.entry_id)
-        signature = (self._signature(self._hub), getattr(cache, "profile_sequence", None))
+        # A gas meter chosen or removed in the energy options (saved without a reload): yesterday's gas and the card
+        # follow it by themselves (WP15 G10).
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        signature = (self._signature(self._hub), getattr(cache, "profile_sequence", None), _metered(entry, None))
         if signature != self._hub_signature:
             self._hub_signature = signature
             self._schedule_refresh()
@@ -2647,7 +2761,7 @@ class RoomDashboard:
         today = _today_section(t, [(names[room_id], room["heating_start"], room.get("state"), room.get("warm_on_time"),
                                     room.get("reason"))
                                    for room_id, room in e32_room_entities.items() if room.get("heating_start")],
-                               flow.get("curve"), flow.get("apply_learned"), request)
+                               flow.get("curve"), flow.get("apply_learned"), request, hub.get("learned_overview"))
         # House: home or away, the holiday planner and the outdoor temperature: the one the E32 uses (its learner's
         # input, as Today and the curve: rc7), else the one set under Energy and outdoor temperature, else the
         # boiler's own; with the next holiday under it while one is planned (rc.4) and where to plan one.
@@ -2747,7 +2861,7 @@ class RoomDashboard:
                 for room_id, room in e32_room_entities.items() if room.get("warm_on_time") or room.get("overshoot")},
             names, {key: hub[key] for key in SCOREBOARD_HOUSE if key in hub}, hub.get("daily_summary"),
             hub.get("daily_missed_comfort"), gas_state.attributes.get("unit_of_measurement") if gas_state else None,
-            lead, gas_state is not None and gas_state.attributes.get("estimate") is False, learned=learned_overview)
+            lead, _metered(entry, gas_state), learned=learned_overview)
         per_room = _learning_rooms_section(t, self.entry_id, learned_overview, names,
                                            [(room_id, e32_room_entities[room_id]) for room_id in
                                             [*switched_on, *(r for r in e32_room_entities if r not in switched_on)]])
@@ -3083,7 +3197,9 @@ class RoomDashboard:
         device = [hub[metric] for metric in DEVICE_DIAGNOSTIC_METRICS if metric in hub]
         # Rows (not tiles) under each heading: whole names, also on a phone.
         if device:
-            sections.append(_section_known(device, _heading(t["e32_device"], "mdi:chip"), _known_entities_card(device)))
+            restart = hub.get("last_restart")   # K5: when the Hub last started and why (no new entity)
+            sections.append(_section_known(device, _heading(t["e32_device"], "mdi:chip"), _known_entities_card(device),
+                                           _restart_card(t, restart) if restart else None))
         # The thermostat still on the boiler bus (the trial run): what it asks of the boiler, as the boiler hears it.
         if thermostat:
             sections.append(_section_known(thermostat, _heading(t["group_thermostat"], ICONS["thermostat"]),

@@ -76,7 +76,9 @@ _NUMBER = r"(0|[1-9]\d{0,8})"
 TAG = re.compile(rf"v{_NUMBER}\.{_NUMBER}\.{_NUMBER}-(?:e32v2|hub)(?:-(alpha|beta|rc)\.{_NUMBER})?")
 # The real size of the OTA slot of each product: the gateway's smaller slot is 3,670,016 bytes (it was 0x3C0000 until
 # 1.4.6), the Hub's slots (layout v2) are 3,932,160 bytes.
-MAX_IMAGE = {"e32v2": 0x380000, "hub": 0x3C0000}
+# From 1.4.10 the Hub's real slot is the one it reports (app_slot_bytes), at most 0x5A0000 (5,898,240): "hub" here is that
+# ceiling, the bound of a Hub that reports nothing is update_catalog.size_bound.
+MAX_IMAGE = {"e32v2": 0x380000, "hub": 0x5A0000}
 
 
 def max_image_for_tag(tag):
@@ -231,6 +233,7 @@ class E32FirmwareUpdate(UpdateEntity):
         self._offer = None  # the release of the verified update list that is offered (a dict of the list), or None
         self._check = None  # the last CatalogCheck (its status and reason go to the attributes)
         self._board = None  # the board the device reported in /status (None: it reports none = the old gateway)
+        self._app_slot = None  # app_slot_bytes of the Hub's /status/version (G7); None: it reports none
         self._notes = {}  # (version, language) -> the verified notes text
         self._last_install = None
         self._lock = asyncio.Lock()
@@ -253,7 +256,10 @@ class E32FirmwareUpdate(UpdateEntity):
         if parse_tag(version) is None and (type(version) is not str or not version.strip() or len(version) > 64):
             return False
         self._attr_installed_version = version
-        if self._attr_latest_version is None:
+        latest = self._attr_latest_version
+        # "Latest" is never older than "installed" (a restored or earlier value must not outlive an update): with no offer
+        # of a newer release it equals the installed version.
+        if latest is None or self._offer is None and latest != version:
             self._attr_latest_version = version
         self._sync_device_version()
         return True
@@ -305,6 +311,13 @@ class E32FirmwareUpdate(UpdateEntity):
             return "e32v2"
         return BOARD_PRODUCTS.get(self._board)
 
+    def _facts(self):
+        """What the Hub reported about itself for the size bound (update_catalog.size_bound); None when it reported
+        nothing (the selection then uses the facts of today)."""
+        if self.product == "hub" and self._app_slot is not None:
+            return {**(catalog.device_for("hub") or {}), "app_slot_bytes": self._app_slot}
+        return None
+
     @property
     def extra_state_attributes(self):
         attributes = {}
@@ -335,7 +348,7 @@ class E32FirmwareUpdate(UpdateEntity):
                 self._set_installed(reported.get("version") if isinstance(reported, dict) else None) or (
                     self._last_install["result"] == "installed" and self._set_installed(self._last_install["tag"]))
             latest = last.attributes.get("latest_version") if last is not None else None
-            if parse_tag(latest) is not None and self._attr_installed_version is not None:
+            if parse_tag(latest) is not None and self._attr_installed_version is not None and                     self.version_is_newer(latest, self._attr_installed_version):
                 self._attr_latest_version = latest
         self.async_on_remove(self._cancel_retry)
         hub = self._hub()
@@ -467,6 +480,7 @@ class E32FirmwareUpdate(UpdateEntity):
                 await self._read_board(client)
             if not self._set_installed(version.get("version") if isinstance(version, dict) else None):
                 raise ControllerLinkError("controller_response_invalid")
+            self._app_slot = version.get("app_slot_bytes")
             self._confirmed_at = time.monotonic()
             self._failures = 0
             self._cancel_retry()
@@ -495,7 +509,7 @@ class E32FirmwareUpdate(UpdateEntity):
         if _now is None or not self._version_known():
             await self._read_version()
         check = await catalog_client(self.hass).async_check(async_get_clientsession(self.hass), self.product,
-                                                              self._attr_installed_version)
+                                                              self._attr_installed_version, self._facts())
         self._check, self._offer = check, check.release
         self._attr_latest_version = self._offer["tag"] if self._offer else self._attr_installed_version
         self._attr_release_url = None
@@ -524,13 +538,14 @@ class E32FirmwareUpdate(UpdateEntity):
                 # pushed to the device, with the push and the confirmation loop of every release before.
                 try:
                     image, info = await catalog_client(self.hass).async_fetch_file(
-                        async_get_clientsession(self.hass), release, self.product, before)
+                        async_get_clientsession(self.hass), release, self.product, before, self._facts())
                 except catalog.CatalogError as err:
                     if err.reason != "unreachable":
                         outcome["result"] = "verification_failed"
                     raise _InstallFailed("the file was refused (%s)" % err.reason) from None
                 outcome["result"], outcome["key_slot"] = "verification_failed", info["key_slot"]
-                limit = MAX_IMAGE.get(self.product, MAX_IMAGE["e32v2"])
+                limit = (catalog.size_bound("hub", self._facts()) if self.product == "hub"
+                         else MAX_IMAGE.get(self.product, MAX_IMAGE["e32v2"]))
                 if len(image) > limit:  # the list's own bound is the same slot; never upload more than it holds
                     raise _InstallFailed("firmware larger than the update slot")
                 outcome["result"] = "upload_failed"

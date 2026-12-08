@@ -35,7 +35,8 @@ Two groups: the problems
 
 
 * ``boiler_fault``: the boiler's display code is a fault (display_codes.FAULTS: the severity of its row in
-  the boiler's table; the unconfirmed 0P is never one), for FAULT_SECONDS;
+  the boiler's table; the unconfirmed 0P is never one), for FAULT_SECONDS; an OpenTherm boiler's fault flag (1.4.10,
+  ot_fault: with its maker's fault code when it gives one);
 * ``e32_offline``: the E32 has not reported for 10 minutes, and ``e32_back`` when it reports again;
 * ``awaiting_confirmation``: the E32 waits for the owner's confirmation before it controls the boiler;
 * ``frost``: the E32 heats against frost (its active-control command ``frost_minimum`` or
@@ -45,7 +46,7 @@ Two groups: the problems
 and the maintenance:
 
 * ``maintenance``: the boiler's own maintenance message (the boiler field ``maintenance_message``, "H01".."H99";
-  "none" is none), for MAINTENANCE_SECONDS, once per code;
+  "none" is none), for MAINTENANCE_SECONDS, once per code; an OpenTherm boiler's two service signs (1.4.10);
 * ``update``: a new version is available: the E32 Firmware update entity (``update:``) or the integration's own
   update entity (``update_ha:``, the Marketplace's entity of OpenThermostat) turns on; once per version, never
   again for the same version (kept over restarts);
@@ -166,7 +167,8 @@ NOT_RUNNING = f"{DOMAIN}_notifier_not_running"
 #        so "no pressure item" says "the pressure is fine" only while a pressure is known;
 #   batteries: device_battery's list (battery_rows);
 #   display_code, maintenance: the boiler's display code and maintenance message sensors (v1_boiler_fields: unavailable
-#        while the Hub is not heard, unknown while it has no value), read from Home Assistant's state;
+#        while the Hub is not heard, unknown while it has no value), read from Home Assistant's state; for an OpenTherm
+#        boiler its fault flag and its two service signs (v1_ot_fields, the same rules; OPENTHERM below);
 #   updates, backup, season: the update entities, the backup Repairs item, the season hint;
 #   firmware_update, integration_update: the Hub's own update entity and the Marketplace's update entity of this
 #        integration have a state (after a start they may not have one yet: no value, not "no new version");
@@ -223,6 +225,12 @@ WAIT_TEXT = {
 # (NOTIFY-FIX-2, F8). field -> (the kind, the entity's name as the integration gives it).
 SWITCHED_OFF = {"display_code": ("boiler_fault", "Display code"),
                 "maintenance_message": ("maintenance", "Maintenance message")}
+# 1.4.10 (EISEN-STORINGSMELDING-OPENTHERM-1410): an OpenTherm boiler has no display code and no maintenance message.
+# Its fault flag (id 0) is the boiler fault and its two service signs (id 0 bit 6, id 5 bit 0) the maintenance, read
+# from their own entities (v1_ot_fields) while the Hub says its boiler is an OpenTherm one (v1_ot_fields.boiler_link).
+# Their episode is this word, never a display code: the flag is the fault; the maker's fault code (id 5) is only shown.
+OPENTHERM = "opentherm"
+OT_FAULT, OT_CODE, OT_SERVICE = "fault", "oem_fault_code", ("service_request", "diagnostic_event")
 OFF_TEXT = ('"%(words)s" messages are switched on, but the boiler\'s %(entity)s entity is switched off, so none can be '
             'sent; switch that entity on again to get them')
 # Why a message reached no phone (or not every phone): (level, cause).
@@ -253,6 +261,7 @@ TITLE = {
         "awaiting_confirmation": "The Hub waits for your confirmation",
         "frost": "A room is below 8 °C",
         "maintenance": "Boiler maintenance {display_code}",
+        "maintenance_ot": "Boiler maintenance",
         "update": "New Hub firmware {version}",
         "update_ha": "New Emthera version {version}",
         "backup": "No recent backup of the Hub settings",
@@ -270,6 +279,7 @@ TITLE = {
         "awaiting_confirmation": "De Hub wacht op je bevestiging",
         "frost": "Een ruimte is onder 8 °C",
         "maintenance": "Onderhoud ketel {display_code}",
+        "maintenance_ot": "Onderhoud ketel",
         "update": "Nieuwe Hub-firmware {version}",
         "update_ha": "Nieuwe versie van Emthera {version}",
         "backup": "Geen recente back-up van de Hub-instellingen",
@@ -312,10 +322,15 @@ TEXT = {
         "silent_gateway": "The gateway {device} in {room} has not reported for 24 hours, so its battery is probably "
                           "empty.",
         "boiler_fault": "The boiler reports a fault, code {display_code}: {meaning}",
+        # 1.4.10: an OpenTherm boiler, with or without its maker's fault code; there is no list of those codes.
+        "boiler_fault_ot": "The boiler reports a fault.",
+        "boiler_fault_ot_code": "The boiler reports a fault, fault code {display_code}. What that code means is on the "
+                                "boiler or in the boiler's manual.",
         "e32_back": "The Hub is reachable again and sends its values to Home Assistant.",
-        "frost": "A room has cooled below 8 °C, so the Hub heats a little against frost. Check for an open window "
+        "frost": "A room has cooled below 8 °C, so the Hub asks the boiler for heat. Check for an open window "
                  "and that the heating works.",
         "maintenance": "Your boiler asks for maintenance ({display_code}). Make an appointment with your installer.",
+        "maintenance_ot": "Your boiler asks for maintenance. Make an appointment with your installer.",
         "update": "A new version of the Hub firmware is available ({version}). Install it from Settings > Updates "
                   "when it suits you; the Hub keeps controlling the boiler afterwards and asks you "
                   "again only if the boiler, the way it talks to it or the takeover rules changed.",
@@ -362,10 +377,14 @@ TEXT = {
         "silent_gateway": "De gateway {device} in {room} meldt al 24 uur niets, dus de batterij is waarschijnlijk "
                           "leeg.",
         "boiler_fault": "De ketel meldt een storing, code {display_code}: {meaning}",
+        "boiler_fault_ot": "De ketel meldt een storing.",
+        "boiler_fault_ot_code": "De ketel meldt een storing, storingscode {display_code}. Wat die code betekent, staat "
+                                "op de ketel of in de handleiding van de ketel.",
         "e32_back": "De Hub is weer bereikbaar en stuurt zijn waarden weer naar Home Assistant.",
-        "frost": "Een ruimte is afgekoeld tot onder 8 °C, dus de Hub verwarmt een beetje tegen vorst. Kijk of er "
+        "frost": "Een ruimte is afgekoeld tot onder 8 °C, dus de Hub vraagt de ketel om warmte. Kijk of er "
                  "een raam openstaat en of de verwarming werkt.",
         "maintenance": "Je ketel vraagt om onderhoud ({display_code}). Maak een afspraak met je installateur.",
+        "maintenance_ot": "Je ketel vraagt om onderhoud. Maak een afspraak met je installateur.",
         "update": "Er is een nieuwe versie van de Hub-firmware ({version}). Installeer hem via Instellingen > "
                   "Updates als het je uitkomt; de Hub blijft de ketel daarna regelen en vraagt alleen opnieuw om "
                   "je bevestiging als de ketel, de manier waarop hij ermee praat of de overnameregels veranderd zijn.",
@@ -605,6 +624,25 @@ def boiler_fault(state):
     if attributes.get("severity") not in FAULTS:
         return None
     return {"code": state.state, "meaning": attributes.get("meaning") or "", "advice": attributes.get("advice") or ""}
+
+
+def ot_fault(flag, code):
+    """The boiler fault of an OpenTherm boiler, in the form boiler_fault gives it of an EMS one: while its fault flag
+    (id 0) is on, {code: OPENTHERM (its episode), oem_code: its maker's fault code as the boiler gives it, "" without
+    one}, else None. Never a meaning: there is no list of the makers' codes (EISEN-STORINGSMELDING-OPENTHERM-1410 S1)."""
+    if flag is None or flag.state != "on":
+        return None
+    return {"code": OPENTHERM, "oem_code": oem_code(code), "meaning": "", "advice": ""}
+
+
+def oem_code(state):
+    """The maker's fault code (id 5, low byte: 1..255) as the boiler gives it, as text; "" without a current one. 0 is
+    no code (the lead's decision, 7 December 2026): the sentence without a code; 255 and every other code literally."""
+    try:
+        value = float(state.state) if state is not None else None
+    except (TypeError, ValueError):
+        return ""
+    return str(int(value)) if value is not None and value.is_integer() and 1 <= value <= 255 else ""
 
 
 def maintenance_code(state):
@@ -1127,12 +1165,17 @@ def message(key, values, lang, names):
             kind = "silent"
     if kind == "season":
         text = "season_off" if values.get("hint") == "summer_off" else "season_on"
+    title = kind
+    if kind in ("boiler_fault", "maintenance") and values.get("code") == OPENTHERM:  # 1.4.10: an OpenTherm boiler
+        fields["display_code"] = values.get("oem_code") or ""
+        text = ("boiler_fault_ot_code" if fields["display_code"] else "boiler_fault_ot") if kind == "boiler_fault"             else "maintenance_ot"
+        title = kind if kind == "boiler_fault" else "maintenance_ot"
     body = TEXT[lang][text].format(**fields)
     if kind == "boiler_fault":
         body = body if body.endswith((".", "!", "?")) else body.rstrip(":").rstrip() + "."
         if (advice := (values.get("advice") or "").strip()):
             body += " " + advice
-    return TITLE[lang][kind].format(**fields), body
+    return TITLE[lang][title].format(**fields).strip(), body
 
 
 # -- the notifier -------------------------------------------------------------------------------------------------
@@ -1281,12 +1324,46 @@ class Notifier:
         """A boiler field sensor as an input of the check: unavailable (the Hub not heard) is not current (``stale``);
         no state (not created yet, switched off, not added yet after a start), "unknown" or empty is no value
         (``blank``): neither a fault nor "no fault", so it never ends an episode (NOTIFY-FIX-2, rule 4)."""
-        state = self._sensor(field)
-        if state is not None and state.state == "unavailable":
-            stale.add(name)
-        elif state is None or state.state in ("unknown", ""):
-            blank.add(name)
-        return state
+        return _judged(self._sensor(field), name, stale, blank)
+
+    def _opentherm(self):
+        """Whether the Hub says its boiler is an OpenTherm one (1.4.10): then the boiler fault and the maintenance are
+        read from the OpenTherm values, else (EMS, or not known yet) from the display code and maintenance message."""
+        from .v1_ot_fields import boiler_link
+        return boiler_link(self.hass, self.entry) == OPENTHERM
+
+    def _ot_state(self, key):
+        """The state of the entity of one of an OpenTherm boiler's own values (v1_ot_fields: unique id
+        <prefix>_ot_field_<id>_<part>[_<bit>], made once the boiler reported it), or None while it has none."""
+        from homeassistant.helpers import entity_registry as er
+        from .ot_fields import OWN_POINTS
+        from .v1_ot_fields import unique_id
+        point = next(point for point in OWN_POINTS if point.key == key)
+        entity_id = er.async_get(self.hass).async_get_entity_id(
+            "binary_sensor" if point.kind == "bit" else "sensor", DOMAIN, unique_id(self.hub.prefix, point))
+        return self.hass.states.get(entity_id) if entity_id else None
+
+    def _fault_input(self, stale, blank):
+        """The boiler fault (boiler_fault, ot_fault) and the freshness of its input "display_code": an OpenTherm
+        boiler's fault flag is judged as the display code sensor is (unavailable, unknown or none: not "no fault")."""
+        if not self._opentherm():
+            return boiler_fault(self._boiler_sensor("display_code", "display_code", stale, blank))
+        return ot_fault(_judged(self._ot_state(OT_FAULT), "display_code", stale, blank), self._ot_state(OT_CODE))
+
+    def _maintenance_input(self, stale, blank):
+        """The boiler's maintenance (its code, OPENTHERM for an OpenTherm boiler) and the freshness of the input
+        "maintenance". An OpenTherm boiler asks for it with either of its two service signs; "no maintenance" only
+        while every sign it reported is current and off."""
+        if not self._opentherm():
+            return maintenance_code(self._boiler_sensor("maintenance_message", "maintenance", stale, blank))
+        signs = [state for state in (self._ot_state(key) for key in OT_SERVICE) if state is not None]
+        if any(state.state == "on" for state in signs):
+            return OPENTHERM
+        if any(state.state == "unavailable" for state in signs):
+            stale.add("maintenance")
+        elif not signs or any(state.state in ("unknown", "") for state in signs):
+            blank.add("maintenance")
+        return None
 
     def _watch_display(self):
         """Follow the display code sensor's own changes (once it is in the registry; again if its entity id changes)."""
@@ -1447,10 +1524,8 @@ class Notifier:
             self.tracker.observe(self.hub, now)
             return self.tracker.problems(self.hub, now, self._advice_items(), None, names)
         problems = self._read("problems", problems, [], stale)
-        fault = self._read("display_code", lambda: boiler_fault(
-            self._boiler_sensor("display_code", "display_code", stale, blank)), None, stale)
-        house = {"maintenance": self._read("maintenance", lambda: maintenance_code(
-                     self._boiler_sensor("maintenance_message", "maintenance", stale, blank)), None, stale),
+        fault = self._read("display_code", lambda: self._fault_input(stale, blank), None, stale)
+        house = {"maintenance": self._read("maintenance", lambda: self._maintenance_input(stale, blank), None, stale),
                  "updates": self._read("updates", lambda: self._updates(blank), {}, stale),
                  "backup": self._read("backup", lambda: self._backup(blank), None, stale),
                  "season": self._read("season", self._season, None, stale),
@@ -1647,14 +1722,23 @@ class Notifier:
         return {"last_evaluation": _iso(self.checked), "last_evaluation_ok": self.checked_ok,
                 "hub_values_current": self.rules.fresh, "inputs_not_current": sorted(self.rules.stale - {"hub"}),
                 "inputs_without_value": sorted(self.rules.blank),
-                "inputs": {"display_code_sensor": _input_state(self._sensor("display_code"), boiler_fault, "fault",
-                                                               "no_fault"),
-                           "maintenance_sensor": _input_state(self._sensor("maintenance_message"), maintenance_code,
-                                                              "message", "no_message")},
+                "inputs": self._inputs(),
                 "open": dict(sorted(open_kinds.items())), "waiting": self.waiting(),
                 "last_sent": {kind: _iso(at) for kind, at in sorted(self.last_sent.items())},
                 "last_skip": {**self.last_skip, "at": _iso(self.last_skip["at"])} if self.last_skip else None,
                 "last_delivery": dict(sorted(self.last_delivery.items()))}
+
+    def _inputs(self):
+        """How the boiler sensors the messages read are now; at an OpenTherm Hub its own values (1.4.10, S5)."""
+        if not self._opentherm():
+            return {"display_code_sensor": _input_state(self._sensor("display_code"), boiler_fault, "fault", "no_fault"),
+                    "maintenance_sensor": _input_state(self._sensor("maintenance_message"), maintenance_code, "message",
+                                                       "no_message")}
+        on = lambda state: True if state.state == "on" else None  # noqa: E731
+        return {"boiler": OPENTHERM, "fault_flag_sensor": _input_state(self._ot_state(OT_FAULT), on, "fault", "no_fault"),
+                "fault_code_sensor": _input_state(self._ot_state(OT_CODE), lambda state: oem_code(state) or None, "code",
+                                                  "no_code"),
+                **{f"{key}_sensor": _input_state(self._ot_state(key), on, "message", "no_message") for key in OT_SERVICE}}
 
     @callback
     def _send(self, key, room, title, text, people, services, persistent, data=None, device=None, no_phone=None):
@@ -1756,6 +1840,16 @@ def _iso(unix):
     """UTC ISO time (seconds) of unix seconds, or None."""
     from datetime import datetime, timezone
     return datetime.fromtimestamp(unix, timezone.utc).isoformat(timespec="seconds") if unix is not None else None
+
+
+def _judged(state, name, stale, blank):
+    """A sensor's state as an input of the check (Notifier._boiler_sensor): unavailable is not current (``stale``);
+    none, "unknown" or empty is no value (``blank``)."""
+    if state is not None and state.state == "unavailable":
+        stale.add(name)
+    elif state is None or state.state in ("unknown", ""):
+        blank.add(name)
+    return state
 
 
 def _input_state(state, judge, yes, no):

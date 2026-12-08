@@ -515,19 +515,25 @@
       },
       "controller_connection": {
         "title": "Hub connection",
-        "description": "Connect this installation to your Hub. You need two things first:\n\n1. A user name and password for the Hub on the Mosquitto add-on (the message server of Home Assistant). Any Home Assistant user works: add one under Settings → People → Users (Users shows when Advanced mode is on in your user profile).\n2. The Hub on that server: on its web page open System → Settings → Home Assistant → MQTT broker, tick “Connect to the MQTT broker”, enter the address of Home Assistant, port 1883 and that user name and password, save and let the Hub restart.\n\nDoes this Hub replace an older device? Switch the older device off first: two devices with the same name disturb each other.\n\nNo room is needed yet: add the rooms afterwards on the Settings tab of the Emthera dashboard. The first connection may restart the Hub once. The Hub password is stored with this integration; if you change it on the Hub later, Home Assistant asks for the new one. Linking changes nothing about how the Hub heats your house.",
+        "description": "Fill in the address and password of the Hub.\n\n{mqtt}\n\nThe Hub restarts once when needed. Home Assistant waits and finishes the pairing itself.",
         "data": {
           "address": "Hub web address",
-          "password": "Hub password"
+          "password": "Hub password",
+          "mqtt_username": "MQTT user name",
+          "mqtt_password": "MQTT password",
+          "mqtt_broker": "Address of the MQTT broker"
         },
         "data_description": {
           "address": "The address you use to open the Hub's web page. To use an encrypted connection (https), enter the Hub's https address; Home Assistant then asks you to confirm its fingerprint. A connection you made before stays as it is until you do.",
-          "password": "The password you chose when you first used the Hub (user name admin; you can change it on the Hub under System → Password). Leave empty to keep the stored one."
+          "password": "The password you chose when you first used the Hub (user name admin; you can change it on the Hub under System → Password). Leave empty to keep the stored one.",
+          "mqtt_username": "A user the MQTT broker knows. With the Mosquitto add-on that is a Home Assistant user (Settings → People → Users). Home Assistant does not create one for you.",
+          "mqtt_password": "The password of that user. Home Assistant puts it on the Hub and does not keep it.",
+          "mqtt_broker": "The address at which the Hub reaches the broker, with :port when it is not 1883. Home Assistant fills it in when it knows it. It is only used with a user name and password."
         }
       },
       "controller_connecting": {
         "title": "Check Hub and room plan",
-        "description": "Checking the Hub and waiting for its first report over MQTT. This can take up to two minutes."
+        "description": "Home Assistant checks the Hub, lets it restart when needed and waits for its first message over MQTT. This can take about 10 minutes."
       },
       "controller_other_hub": {
         "title": "Use this Hub from now on?",
@@ -653,12 +659,12 @@
             "name": "Temperature limits",
             "description": "The target temperature, the temperature without a week program and the program stay within these limits.",
             "data": {
-              "minimum_temperature": "Minimum temperature",
-              "maximum_temperature": "Maximum temperature"
+              "minimum_temperature": "Lowest room temperature",
+              "maximum_temperature": "Highest room temperature"
             },
             "data_description": {
               "minimum_temperature": "The lowest target temperature this room can get ({range}).",
-              "maximum_temperature": "The highest target temperature this room can get ({range}, not below the minimum)."
+              "maximum_temperature": "The highest target temperature this room can get ({range}, not below the lowest room temperature)."
             }
           },
           "persons": {
@@ -1561,13 +1567,13 @@
       "controller_changed": "Another Hub or other firmware answered at this address while connecting (for example after an update). Check the address, then submit again.",
       "controller_room_configuration_invalid": "The rooms saved in Home Assistant do not fit this Hub connection. If Settings → Installation → Maintenance on the Emthera dashboard offers Remove old Home Assistant rooms (without the dashboard: Configure → Advanced and diagnostics), do that first; then connect again.",
       "controller_runtime_off_required": "The previous connection is still stopping. Wait a minute and submit again.",
-      "controller_boot_unconfirmed": "The Hub did not come back in time after its restart. Wait until its web page opens again, then submit again.",
+      "controller_boot_unconfirmed": "The Hub did not answer within 3 minutes after its restart. Its new settings are saved. Wait until its web page opens again, then submit again.",
       "controller_connection_failed": "The connection could not be completed. Check that the Hub is on and its web page opens, wait a minute and submit again. If it keeps failing, the Hub web page shows the reason under System → Diagnostics and system log.",
       "controller_connection_unconfirmed": "Home Assistant did not hear back from the Hub in time. On the Hub web page, check under System → Settings → Home Assistant → MQTT broker that it uses the same broker as Home Assistant and that its user name and password are accepted; then submit again.",
       "controller_connection_changed": "The Hub connection changed while the room plan was being saved, for example by a restart or connecting it a second time. Wait a minute and submit again.",
       "controller_plan_pending": "An earlier room plan change is not finished yet. Check on the Hub what it has saved before you change anything else.",
       "controller_plan_unconfirmed": "The Hub did not confirm the room plan in time. Wait until the Hub is back after its restart (its web page opens again), then submit again.",
-      "controller_partial_connection": "Connecting stopped halfway: some settings may already be saved on the Hub. Submit again to finish the connection; Home Assistant checks what is already there.",
+      "controller_partial_connection": "Connecting stopped after Home Assistant had started to change the Hub. Wait until the Hub's web page opens again, then submit again.",
       "setup_changed": "The installation changed while connecting. Check its current settings before connecting again.",
       "installation_native_settings_only": "This connected profile supports the installation name, dashboard and shared water limits. Weather and other settings require a different profile.",
       "installation_limits_conflict": "These limits conflict with an existing circuit or fallback temperature. Choose compatible limits; the current installation has not been changed.",
@@ -1614,7 +1620,7 @@
       "e32_flow_limits_floor_warning": "A room has floor heating. Above {floor_maximum} floor heating without a mixing valve can get too hot. Save again to keep this maximum.",
       "e32_flow_limits_above_boiler": "This maximum is above your boiler's own maximum; the boiler does not go higher anyway. Save again to keep it, or lower it.",
       "controller_ha_version_unsupported": "This integration needs Home Assistant 2026.10.0 or newer (tested with 2026.10.2 to 2026.11.0). Update Home Assistant; if yours is newer, check for an integration update. Nothing has been changed.",
-      "controller_mqtt_unconfirmed": "The Hub restarted with the Home Assistant settings, but Home Assistant received nothing from it over MQTT within 90 seconds. On the Hub, check System → Settings → Home Assistant → MQTT broker: the same broker as the MQTT integration in Home Assistant, and a user name and password that the broker accepts.",
+      "controller_mqtt_unconfirmed": "Home Assistant received no message from the Hub over MQTT. On the Hub's page, check System → Settings → Home Assistant → MQTT broker: the same broker as Home Assistant, and a user name and password the broker accepts. Then submit again.",
       "legacy_rooms_plan_changed": "The Hub room plan changed since this list was made (on the Hub page or elsewhere). Nothing has been removed. Check the updated list and submit again.",
       "legacy_rooms_plan_failed": "The Hub did not save the updated room plan, so nothing has been removed. Check that the Hub is ready and try again.",
       "legacy_rooms_plan_unreadable": "The Hub room plan could not be read, so nothing has been removed. Check that the Hub is on and connected, then try again.",
@@ -1712,6 +1718,8 @@
       "boiler_setting_store_failed": "The Hub could not store this. Try again.",
       "boiler_setting_refused": "The Hub refused the change.",
       "heating_circuit_failed": "The Hub did not store the change. Try again in a minute.",
+      "heating_valve_not_open": "The valve is now at {n} %. Open it first (at least 40 %); then the Hub can learn it.",
+      "heating_valve_not_open_unknown": "Open the valve first (at least 40 %); then the Hub can learn it.",
       "heating_manifold_above_limit": "The highest temperature in the manifold is at most 50 °C.",
       "heating_pump_not_switched": "With a Smart manifold in use, the Hub switches the pump. If you do not want that, choose Standard for its rooms.",
       "heating_circuit_unreadable": "The Hub did not answer, so the heating circuits cannot be shown. Nothing was changed. Try again in a minute.",
@@ -1750,7 +1758,20 @@
       "controller_probe_failed": "Home Assistant could not open an encrypted connection to this address. Check the address and that the Hub's encrypted connection (https) is on.",
       "controller_signature_invalid": "The device did not prove that it knows the password, so Home Assistant stopped. Check that the address is the right device.",
       "controller_sign_in_downgrade": "This device offered the stronger sign-in before and no longer does, so Home Assistant sent no password. If you put an older firmware back, confirm it under Settings → Repairs.",
-      "confirm_required": "Tick the box to confirm."
+      "confirm_required": "Tick the box to confirm.",
+      "controller_changed_during_pairing": "Something changed on the Hub or in this installation during the pairing, so Home Assistant stopped. Submit again to finish the pairing.",
+      "mqtt_login_incomplete": "Fill in both the MQTT user name and the password, or leave both empty.",
+      "mqtt_broker_required": "Fill in the address of the MQTT broker: a name or number, with :port when it is not 1883. Nothing was sent to the Hub.",
+      "mqtt_login_refused": "The MQTT broker refused this user name or password. Nothing was sent to the Hub. Check the user name and password, then submit again.",
+      "mqtt_broker_unreachable": "Home Assistant could not reach the MQTT broker at this address to check the login. Nothing was sent to the Hub. Check the broker address below, then submit again.",
+      "controller_mqtt_login_needed": "The Hub has no MQTT login yet. Nothing was changed. Fill in the MQTT user name and password, then submit again.",
+      "controller_mqtt_unconfirmed_login": "The Hub got the MQTT login and the broker address {broker}, but Home Assistant received no message from it. The broker accepted the login from Home Assistant, so the Hub probably cannot reach {broker}. Check the broker address below, then submit again with the MQTT login.",
+      "controller_mqtt_unconfirmed_fields": "Home Assistant received no message from the Hub over MQTT. The Hub probably uses another broker or login. Fill in the MQTT user name and password here, then submit again.",
+      "controller_no_answer_after_change": "The Hub stopped answering after Home Assistant had started to change it. Wait until its web page opens again, then submit again.",
+      "controller_mqtt_working": "Home Assistant has already received messages from this Hub over MQTT, so it leaves the Hub's MQTT settings as they are. Nothing was changed. Submit again to finish the pairing.",
+      "mqtt_broker_not_for_hub": "The Hub cannot use this broker address. It needs the address at which other devices in your home network reach the broker: an IP address, or a name with a dot. Nothing was sent to the Hub. Fill in such an address, then submit again.",
+      "controller_mqtt_refused_by_hub": "The Hub refused the settings Home Assistant sent with the MQTT login. Nothing was changed. Check the broker address, then submit again.",
+      "controller_mqtt_connected": "This Hub already has a working MQTT connection, so Home Assistant left its MQTT settings alone. They can be changed on the Hub's own page. Nothing was changed. Submit again to finish the pairing."
     },
     "abort": {
       "comfort_saved": "The comfort settings are saved and apply at once.",
@@ -1791,7 +1812,7 @@
       "configuration_status_closed": "Status closed.",
       "product_upgrade_required": "This old setup must first be transferred to the normal product configuration.",
       "controller_connection_complete": "The Hub connection and room plan have been confirmed.",
-      "controller_connection_cancelled": "Connection cancelled. Some settings may already be saved on the Hub: open Configure → Hub connection again to finish the connection.",
+      "controller_connection_cancelled": "The pairing stopped before it was finished. Open Configure → Hub connection again to finish it.",
       "installation_applied": "Installation saved and verified against the Hub plan. Physical boiler and valve outputs remain disabled.",
       "installation_apply_pending": "An earlier profile change is not confirmed. Open Hub connection and apply the saved settings before editing the installation again.",
       "e32_rooms_unavailable": "Connect the Hub first (Hub connection) so Home Assistant can edit its room plan.",
@@ -1867,13 +1888,17 @@
       "shelly_device_added": "{name} added.",
       "shelly_device_removed": "{name} removed.",
       "shelly_valve_added": "{name} added.",
-      "shelly_valves_removed": "Valves removed: {count}."
+      "shelly_valves_removed": "Valves removed: {count}.",
+      "mqtt_missing": "Home Assistant has no MQTT yet, and the Hub talks to Home Assistant through MQTT. Add it first: Settings → Devices & services → Add integration → MQTT.",
+      "mqtt_not_running": "MQTT in Home Assistant is not working right now. Open Settings → Devices & services → MQTT, solve it there and pair again."
     },
     "progress": {
-      "controller_connect": "Connecting to the Hub…",
+      "controller_connect": "Connecting to the Hub. The whole pairing can take about 10 minutes.",
       "legacy_rooms_remove": "Removing the old rooms and reconnecting the Hub…",
       "e32_restore_check": "The Hub checks the backup…",
-      "e32_restore_apply": "Restoring the settings and waiting for the Hub…"
+      "e32_restore_apply": "Restoring the settings and waiting for the Hub…",
+      "controller_restart": "The Hub is restarting. Home Assistant waits up to 3 minutes for it to answer again.",
+      "controller_first_message": "Waiting for the first message from the Hub over MQTT. This can take up to 7 minutes."
     }
   },
   "entity": {
@@ -2231,7 +2256,8 @@
               "taps_one": "1 tap today",
               "taps_none": "no taps yet today",
               "running": "running now",
-              "gas_today": "Gas today",
+              "gas_today": "Gas from the boiler today",
+              "other_today": "Other gas use today: {value} (for example a gas fire or hob)",
               "week": "Last 7 days: {values}",
               "starts_today": "Burner starts today",
               "idle": "Boiler resting",
@@ -2261,7 +2287,7 @@
               "no_wish": "The Hub would not ask for heat",
               "tap_open": "Hot water: tap open",
               "keeping_warm": "Keeping hot water warm",
-              "gas_estimate": "Gas today (estimate)",
+              "gas_estimate": "Gas from the boiler today (estimate)",
               "no_warmup": "no warm-up yesterday",
               "late_hours": "{h} h {m} min late",
               "early_hours": "{h} h {m} min early",
@@ -3006,7 +3032,7 @@
             "name": "Rest after holding (min)"
           },
           "ceiling_c": {
-            "name": "Near the target the Hub asks at most (°C)"
+            "name": "The Hub normally asks at most (°C)"
           },
           "absorbed_kw": {
             "name": "Heat the house takes (kW)"
@@ -3074,20 +3100,23 @@
               "slope_standard": "The standard line for now: the water gets about {s} °C warmer for every degree colder outside.",
               "rooms_add": "+{n} °C for the rooms",
               "hub_asks": "What the Hub asks",
-              "line": "The line of your house",
-              "line_learned": "The line of your house (learned)",
-              "line_house": "The line of your house (estimated)",
-              "line_standard": "The line of your house (standard)",
               "why_boiler": "Your boiler only burns steadily from {floor} °C.",
               "why_start": "Your boiler only starts heating from {floor} °C.",
               "why_set": "The lowest water temperature is set to {floor} °C.",
+              "why_plan": "The Hub's lowest water temperature is {floor} °C.",
               "why_part": "The Hub does not ask for less, so above {x} °C outside the water stays at {floor} °C.",
-              "why_whole": "The Hub does not ask for less, so it asks {floor} °C at every outdoor temperature now; the line of your house counts again once it rises above that.",
+              "why_whole": "The Hub does not ask for less, so it asks {floor} °C at every outdoor temperature now.",
               "now_would": "{outdoor} °C outside → would ask {flow} °C",
               "hub_would_ask": "What the Hub would ask",
               "why_part_would": "The Hub would not ask for less, so above {x} °C outside the water would stay at {floor} °C.",
-              "why_whole_would": "The Hub would not ask for less, so it would ask {floor} °C at every outdoor temperature now; the line of your house counts again once it rises above that.",
-              "ceiling_held": "Asks at most (learned from your boiler)"
+              "why_whole_would": "The Hub would not ask for less, so it would ask {floor} °C at every outdoor temperature now.",
+              "ceiling_held": "Normally asks at most (learned from your boiler)",
+              "limit_steady": "Your boiler burns steadily from {floor} °C",
+              "limit_start": "Your boiler starts heating from {floor} °C",
+              "limit_set": "Lowest water temperature set: {floor} °C",
+              "now_line": "The water is now {flow} °C: the line of your house at {outdoor} °C outside.",
+              "now_line_would": "The Hub would now ask {flow} °C: the line of your house at {outdoor} °C outside.",
+              "started_again": "The heating curve was learned while your boiler was heating at its lowest temperature; the Hub starts again from the standard curve."
             }
           },
           "design_flow_c": {
@@ -3265,7 +3294,7 @@
           "card": {
             "state": {
               "title": "The boiler now",
-              "no_data": "No data from the boiler",
+              "no_data": "No values are coming from the boiler at the moment.",
               "boiler": "Boiler",
               "code": "Display code {display_code}: {meaning}",
               "code_bare": "Display code {display_code}",
@@ -3281,7 +3310,7 @@
               "asked_sent": "Hub asks {flow} °C, sent {sent} °C",
               "would_ask": "Hub would ask {flow} °C",
               "no_request": "no request",
-              "ceiling": "at most {flow} °C",
+              "ceiling": "normally at most {flow} °C",
               "back": "Water back",
               "difference": "difference {n} °C",
               "power": "Burner power",
@@ -3388,6 +3417,7 @@
           "device_error": "The Plug reports an error",
           "no_power": "The pump takes no power",
           "probe_missing": "The supply probe gives no reading",
+          "valve_does_not_open": "The valve does not open",
           "too_hot": "Floor water too hot"
         }
       },
@@ -3427,6 +3457,7 @@
           "device_error": "The Plug reports an error",
           "no_power": "The pump takes no power",
           "probe_missing": "The supply probe gives no reading",
+          "valve_does_not_open": "The valve does not open",
           "too_hot": "Water too hot"
         }
       },
@@ -3644,6 +3675,9 @@
       },
       "heating_plan": {
         "name": "Heating plan"
+      },
+      "scan_value": {
+        "name": "Boiler value {id}"
       },
       "ot_flame": {
         "name": "Burner on",
@@ -5045,11 +5079,11 @@
     "notification_house_kind": {
       "options": {
         "boiler_fault": "Boiler fault",
-        "e32_offline": "The Hub is not reporting for 10 minutes, and when it is back",
+        "e32_offline": "The Hub is out of reach for 10 minutes",
         "awaiting_confirmation": "The Hub waits for your confirmation to control the boiler",
         "frost": "A room is below 8 °C",
         "pressure_low": "Water pressure low",
-        "maintenance": "Boiler asks for maintenance (H code)",
+        "maintenance": "Boiler asks for maintenance",
         "update": "New version of the Hub firmware or of this integration",
         "backup": "Daily backup of the Hub settings keeps failing",
         "plan_ready": "The Hub is ready to plan the heating (asks for your confirmation once)",
@@ -5105,6 +5139,12 @@
         "month_10": "October",
         "month_11": "November",
         "month_12": "December"
+      }
+    },
+    "hub_link_text": {
+      "options": {
+        "mqtt_line": "Fill in an MQTT user name and password: Home Assistant puts them on the Hub with the broker address below. MQTT already right on the Hub? Leave both empty.",
+        "mqtt_hub_line": "Home Assistant leaves the MQTT settings of this Hub as they are. Change them on the Hub's own page."
       }
     }
   },
@@ -5527,6 +5567,10 @@
     "circuit_pump_no_power": {
       "title": "{circuit}: the pump takes no power",
       "description": "The Plug is on, but the pump has taken almost no power for 2 minutes. Usually the pump's own switch (a thermostat on the pipe) still holds it off: have it bridged or set to its lowest. Otherwise check the pump's plug and the pump itself."
+    },
+    "circuit_valve_does_not_open": {
+      "title": "{circuit}: the valve does not open",
+      "description": "The valve does not open. The floor may stay cold. Check that the valve is within reach and that its battery is full."
     },
     "circuit_probe_missing": {
       "title": "{circuit}: the supply probe gives no reading",

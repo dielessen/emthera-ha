@@ -74,6 +74,15 @@ async def _async_native_diagnostics(hass, entry):
         except Exception:
             now = None
         result["read_only_boiler_fields"]["snapshot"] = cache.diagnostic_snapshot(now)
+        if cache.opentherm:  # an OpenTherm boiler: its rows and what it says about itself (EMS: unchanged)
+            from .ot_fields import diagnostic_rows
+            result["read_only_boiler_fields"]["opentherm"] = diagnostic_rows(cache)
+            reader = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("ot_scan")
+            if reader is not None and reader.document is None:
+                await reader.async_read()  # the round's outcome belongs in the file: one read now, if the Hub has one
+            if reader is not None and reader.document is not None:
+                from .ot_scan import diagnostic_scan
+                result["read_only_boiler_fields"]["opentherm"]["scan"] = diagnostic_scan(reader.document)
     result["read_only_last_rejection"] = getattr(client, "last_rejection_payload", None)
     supervisor = getattr(client, "supervisor_payload", None)
     result["read_only_supervisor"] = {

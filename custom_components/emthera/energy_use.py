@@ -90,9 +90,16 @@ MODULATION_MAX = 250
 # After a gap in the samples (a Home Assistant restart) a meter rise is shared like the last known split when the
 # boiler was burning at the last sample, at most this long before (review R142 F14).
 RESTART_SHARE_SECONDS = 3600
+# G1: gas while the boiler was not seen is "other" only when at most this share of the time between two meter readings
+# was unseen (or every unseen stretch lies between two samples that saw the burner off).
+UNSEEN_SHARE_MAX = 0.1
+# G8: a burning flame at a reported modulation of 0 % counts as burning at this weight (% of the heating power) when
+# the gas meter is shared out. Without a gas meter the power is unknown there: burner time counts, no gas is estimated.
+FLAME_FLOOR_PCT = 1.0
 # Water meter: water this long before a hot-water round, or until this long after it (meter delay), makes it a tap.
 WATER_BEFORE_SECONDS, WATER_AFTER_SECONDS = 120, 60
 METHODS = ("gas_meter", "estimate")
+HOLD = object()  # _unseen_share: wait for the unseen stretch to end
 UNIT_M3, UNIT_KWH = UnitOfVolume.CUBIC_METERS, UnitOfEnergy.KILO_WATT_HOUR
 STORE_VERSION = 1
 
@@ -150,6 +157,31 @@ def boiler_sample(client):
     if modulation is None or hot_water is None:
         return None
     return modulation, bool(hot_water)
+
+
+def boiler_flame(client):
+    """The boiler's own flame signal (the burner bit of EMS, EMS+ and OpenTherm) as a bool, or None while unknown."""
+    from .heating_advice import _either
+    flame = _either(client, ("raw_burner_bit", "plus_burner_on"), 0, 1)
+    return None if flame is None else bool(flame)
+
+
+def burner_sample(client):
+    """(modulation %, hot water, flame at 0 %) for the counting, or None while the boiler fields are unknown.
+
+    G8: when the boiler gives a flame signal it decides whether the burner burns, not "modulation above 0": a flame
+    at a reported 0 % burns at FLAME_FLOOR_PCT (the third value says so); no flame means no burning whatever the
+    modulation says. Without a flame signal the modulation decides, as before."""
+    sample = boiler_sample(client)
+    if sample is None:
+        return None
+    flame = boiler_flame(client)
+    modulation, hot_water = sample
+    if flame is None:
+        return modulation, hot_water, False
+    if not flame:
+        return 0, hot_water, False
+    return (modulation, hot_water, False) if modulation > 0 else (FLAME_FLOOR_PCT, hot_water, True)
 
 
 def night_savings(hub):
@@ -221,7 +253,7 @@ def empty_day():
     return {"heating_m3": 0.0, "heating_kwh": 0.0, "hot_water_m3": 0.0, "hot_water_kwh": 0.0,
             "keep_warm_m3": 0.0, "keep_warm_kwh": 0.0, "tapping_m3": 0.0, "tapping_kwh": 0.0,
             "hot_water_burner_kwh": 0.0, "keep_warm_burner_kwh": 0.0, "tapping_burner_kwh": 0.0,
-            "other_m3": 0.0, "heating_s": 0, "hot_water_s": 0, "keep_warm_s": 0, "tapping_s": 0, "observed_s": 0,
+            "other_m3": 0.0, "unseen_s": 0, "unseen_m3": 0.0, "flame_zero_s": 0, "heating_s": 0, "hot_water_s": 0, "keep_warm_s": 0, "tapping_s": 0, "observed_s": 0,
             "meter": False, "estimate": False, "water": False}  # water: the water meter sorted the rounds
 
 
@@ -230,7 +262,7 @@ def empty_data():
     # {kind: share} of the last meter rise shared out (both 1.4.2, F14; an older release ignores them).
     return {"schema": 1, "created": False, "unit": UNIT_M3, "totals": {kind: 0.0 for kind in SENSOR_KINDS},
             "days": {}, "meter": None, "pending": {kind: 0.0 for kind in KINDS}, "pending_since": None,
-            "last_burn": None, "last_split": None}
+            "last_burn": None, "last_split": None, "held": None}
 
 
 def valid_data(value):
@@ -254,6 +286,9 @@ def valid_data(value):
     shares = {kind: _float(split.get(kind)) for kind in KINDS} if type(split) is dict else {}
     if shares and all(v is not None and v >= 0 for v in shares.values()) and sum(shares.values()) > 0:
         result["last_split"] = shares
+    held = value.get("held")  # WP15: gas that waits for an unseen stretch to end
+    if type(held) is dict and all(_float(held.get(key)) is not None and _float(held[key]) >= 0 for key in ("m3", "kwh", "at")):
+        result["held"] = {key: float(held[key]) for key in ("m3", "kwh", "at")}
     meter = value.get("meter")
     if (type(meter) is dict and type(meter.get("entity")) is str and meter.get("family") in ("m3", "kwh")
             and _float(meter.get("value")) is not None and _float(meter.get("at")) is not None):
@@ -309,6 +344,22 @@ class EnergyUse:
         self._water_since = None  # since when its readings are usable without a break
         self._wet = []  # (from, to): water flowed (the last hour)
         self._burn_before_start = None  # the stored last_burn of the run before this one (F14), until the first rise
+        # G1/G2: what was seen of the burner since the meter last changed, and the unseen stretches' edges.
+        self._tick_at = None  # the time of the previous tick
+        self._known = None  # "burn" or "off": the last known sample
+        self._stretch = None  # while the burner is not seen: [the state before it]
+        self._closed_bounded = None  # how the last stretch ended: between two samples that saw the burner off, or not
+        self._last_burn_at = None  # the last sample that saw the burner burn: its time and hot-water flag
+        self._last_burn_hw = None
+        self._interval = self._new_interval()
+
+    @staticmethod
+    def _new_interval():
+        return {"off": 0.0, "unseen": 0.0, "unbounded": False}
+
+    def _take_interval(self):
+        taken, self._interval = self._interval, self._new_interval()
+        return taken
 
     # -- time ------------------------------------------------------------------
 
@@ -382,14 +433,15 @@ class EnergyUse:
         previous = self._previous
         if sample is not None:
             kw, _ = self.power()
-            self._previous = (now, sample[0], sample[1], kw)
+            self._previous = (now, sample[0], sample[1], kw, sample[2])
             # Kept in the store without a save of its own: the next save (or the one at unload) takes it along.
             self.data["last_burn"] = {"at": now, "hot_water": bool(sample[1])} if sample[0] > 0 else None
         else:
             self._previous = None
+        self._observe(now, previous, sample)
         if previous is None:
             return
-        at, modulation, hot_water, kw = previous
+        at, modulation, hot_water, kw, flame_zero = previous
         if hot_water and self._episode is None:
             self._episode = [0.0, 0, at]
         if self._episode is not None and not (sample is not None and sample[1]):
@@ -405,6 +457,11 @@ class EnergyUse:
             self._dirty = True
             return
         day[f"{kind}_s"] += round(seconds)
+        if flame_zero:
+            day["flame_zero_s"] += round(seconds)
+            if self.method != "gas_meter":  # G8: the power at 0 % is not known: the time counts, no gas is guessed
+                self._dirty = True
+                return
         kwh = modulation / 100 * kw * seconds / 3600
         if hot_water:
             day["hot_water_burner_kwh"] += kwh
@@ -421,6 +478,31 @@ class EnergyUse:
             self._dirty = True
         else:
             self._add_gas(kind, kwh / kwh_per_m3(self.options), kwh, "estimate", now)
+
+    def _observe(self, now, previous, sample):
+        """G1/G2: per step, was the burner seen? The unseen time, and whether each unseen stretch lies between two
+        samples that saw the burner off."""
+        last, self._tick_at = self._tick_at, now
+        if last is not None and now > last:
+            seconds = now - last
+            if previous is not None and seconds <= MAX_STEP_SECONDS:
+                if self._stretch is not None:  # the stretch ends with a sample that was seen
+                    self._closed_bounded = self._stretch[0] == "off" and previous[1] <= 0
+                    if not self._closed_bounded:
+                        self._interval["unbounded"] = True
+                    self._stretch = None
+                if previous[1] <= 0:
+                    self._interval["off"] += seconds
+            else:
+                self._interval["unseen"] += seconds
+                self.day(now)["unseen_s"] += round(seconds)
+                if self._stretch is None:
+                    self._stretch = [self._known]
+                    self._closed_bounded = None
+        if sample is not None:
+            self._known = "burn" if sample[0] > 0 else "off"
+            if sample[0] > 0:
+                self._last_burn_at, self._last_burn_hw = now, bool(sample[1])
 
     def _follow_meter(self, now):
         """Share each real meter increase out between heating and hot water."""
@@ -448,6 +530,7 @@ class EnergyUse:
             if meter is not None and meter["entity"] != entity:
                 self._flush_pending(now)
             self.data["meter"] = {"entity": entity, "family": family, "value": value, "at": now}
+            self._take_interval()
             self._dirty = True
             return
         if value == meter["value"]:
@@ -458,6 +541,7 @@ class EnergyUse:
         hours = max(0.0, now - meter["at"]) / 3600
         self.data["meter"] = {"entity": entity, "family": family, "value": value, "at": now}
         self._dirty = True
+        seen = self._take_interval()
         if delta_m3 > max(METER_JUMP_M3, hours * METER_JUMP_M3_PER_HOUR):
             return  # a replaced or reset meter: no gas counted for the jump
         total = sum(pending.values())
@@ -465,6 +549,13 @@ class EnergyUse:
         if total > 0:
             shares = {kind: pending[kind] / total for kind in KINDS}
             self.data["last_split"] = shares
+        elif (shares := self._unseen_share(now, seen)) is HOLD:
+            held = self.data["held"] or {"m3": 0.0, "kwh": 0.0, "at": now}
+            self.data["held"] = {"m3": held["m3"] + delta_m3, "kwh": held["kwh"] + delta_kwh, "at": held["at"]}
+            shares = False
+        elif shares is not None:
+            # G2: the boiler was not seen for a good part of this time: shared like the boiler last burned.
+            self.day(now)["unseen_m3"] += delta_m3
         elif burn is not None and 0 <= now - burn["at"] <= RESTART_SHARE_SECONDS:
             # The first rise after a Home Assistant restart, nothing counted since, while the boiler was burning at
             # the last sample before the restart: the boiler's gas, shared like the last known split (F14).
@@ -474,12 +565,57 @@ class EnergyUse:
             shares = None
         if shares is None:
             self.day(now)["other_m3"] += delta_m3  # the burner was off: another appliance
+        elif shares is False:
+            pass  # held, see _release_held
         else:
             for kind in KINDS:
                 share = shares[kind]
                 self._add_gas(kind, delta_m3 * share, delta_kwh * share, "gas_meter", now)
         self.data["pending"] = {kind: 0.0 for kind in KINDS}
         self.data["pending_since"] = None
+
+    def _unseen_share(self, now, seen):
+        """G1/G2: what to do with gas that rose while nothing was seen burning and the boiler was not seen for more
+        than UNSEEN_SHARE_MAX of the time: {kind: share} (shared like the boiler last burned), HOLD (the unseen stretch
+        began after a sample that saw the burner off and has not ended: the gas waits to see whether it ends with one
+        that saw it off too), or None ("other": every unseen stretch lies between two samples that saw it off, or
+        there is nothing to go by: no burning seen within the last hour)."""
+        total = seen["off"] + seen["unseen"]
+        if seen["unseen"] <= 0 or seen["unseen"] <= UNSEEN_SHARE_MAX * total:
+            return None
+        if self._stretch is not None:  # a stretch that has not ended
+            if self._stretch[0] == "off":
+                if self._previous is None:
+                    return HOLD
+                if self._previous[1] <= 0:  # the sample of now saw it off: that stretch is bounded
+                    return None if not seen["unbounded"] else self._last_shares(now)
+            return self._last_shares(now)
+        return self._last_shares(now) if seen["unbounded"] else None
+
+    def _last_shares(self, now):
+        """{kind: share} as the boiler last burned (the last split, else the last burning sample's hot-water flag),
+        when it burned within the last hour; else None."""
+        if self._last_burn_at is None or not 0 <= now - self._last_burn_at <= RESTART_SHARE_SECONDS:
+            return None
+        return self.data.get("last_split") or {kind: float((kind == "hot_water") == self._last_burn_hw)
+                                               for kind in KINDS}
+
+    def _release_held(self, now):
+        """Gas that waited for an unseen stretch to end: another appliance's when the stretch ended between two
+        samples that saw the burner off, or when it did not end within the hour; else shared like the boiler last
+        burned (G2)."""
+        held = self.data["held"]
+        if held is None or (self._stretch is not None and now - held["at"] <= RESTART_SHARE_SECONDS):
+            return
+        self.data["held"] = None
+        self._dirty = True
+        shares = None if self._closed_bounded or self._stretch is not None else self._last_shares(now)
+        if shares is None:
+            self.day(now)["other_m3"] += held["m3"]
+            return
+        self.day(now)["unseen_m3"] += held["m3"]
+        for kind in KINDS:
+            self._add_gas(kind, held["m3"] * shares[kind], held["kwh"] * shares[kind], "gas_meter", now)
 
     def _follow_water(self, now):
         """When water flowed: a flow above zero, or a meter reading that went up since the last look."""
@@ -594,9 +730,10 @@ class EnergyUse:
     @callback
     def tick(self, _now=None):
         now = self.clock()
-        sample = boiler_sample(getattr(self.connection, "client", None))
+        sample = burner_sample(getattr(self.connection, "client", None))
         self._integrate(now, sample)
         self._follow_meter(now)
+        self._release_held(now)
         self._follow_water(now)
         self._sort_episodes(now)
         self._share_parts(now)
@@ -669,6 +806,9 @@ class EnergyUse:
                   "last_7_days_kwh": _round(sum(day[f"{kind}_kwh"] for day in days), 2),
                   "share_last_7_days": _round(100 * mine / boiler, 0) if boiler > 0 else None,
                   "burner_hours_last_7_days": _round(sum(day[f"{kind}_s"] for day in days) / 3600, 1)}
+        if kind in KINDS:  # G4: the gas meter's rise that was no boiler gas (a hob, a gas fire); not without a meter
+            other = current["other_m3"] * (kwh_per_m3(self.options) if in_kwh else 1)
+            result["other_today"] = _round(other, 3 if not in_kwh else 2) if method == "gas_meter" else None
         if kind in ("hot_water",) + SUB_KINDS:
             unit = "kwh" if in_kwh else "m3"
             tank = is_tank(self.hub)
@@ -700,6 +840,7 @@ class EnergyUse:
         return {"created": self.data["created"], "method": self.method, "unit": self.unit,
                 "totals": {kind: _round(value, 3) for kind, value in self.data["totals"].items()},
                 "pending_kwh": {kind: _round(value, 3) for kind, value in self.data["pending"].items()},
+                "held_m3": _round(self.data["held"]["m3"], 3) if self.data["held"] else 0,
                 "meter_seen": self.data["meter"] is not None, "boiler_kw": kw, "boiler_kw_known": known,
                 "boiler_sample": boiler_sample(getattr(self.connection, "client", None)) is not None,
                 "days": days}
@@ -731,7 +872,7 @@ class GasUseSensor(RestoreEntity, SensorEntity):
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
     # The day and week figures change with every count; the history keeps the total.
     _unrecorded_attributes = frozenset({"today", "last_7_days", "today_kwh", "last_7_days_kwh",
-                                        "share_last_7_days", "burner_hours_last_7_days", "tapping_today",
+                                        "share_last_7_days", "burner_hours_last_7_days", "other_today", "tapping_today",
                                         "keep_warm_today", "share_of_hot_water_last_7_days", "rounds_today",
                                         "burner_minutes_today", "days", "taps_today", "charges_today"})
 

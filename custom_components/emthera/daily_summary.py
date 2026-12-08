@@ -323,8 +323,8 @@ class DailySummary:
     @callback
     def tick(self, _now=None):
         now = self.clock()
-        from .energy_use import boiler_sample
-        sample = boiler_sample(getattr(self.connection, "client", None))
+        from .energy_use import burner_sample  # the flame signal decides, else the modulation (WP15 G8)
+        sample = burner_sample(getattr(self.connection, "client", None))
         self._count_burner(now, sample)
         self._count_observed(now)
         before = self._rooms_at
@@ -366,8 +366,14 @@ class DailySummary:
             return {}
         unit = getattr(use, "unit", "m³")
         suffix = "kwh" if unit == "kWh" else "m3"
-        return {post: _round(day[f"{post}_{suffix}"], 3) for post in GAS_POSTS
-                if type(day.get(f"{post}_{suffix}")) in (int, float)}
+        gas = {post: _round(day[f"{post}_{suffix}"], 3) for post in GAS_POSTS
+               if type(day.get(f"{post}_{suffix}")) in (int, float)}
+        # WP15: the meter's rise that was no boiler gas (a hob, a gas fire), in the same unit; only with a meter.
+        other = day.get("other_m3")
+        if day.get("meter") and type(other) in (int, float) and other > 0:
+            from .energy_input import kwh_per_m3
+            gas["other"] = _round(other * (kwh_per_m3(use.options) if suffix == "kwh" else 1), 3)
+        return gas
 
     def summary(self, key):
         """One day as plain figures (what the sensor shows and the dashboard reads)."""

@@ -1,7 +1,7 @@
 {
  "format": "boiler-material 1",
  "minor": 1,
- "about": "The allow-list of the material bundle \"boiler-material 1\": what the Hub sends by itself, after one permission, and from which our own computer makes the report \"boiler-share 2\" with the builder that already exists. Every member: type, range or fixed words; a key that is not listed makes the whole bundle invalid (like the report's). A node {\"report\": path} is the node of the report's allow-list (allowlist.json) at that path: the Hub's OpenTherm documents are held to the very same limits as the report's members. Nothing in here carries a name, an address, a network name or a room.",
+ "about": "The allow-list of the material bundle \"boiler-material 1\": what the Hub sends by itself, after one permission, and from which our own computer makes the report \"boiler-share 2\" with the builder that already exists. Every member: type, range or fixed words; a key that is not listed makes the whole bundle invalid (like the report's). A node {\"report\": path} is the node of the report's allow-list (allowlist.json) at that path: the Hub's OpenTherm documents are held to the very same limits as the report's members. Nothing in here carries a name, an address, a network name or a room. EISEN-MEEKIJKEN-TESTERS C (step 2): an OpenTherm Hub sends documents.ot_link (what the boiler says about itself) and documents.ot_scan (the round of pakket 3 that reads every number: per number its outcome, v value, n no value now, u unknown to the boiler, x no answer, s skipped, c never asked (a command), w never asked (write only), - not asked; the raw 16 bits of every number with a value as [number, raw]; the boiler's parameter list (id 10/11) and fault list (id 12/13) the same way, [index, raw]); such a bundle has no recorded half hour (recording.state not_supported) and no window (all zero).",
  "limits": {
   "bundle_bytes": 650000,
   "recording_bytes": 2097152,
@@ -1171,6 +1171,144 @@
        "null": true
       },
       "max": 8
+     },
+     "ot_scan": {
+      "t": "object",
+      "members": {
+       "state": {
+        "t": "word",
+        "words": [
+         "never",
+         "running",
+         "done",
+         "stopped",
+         "unavailable"
+        ]
+       },
+       "stop_reason": {
+        "t": "word",
+        "words": [
+         "contact_lost",
+         "fault",
+         "restart",
+         "line_stopped"
+        ],
+        "null": true
+       },
+       "stopped_at": {
+        "t": "int",
+        "min": 0,
+        "max": 255,
+        "null": true
+       },
+       "asked": {
+        "t": "int",
+        "min": 0,
+        "max": 256
+       },
+       "to_ask": {
+        "t": "int",
+        "min": 0,
+        "max": 256
+       },
+       "outcomes": {
+        "t": "text",
+        "pattern": "[vnuxscw-]{256}"
+       },
+       "values": {
+        "t": "list",
+        "items": {
+         "t": "list",
+         "items": {
+          "t": "int",
+          "min": 0,
+          "max": 65535
+         },
+         "min": 2,
+         "max": 2
+        },
+        "max": 256
+       },
+       "parameters": {
+        "t": "object",
+        "members": {
+         "said": {
+          "t": "int",
+          "min": 0,
+          "max": 255,
+          "null": true
+         },
+         "read": {
+          "t": "int",
+          "min": 0,
+          "max": 255
+         },
+         "outcomes": {
+          "t": "text",
+          "pattern": "[vnuxscw-]{0,128}"
+         },
+         "values": {
+          "t": "list",
+          "items": {
+           "t": "list",
+           "items": {
+            "t": "int",
+            "min": 0,
+            "max": 65535
+           },
+           "min": 2,
+           "max": 2
+          },
+          "max": 128
+         }
+        }
+       },
+       "faults": {
+        "t": "object",
+        "members": {
+         "said": {
+          "t": "int",
+          "min": 0,
+          "max": 255,
+          "null": true
+         },
+         "read": {
+          "t": "int",
+          "min": 0,
+          "max": 255
+         },
+         "outcomes": {
+          "t": "text",
+          "pattern": "[vnuxscw-]{0,128}"
+         },
+         "values": {
+          "t": "list",
+          "items": {
+           "t": "list",
+           "items": {
+            "t": "int",
+            "min": 0,
+            "max": 65535
+           },
+           "min": 2,
+           "max": 2
+          },
+          "max": 128
+         }
+        }
+       }
+      },
+      "optional": [
+       "stop_reason",
+       "stopped_at",
+       "asked",
+       "to_ask",
+       "outcomes",
+       "values",
+       "parameters",
+       "faults"
+      ],
+      "null": true
      }
     },
     "optional": [
@@ -1183,7 +1321,8 @@
      "ot_link",
      "ot_run",
      "ot_groups",
-     "ot_test"
+     "ot_test",
+     "ot_scan"
     ]
    },
    "recording": {

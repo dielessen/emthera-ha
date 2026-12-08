@@ -26,7 +26,7 @@ PATH_AUTO = Path(__file__).with_name("consent_auto.json")
 
 
 def load_auto(data=None):
-    """The text of the one yes that lets the Hub share by itself (version 4, a PROPOSAL; consent.json keeps version 3 for the ten-step run)."""
+    """The text of the one yes that lets the Hub share by itself (version 6, a PROPOSAL; consent.json keeps version 3 for the ten-step run)."""
     return json.loads(data if data is not None else PATH_AUTO.read_text(encoding="utf-8"))
 
 
