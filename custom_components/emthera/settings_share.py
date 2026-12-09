@@ -11,7 +11,9 @@ Assistant ships (the same list the Hub's "Boiler model" pick uses), grouped by b
 
 Actions (administrators only, like every action of the panel; ``values`` may carry ``language``):
 
-- ``share_state`` -> ``{"share": None | {"doc", "text", "version", "boilers"}}``
+- ``share_state`` -> ``{"share": None | {"doc", "text", "version", "boilers"[, "readout"]}}``; ``{"share": None, "unreadable": True}`` for a Hub that has the
+  routes but whose answer cannot be read (the block then says so in one line, as the Hub's own page does); ``readout`` (1.4.11, only when known) is what the Boiler page knows of the
+  round that reads an OpenTherm boiler out: "running", "auto", "never", "unavailable" or "stopped"
 - ``share_permission {on: bool, text_version}`` -> the same; ``on: true`` carries the version of the text the panel showed (``version`` of
   share_state), the Hub refuses another one
 - ``share_pick {brand, model} | {other} | {}`` -> the same (``{}`` clears the pick)
@@ -63,6 +65,33 @@ def _clean(doc):
     return {key: doc[key] for key in DOC_KEYS if key in doc}
 
 
+def readout_of(scan):
+    """What the Hub's own page makes of the readout round (data/html/boiler-share.js, load): "running" while it runs, "auto" when it has run (a finished round
+    the Hub has not counted yet) or has not run and starts by itself, "never" when it has not run and does not start by itself, "unavailable" (no memory to keep
+    it), "stopped"; None when the answer says nothing the page would trust."""
+    if type(scan) is not dict:
+        return None
+    state = scan.get("state")
+    if state in ("running", "unavailable", "stopped"):
+        return state
+    if state == "done":
+        return "auto"
+    if state == "never":
+        return "never" if scan.get("auto_done") is True else "auto"
+    return None
+
+
+async def _readout(hass, entry, clean):
+    """The readout round of an OpenTherm Hub that waits for it: one more read of a route the integration reads already (ot_scan); a failure says nothing."""
+    if clean.get("link") != "opentherm" or "scan" not in (clean.get("waiting_for") if type(clean.get("waiting_for")) is list else []):
+        return None
+    from .controller_link import OT_SCAN
+    try:
+        return readout_of(await _call(hass, entry, lambda c: c.async_tester_read(OT_SCAN), False))
+    except Exception:  # noqa: BLE001  # a side read: whatever goes wrong with it, the block is drawn without a statement about the round
+        return None
+
+
 async def _view(hass, entry, doc, values):
     clean = _clean(doc)
     if clean is None:
@@ -71,8 +100,15 @@ async def _view(hass, entry, doc, values):
     # the form of the text of the Hub's own link (EISEN-MEEKIJKEN-TESTERS A4, step 2: an OpenTherm Hub sends its round, an EMS Hub a half hour)
     text = await hass.async_add_executor_job(_text, lang, "opentherm" if clean.get("link") == "opentherm" else "ems")
     # the boiler catalogue is a packaged file (ems_devices.products): read once, never in the event loop
-    return {"doc": clean, "text": text, "version": await hass.async_add_executor_job(_version),
+    view = {"doc": clean, "text": text, "version": await hass.async_add_executor_job(_version),
             "boilers": await hass.async_add_executor_job(_boilers)}
+    readout = await _readout(hass, entry, clean)
+    if readout is not None:  # only where the Hub's own page has one; else the key is not there (the page then promises nothing)
+        view["readout"] = readout
+    return view
+
+
+UNREADABLE = object()  # what a read of the Hub gave back when the Hub is there but its answer could not be had
 
 
 async def _call(hass, entry, call, write):
@@ -90,14 +126,22 @@ async def _call(hass, entry, call, write):
                else "share_permission_off" if err.error == "permission_off" else "share_nothing_sent" if err.error == "nothing_sent"
                else "share_forget_pending" if err.error == "forget_pending" else "share_forget_not_arrived" if err.error == "forget_not_arrived" else "share_busy")
         raise SettingsError(key, error=err.error) from None
-    except ControllerLinkError:
+    except ControllerLinkError as err:
         if write:
             raise SettingsError("share_refused", error="unreachable") from None
-        return None  # not reachable now, no such route, or not signed in: the block is simply not shown
+        # no such route (the old gateway, an older Hub), a Hub that cannot be reached now or is not signed in: the block is simply not shown (as before); an answer
+        # that is not understood is told apart from it (1.4.11), as the Hub's own page does: the block says in one line that it cannot be read
+        return UNREADABLE if str(err) == "controller_response_invalid" else None
 
 
 async def share_state(hass, entry, item, values):
-    return {"share": await _view(hass, entry, await _call(hass, entry, lambda c: c.async_share(), False), values)}
+    doc = await _call(hass, entry, lambda c: c.async_share(), False)
+    # 1.4.11 (D4a, as the Hub's page): a Hub that supports nothing, has no such route or has no link shows nothing; an answer that is no sharing document,
+    # or none at all, is said in one line
+    unreadable = doc is UNREADABLE or (doc is not None and not (type(doc) is dict and doc.get("supported") is False) and _clean(doc) is None)
+    if unreadable:
+        return {"share": None, "unreadable": True}
+    return {"share": await _view(hass, entry, doc, values)}
 
 
 async def share_permission(hass, entry, item, values):

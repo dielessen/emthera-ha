@@ -242,7 +242,10 @@ def _last(value):
 
 
 def decode_heating_plan(payload):
-    """``fw/telemetry/plan`` (schema 1), checked, or None without a known state.
+    """``fw/telemetry/plan`` (schema 1), checked, or None when it is no plan document.
+
+    1.4.11 (EISEN-WAARDEN-OPENTHERM-1411, Deel 2, H5): a state this version does not know is None ("no value", told once in the
+    log) and the rest of the plan is read; 1.4.10 refused the whole plan.
 
     {"state", "applied", "why", "days": (have, need) or None, "mornings": (have, need) or None, "made", "blocks":
     [{"start", "end" (unix s), "flow_c", "purpose"}] (at most MAX_BLOCKS, in time order), "confidence",
@@ -250,8 +253,10 @@ def decode_heating_plan(payload):
     room: the reason's, else the last morning's)}. A value of the wrong type is left out.
     """
     value = decode_document(payload, MAX_PLAN_BYTES)
-    if value is None or value.get("state") not in PLAN_STATES:
+    if value is None:
         return None
+    from .heating_link import HEATING_PLAN_TOPIC, _word
+    value = _word(HEATING_PLAN_TOPIC, value, "state", PLAN_STATES)
     made = _utc(value.get("made"))
     blocks = [b for b in (_block(item, made) for item in (value.get("blocks") if type(value.get("blocks")) is list
                                                          else [])) if b is not None]
@@ -268,7 +273,7 @@ def decode_heating_plan(payload):
 
 
 def plan_state(hub):
-    """The plan's state (PLAN_STATES) while the E32 reports a plan, else None."""
+    """The plan's state (PLAN_STATES) while the E32 reports a plan, else None (also for a state this version does not know)."""
     plan = getattr(hub, "heating_plan", None) if getattr(hub, "fresh", False) else None
     return plan["state"] if plan is not None else None
 
@@ -318,7 +323,8 @@ def reason_sentence(plan, lang, names, local):
     """
     from .learned_overview import number
     reason = plan.get("reason")
-    if not reason or plan.get("state") == "collecting":
+    # Nothing while it collects; nothing for a state this version does not know (whether it plans decides the sentence).
+    if not reason or plan.get("state") in ("collecting", None):
         return None
     t, key = TEXT[lang], reason["key"]
     values = {"room": names.get(reason["room"]) or reason["room"] or "",
@@ -401,11 +407,12 @@ def next_start(plan, now):
 
 
 def state_word(plan, lang, fresh=True):
-    """The sensor's state in a few words while no next start is known: it is never Unknown (1.4.6)."""
+    """The sensor's state in a few words while no next start is known: it is never Unknown (1.4.6), except for a state this
+    version does not know (1.4.11, H5: no value rather than a word that may be wrong)."""
     t = TEXT[lang]
     if plan is None:
         return t["word.none" if fresh else "word.waiting"]
-    return t["word." + plan["state"]]
+    return t["word." + plan["state"]] if plan.get("state") in PLAN_STATES else None
 
 
 def plan_view(plan, lang, names, local, today, now, lead=None):
@@ -423,7 +430,8 @@ def plan_view(plan, lang, names, local, today, now, lead=None):
     days, mornings = plan.get("days") or (None, None), plan.get("mornings") or (None, None)
     return {
         "plan_state": plan.get("state"), "plan_state_text": state_line(plan, lang, names, lead),
-        "plan_mode": "planning" if plan.get("state") == "planning" else "checking", "applied": plan.get("applied"),
+        "plan_mode": None if plan.get("state") not in PLAN_STATES else "planning" if plan["state"] == "planning" else "checking",
+        "applied": plan.get("applied"),
         "why": plan.get("why"), "room_id": room, "room": names.get(room) or room if room else None,
         "days_checked": days[0], "days_needed": days[1], "mornings_on_time": mornings[0],
         "mornings_needed": mornings[1],

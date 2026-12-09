@@ -213,14 +213,28 @@ def _ids(value, pattern, limit):
             and all(type(i) is str and pattern.fullmatch(i) for i in value))
 
 
+MODES = ("shadow", "active")
+
+
+def _word(topic, value, key, words, instead=None):
+    """``value`` with ``key`` read from a fixed list of words: a word this version does not know (or none) is ``instead`` and
+    told once (1.4.11, EISEN-WAARDEN-OPENTHERM-1411 H5: an unknown word is no value, never the whole document refused)."""
+    if value.get(key) in words:
+        return value
+    from .unknown_parts import note
+    note(topic, f"{key} {value.get(key)}")
+    return {**value, key: instead}
+
+
 def decode_plan(payload):
-    """``fw/config/plan``: {"revision","mode","rooms":[ids],"ble":[ids],"entity_parts"}, or None."""
+    """``fw/config/plan``: {"revision","mode","rooms":[ids],"ble":[ids],"entity_parts"}, or None. A mode this version does not
+    know is None (1.4.11)."""
     value = decode_document(payload)
-    if (value is None or type(value.get("revision")) is not int or value.get("mode") not in ("shadow", "active")
+    if (value is None or type(value.get("revision")) is not int
             or not _ids(value.get("rooms"), ROOM_ID, 8) or not _ids(value.get("ble"), BLE_ID, MAX_BLE)
             or type(value.get("entity_parts")) is not int or not 1 <= value["entity_parts"] <= MAX_ENTITY_PARTS):
         return None
-    return value
+    return _word(PLAN_TOPIC, value, "mode", MODES)
 
 
 def decode_entities(payload, part):
@@ -278,19 +292,25 @@ def decode_circuit(payload, topic_id):
     """
     value = decode_document(payload)
     if (value is None or type(topic_id) is not str or not CIRCUIT_ID.fullmatch(topic_id) or value.get("id") != topic_id
-            or value.get("kind") not in ("floor", "radiators") or type(value.get("demand")) is not bool
+            or type(value.get("demand")) is not bool
             or type(value.get("heat")) is not bool or ("fault" in value and not _code(value["fault"]))
             or not all(_optional_number(value, key, -50, 150) for key in ("supply_c", "return_c", "delta_c"))
             or any(key in value and not _code(value[key]) for key in ("supply_health", "return_health"))):
         return None
+    topic = CIRCUIT_TOPIC + topic_id
     pump = value.get("pump")
-    if pump is not None and (type(pump) is not dict or pump.get("state") not in ("on", "off", "unknown")
+    if pump is not None and (type(pump) is not dict
                              or type(pump.get("wanted")) is not bool or not _code(pump.get("reason"))
                              or type(pump.get("control")) is not bool or type(pump.get("acting")) is not bool
                              or not _optional_number(pump, "power_w", 0, 100000)
-                             or pump.get("manual", "on") not in ("on", "off")
                              or type(pump.get("warm", True)) is not bool):
         return None
+    value = _word(topic, value, "kind", ("floor", "radiators"))   # 1.4.11: a kind, pump state or hand switch this version does
+    if pump is not None:                                          # not know is no value, the circuit stays
+        pump = _word(topic, pump, "state", ("on", "off", "unknown"), "unknown")
+        if "manual" in pump:                                      # absent: the Hub's own rule; None: a hand switch not known
+            pump = _word(topic, pump, "manual", ("on", "off"))
+        value = {**value, "pump": pump}
     value = dict(value)
     del value["schema"]
     return value
@@ -344,9 +364,10 @@ def decode_status(payload):
 
 
 def valid_status(value):
-    """The (assembled) status when it is well-formed, else None."""
-    if type(value) is not dict or value.get("schema") != 1 or value.get("mode") not in ("shadow", "active"):
+    """The (assembled) status when it is well-formed, else None. A mode this version does not know is None (1.4.11)."""
+    if type(value) is not dict or value.get("schema") != 1:
         return None
+    value = _word(HEATING_TOPIC, value, "mode", MODES)
     request, entities, rooms = value.get("request"), value.get("ha_entities"), value.get("rooms")
     if (type(request) is not dict or type(request.get("heat")) is not bool or type(request.get("flow_c")) is not int
             or not 0 <= request["flow_c"] <= FLOW_REQUEST_MAX_C or type(request.get("reason")) is not str
@@ -649,6 +670,11 @@ class HeatingHub:
         # has_record(domain, unique_id): whether this entry's entity registry holds that record of ours, so an
         # entity that exists only once its figure came keeps existing (entity_was_there); set by heating_hub.
         self.has_record = lambda domain, unique_id: False
+        # boiler_link(): the boiler bus the Hub says it has ("ems", "opentherm", "none") or None while that is not known (hello or
+        # fw/config/boiler_link); set by heating_hub. An EMS Hub never says it (1.4.9 to 1.4.11), so None lasts. An OpenTherm Hub sorts no
+        # tank and no temperature drop (1.4.11): see dhw_entity_wanted and DhwTodaySensor. ``started``: when Home Assistant began this Hub.
+        self.boiler_link = lambda: "ems"
+        self.started = clock()
         # devices(kind): {id: device name} of this entry's E32 room ("room") or Bluetooth ("ble") devices, so the
         # trackers know them while nothing of the E32 is known yet (known_rooms, 1.4.2 HC-03); set by heating_hub.
         self.devices = lambda kind: {}
@@ -1699,6 +1725,7 @@ def heating_hub(hass, entry):
     if hub is None:
         hub = state["heating_hub"] = HeatingHub(entry.data[CONF_TOPIC_PREFIX])
         hub.has_record = registry_records(hass, entry)
+        hub.boiler_link = lambda: _boiler_link(hass, entry)
         hub.devices = registry_devices(hass, entry)
         from .room_plan import RoomPlanLink
         hub.plan = RoomPlanLink.for_entry(hass, entry, hub)
@@ -1821,6 +1848,11 @@ def registry_views(hass, entry):
     return views
 
 
+def _boiler_link(hass, entry):
+    from .v1_ot_fields import boiler_link
+    return boiler_link(hass, entry)
+
+
 def registry_records(hass, entry):
     """has_record(domain, unique_id): whether Home Assistant's entity registry holds that record for this entry.
 
@@ -1914,7 +1946,9 @@ def hub_shape(hub):
                   for sensor_id, sensor in ble.items()),
             tuple((room_id, bool(item.get("valves"))) for room_id, item in valves.items() if type(item) is dict),
             # 1.4.2 (HA-DHW): a storage tank or not (DhwTankWatch decides it without a new summary).
-            getattr(hub, "dhw_tank", None))
+            getattr(hub, "dhw_tank", None),
+            # 1.4.11: an OpenTherm Hub shows keeping warm and the gas split only once something is sorted (dhw_entity_wanted).
+            hub_link(hub), link_pending(hub), dhw_sorted(hub))
 
 
 _UNSEEN = object()
@@ -2967,7 +3001,40 @@ def dhw_entity_wanted(hub, suffix):
         return True
     if suffix in DHW_TANK_ONLY:
         return dhw_tank(hub)
+    if link_pending(hub) or (is_opentherm(hub) and not dhw_sorted(hub)):
+        return False
     return hub.dhw_tank is not True and dhw_method(hub) not in (None, "storage")
+
+
+# An EMS Hub never sends fw/config/boiler_link and its hello has no boiler_link (OtTelemetry.h, ShadowController hello: only a Hub on another
+# link says it), so for it the link stays unknown. Until the link is known, and for this long after Home Assistant started the Hub, the
+# entities of keeping warm and the gas split are held back (an OpenTherm Hub's link comes within seconds, in any order with the summary); then
+# an unknown link counts as EMS. An entity that is in the registry is never held back (entity_was_there).
+LINK_WAIT_S = 120
+
+
+def hub_link(hub):
+    """The boiler bus the Hub says it has, or None while that is not known (1.4.11)."""
+    return getattr(hub, "boiler_link", lambda: "ems")()
+
+
+def is_opentherm(hub):
+    """Whether the Hub says its boiler bus is OpenTherm (1.4.11)."""
+    return hub_link(hub) == "opentherm"
+
+
+def link_pending(hub):
+    """Whether the link of the Hub is not known yet and may still come (the first LINK_WAIT_S after Home Assistant started the Hub)."""
+    return hub_link(hub) is None and hub.clock() - getattr(hub, "started", hub.clock()) < LINK_WAIT_S
+
+
+def dhw_sorted(hub):
+    """Whether the summary sorted any hot water today (tapping or keeping warm above 0): on an OpenTherm Hub that is when keeping
+    warm and the gas split are shown (they stay once there, entity_was_there). False for an EMS Hub, which shows them always."""
+    if not is_opentherm(hub) or hub.dhw is None or not hub.fresh:
+        return False
+    today = hub.dhw_today()
+    return any((_count(_dict(today, kind).get("count")) or 0) > 0 for kind in ("tapping", "keep_warm"))
 
 
 class DhwTankWatch:
@@ -3223,6 +3290,8 @@ class DhwTodaySensor(HubEntity, SensorEntity):
             return None
         today, tank = dhw["today"], dhw_tank(self.hub)
         result = {"method": _text(dhw, "method"), "clock_known": _flag(dhw, "clock_known"), "updates": DHW_UPDATES}
+        if is_opentherm(self.hub):  # no word about a tank or the temperature drop sorting: the Hub does not know it on OpenTherm
+            del result["method"]
         if self.key == "dhw_burner_time_today":
             if tank:
                 flow = self._tank_taps(today) or {}

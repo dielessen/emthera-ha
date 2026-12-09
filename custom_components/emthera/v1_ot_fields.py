@@ -21,7 +21,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_time_interval
 
 from .const import CONF_TOPIC_PREFIX, DOMAIN
-from .ot_fields import OWN_POINTS, STAGES
+from .ot_fields import OWN_POINTS, POINTS_BY_ID, STAGES
 from .ot_scan import OtScanReader, unique_id as scan_unique_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -145,8 +145,11 @@ class BoilerLinkSensor(_OtEntity, SensorEntity):
         self._attr_unique_id = link_unique_id(prefix)
 
     def value(self):
+        # A stage this version does not know reads "no value" (ot_fields.validate_link gives None for it): never an option
+        # outside STAGES, which Home Assistant would refuse to write (1.4.11, EISEN-WAARDEN-OPENTHERM-1411 H5).
         document = self.cache.ot.link
-        return document["stage"] if document is not None else None
+        stage = document["stage"] if document is not None else None
+        return stage if stage in STAGES else None
 
     @property
     def native_value(self):
@@ -301,9 +304,14 @@ async def _async_setup(hass, entry, async_add_entities, binary):
     @callback
     def check_stale(_now=None):
         refresh()  # three missed heartbeats (or offline) make the values unavailable without a new message
+    def named_value(ot_id):
+        """An entity with a name of this integration has a value for this number now (it takes over from "Ketelwaarde nnn")."""
+        cache = client.boiler_fields
+        return any(point.show and cache.ot.has_value(point) for point in POINTS_BY_ID.get(ot_id, ()))
+
     if not binary:
         state["ot_scan"] = reader = OtScanReader(hass, prefix, fetch, lambda ot_id: OtScanSensor(prefix, client, ot_id, reader, product),
-                              add_new, client.clock)
+                              add_new, client.clock, named_value)
     entry.async_on_unload(add_listener(refresh))
     entry.async_on_unload(async_track_time_interval(hass, check_stale, STALE_CHECK))
     refresh()

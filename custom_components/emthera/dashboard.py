@@ -264,6 +264,12 @@ TEXT = {
         "legacy_rooms": "Rooms (older setup)",
         "group_heating": "Heating", "group_dhw": "Hot water", "group_status": "Status and faults",
         "group_counters": "Counters", "group_settings": "Boiler settings",
+        # 1.4.11: the faults of an OpenTherm boiler, in the words of the Hub's own page (data/html/ot-boiler.js).
+        "ot_faults": "Faults", "ot_no_faults": "No faults reported", "ot_not_reported": "Not reported by this boiler",
+        "ot_gap_lost": "The Hub does not know this now: no contact with the boiler",
+        "ot_gap_never": "The Hub does not know this now: the boiler has not answered yet",
+        "ot_fault_line": "The boiler reports a fault.", "ot_fault_code": "Fault code {fault_code}.",
+        "ot_fault_advice": "Look at the boiler's display.",
         "group_thermostat": "Thermostat on EMS", "history_24h": "Last 24 hours",
         "boiler_note": "Values as the boiler reports them; a value the boiler does not send is left out. "
                        "Burner power is a percentage of the boiler's maximum, not kW; \"active\" is what the boiler "
@@ -565,6 +571,11 @@ TEXT = {
         "legacy_rooms": "Ruimtes (oudere opzet)",
         "group_heating": "Verwarming", "group_dhw": "Warm water", "group_status": "Status en storingen",
         "group_counters": "Tellers", "group_settings": "Ketelinstellingen",
+        "ot_faults": "Storingen", "ot_no_faults": "Geen storingen gemeld", "ot_not_reported": "Niet gemeld door deze ketel",
+        "ot_gap_lost": "De Hub weet dit nu niet: geen contact met de ketel",
+        "ot_gap_never": "De Hub weet dit nu niet: de ketel heeft nog niet geantwoord",
+        "ot_fault_line": "De ketel meldt een storing.", "ot_fault_code": "Storingscode {fault_code}.",
+        "ot_fault_advice": "Kijk op het display van de ketel.",
         "group_thermostat": "Thermostaat op EMS", "history_24h": "Afgelopen 24 uur",
         "boiler_note": "Waarden zoals de ketel ze meldt; een waarde die de ketel niet stuurt, staat er niet. "
                        "Brandervermogen is een percentage van het maximum van de ketel, geen kW; \"actief\" is wat de ketel "
@@ -1563,7 +1574,7 @@ def _hot_water_use_cards(t, hub, heating_active=None, tank=False):
             _note(t, t["dhw_use_note_tank" if tank else "dhw_use_note"], _known(activity))]
 
 
-def _boiler_now(t, hub, fields, essential, flow_source=None):
+def _boiler_now(t, hub, fields, essential, flow_source=None, faults=None):
     """Now (dashboard-spec §5.1; rc.5 as the owner's sketch), first on the Boiler view: one card
     (frontend/boiler-now-card.js, custom:openthermostat-boiler-now). A band in the colour of what the boiler does
     (heating, hot water or resting; red with what to do while its display code is a fault) with the display code in
@@ -1578,12 +1589,14 @@ def _boiler_now(t, hub, fields, essential, flow_source=None):
     across the whole width on a wide screen.)
 
     flow_source: the "Water temperature set by" sensor (e32_flow.FlowSourceSensor), whose ``ceiling_c`` is the most
-    the E32 asks near the target now."""
+    the E32 asks near the target now. faults (1.4.11, an OpenTherm boiler: ot_faults): its fault flags and code, so the band
+    says a fault as it does for an EMS code, without a display code."""
     from .room_overview import BOILER_NOW_CARD_TYPE
     code, flow, back, modulation = (essential(key) for key in ("code", "flow", "return", "modulation"))
     activity, starts = hub.get("boiler_activity"), hub.get("burner_starts_last_hour")
     doing = activity or fields.get("heating_active")
-    shown = [code, doing, flow or back, modulation or starts]
+    fault = _ot_now_fault(t, faults)
+    shown = [code, doing, flow or back, modulation or starts, fault]
     if not any(shown):
         return None
     # Each only with its entity: the boiler's own heating and hot water bits (an older integration: the hub's), its
@@ -1592,7 +1605,8 @@ def _boiler_now(t, hub, fields, essential, flow_source=None):
     reads = {"activity": activity, "heating": fields.get("heating_active") or hub.get("boiler_heating_active"),
              "hot_water": fields.get("dhw_active") or hub.get("boiler_hot_water_active"), "code": code, "flow": flow,
              "return": back, "modulation": modulation, "starts": starts, "starts_today": hub.get("daily_burner_starts"),
-             "cycling": hub.get("burner_short_cycling"), "request": hub.get("heat_request"), "ceiling": flow_source}
+             "cycling": hub.get("burner_short_cycling"), "request": hub.get("heat_request"), "ceiling": flow_source,
+             "fault": fault}
     # 1.4.10 (K4): built for an installation (above), the section is never hidden at runtime: a moment in which none of its values is
     # known (an OpenTherm boiler feeds it fewer) leaves the card in place, its figures "—", and its band says that no values come.
     return _section(_heading(t["now"], ICONS["now"]),
@@ -1613,6 +1627,74 @@ def _boiler_messages(t, entry_id, code):
     return _span(_section(_heading(t["boiler_messages"], ICONS["boiler_messages"]),
                           {"type": BOILER_HISTORY_CARD_TYPE, "entry_id": entry_id, "code": code,
                            "grid_options": {"columns": "full"}}), 2)
+
+
+# 1.4.11: what an OpenTherm boiler says about faults, from the entities the integration already has for it (v1_ot_fields:
+# the flag sensors of the table in ot_table.py and the maker's fault code). The flags and the words are the Hub page's own
+# (data/html/ot-boiler.js, faults()): the fault flag itself, and the six that name what is wrong.
+OT_FAULT_FLAGS = ("diagnostic_event", "service_request", "low_water_pressure", "gas_flame_fault", "air_pressure_fault",
+                  "water_over_temperature")
+
+
+def ot_faults(prefix, entries, language, link=False):
+    """The fault entities of an OpenTherm boiler: {"fault": entity id or None, "service": the service request's
+    entity id or None, "flags": [(entity id, name)], "code": entity id or None}; None for a boiler that is not an OpenTherm one. ``link``: the Hub says its boiler is OpenTherm
+    (then the answer exists even before the first flag has a value: "not reported"). A flag has an entity only after the
+    boiler reported a first value for it (v1_ot_fields), so a boiler that never reports one has none here."""
+    from .ot_fields import POINT_LIST
+    from .v1_ot_fields import link_unique_id, unique_id
+    by_unique = {item.unique_id: item.entity_id for item in entries if item.unique_id.startswith(f"{prefix}_ot_field_")}
+    points = {point.key: point for point in POINT_LIST if point.show}
+    found = {key: by_unique.get(unique_id(prefix, points[key])) for key in ("fault", *OT_FAULT_FLAGS, "oem_fault_code")}
+    if not link and not any(found.values()):
+        return None
+    flags = [(found[key], (points[key].nl if language == "nl" else points[key].en) or key)
+             for key in OT_FAULT_FLAGS if found[key]]
+    # The sensor of the link to the boiler: its attribute "contact" tells why a value is missing (the Hub's page does too).
+    link_entity = next((item.entity_id for item in entries if item.unique_id == link_unique_id(prefix)), None)
+    return {"fault": found["fault"], "service": found["service_request"], "flags": flags, "code": found["oem_fault_code"],
+            "link": link_entity}
+
+
+def _ot_fault_card(t, faults):
+    """"Status and faults" of an OpenTherm boiler (the same card as an EMS boiler's, titled the same): what the boiler
+    reports, in the words of the Hub's page. "No faults reported" only while the fault flag or the service request has a
+    fresh value (on or off); without one the card says "Not reported by this boiler", never "no faults"."""
+    quoted = json.dumps
+    fault, service = faults["fault"], faults["service"]
+    content = "{% set n = namespace(names=[]) %}"
+    for entity, name in faults["flags"]:
+        content += "{% if is_state(" + quoted(entity) + ", 'on') %}{% set n.names = n.names + [" + quoted(name, ensure_ascii=False) + "] %}{% endif %}"
+    fresh = [entity for entity in (fault, service) if entity]
+    known = " or ".join("states(" + quoted(entity) + ") in ['on', 'off']" for entity in fresh) or "false"
+    anything = " or ".join(([f"is_state({quoted(fault)}, 'on')"] if fault else []) + ["n.names|length > 0"])
+    # No fresh value: the Hub's page says the Hub does not know it now when the link says why (no contact, or the boiler has
+    # not answered yet); where it cannot tell the page keeps its old sentence, and so does this card.
+    link = faults.get("link")
+    contact = "{% set contact = state_attr(" + quoted(link) + ", 'contact') %}" if link else "{% set contact = '' %}"
+    gap = ("{% if contact == 'lost' %}" + t["ot_gap_lost"] + "{% elif contact == 'never' %}" + t["ot_gap_never"]
+           + "{% else %}" + t["ot_not_reported"] + "{% endif %}")
+    content += contact
+    content += ("{% set known = " + known + " %}{% set anything = " + anything + " %}"
+                + ("{% set code = states(" + quoted(faults["code"]) + ")|float(0)|int %}" if faults["code"]
+                   else "{% set code = 0 %}"))
+    content += ("**" + t["ot_faults"] + ":** {% if anything %}{{ n.names|join(', ') if n.names else "
+                + quoted(t["ot_fault_line"], ensure_ascii=False) + " }}{% elif known %}" + t["ot_no_faults"]
+                + "{% else %}" + gap + "{% endif %}"
+                "{% if anything %}\n\n{% if code > 0 %}" + t["ot_fault_code"].replace("{fault_code}", "{{ code }}") + " {% endif %}"
+                + t["ot_fault_advice"] + "{% endif %}")
+    return {"type": "markdown", "title": t["group_status"], "content": content}
+
+
+def _ot_now_fault(t, faults):
+    """What the Now card needs to say a fault of an OpenTherm boiler in its band (frontend/boiler-now-card.js, ``fault``):
+    the flags with their names, the maker's code and the words, as the dashboard's language has them."""
+    if not faults or not (faults["fault"] or faults["flags"]):
+        return None
+    return {"line": t["ot_fault_line"], "advice": t["ot_fault_advice"], "code_text": t["ot_fault_code"],
+            "flags": [{"entity": entity, "name": name, "main": False} for entity, name in faults["flags"]]
+            + ([{"entity": faults["fault"], "name": "", "main": True}] if faults["fault"] else []),
+            **({"code": faults["code"]} if faults["code"] else {})}
 
 
 def _flow_tiles(t, flow):
@@ -2421,7 +2503,9 @@ class RoomDashboard:
         # A gas meter chosen or removed in the energy options (saved without a reload): yesterday's gas and the card
         # follow it by themselves (WP15 G10).
         entry = self.hass.config_entries.async_get_entry(self.entry_id)
-        signature = (self._signature(self._hub), getattr(cache, "profile_sequence", None), _metered(entry, None))
+        # 1.4.11: and the boiler bus the Hub says it has (an OpenTherm boiler's faults card exists from that moment).
+        signature = (self._signature(self._hub), getattr(cache, "profile_sequence", None), _metered(entry, None),
+                     getattr(cache, "link", None))
         if signature != self._hub_signature:
             self._hub_signature = signature
             self._schedule_refresh()
@@ -2581,8 +2665,12 @@ class RoomDashboard:
             return native_fields.get(field) or (hub_entities.get(metric) if metric else None)
 
         parts = self._heating_sections(t, entries, hub_entities, native_fields, essential, registry, e32_rooms, legacy)
+        # 1.4.11: an OpenTherm boiler's faults (the Hub says its boiler is OpenTherm, or its flag entities exist).
+        from .v1_ot_fields import boiler_link
+        faults = ot_faults(self.prefix, entries, dashboard_language(self.hass),
+                           link=entry is not None and boiler_link(self.hass, entry) == "opentherm")
         boiler, raw, thermostat = self._boiler_sections(t, hub_entities, native_fields, graph, essential,
-                                                        self._flow_entities(entries).get("source"))
+                                                        self._flow_entities(entries).get("source"), faults)
         heating_hub = self._heating_hub()
         from .heating_link import label
         valves = [(self._room_name(room_id, heating_hub, label), room["valve_position"])
@@ -3088,7 +3176,7 @@ class RoomDashboard:
                 if item.unique_id.startswith(head) and item.unique_id.removeprefix(head) in FLOW_KEYS
                 and item.domain != "number"}  # the design flow is a select (never a 0 °C number)
 
-    def _boiler_sections(self, t, hub, fields, graph, essential, flow_source=None):
+    def _boiler_sections(self, t, hub, fields, graph, essential, flow_source=None, faults=None):
         """The Boiler view (dashboard-spec §5) and what of the boiler belongs on Diagnostics: (sections, the raw
         boiler fields, the thermostat on the bus).
 
@@ -3099,7 +3187,7 @@ class RoomDashboard:
         check and the thermostat on the bus go to Diagnostics. flow_source: the "Water temperature set by" sensor.
         """
         from .boiler_fields import INDEX_BY_NAME, quality
-        now, advice = _boiler_now(t, hub, fields, essential, flow_source), _advice_section(t, hub.get("heating_advice"))
+        now, advice = _boiler_now(t, hub, fields, essential, flow_source, faults), _advice_section(t, hub.get("heating_advice"))
         # As the owner's sketch on a wide screen: Now across the whole width (its four figures in one row), the advice
         # as a strip under it, then the other sections side by side (1.4.3: four columns on a monitor, HA-DASHBOARD-
         # ONTWERP-1.4.3 2.1): Today and this week across two (its four small figures in one row, its charts two by
@@ -3147,10 +3235,21 @@ class RoomDashboard:
             # on what these values are (dashboard-spec §5.6).
             reported = [key for key in REPORTED_GROUPS if groups.get(key)]
             cards = [_known_entities_card(groups[key], hidden, t["group_" + key]) for key in reported]
-            if cards:
+            fault_entities = []
+            if faults:
+                # 1.4.11: an OpenTherm boiler's faults are the card "Status and faults" an EMS boiler has: first in that
+                # card, its other rows (the flame signal) under it without a second title.
+                status = _ot_fault_card(t, faults)
+                if "status" in reported:
+                    del cards[reported.index("status")]["title"]
+                    cards.insert(reported.index("status"), status)
+                else:
+                    cards.insert(sum(key in ("heating", "dhw") for key in reported), status)
+                fault_entities = [faults["fault"], faults["code"], *(entity for entity, name in faults["flags"])]
+            if reported:
                 cards.insert(1, _note(t, t["boiler_note"], _any_known(groups[reported[0]], hidden)))
             values = _filled(_section_known(
-                [entity for key in reported for entity in groups[key]],
+                [entity for key in reported for entity in groups[key]] + fault_entities,
                 _heading(t["boiler_values"], ICONS["boiler"]), *cards, hidden=hidden))
             if values is not None:
                 values["row_span"] = 2  # beside Hot water and the boiler settings, one column (1.4.3)

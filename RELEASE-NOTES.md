@@ -1,3 +1,58 @@
+# HA 1.4.11 — an OpenTherm boiler like an EMS boiler: faults on the dashboard, boiler settings, hot water today, and nothing drops out after a Hub update
+<!-- user-release-notes:v2:en -->
+
+This version treats an OpenTherm boiler on an Emthera Hub the way it treats an EMS boiler, as far as the boiler
+allows, and keeps working when the Hub sends something it does not know yet. The new parts need the Hub software
+1.4.11. No firmware is part of this release. Needs Home Assistant 2026.10.0 or newer. Nothing here was seen with a real
+OpenTherm boiler: see Limitations.
+
+## New
+
+- **Faults of an OpenTherm boiler on the dashboard.** The status-and-faults card now also appears for an OpenTherm
+  boiler, and the "Now" card shows a red band with what the boiler reports and the manufacturer's code. "No faults"
+  shows only with a fresh value. Without contact, the card says the same sentences as the Hub's own page.
+- **Boiler settings for an OpenTherm boiler.** The boiler settings in the menu and in the panel work for an
+  OpenTherm Hub as they do for EMS: the hot-water temperature and the highest water temperature for heating, only
+  when the boiler itself says it may be set, and between the limits the boiler gives. You watch the boiler and
+  confirm within 15 minutes, otherwise the Hub puts the old value back. A row that can only be read says why. If the
+  boiler allows nothing, one sentence says so. Every refusal has its own sentence.
+- **Hot water today for an OpenTherm boiler.** "Keeping hot water warm today" and the split of the gas appear once the Hub
+  could tell tapping from keeping warm, and then they stay.
+- **Sharing with Emthera.** After sending there are no tick rows any more, so nothing says "Waiting". The states of
+  the read-out use the same sentences as the Hub's page.
+
+## Fixed
+
+- **A newer Hub no longer makes values drop out.** When the Hub sends a number, a word or a field this version does
+  not know, only that part is left out and the rest is used. Before, one unknown value could make the whole message
+  be refused, and burner starts and running times went missing.
+- A sensor for an unknown boiler number that you switched on yourself no longer disappears at the next read-out.
+- A manual pump state that Home Assistant does not know no longer shows as "Automatic".
+
+## Updating
+
+- Update Emthera in the Marketplace and restart Home Assistant. If the cards look as before, reload the page once.
+- Update the Hub's software from its own page or from the Firmware entity, as before.
+- With a Hub on 1.4.10 the new parts do not appear. This version was not tried on a real Hub with 1.4.10.
+
+## Limitations
+
+- Everything about OpenTherm was tried only against made-up boilers and in tests, not on a real boiler and not in a
+  real Home Assistant with an OpenTherm Hub.
+- The highest water temperature for heating was never written to a real boiler. If you set it lower than the water
+  your house needs, the house does not get warm; the screen warns before you save.
+- With OpenTherm the Hub can tell tapping from keeping warm only when the boiler reports a moving flow of hot water.
+  Without it the kind stays unknown and the two extra values do not appear.
+- A new installation with an EMS boiler shows three hot-water sensors up to two minutes later than the rest.
+- For a Hub that moved from EMS to OpenTherm, an old EMS message left on the message server can show a settings row
+  that says "update the Hub".
+- The hot-water target of an OpenTherm boiler still has another name than the one of an EMS boiler.
+- After a restart of the Hub, values that do not change may read "unknown" for some minutes; how long was not
+  measured.
+- Not changed in this version: the heating control and the learning. The points listed under 1.4.10 (a pump switch
+  after a short Wi-Fi hiccup, the boiler's learned lowest water temperature, the day overview after a restart) still
+  hold.
+
 # HA 1.4.10 — linking to a Hub without a detour, a clearer overview, OpenTherm on the Hub, and fewer false "not available"
 <!-- user-release-notes:v2:en -->
 

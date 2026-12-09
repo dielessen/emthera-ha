@@ -29,8 +29,8 @@ from .const import DOMAIN
 from .failure_log import log_failure
 from .e32_boiler_settings import (
     FAILED_ISSUE, REVERTED, ROWS, SWITCHES_OFF_WARNED, SettingsCall, boiler_settings_state, choices,
-    decode_document, range_text, remember_watch, result_of, settled_for, setting_name, value_text,
-    verification_text, watch_of, watching_for)
+    decode_document, range_text, read_only_text, remember_watch, result_of, settled_for, setting_name,
+    value_text, verification_text, warning_of, warning_text, watch_of, watching_for, advanced_about)
 
 TEXTS = "boiler_settings_text"
 
@@ -46,7 +46,8 @@ REFUSALS = {
     "boiler_identity_unknown": "boiler_setting_not_now", "settings_transport_fault": "boiler_setting_not_now",
     "unsupported_on_this_boiler": "boiler_setting_unsupported", "check_boiler_first": "boiler_setting_check_boiler",
     "too_soon_for_this_setting": "boiler_setting_too_soon", "daily_limit_reached": "boiler_setting_daily_limit",
-    "settings_busy": "boiler_setting_busy", "settings_write_active": "boiler_setting_busy",
+    "settings_busy": "boiler_setting_busy", "settings_write_active": "boiler_setting_write_active",
+    "hub_asks_warmer": "boiler_setting_hub_asks_warmer",
     "attended_token_invalid": "boiler_setting_busy", "different_operator": "boiler_setting_busy",
     "nothing_to_confirm": "boiler_setting_busy", "store_failed": "boiler_setting_store_failed",
 }
@@ -103,10 +104,16 @@ def state_of(doc):
 
 
 def candidates(doc, advanced):
-    """The settings that can be chosen: not unsupported by this boiler, the installer ones only under Advanced."""
+    """The settings that can be chosen: not unsupported by this boiler and not read only (OpenTherm: the boiler does not
+    allow it, or gives no limits), the installer ones only under Advanced."""
     settings = (doc or {}).get("settings", {})
     return [s for s, row in ROWS.items() if s in settings and settings[s]["verification"] != "unsupported"
-            and (advanced or row.level == "user")]
+            and not settings[s]["read_only"] and (advanced or row.level == "user")]
+
+
+def nothing_to_change(doc):
+    """No setting of this boiler can be changed from here (an OpenTherm boiler that allows none, or knows none)."""
+    return not candidates(doc, True)
 
 
 def value_range(item, advanced):
@@ -272,9 +279,11 @@ class BoilerSettingsSteps:
         options = []
         if watch_of(self.hass, self.config_entry, doc) is not None and doc["phase"] == "watching":
             options.append("boiler_settings_watch")
-        options.append("boiler_settings_stop" if doc["persistent"] else "boiler_settings_allow")
+        nothing = nothing_to_change(doc)   # nothing to allow, pick or change: the menu says so in one sentence
         if doc["persistent"]:
-            options += ["boiler_settings_pick", "boiler_settings_advanced"]
+            options += ["boiler_settings_stop", *([] if nothing else ["boiler_settings_pick", "boiler_settings_advanced"])]
+        elif not nothing:
+            options.append("boiler_settings_allow")
         return self.async_show_menu(step_id="boiler_settings", menu_options=options, description_placeholders={
             "state": self._bs_state(texts, doc), "settings": self._bs_list(texts, doc)})
 
@@ -295,9 +304,15 @@ class BoilerSettingsSteps:
             if row.level != "user" or item is None:
                 continue
             # The same layout in every language: the pieces are translated.
+            if item["read_only"]:   # a row the boiler does not let the Hub change: its value and why
+                lines.append(f"- **{setting_name(texts, setting)}**: {value_text(texts, setting, item['value'])} · "
+                             f"{read_only_text(texts, item['read_only'])}")
+                continue
             lines.append(f"- **{setting_name(texts, setting)}**: {value_text(texts, setting, item['value'])} "
                          f"({range_text(texts, setting, item['user_minimum'], item['user_maximum'])}) · "
                          f"{verification_text(texts, item['verification'])}")
+        if nothing_to_change(doc):
+            return "\n\n".join([texts["nothing_changeable"], *(["\n".join(lines)] if lines else [])])
         return "\n".join(lines)
 
     # -- the owner's switch ----------------------------------------------------------------------------------
@@ -383,7 +398,8 @@ class BoilerSettingsSteps:
                       options=self._bs_options(texts, advanced), mode=selector.SelectSelectorMode.DROPDOWN))}
         if advanced:
             fields[vol.Required("own_risk", default=False)] = selector.BooleanSelector()
-        return self.async_show_form(step_id=step_id, data_schema=vol.Schema(fields), errors=errors)
+        about = {"description_placeholders": {"about": advanced_about(texts, self._bs_doc)}} if advanced else {}
+        return self.async_show_form(step_id=step_id, data_schema=vol.Schema(fields), errors=errors, **about)
 
     async def async_step_boiler_settings_value(self, user_input=None):
         from homeassistant.helpers import selector
@@ -396,9 +412,11 @@ class BoilerSettingsSteps:
         low, high = value_range(item, self._bs_advanced)
         current = item["value"]
         verified = item["verification"] == "verified"
+        how = texts["how_verified" if verified else "how_watched"]
+        warning = warning_text(texts, warning_of(setting, item))   # the highest heating water of an OpenTherm boiler
         placeholders = {"setting": setting_name(texts, setting), "current": value_text(texts, setting, current),
                         "range": range_text(texts, setting, low, high),
-                        "verification": texts["how_verified" if verified else "how_watched"], "error": ""}
+                        "verification": f"{how}\n\n{warning}" if warning else how, "error": ""}
         errors = {}
         if user_input is not None:
             value, outcome = value_outcome(setting, item, self._bs_advanced, user_input.get("value"))

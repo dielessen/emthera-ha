@@ -774,12 +774,16 @@ class EnergyUse:
         and without the E32's hot-water summary only on a decided boiler without a tank or with a water meter."""
         if kind in KINDS or self.hub is None:
             return True
-        from .heating_link import dhw_entity_wanted, entity_was_there
+        from .heating_link import dhw_entity_wanted, entity_was_there, is_opentherm, link_pending
         if entity_was_there(self.hub, f"hub_{kind}_gas"):
             return True
+        if link_pending(self.hub):
+            return False   # 1.4.11: the Hub's link is not known yet (see heating_link.LINK_WAIT_S)
+        if is_opentherm(self.hub) and self.options.get(CONF_WATER_METER):
+            return self.hub.dhw_tank is not True   # a water meter sorts the rounds itself (1.4.11: unchanged on OpenTherm)
         if self.hub.fresh and self.hub.dhw is not None:
             return dhw_entity_wanted(self.hub, f"hub_{kind}_gas")
-        return self.hub.dhw_tank is not True
+        return self.hub.dhw_tank is not True and not is_opentherm(self.hub)
 
     # -- reading back ---------------------------------------------------------------
 
@@ -813,7 +817,9 @@ class EnergyUse:
             unit = "kwh" if in_kwh else "m3"
             tank = is_tank(self.hub)
             water = bool(self.options.get(CONF_WATER_METER)) and not tank
-            result["dhw_method"] = "water_meter" if water else dhw_method(self.hub)
+            from .heating_link import is_opentherm
+            if water or not is_opentherm(self.hub):  # an OpenTherm Hub names no method (1.4.11)
+                result["dhw_method"] = "water_meter" if water else dhw_method(self.hub)
             if tank and kind == "hot_water":  # a tank: no split, its taps and charges instead
                 result["taps_today"] = current.get("taps")
                 result["charges_today"] = current.get("charges")

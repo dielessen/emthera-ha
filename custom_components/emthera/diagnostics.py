@@ -17,6 +17,8 @@ async def async_get_config_entry_diagnostics(hass, entry):
     state = hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
     from .notifications import diagnostics as notifications
     result["notifications"] = notifications(hass, entry)  # is the notifier running, what waits and why (no names)
+    from .unknown_parts import diagnostics as unknown_parts
+    result["unknown_parts"] = unknown_parts()  # what a newer Hub sent that this version left out, since Home Assistant started
     if is_product(entry):
         result["e32"] = await async_product_diagnostics(hass, entry)
         from .ems_devices import diagnostics as ems_devices

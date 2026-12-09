@@ -137,6 +137,16 @@ const bind = text => text.replace(/ (?=[−-]?\d)/g, NBSP);
 const SEP = NBSP + '· ';
 const known = st => !!st && typeof st.state === 'string' && !['unknown', 'unavailable', ''].includes(st.state);
 const entityId = value => typeof value === 'string' && value.includes('.') ? value : undefined;
+// 1.4.11, an OpenTherm boiler's faults (dashboard.py _ot_now_fault): its flag entities with their names (``main``: the fault flag
+// itself, which has no name of its own), the maker's fault code and the words of the dashboard's language.
+const faultConfig = value => {
+ if (!value || typeof value !== 'object') return undefined;
+ const flags = (Array.isArray(value.flags) ? value.flags : []).filter(f => f && entityId(f.entity))
+  .map(f => ({entity: f.entity, name: typeof f.name === 'string' ? f.name : '', main: f.main === true}));
+ if (!flags.length) return undefined;
+ const text = key => typeof value[key] === 'string' ? value[key] : '';
+ return {flags, code: entityId(value.code), line: text('line'), advice: text('advice'), code_text: text('code_text')};
+};
 // "Heating" after "Display code -H:" reads "heating"; a word in capitals ("EMS") keeps them.
 const lower = text => /^\p{Lu}\p{Ll}/u.test(text) ? text[0].toLocaleLowerCase() + text.slice(1) : text;
 const SVG = 'http://www.w3.org/2000/svg';
@@ -180,9 +190,10 @@ class OpenThermostatBoilerNow extends HTMLElement {
   const id = entityId;
   const c = {activity: id(config?.activity), heating: id(config?.heating), hot_water: id(config?.hot_water), code: id(config?.code),
    flow: id(config?.flow), return: id(config?.return), modulation: id(config?.modulation), starts: id(config?.starts),
-   starts_today: id(config?.starts_today), cycling: id(config?.cycling), request: id(config?.request), ceiling: id(config?.ceiling)};
-  if (!['activity', 'heating', 'hot_water', 'code', 'flow', 'return', 'modulation', 'starts'].some(key => c[key]))
-   throw new Error('This card needs a boiler sensor of Emthera (activity, heating, hot_water, code, flow, return, modulation or starts: sensor.…); the Emthera dashboard adds it for you.');
+   starts_today: id(config?.starts_today), cycling: id(config?.cycling), request: id(config?.request), ceiling: id(config?.ceiling),
+   fault: faultConfig(config?.fault)};
+  if (!['activity', 'heating', 'hot_water', 'code', 'flow', 'return', 'modulation', 'starts', 'fault'].some(key => c[key]))
+   throw new Error('This card needs a boiler sensor of Emthera (activity, heating, hot_water, code, flow, return, modulation, starts or fault: sensor.…); the Emthera dashboard adds it for you.');
   // A new config (the card editor sets it again while the card is on the page): an answer still on its way for the
   // old one is dropped, and the timer follows whether there are today's starts to read.
   this._config = c; this._key = null; this._today = null; this._fetched = {day: null, at: 0}; this._gen++; this._pending = 0;
@@ -215,7 +226,10 @@ class OpenThermostatBoilerNow extends HTMLElement {
  }
  getCardSize() { return 4; }
  getGridOptions() { return {columns: 'full'}; }  // the whole section, also one across two columns
- entities() { return Object.values(this._config).filter(Boolean); }
+ entities() {
+  const {fault, ...rest} = this._config;
+  return [...Object.values(rest).filter(Boolean), ...(fault ? [...fault.flags.map(f => f.entity), fault.code].filter(Boolean) : [])];
+ }
  st(id) { return id ? this._hass?.states?.[id] || null : null; }
  // A text of the card (strings.json …boiler_activity.state_attributes.card), its {placeholders} filled; English as the last resort.
  t(key, values = {}) {
@@ -281,9 +295,21 @@ class OpenThermostatBoilerNow extends HTMLElement {
   const text = key => typeof a[key] === 'string' && a[key].trim() ? a[key].trim() : null;
   return {code: code + cause, meaning: text('meaning'), severity, severity_text: text('severity_text'), advice: text('advice')};
  }
+ // An OpenTherm boiler's fault (the Hub's own page says it the same way): {names, code} while its fault flag or one of the flags
+ // that name what is wrong is on, else null; never from a flag without a fresh value.
+ fault() {
+  const f = this._config.fault;
+  if (!f) return null;
+  const on = f.flags.filter(flag => this.st(flag.entity)?.state === 'on');
+  if (!on.length) return null;
+  const code = f.code ? this.value(f.code) : null;
+  return {names: on.filter(flag => !flag.main).map(flag => flag.name), code: code !== null && code > 0 ? Math.round(code) : null};
+ }
  // The band: a fault of the boiler first, then what the boiler does (the activity, else the boiler's own bits).
  status(code) {
   const c = this._config;
+  const fault = this.fault();
+  if (fault) return {tone: 'error', icon: ICON.error, line: c.fault.line, fault: true, ot: fault};
   if (code && FAULTS.has(code.severity) && code.meaning) return {tone: 'error', icon: ICON.error, line: code.meaning, fault: true};
   const activity = this.st(c.activity);
   if (known(activity) && KIND[activity.state]) {
@@ -348,7 +374,12 @@ class OpenThermostatBoilerNow extends HTMLElement {
   const box = make('div', {class: 'status tone-' + status.tone, 'data-status': status.tone});
   const main = make('div', {class: 'main'}), words = make('div', {class: 'words'});
   words.append(make('p', {class: 'line'}, status.line));
-  if (code) {
+  if (status.ot) {
+   // An OpenTherm boiler has no display code: what it names, the maker's fault code and what to do.
+   const named = [status.ot.names.length ? status.ot.names.join(', ') + '.' : '', status.ot.code !== null ? this._config.fault.code_text.replace('{fault_code}', status.ot.code) : ''].filter(Boolean).join(' ');
+   if (named) words.append(make('p', {class: 'sub', 'data-code': 'fault'}, named));
+   if (this._config.fault.advice) words.append(make('p', {class: 'advice'}, this._config.fault.advice));
+  } else if (code) {
    // "Display code -H: heating"; a fault (the band says what it is) "Lockout: the boiler needs a reset · display code 3L 214".
    const sub = status.fault ? this.t('code_fault', {severity: code.severity_text || code.severity, display_code: code.code})
     : code.meaning ? this.t('code', {display_code: code.code, meaning: lower(code.meaning)}) : this.t('code_bare', {display_code: code.code});

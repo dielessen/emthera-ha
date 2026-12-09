@@ -26,6 +26,16 @@ const TEXTS = {
   'The Hub is busy with another boiler setting change. Try again in a few minutes.': 'De Hub is bezig met een andere wijziging van een ketelinstelling. Probeer het over een paar minuten opnieuw.',
   'The Hub could not store this. Try again.': 'De Hub kon dit niet opslaan. Probeer het opnieuw.',
   'The Hub refused the change.': 'De Hub weigerde de wijziging.',
+  'The Hub asks for warmer water than this value now. Choose a higher value, or try again when the heating is off.': 'De Hub vraagt nu warmer water dan deze waarde. Kies een hogere waarde, of probeer het als de verwarming uit is.',
+  'The Hub is changing a boiler setting. Try again in a few minutes.': 'De Hub is een ketelinstelling aan het wijzigen. Probeer het over een paar minuten opnieuw.',
+  // An OpenTherm boiler (1.4.11): why a row cannot be changed, the one sentence when nothing can, and the one before the highest heating water.
+  'This boiler does not allow this to be set remotely.': 'Deze ketel laat dit niet op afstand instellen.',
+  'This boiler does not say between which limits this may be set.': 'Deze ketel zegt niet tussen welke grenzen dit mag.',
+  'The boiler gives no whole degree within its limits now: the Hub does not change this.': 'De ketel geeft nu geen hele graad binnen zijn grenzen: de Hub verandert dit niet.',
+  'The Hub cannot change this setting.': 'De Hub kan deze instelling niet wijzigen.',
+  'This boiler allows no settings to be changed remotely.': 'Deze ketel laat geen instellingen op afstand toe.',
+  'If you set this lower than the water your house needs, it will not get warm.': 'Zet je dit lager dan het water dat je huis nodig heeft, dan wordt het niet warm.',
+  '**At your own risk.** Here the settings also offer the whole range of the boiler, not only the everyday range. A wrong value can leave the house cold or wear the boiler. Change one only if you know what it does on your boiler, for example from its manual.': '**Op eigen risico.** Hier bieden de instellingen ook het hele bereik van de ketel, niet alleen het gewone bereik. Een verkeerde waarde kan het huis koud laten of de ketel slijten. Wijzig er alleen een als je weet wat het op je ketel doet, bijvoorbeeld uit de handleiding.',
   'Really switch it off? This really switches {what} off on the boiler.': 'Echt uitzetten? Dit zet {what} echt uit op de ketel.',
   // BEGIN GENERATED SETTING WORDS (Dutch): scripts/generate_boiler_settings.py from docs/modern-thermostat/boiler-settings/settings.json (never edit by hand; --check fails on drift)
   'Heating on the boiler': 'Verwarming op de ketel',
@@ -136,6 +146,8 @@ const ERRORS = {
  boiler_setting_busy: 'The Hub is busy with another boiler setting change. Try again in a few minutes.',
  boiler_setting_store_failed: 'The Hub could not store this. Try again.',
  boiler_setting_refused: 'The Hub refused the change.',
+ boiler_setting_hub_asks_warmer: 'The Hub asks for warmer water than this value now. Choose a higher value, or try again when the heating is off.',
+ boiler_setting_write_active: 'The Hub is changing a boiler setting. Try again in a few minutes.',
  boiler_setting_switch_off: 'Really switch it off? This really switches {what} off on the boiler.'};
 const fmt = (lang, v) => (typeof v === 'number' ? v.toLocaleString(lang) : String(v ?? ''));
 // A sentence whose placeholder the answer left out reads without it ("… reached. Nothing …", not "({error})").
@@ -184,6 +196,11 @@ const HOW = {verified: 'Verified on your boiler: the Hub writes it at once and r
 const STATES = {off: '**off**: the Hub writes nothing to the boiler.', on: '**on**: {used} of {cap} changes used today.',
  busy: 'a change of {setting} is running.', blocked: '**blocked**: a setting could not be put back. Check the boiler (Settings → Repairs).',
  not_now: 'on, but not possible right now (the boiler test, a reading or an update is busy).', unavailable: 'not possible on this Hub.'};
+// An OpenTherm boiler (the row's read_only: strings.json selector.boiler_settings_text read_only_*, nothing_changeable, warning_*).
+const REASONS = {not_remote: 'This boiler does not allow this to be set remotely.', no_bounds: 'This boiler does not say between which limits this may be set.',
+ value_not_exact: 'The boiler gives no whole degree within its limits now: the Hub does not change this.', other: 'The Hub cannot change this setting.'};
+const NOTHING = 'This boiler allows no settings to be changed remotely.';
+const WARNINGS = {cold: 'If you set this lower than the water your house needs, it will not get warm.'};
 const OFF = {off_heating: 'the heating: radiators and floor get no heat', off_dhw: 'the hot water: the taps stay cold'};
 // The longer texts of Configure's steps, paragraph by paragraph (the "Submit …" lines of a form do not belong here).
 const STEPS = {
@@ -194,7 +211,9 @@ const STEPS = {
  watch: ['Watch your boiler for up to 15 minutes. {setting} is now {value} (it was {before}); the boiler read it back.',
   'Keep the new value, or put it back? If you choose Done, the Hub puts it back by itself at {until}, 15 minutes after the change.'],
  advanced: ['**At your own risk.** These are the settings an installer sets: burner power, switching margins, the pump and hot water details. A wrong value can waste gas, wear the boiler or stop heating or hot water. Change one only if you know what it does on your boiler, for example from its manual.',
-  'Here the everyday settings also offer the boiler\'s whole range.']};
+  'Here the everyday settings also offer the boiler\'s whole range.'],
+ // An OpenTherm Hub: Advanced only opens the boiler's whole range (no burner power or pump here).
+ advanced_ot: ['**At your own risk.** Here the settings also offer the whole range of the boiler, not only the everyday range. A wrong value can leave the house cold or wear the boiler. Change one only if you know what it does on your boiler, for example from its manual.']};
 // What a change came to (strings.json options.abort, the answers' `result`).
 const RESULTS = {boiler_settings_allowed: 'The Hub may now change boiler settings.', boiler_settings_stopped: 'The Hub no longer changes boiler settings.',
  boiler_setting_saved: 'Saved: {setting} is now {value}; the boiler read it back.', boiler_setting_kept: 'Kept: {setting} stays at {value}.',
@@ -304,14 +323,16 @@ function boilerSettings(ctx, host) {
    h('span', {class: 'ot-dot', 'aria-hidden': 'true'}), h('span', {}, ...rich(h, kit.together(line))))));
   if (page.notice?.[1]) parts.push(kit.notice(page.notice[1], page.notice[0], ...[]));
   if (m.state === 'blocked') parts.push(blocked(m));
-  // Not allowed: the allow card, and under it what the boiler holds now (read only: nothing to press, no labels).
-  if (!m.allowed) parts.push(allowCard(m), h('div', {class: 'card list ht-settings ht-readonly', 'data-group': 'readonly'},
+  // A boiler that lets the Hub change nothing: one sentence, and what it holds with the reason of each row.
+  if (m.nothing_to_change) parts.push(h('div', {class: 'ht-text', 'data-nothing-to-change': ''}, h('p', {text: kit.together(t(NOTHING))})));
+  // Not allowed: the allow card (not for a boiler that allows nothing), and under it what the boiler holds now (read only: nothing to press, no labels).
+  if (!m.allowed) parts.push(...(m.nothing_to_change ? [] : [allowCard(m)]), h('div', {class: 'card list ht-settings ht-readonly', 'data-group': 'readonly'},
    ...m.settings.filter(s => !s.advanced).map(s => h('div', {class: 'row', 'data-setting': s.key},
-    h('span', {class: 'row-text'}, h('span', {class: 'row-label', text: nameOf(ctx, s)})), h('span', {class: 'row-value', text: valueText(ctx, s, s.current)})))));
+    h('span', {class: 'row-text'}, h('span', {class: 'row-label', text: nameOf(ctx, s)}), reasonLine(s)), h('span', {class: 'row-value', text: valueText(ctx, s, s.current)})))));
   else {
    if (m.watch) parts.push(watchCard(m));
    parts.push(h('div', {class: 'card list ht-settings', 'data-group': 'everyday'}, ...m.settings.filter(s => !s.advanced).map(s => settingRow(m, s))));
-   parts.push(advancedCard(m));
+   if (!m.nothing_to_change) parts.push(advancedCard(m));
    const stop = kit.button(t('Stop the Hub changing boiler settings'), null, 'text', {'data-stop': '', disabled: ctx.readOnly});
    stop.addEventListener('click', async () => {
     if (await ask(host, ctx, {name: 'stop', title: t('Stop the Hub changing boiler settings'), texts: STEPS.stop.map(x => t(x)), confirm: t('Stop the Hub changing boiler settings')})) run(stop, 'boiler_stop', undefined)();
@@ -319,6 +340,10 @@ function boilerSettings(ctx, host) {
    parts.push(h('div', {class: 'ht-stop'}, stop));
   }
   box.replaceChildren(...parts);
+ }
+ // The reason a row cannot be changed (an OpenTherm boiler), in the viewer's words; nothing for a row that can.
+ function reasonLine(s) {
+  return s.read_only ? h('span', {class: 'row-line', 'data-read-only': s.read_only, text: kit.together(t(REASONS[s.read_only] || REASONS.other))}) : null;
  }
  function allowCard(m) {
   const tick = h('input', {type: 'checkbox', 'data-fk': 'confirm', disabled: ctx.readOnly}), error = h('p', {class: 'error', role: 'alert', hidden: true});
@@ -344,9 +369,10 @@ function boilerSettings(ctx, host) {
   return kit.card({title: t('The change you are watching now'), icon: 'clock', summary: `${nameOf(ctx, s)}: ${valueText(ctx, s, w.value)}`, data: {group: 'watch'}}, open);
  }
  function settingRow(m, s, advanced = m.advanced_unlocked) {
-  const lines = [t(VERIFIED[s.verification] || s.verification_text || '')];
+  const lines = [s.read_only ? t(REASONS[s.read_only] || REASONS.other) : t(VERIFIED[s.verification] || s.verification_text || '')];
   const el = kit.row({label: nameOf(ctx, s), summary: lines, value: valueText(ctx, s, s.current), disabled: !s.changeable, data: {setting: s.key},
    onClick: () => changeDialog(m, s, advanced)});
+  if (s.read_only) el.querySelector('.row-line')?.setAttribute('data-read-only', s.read_only);
   const label = el.querySelector('.row-label');
   if (s.pending) label.append(kit.chip(t('Being changed'), 'accent'));
   else if (s.changed_by_e32) label.append(kit.chip(t('Changed by the Hub'), 'rest'));
@@ -356,7 +382,7 @@ function boilerSettings(ctx, host) {
  function advancedCard(m) {
   if (!m.advanced_unlocked) {
    const row = kit.row({label: t('Advanced (installer settings)'), summary: [t('I change this at my own risk')], icon: 'wrench', data: {advanced: 'open'}, onClick: async () => {
-    if (await ask(host, ctx, {name: 'advanced', title: t('Advanced (installer settings)'), texts: STEPS.advanced.map(x => t(x)), confirm: t('I change this at my own risk')}))
+    if (await ask(host, ctx, {name: 'advanced', title: t('Advanced (installer settings)'), texts: (m.opentherm ? STEPS.advanced_ot : STEPS.advanced).map(x => t(x)), confirm: t('I change this at my own risk')}))
      run(row, 'boiler_advanced', {confirm: true})();
    }});
    if (ctx.readOnly) row.disabled = true;
@@ -390,7 +416,7 @@ function boilerSettings(ctx, host) {
   let value = s.current, field;
   if (s.kind === 'number') {
    field = kit.fields.stepper({key: 'boiler:' + s.key, hass: ctx.hass, label: t('New value'), unit: s.unit || '', step: range.step || 1, min: range.min, max: range.max,
-    value: s.current ?? range.min, onChange: v => { value = v; }});
+    value: s.current ?? range.min, onChange: v => { value = v; showWarning(); }});
    value = s.current ?? range.min;
   } else {
    const choiceOnly = !!CHOICES[s.key] && !VALUE_OF[s.key]; // a setting of named choices: the part before the colon is its label
@@ -406,6 +432,12 @@ function boilerSettings(ctx, host) {
   const shownRange = s.kind === 'number' ? t('{low} to {high}', {low: valueText(ctx, s, range.min), high: valueText(ctx, s, range.max)}) : t('one of the choices below');
   const intro = paragraphs(h, [t('Now: {current}. You can choose {range}.', {current: valueText(ctx, s, s.current), range: shownRange}),
    t(s.verification === 'verified' ? HOW.verified : HOW.watched)]);
+  // The sentence about a lower value stands there only while the new value is lower than the one now.
+  const warning = WARNINGS[s.warning] ? paragraphs(h, [t(WARNINGS[s.warning])]).firstChild : null;
+  const showWarning = () => {
+   if (!warning) return;
+   if (typeof value === 'number' && typeof s.current === 'number' && value < s.current) intro.append(warning); else warning.remove();
+  };
   const d = sheet(host, kit, {name: 'change', title: t('Change {setting}', {setting: nameOf(ctx, s)}), body: [intro, field.el], buttons: [
    [t('Cancel'), 'text', () => d.close(), {'data-cancel': ''}],
    [t('Change'), 'filled', () => write(false), {'data-write': ''}]]});

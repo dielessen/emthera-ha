@@ -84,6 +84,12 @@ Boilers with the Bosch group's EMS. The status says whether anyone has tried the
 | Nefit | Nefit TrendLine II | EMS+ | Not tried yet | 124 |
 | Worcester Bosch | Worcester Bosch Greenstar 4000 | EMS | Display codes known | 72 |
 
+## Maker codes
+
+| Maker code | Brand | Source type |
+|---|---|---|
+| 173 | Intergas | A real boiler |
+
 ## Per family
 
 Information only: a profile says what the maker's documents say, nothing about what the product does with the boiler.

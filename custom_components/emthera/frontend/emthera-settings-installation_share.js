@@ -91,6 +91,10 @@ const TEXTS = {
   // S1 (pakket 13): an OpenTherm Hub, as the Hub's own page says it (data/html/ui-messages-share.js, the same Dutch)
   'The boiler\'s numbers': 'De nummers van je ketel',
   'Read out': 'Uitgelezen',
+  'Reading the boiler': 'Wordt uitgelezen',
+  'The Hub has not read out your boiler yet and does not start by itself. Start it with \'Read everything\' on the Boiler page. After that the Hub sends the result by itself.': 'De Hub heeft je ketel nog niet uitgelezen en begint daar niet vanzelf mee. Start het met \'Alles uitlezen\' op de pagina Ketel. Daarna verstuurt de Hub de uitkomst vanzelf.',
+  'The Hub has no memory free to read out your boiler. The heating works as usual.': 'De Hub heeft geen geheugen vrij om je ketel uit te lezen. De verwarming werkt gewoon.',
+  'The data about sharing cannot be read right now.': 'De gegevens over delen zijn nu niet te lezen.',
   'Not read out yet': 'Nog niet uitgelezen',
   'The Hub waits until it has read out all the numbers of your boiler. This takes 20 to 35 minutes and happens by itself.': 'De Hub wacht tot hij alle nummers van je ketel heeft uitgelezen. Dat duurt 20 tot 35 minuten en gebeurt vanzelf.',
   'Reading the boiler has stopped and does not start again by itself. Start it again with \'Read everything\' on the Boiler page. After that the Hub sends the result by itself.': 'Het uitlezen van de ketel is gestopt en begint niet vanzelf opnieuw. Start het opnieuw met \'Alles uitlezen\' op de pagina Ketel. Daarna verstuurt de Hub de uitkomst vanzelf.',
@@ -145,7 +149,7 @@ const build = ({notice}) => {
 
  // The rows and sentences of a Hub that shares. Every sentence is true for the state it is shown in: with configured false nothing leaves the house,
  // so nothing says that something is sent, waits to be sent or was sent.
- function status(ctx, doc, h) {
+ function status(ctx, doc, h, readout) {
   const {t} = ctx, waits = Array.isArray(doc.waiting_for) ? doc.waiting_for : [], seen = doc.seen || {}, sending = doc.configured === true;
   const pick = doc.boiler.pick || {};
   const chose = pick.other || (pick.brand && pick.model ? pick.brand + ' ' + pick.model : '');
@@ -155,15 +159,24 @@ const build = ({notice}) => {
   const identity = seen.identity === true && gone('identity'), heat = seen.heating_s > 0 && gone('heating'), water = seen.hot_water_s > 0 && gone('hot_water');
   // S1 (pakket 13): an OpenTherm Hub reads out the boiler's numbers (waiting_for "scan"; K5: "scan_stopped") and records no half hour: the panel says
   // what the Hub's own page says (data/html/boiler-share.js status()), row for row and sentence for sentence
-  const ot = doc.link === 'opentherm', scanStopped = waits.includes('scan_stopped'), scanned = gone('scan') && !scanStopped;
+  // 1.4.11 (D3a): `readout` is what the Hub says of the round (settings_share.readout_of: running, auto, never, unavailable, stopped, or nothing when it could not be read);
+  // "happens by itself" is said only for a round that runs or starts by itself, as on the Hub's page.
+  const ot = doc.link === 'opentherm', scanStopped = waits.includes('scan_stopped') || readout === 'stopped', scanned = gone('scan') && !scanStopped;
+  const byItself = !scanStopped && (readout === 'running' || readout === 'auto');
   const state = sending ? doc.state : 'collecting', date = dateOf(ctx, doc.sent_at), tried = doc.last_try ? dateOf(ctx, doc.last_try.at) : '';
   // H5 (pakket 13): the key of this software expired; nothing is recorded or sent until an update, so only the one row says so
-  const rows = state === 'expired' ? [] : [
-   row(t('Brand and type'), identity ? 'ok' : 'accent', identity ? t('Read by the Hub') : t('Waiting'),
-    chose ? t('You chose: {boiler}', {boiler: chose}) : (identity ? null : t('Not read yet. The Hub reads them as soon as the boiler passes them on.'))),
-   ...(ot ? [row(t('The boiler\'s numbers'), scanned ? 'ok' : 'accent', scanned ? t('Read out') : t('Not read out yet'),
+  // D5 (pakket E, 1.4.11): once the data went (sent, not accepted, given up) the Hub no longer knows what it saw before, so the rows to tick are not drawn at all;
+  // the state, the row "Sending" and the sentence stay. D3: an OpenTherm boiler has one row, its numbers; "Brand and type" is an EMS row (the Hub calls an
+  // OpenTherm boiler known with the maker's number alone, so "Read" would not be true there).
+  const after = state === 'sent' || state === 'refused' || state === 'given_up';
+  const rows = state === 'expired' || after ? [] : [
+   ...(ot ? [] : [row(t('Brand and type'), identity ? 'ok' : 'accent', identity ? t('Read by the Hub') : t('Waiting'),
+    chose ? t('You chose: {boiler}', {boiler: chose}) : (identity ? null : t('Not read yet. The Hub reads them as soon as the boiler passes them on.')))]),
+   ...(ot ? [row(t('The boiler\'s numbers'), scanned ? 'ok' : 'accent', scanned ? t('Read out') : readout === 'running' ? t('Reading the boiler') : t('Not read out yet'),
     scanned ? null : scanStopped ? t('Reading the boiler has stopped and does not start again by itself. Start it again with \'Read everything\' on the Boiler page. After that the Hub sends the result by itself.')
-     : t('The Hub waits until it has read out all the numbers of your boiler. This takes 20 to 35 minutes and happens by itself.'))] : [
+     : byItself ? t('The Hub waits until it has read out all the numbers of your boiler. This takes 20 to 35 minutes and happens by itself.')
+     : readout === 'never' ? t('The Hub has not read out your boiler yet and does not start by itself. Start it with \'Read everything\' on the Boiler page. After that the Hub sends the result by itself.')
+     : readout === 'unavailable' ? t('The Hub has no memory free to read out your boiler. The heating works as usual.') : null)] : [
    row(t('The boiler heats'), heat ? 'ok' : 'accent', heat ? t('Seen by the Hub') : t('Waiting'), heat ? null : t('Not seen yet. This comes by itself as soon as the boiler heats.')),
    row(t('The boiler makes hot water'), water ? 'ok' : 'accent', water ? t('Seen by the Hub') : t('Waiting'), water ? null : t('Not seen yet. This comes by itself as soon as someone uses hot water.'))])];
   const again = sending && state === 'collecting' && Number.isFinite(doc.sent_at);
@@ -181,7 +194,7 @@ const build = ({notice}) => {
   else if (state === 'collecting' || state === 'ready') {
    if (state === 'collecting' && again) lines.push(h('p', {class: 'sh-quiet', 'data-part': 'share-again', text: ot ? t('The data was sent on {date}. The Hub still waits until it has read out all the numbers of your boiler. It then sends once more by itself.', {date})
     : t('The data was sent on {date}. The Hub still waits for one half hour in which it sees the boiler heat and make hot water. It then sends once more by itself.', {date})}));
-   else if (!(ot && scanStopped)) lines.push(h('p', {class: 'sh-quiet', text: ot ? t('The Hub reads out your boiler by itself. You do not have to do anything.') : t('The Hub records by itself. You do not have to do anything. This can take a few days.')}));
+   else if (ot ? byItself : true) lines.push(h('p', {class: 'sh-quiet', text: ot ? t('The Hub reads out your boiler by itself. You do not have to do anything.') : t('The Hub records by itself. You do not have to do anything. This can take a few days.')}));
    if (state === 'collecting' && Number.isInteger(doc.days_left)) lines.push(h('p', {class: 'sh-quiet', text: again ? (ot ? (doc.days_left > 1 ? t('The Hub waits at most {n} more days for the readout.', {n: doc.days_left}) : t('The Hub waits at most 1 more day for the readout.'))
     : doc.days_left > 1 ? t('The Hub waits at most {n} more days for a better half hour.', {n: doc.days_left}) : t('The Hub waits at most 1 more day for a better half hour.')) : daysSentence(t, doc.days_left, ot)}));
    if (!ot && waits.includes('length')) lines.push(h('p', {class: 'sh-quiet', text: t('The Hub has not recorded a full half hour yet.')}));
@@ -266,7 +279,7 @@ const build = ({notice}) => {
   if (ctx.readOnly) return null;
   const {kit, t} = ctx, {h} = kit, m = memoOf(ctx);
   const host = h('section', {class: 'ot-card form sh', 'data-group': 'share', hidden: true});
-   const set = view => { m.view = view; paint(); };
+   const set = (view, unreadable = false) => { m.view = view; m.unreadable = !view && unreadable; paint(); };
   const send = async (name, values) => {
    m.working = true; m.error = ''; paint();
    try { const answer = await ctx.action(name, {...values, language: ctx.lang}); m.view = answer?.share || null; m.answeredAt = Date.now(); return true; }
@@ -286,6 +299,13 @@ const build = ({notice}) => {
   };
   function paint() {
    const view = m.view;
+   // D4a (1.4.11): a Hub that has the routes but whose answer cannot be read says so in one line, as the Hub's own page does, instead of nothing.
+   if ((!view || !view.doc) && m.unreadable) {
+    host.hidden = false;
+    host.replaceChildren(h('style', {text: STYLE}), h('header', {class: 'ot-card-head'}, h('div', {class: 'ot-card-titles'}, h('h3', {class: 'ot-card-title', text: t('Share data with Emthera')}))),
+     h('p', {class: 'sh-quiet', 'data-part': 'share-unreadable', role: 'status', text: t('The data about sharing cannot be read right now.')}));
+    return;
+   }
    if (!view || !view.doc) { host.hidden = true; host.replaceChildren(); return; }
    host.hidden = false;
    const doc = view.doc, on = doc.permission.on === true, words = view.text || {};
@@ -297,7 +317,7 @@ const build = ({notice}) => {
    const problem = m.error ? notice(ctx, m.error, 'error') : null;
    const forget = forgetParts(ctx, m, doc, send, paint);
    if (on) {
-    const s = status(ctx, doc, h);
+    const s = status(ctx, doc, h, view.readout || undefined);
     kids.push(s.rows, ...s.lines, reference);
     kids.push(kit.fold({key: 'share-pick', title: doc.boiler.recognised === true ? t('Choose your boiler yourself') : t('Choose your boiler'), icon: 'info', open: m.foldOpen || doc.boiler.recognised !== true || !!(doc.boiler.pick && (doc.boiler.pick.other || doc.boiler.pick.brand)),
      onToggle: o => { m.foldOpen = o; }, data: {section: 'share-pick'}}, pick.el,
@@ -345,7 +365,8 @@ const build = ({notice}) => {
    if (m.gen !== mine) return;
    if (!host.isConnected) { if (++waited < 100) m.timer = setTimeout(look, 100); return; }
    if (!m.working && !m.confirming && !host.contains(host.getRootNode().activeElement)) {
-    try { const answer = await ctx.action('share_state', {language: ctx.lang}); if (m.gen === mine) { m.answeredAt = Date.now(); set(answer?.share || null); } } catch (e) { if (!m.view && m.gen === mine) set(null); }
+    try { const answer = await ctx.action('share_state', {language: ctx.lang}); if (m.gen === mine) { m.answeredAt = Date.now(); set(answer?.share || null, answer?.unreadable === true && !m.view); } }
+    catch (e) { if (!m.view && m.gen === mine) set(null); }   // what was read stays; an action that fails by itself says nothing (only the Hub's own "cannot be read" does)
    }
    if (m.gen === mine) m.timer = setTimeout(look, REFRESH_MS);
   };

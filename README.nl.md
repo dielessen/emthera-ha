@@ -32,7 +32,7 @@ De verwarming draait bij jou thuis en je hebt geen cloudaccount nodig.
 - Een thermostaat per kamer met Comfort, Eco, Nacht en Boost.
 - Een weekprogramma per kamer in een plannerkaart: sleep een tijd, kopieer een dag.
 - Afwezig- en vakantiestand: als iedereen weg is, gaan de kamers koeler. Een zomerstand houdt de verwarming uit en laat
-  warm water en vorstbeveiliging aan.
+  warm water aan; een ruimte onder 8 °C vraagt nog wel om warmte.
 - Een kamer kan op een vaste tijd terug naar een ingestelde temperatuur, of alleen meeverwarmen: hij vraagt dan zelf nooit
   om warmte bij de ketel.
 - Raam- en deurcontacten pauzeren een kamer zolang een raam openstaat.

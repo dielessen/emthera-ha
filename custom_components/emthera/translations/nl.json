@@ -1151,7 +1151,15 @@
         "refusal_other": "de Hub weigerde het",
         "cause_not_sent": "De Hub kon de ketel 10 minuten niet bereiken om {setting} terug te zetten.",
         "cause_restart_no_answer": "Na een herstart van de Hub antwoordde de ketel niet toen de Hub {setting} las.",
-        "cause_restart_value": "Na een herstart van de Hub meldde de ketel {readback} voor {setting}: niet de oude en niet de nieuwe waarde."
+        "cause_restart_value": "Na een herstart van de Hub meldde de ketel {readback} voor {setting}: niet de oude en niet de nieuwe waarde.",
+        "read_only_not_remote": "Deze ketel laat dit niet op afstand instellen.",
+        "read_only_no_bounds": "Deze ketel zegt niet tussen welke grenzen dit mag.",
+        "read_only_value_not_exact": "De ketel geeft nu geen hele graad binnen zijn grenzen: de Hub verandert dit niet.",
+        "read_only_other": "De Hub kan deze instelling niet wijzigen.",
+        "nothing_changeable": "Deze ketel laat geen instellingen op afstand toe.",
+        "warning_cold": "Zet je dit lager dan het water dat je huis nodig heeft, dan wordt het niet warm.",
+        "advanced_about_ems": "Dit zijn de instellingen die een installateur instelt: brandervermogen, schakelmarges, de pomp en details van het warme water. Een verkeerde waarde kan gas verspillen, de ketel slijten of verwarming of warm water laten uitvallen. Wijzig er alleen een als je weet wat hij op je ketel doet, bijvoorbeeld uit de handleiding.\n\nHier bieden ook de gewone instellingen het hele bereik van de ketel.",
+        "advanced_about_opentherm": "Hier bieden de instellingen ook het hele bereik van de ketel, niet alleen het gewone bereik. Een verkeerde waarde kan het huis koud laten of de ketel slijten. Wijzig er alleen een als je weet wat het op je ketel doet, bijvoorbeeld uit de handleiding."
       }
     },
     "tester_text": {
@@ -2516,7 +2524,7 @@
       },
       "boiler_settings_advanced": {
         "title": "Geavanceerd (installateursinstellingen)",
-        "description": "**Op eigen risico.** Dit zijn de instellingen die een installateur instelt: brandervermogen, schakelmarges, de pomp en details van het warme water. Een verkeerde waarde kan gas verspillen, de ketel slijten of verwarming of warm water laten uitvallen. Wijzig er alleen een als je weet wat hij op je ketel doet, bijvoorbeeld uit de handleiding.\n\nHier bieden ook de gewone instellingen het hele bereik van de ketel.",
+        "description": "**Op eigen risico.** {about}",
         "data": {
           "setting": "Instelling",
           "own_risk": "Ik wijzig dit op eigen risico"
@@ -2955,6 +2963,8 @@
       "boiler_setting_too_soon": "Wacht een halve minuut voor je deze instelling weer wijzigt.",
       "boiler_setting_daily_limit": "De Hub wijzigt hoogstens 12 ketelinstellingen per dag. Probeer het morgen opnieuw.",
       "boiler_setting_busy": "De Hub is bezig met een andere wijziging van een ketelinstelling. Probeer het over een paar minuten opnieuw.",
+      "boiler_setting_hub_asks_warmer": "De Hub vraagt nu warmer water dan deze waarde. Kies een hogere waarde, of probeer het als de verwarming uit is.",
+      "boiler_setting_write_active": "De Hub is een ketelinstelling aan het wijzigen. Probeer het over een paar minuten opnieuw.",
       "boiler_setting_store_failed": "De Hub kon dit niet opslaan. Probeer het opnieuw.",
       "boiler_setting_refused": "De Hub weigerde de wijziging.",
       "heating_circuit_failed": "De Hub heeft de wijziging niet opgeslagen. Probeer het over een minuut opnieuw.",

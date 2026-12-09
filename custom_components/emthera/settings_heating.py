@@ -649,9 +649,9 @@ def _unsupported(reason):
 async def _read_boiler(hass, entry):
     """The boiler settings as Configure's menu shows them (one read of the E32, as the menu does)."""
     from .controller_link import ControllerLinkError
-    from .e32_boiler_settings import (ROWS, SWITCHES_OFF_WARNED, choices, offered, setting_name, value_text,
-                                      verification_text, watch_of)
-    from .e32_boiler_settings_flow import async_read_document, state_of
+    from .e32_boiler_settings import (ROWS, SWITCHES_OFF_WARNED, choices, is_opentherm, offered, read_only_text, setting_name,
+                                      value_text, verification_text, warning_of, warning_text, watch_of)
+    from .e32_boiler_settings_flow import async_read_document, nothing_to_change, state_of
     from .e32_system import failure
     link = _boiler_link(hass, entry)
     if not offered(hass, entry):
@@ -688,15 +688,23 @@ async def _read_boiler(hass, entry):
                 for c in choices(texts, setting, item["minimum"], item["maximum"])],
             "advanced": row.level == "installer",
             "verification": item["verification"], "verification_text": verification_text(texts, item["verification"]),
-            "changeable": item["verification"] != "unsupported",
+            "changeable": item["verification"] != "unsupported" and not item["read_only"],
             "switch_off_question": SWITCHES_OFF_WARNED.get(setting),
             "last_result": item["last_result"], "changed_by_e32": item["last_result"] in ("written", "kept"),
-            "pending": pending})
+            "pending": pending,
+            # An OpenTherm Hub's rows only (an EMS row has neither key): why a row cannot be changed, and the sentence
+            # that comes before changing the highest heating water.
+            **({"read_only": item["read_only"], "read_only_text": read_only_text(texts, item["read_only"])}
+               if item["read_only"] else {}),
+            **({"warning": warning_of(setting, item), "warning_text": warning_text(texts, warning_of(setting, item))}
+               if warning_of(setting, item) else {})})
     return {"supported": True, "reason": None, "preview": PREVIEW, "allowed": doc["persistent"],
             "state": state_of(doc), "writes_today": doc["writes_today"], "daily_cap": doc["daily_cap"],
             "settings": settings, "advanced_unlocked": _advanced_unlocked(hass, entry),
             "advanced_until": _advanced_until(hass, entry),
-            "watch": _watch_model(texts, watch, doc) if watch is not None else None}
+            "watch": _watch_model(texts, watch, doc) if watch is not None else None,
+            **({"nothing_to_change": True} if nothing_to_change(doc) else {}),
+            **({"opentherm": True} if is_opentherm(doc) else {})}
 
 
 def _flag(values, key):

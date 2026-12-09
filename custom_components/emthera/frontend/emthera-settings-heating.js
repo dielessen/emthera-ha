@@ -304,6 +304,7 @@ border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:point
 [data-learn] .label,[data-learn] [data-learn-line]{font-size:16px}[data-learn] [data-fact=learn-about],[data-learn] [data-fact=learn-before]{font-size:14px}
 .ht-actions{display:flex;flex-wrap:wrap;gap:var(--ot-s2);margin-top:var(--ot-s4)}
 .ht-stop{margin-top:var(--ot-s4);display:flex}
+.ht-boiler .row-line[data-read-only]{font-size:14px;line-height:20px}
 .ht-boiler>.card+.card,.ht-boiler>.card+.ot-card{margin-top:var(--ot-s3)}.ht-boiler .ot-card-head>.btn{margin-left:auto}
 .ot-card>.ht-settings{margin:var(--ot-s3) calc(-1 * var(--ot-s4)) calc(-1 * var(--ot-s4));border-width:1px 0 0;border-radius:0 0 var(--ot-radius) var(--ot-radius)}
 .ht-settings .row{min-height:64px}.ht-settings .row-value{color:var(--ot-fg);font-weight:500;font-variant-numeric:tabular-nums;white-space:normal;text-align:right;max-width:45%}

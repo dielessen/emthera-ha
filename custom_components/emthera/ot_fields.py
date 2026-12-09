@@ -15,6 +15,7 @@ from collections import namedtuple
 
 from .boiler_fields import INDEX_BY_NAME, spec
 from .ot_table import POINTS, ROWS
+from .unknown_parts import note
 
 CAPABILITY = "boiler.fields.v3"
 PROFILE = "opentherm_observed"
@@ -61,78 +62,145 @@ def readable(ot_id):
 
 
 def validate_group(value, group):
-    """The ``values`` of one ``fw/state/ot_fields/<g>`` document, or ValueError (the whole document is refused).
+    """The ``values`` of one ``fw/state/ot_fields/<g>`` document, or ValueError (then the whole document is refused).
 
-    Exactly four keys; profile opentherm_observed; at most 16 rows, ids strictly ascending, each a known verified
-    readable id of this group; raw 0..65535; state 0 (a value: raw and age), 1 (the boiler has no value now: neither)
-    or 2 (stale: the age, and the raw it had, may be missing); an age is never more than the snapshot's own clock.
+    What says which document it is must be right: schema 1, profile opentherm_observed, this group, and the snapshot's clock
+    ``sampled_at_ms`` (without it no row can be placed in time). Everything else is read part by part (1.4.11, EISEN-WAARDEN-
+    OPENTHERM-1411 H5): a key this version does not know, a row of a number it does not read, a row in the wrong group or a
+    repeated one is left out; a row of a number it reads with a state or a value it does not understand is "no value" for that
+    number; a missing ``fields`` is a bucket with no rows. Each part left out is told once (unknown_parts.py). A valid row is
+    ``[id, raw16, age_ms, state]``: state 0 (a value: raw and age), 1 (no value now: neither) or 2 (stale: the age, and the raw it
+    had, may be missing); an age is never more than the snapshot's own clock. Returns ``value`` itself when every part was
+    understood, else a copy with only what was.
     """
-    if (type(value) is not dict or set(value) != {"schema", "sampled_at_ms", "profile", "fields"}
-            or not _integer(value["schema"], 1, 1) or not _integer(value["sampled_at_ms"])
-            or value["profile"] != PROFILE or not _integer(group, 0, GROUPS - 1)):
+    if (type(value) is not dict or not _integer(value.get("schema"), 1, 1) or not _integer(value.get("sampled_at_ms"))
+            or value.get("profile") != PROFILE or not _integer(group, 0, GROUPS - 1)):
         raise ValueError("ot group schema")
-    fields = value["fields"]
-    if type(fields) is not list or len(fields) > MAX_ROWS:
-        raise ValueError("ot group size")
-    last = -1
+    topic = FIELDS_TOPIC + str(group)
+    changed = False
+    for key in value:
+        if key not in ("schema", "sampled_at_ms", "profile", "fields"):
+            note(topic, "key " + str(key))
+            changed = True
+    fields = value.get("fields")
+    if type(fields) is not list:
+        note(topic, "fields")
+        fields, changed = [], True
+    rows, seen = [], set()
     for field in fields:
-        if type(field) is not list or len(field) != 4:
-            raise ValueError("ot field shape")
-        ot_id, raw, age, state = field
-        if not _integer(ot_id, 0, 127) or ot_id <= last:
-            raise ValueError("ot field order")
-        last = ot_id
-        if ot_id not in ROW_BY_ID:
-            raise ValueError("ot field unknown id")
-        if not readable(ot_id) and ot_id not in RETIRED_IDS:
-            raise ValueError("ot field not allowed")
-        if ot_id // 16 != group:
-            raise ValueError("ot field in the wrong group")
-        if not _integer(state, 0, 2) or (raw is not None and not _integer(raw, 0, 65535)):
-            raise ValueError("ot field value")
-        if age is not None and not _integer(age, 0, value["sampled_at_ms"]):
-            raise ValueError("ot field age")
-        if state == VALUE and (raw is None or age is None):
-            raise ValueError("ot field without value")
-        if state == NO_VALUE and (raw is not None or age is not None):
-            raise ValueError("ot field with a value")
-        if state == STALE and raw is not None and age is None:
-            raise ValueError("ot stale field without age")
-    return value
+        row = _group_row(field, group, value["sampled_at_ms"], topic, seen)
+        if row is not None:
+            seen.add(row[0])
+            rows.append(row)
+        if row is None or row is not field:
+            changed = True
+    if not changed:
+        return value
+    return {"schema": 1, "sampled_at_ms": value["sampled_at_ms"], "profile": PROFILE, "fields": rows}
+
+
+def _group_row(field, group, sampled, topic, seen):
+    """One row as this version reads it: the row itself, a "no value" row of its number, or None (left out)."""
+    if type(field) is not list or not field:
+        note(topic, "row")
+        return None
+    ot_id = field[0]
+    if not _integer(ot_id, 0, 127) or ot_id // 16 != group or ot_id in seen:
+        note(topic, "row of number " + str(ot_id))
+        return None
+    if ot_id not in ROW_BY_ID or (not readable(ot_id) and ot_id not in RETIRED_IDS):
+        note(topic, "number " + str(ot_id))   # a number this version does not read
+        return None
+    if len(field) > 4:
+        note(topic, "more parts in the row of number " + str(ot_id))
+        field = field[:4]
+    if len(field) == 4:
+        _, raw, age, state = field
+        if (_integer(state, 0, 2) and (raw is None or _integer(raw, 0, 65535)) and (age is None or _integer(age, 0, sampled))
+                and not (state == VALUE and (raw is None or age is None))
+                and not (state == NO_VALUE and (raw is not None or age is not None))
+                and not (state == STALE and raw is not None and age is None)):
+            return field
+        what = "state " + str(state) if not _integer(state, 0, 2) else "value"
+    else:
+        what = "row"
+    note(topic, what + " of number " + str(ot_id))   # a number it reads, with something it does not understand: no value
+    return [ot_id, None, None, NO_VALUE]
 
 
 def validate_group_document(raw, group):
-    """A whole ``fw/state/ot_fields/<g>`` payload (text): its ``values``, or ValueError."""
+    """A whole ``fw/state/ot_fields/<g>`` payload (text): its ``values`` (validate_group), or ValueError."""
     if not isinstance(raw, str) or not raw or len(raw) > MAX_BYTES:
         raise ValueError("ot group bytes")
     document = json.loads(raw)
-    if (type(document) is not dict or set(document) != {"schema", "group", "values"}
-            or not _integer(document["schema"], 1, 1) or type(document["group"]) is not int
-            or document["group"] != group):
+    if (type(document) is not dict or not _integer(document.get("schema"), 1, 1) or type(document.get("group")) is not int
+            or document["group"] != group or "values" not in document):
         raise ValueError("ot group envelope")
+    for key in document:
+        if key not in ("schema", "group", "values"):
+            note(FIELDS_TOPIC + str(group), "key " + str(key))
     return validate_group(document["values"], group)
 
 
+LINK_KEYS = ("schema", "link", "stage", "contact", "identity", "config", "limit", "test")
+_LINK_PARTS = {"identity": ("member", "type", "version", "ot", "digest"), "config": ("dhw", "modulating", "cooling", "ch2"),
+               "limit": ("c", "source"), "test": ("passed", "at_age_s")}
+
+
+def _link_part(name, key, item):
+    if name == "identity":
+        return item is not None and _small_number(item)
+    if name == "config" or (name, key) == ("test", "passed"):
+        return type(item) is bool
+    if (name, key) == ("limit", "c"):
+        return item is not None and type(item) in (int, float) and math.isfinite(item) and 0 <= item <= 150
+    if (name, key) == ("limit", "source"):
+        return item in LIMIT_SOURCES
+    return item is not None and _integer(item)   # test.at_age_s
+
+
 def validate_link(raw):
-    """``fw/config/boiler_link`` (retained): the document, or ValueError."""
+    """``fw/config/boiler_link`` (retained): the document with every known part, or ValueError.
+
+    Refused whole only when it cannot be this document: not JSON, not an object, too long, schema not 1, or ``link`` not one of
+    ems, opentherm, none (that word decides "one boiler bus per device", boiler_fields.BoilerFieldCache.accept_link). Every other
+    part is read on its own (1.4.11, H5): a word or a value this version does not know, or a part that is missing, is None ("no
+    value") and told once (unknown_parts.py); a key it does not know is left out. The result always has the same keys, so the
+    sensor "Ketelverbinding" and its attributes read it the same way; a stage it does not know reads "no value", never a refusal.
+    """
     if not isinstance(raw, str) or not raw or len(raw) > LINK_MAX_BYTES:
         raise ValueError("boiler link bytes")
     value = json.loads(raw)
-    keys = {"schema", "link", "stage", "contact", "identity", "config", "limit", "test"}
-    if (type(value) is not dict or set(value) != keys or not _integer(value["schema"], 1, 1)
-            or value["link"] not in LINKS or value["stage"] not in STAGES or value["contact"] not in CONTACTS):
+    if type(value) is not dict or not _integer(value.get("schema"), 1, 1) or value.get("link") not in LINKS:
         raise ValueError("boiler link schema")
-    identity, config, limit, test = value["identity"], value["config"], value["limit"], value["test"]
-    if (type(identity) is not dict or set(identity) != {"member", "type", "version", "ot", "digest"}
-            or any(item is not None and not _small_number(item) for item in identity.values())
-            or type(config) is not dict or set(config) != {"dhw", "modulating", "cooling", "ch2"}
-            or any(type(item) is not bool for item in config.values())
-            or type(limit) is not dict or set(limit) != {"c", "source"} or limit["source"] not in LIMIT_SOURCES
-            or (limit["c"] is not None and (type(limit["c"]) not in (int, float) or not 0 <= limit["c"] <= 150))
-            or type(test) is not dict or set(test) != {"passed", "at_age_s"} or type(test["passed"]) is not bool
-            or (test["at_age_s"] is not None and not _integer(test["at_age_s"]))):
-        raise ValueError("boiler link document")
-    return value
+    for key in value:
+        if key not in LINK_KEYS:
+            note(LINK_TOPIC, "key " + str(key))
+    result = {"schema": 1, "link": value["link"]}
+    for key, words in (("stage", STAGES), ("contact", CONTACTS)):
+        result[key] = value.get(key) if value.get(key) in words else None
+        if result[key] is None:
+            note(LINK_TOPIC, key + " " + str(value.get(key)))
+    for name, keys in _LINK_PARTS.items():
+        part = value.get(name)
+        if type(part) is not dict:
+            note(LINK_TOPIC, name)
+            part = {}
+        for key in part:
+            if key not in keys:
+                note(LINK_TOPIC, f"key {name}.{key}")
+        result[name] = {}
+        for key in keys:
+            item = part.get(key)
+            ok = _link_part(name, key, item) or (item is None and key in part and _LINK_NULL.get((name, key), False))
+            result[name][key] = item if ok else None
+            if not ok:
+                note(LINK_TOPIC, f"{name}.{key}")
+    return result
+
+
+# The parts of the link document that may be null (no value): every identity part, limit.c, test.at_age_s.
+_LINK_NULL = {**{("identity", key): True for key in _LINK_PARTS["identity"]}, ("limit", "c"): True, ("test", "at_age_s"): True}
 
 
 def signed(raw, bits):

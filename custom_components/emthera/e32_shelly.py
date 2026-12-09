@@ -562,8 +562,12 @@ class CircuitPumpSelect(PumpEntity, SelectEntity):
         self.link, self._clock, self._pending = link, clock, None
 
     def _reported(self):
-        manual = (self.pump or {}).get("manual")
-        return manual if manual in ("on", "off") else "automatic"
+        """What the Hub reports: on or off by hand, Automatic without a hand switch, None for a hand switch this version does not
+        know (1.4.11, EISEN-WAARDEN-OPENTHERM-1411 H5: no value rather than "Automatic", which is not known)."""
+        pump = self.pump or {}
+        if "manual" not in pump:
+            return "automatic"
+        return pump["manual"] if pump["manual"] in ("on", "off") else None
 
     @property
     def current_option(self):

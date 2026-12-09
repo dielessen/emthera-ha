@@ -21,6 +21,7 @@ from .v1_model import Observation, RoomDecision
 from .session_grant import register_grant_proof, consume_grant_proof, MAX_GRANT_PROOFS
 from .ot_fields import (CAPABILITY as OT_CAPABILITY, FIELDS_TOPIC as OT_FIELDS_TOPIC, GROUPS as OT_GROUPS,
                         LINK_TOPIC as OT_LINK_TOPIC, validate_group_document as validate_ot_document)
+from .unknown_parts import note as note_unknown
 from .boiler_fields import CAPABILITY as BOILER_CAPABILITY, CAPABILITY_V2 as BOILER_CAPABILITY_V2, BoilerFieldCache, MAX_BYTES as MAX_BOILER_BYTES, CATALOG_FIELDS, GROUPS_V2 as BOILER_GROUPS_V2
 # boiler.output.v1 (E32 beta.22): asked for in ha/capabilities, the session then reports the real
 # boiler_output_enabled (True while the E32 itself sends the boiler request). Without the request
@@ -53,6 +54,12 @@ from .metric_snapshot import CAPABILITY,MAX_BYTES as MAX_METRIC_BYTES,EXPIRY_SEC
 _ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
 _HEX = re.compile(r"[0-9a-f]{64}")
 MAX_BYTES = 8192
+# The most words the control and read-only lists of the hello may hold. 1.4.10 took 8 and closed the session of a Hub with its own
+# plan at a ninth, or read no boiler value at all (EISEN-WAARDEN-OPENTHERM-1411 H1: a Hub on 1.4.11 still sends at most 8); 1.4.11
+# takes more, so a later Hub that announces more is not refused here (H5). A word this version does not look for changes nothing.
+# The session's own list (session_capabilities: the grant nonce, the compact form) keeps 8 on purpose: it decides how the session
+# proves itself, and a list that is not one stays "not supported" (test_grant_nonce).
+HELLO_WORDS = 32
 GRANT_NONCE_CAPABILITY = "session.grant_nonce.v1"
 # session.compact.v1 (E32 beta.21): announced in the hello, asked for with "compact":1 in
 # ha/open_session. The first fw/session of such a session is complete; later grants and
@@ -176,10 +183,12 @@ def apply_boiler_state(cache, topic, raw, retained, now):
         return False, None
     try:
         p = json.loads(raw)
-        if (type(p) is not dict or p.get("schema") != 1
-                or set(p) != ({"schema", "group", "values"} if group is not None else {"schema", "values"})
-                or (group is not None and p["group"] != group)):
+        if (type(p) is not dict or p.get("schema") != 1 or "values" not in p
+                or (group is not None and p.get("group") != group)):
             raise ValueError("boiler state envelope")
+        for key in p:  # 1.4.11 (H5): a key this version does not know is left out, the document is read
+            if key not in ("schema", "values") and not (key == "group" and group is not None):
+                note_unknown(topic, "key " + str(key))
         cache.accept_state(p["values"], group, now)
         return True, "read_only_not_control_qualified"
     except (ValueError, TypeError, KeyError, OverflowError):
@@ -1109,11 +1118,11 @@ class ShadowClient:
                 and COMPACT_CAPABILITY in session_caps)
             comfort_caps=p.get("control_capabilities",[])
             self.room_names_supported = (self.native_plan_source is not None
-                and type(comfort_caps) is list and len(comfort_caps)<=8
+                and type(comfort_caps) is list and len(comfort_caps)<=HELLO_WORDS
                 and all(type(cap) is str and len(cap)<=64 for cap in comfort_caps)
                 and ROOM_NAMES_CAPABILITY in comfort_caps)
             if self.native_plan_source is not None:
-                if (type(comfort_caps) is not list or len(comfort_caps)>8 or self.native_plan_source.profile_version not in comfort_caps):
+                if (type(comfort_caps) is not list or len(comfort_caps)>HELLO_WORDS or self.native_plan_source.profile_version not in comfort_caps):
                     self.reset_session();self.error="native_plan_capability_unavailable";self.changed();return
                 from .native_plan import LEGACY_CAPABILITY,EVOLUTION_CAPABILITY
                 if self.native_plan_source.predecessor is not None and EVOLUTION_CAPABILITY not in comfort_caps:
@@ -1121,10 +1130,10 @@ class ShadowClient:
                 self._native_legacy_supported=LEGACY_CAPABILITY in comfort_caps
                 if self.native_plan_source.policy.legacy_readback_reviewed and not self._native_legacy_supported:
                     self.reset_session();self.error="native_legacy_capability_required";self.changed();return
-            self.comfort_supported=(type(comfort_caps) is list and len(comfort_caps)<=8
+            self.comfort_supported=(type(comfort_caps) is list and len(comfort_caps)<=HELLO_WORDS
                 and all(isinstance(cap,str) and len(cap)<=64 for cap in comfort_caps)
                 and COMFORT_CAPABILITY in comfort_caps)
-            self.contacts_supported = (type(comfort_caps) is list and len(comfort_caps)<=8
+            self.contacts_supported = (type(comfort_caps) is list and len(comfort_caps)<=HELLO_WORDS
                 and all(type(cap) is str and len(cap)<=64 for cap in comfort_caps)
                 and CONTACTS_CAPABILITY in comfort_caps)
             if (any("contacts" in z or "window_max_age_ms" in z.get("comfort", {}) for z in self.desired)
@@ -1132,14 +1141,14 @@ class ShadowClient:
                 self.reset_session();self.error="contact_capability_unavailable";self.changed();return
             if any("comfort" in z for z in self.desired) and not self.comfort_supported:
                 self.reset_session();self.error="comfort_capability_unavailable";self.changed();return
-            self.manual_target_supported = (type(comfort_caps) is list and len(comfort_caps)<=8
+            self.manual_target_supported = (type(comfort_caps) is list and len(comfort_caps)<=HELLO_WORDS
                 and all(type(cap) is str and len(cap)<=64 for cap in comfort_caps)
                 and MANUAL_TARGET_CAPABILITY in comfort_caps)
             from .manual_target import is_manual_helper
             if any(is_manual_helper(room.setpoint) for room in self.runtime.rooms.values()) and not self.manual_target_supported:
                 self.reset_session();self.error='manual_target_capability_unavailable';self.changed();return
             caps=p.get("read_only_capabilities",[])
-            caps_ok=type(caps) is list and len(caps)<=8 and all(isinstance(cap,str) and len(cap)<=64 for cap in caps)
+            caps_ok=type(caps) is list and len(caps)<=HELLO_WORDS and all(isinstance(cap,str) and len(cap)<=64 for cap in caps)
             v1_supported=caps_ok and BOILER_CAPABILITY in caps
             # boiler.fields.v3 (an OpenTherm boiler): the values come on their own retained topics.
             self.boiler_fields_v3=caps_ok and OT_CAPABILITY in caps
@@ -1149,11 +1158,11 @@ class ShadowClient:
             link=p.get("boiler_link")
             self.boiler_link=link if link in ("ems","opentherm","none") else None
             self.boiler_fields.set_link(self.boiler_link)
-            self.boiler_output_supported=(type(caps) is list and len(caps)<=8
+            self.boiler_output_supported=(type(caps) is list and len(caps)<=HELLO_WORDS
                 and all(isinstance(cap,str) and len(cap)<=64 for cap in caps) and BOILER_OUTPUT_CAPABILITY in caps)
             if not self.boiler_fields_supported:
                 self.boiler_fields.reset_session()
-            self.metrics_supported=(type(caps) is list and len(caps)<=8
+            self.metrics_supported=(type(caps) is list and len(caps)<=HELLO_WORDS
                 and all(isinstance(cap,str) and len(cap)<=64 for cap in caps) and CAPABILITY in caps)
             if not self.metrics_supported:
                 self._metrics=None

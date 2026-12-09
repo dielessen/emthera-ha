@@ -1276,7 +1276,7 @@
       },
       "boiler_settings_advanced": {
         "title": "Advanced (installer settings)",
-        "description": "**At your own risk.** These are the settings an installer sets: burner power, switching margins, the pump and hot water details. A wrong value can waste gas, wear the boiler or stop heating or hot water. Change one only if you know what it does on your boiler, for example from its manual.\n\nHere the everyday settings also offer the boiler's whole range.",
+        "description": "**At your own risk.** {about}",
         "data": {
           "setting": "Setting",
           "own_risk": "I change this at my own risk"
@@ -1715,6 +1715,8 @@
       "boiler_setting_too_soon": "Wait half a minute before changing this setting again.",
       "boiler_setting_daily_limit": "The Hub changes at most 12 boiler settings a day. Try again tomorrow.",
       "boiler_setting_busy": "The Hub is busy with another boiler setting change. Try again in a few minutes.",
+      "boiler_setting_hub_asks_warmer": "The Hub asks for warmer water than this value now. Choose a higher value, or try again when the heating is off.",
+      "boiler_setting_write_active": "The Hub is changing a boiler setting. Try again in a few minutes.",
       "boiler_setting_store_failed": "The Hub could not store this. Try again.",
       "boiler_setting_refused": "The Hub refused the change.",
       "heating_circuit_failed": "The Hub did not store the change. Try again in a minute.",
@@ -5060,7 +5062,15 @@
         "refusal_other": "the Hub refused it",
         "cause_not_sent": "The Hub could not reach the boiler for 10 minutes to put {setting} back.",
         "cause_restart_no_answer": "After a restart of the Hub the boiler did not answer when the Hub read {setting}.",
-        "cause_restart_value": "After a restart of the Hub the boiler reported {readback} for {setting}: neither the old nor the new value."
+        "cause_restart_value": "After a restart of the Hub the boiler reported {readback} for {setting}: neither the old nor the new value.",
+        "read_only_not_remote": "This boiler does not allow this to be set remotely.",
+        "read_only_no_bounds": "This boiler does not say between which limits this may be set.",
+        "read_only_value_not_exact": "The boiler gives no whole degree within its limits now: the Hub does not change this.",
+        "read_only_other": "The Hub cannot change this setting.",
+        "nothing_changeable": "This boiler allows no settings to be changed remotely.",
+        "warning_cold": "If you set this lower than the water your house needs, it will not get warm.",
+        "advanced_about_ems": "These are the settings an installer sets: burner power, switching margins, the pump and hot water details. A wrong value can waste gas, wear the boiler or stop heating or hot water. Change one only if you know what it does on your boiler, for example from its manual.\n\nHere the everyday settings also offer the boiler's whole range.",
+        "advanced_about_opentherm": "Here the settings also offer the whole range of the boiler, not only the everyday range. A wrong value can leave the house cold or wear the boiler. Change one only if you know what it does on your boiler, for example from its manual."
       }
     },
     "tester_text": {

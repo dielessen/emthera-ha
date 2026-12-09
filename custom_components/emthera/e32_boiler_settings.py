@@ -6,6 +6,10 @@ write path: ``GET /boiler/settings`` (the table, the values, the open change, th
 could not be confirmed) and ``/persistent`` (the owner's switch, off by default). It also sends the retained
 ``fw/telemetry/boiler_settings`` (verified and unsupported settings, the open change, the last result).
 
+An OpenTherm Hub (1.4.11) answers the same document and sends the same message with the rows its boiler allows (hot water,
+the highest heating water): the same place and the same steps here, one more field per row (``read_only_reason``: why a row
+cannot be changed) and no entity of its own, because nothing is verified on a real OpenTherm boiler (every change is watched).
+
 Home Assistant only asks and shows:
 
 - the telemetry is the feature detection: firmware without it never sends it, so Configure offers no
@@ -104,6 +108,11 @@ ROWS = {
 # Switching these off really switches heating or hot water off on the boiler: the flow asks first.
 SWITCHES_OFF_WARNED = {"heatingactivated": "off_heating", "dhw.activated": "off_dhw"}
 VERIFICATIONS = ("verified", "unverified", "unsupported")
+# Why an OpenTherm Hub's row cannot be changed (the row's read_only_reason, 1.4.11; an EMS Hub sends none). A reason the Hub
+# adds later reads as "other": a row with a reason is never offered for a change.
+READ_ONLY_REASONS = ("not_remote", "no_bounds", "value_not_exact")
+# One sentence before a change of this setting on an OpenTherm boiler (text key warning_<name>, I21a).
+WARNED = {"heatingtemp": "cold"}
 REVERTED = frozenset({"reverted_mismatch", "reverted_unconfirmed", "reverted_window_end", "reverted_cancelled",
                       "restored_after_restart"})
 STATES = ("off", "ready", "watching", "failed")
@@ -134,7 +143,16 @@ def decode_document(value):
         row = ROWS[item["id"]]
         shown = item.get("value")
         verification = item.get("verification")
+        opentherm = "read_only_reason" in item   # only an OpenTherm Hub's rows have the field (null: it can be changed)
+        reason = item.get("read_only_reason")
+        if type(reason) is str and reason:
+            read_only = reason if reason in READ_ONLY_REASONS else "other"
+        elif opentherm and not (_int(item.get("user_minimum")) and _int(item.get("user_maximum"))):
+            read_only = "other"   # no value is left between the boiler's limits and the Hub's: never the EMS limits
+        else:
+            read_only = None
         settings[item["id"]] = {
+            "read_only": read_only, "opentherm": opentherm,
             "value": shown if _int(shown) and row.minimum - 100 <= shown <= row.maximum + 100 else None,
             "verification": verification if verification in VERIFICATIONS else "unverified",
             "minimum": item["minimum"] if _int(item.get("minimum")) else row.minimum,
@@ -193,6 +211,32 @@ def entity_settings(telemetry):
     if telemetry is None:
         return set()
     return {s for s in telemetry["verified"] if ROWS[s].level == "user"}
+
+
+def read_only_text(texts, reason):
+    """The sentence of a row's reason (not_remote, no_bounds, value_not_exact, other)."""
+    return texts.get("read_only_" + reason, texts.get("read_only_other", ""))
+
+
+def warning_of(setting, item):
+    """The name of the sentence that comes before a change of this setting (the highest heating water of an OpenTherm
+    boiler: lower than the water the house needs, it does not get warm), or None."""
+    return WARNED.get(setting) if item.get("opentherm") else None
+
+
+def is_opentherm(doc):
+    """Whether the document is an OpenTherm Hub's (its rows carry read_only_reason; an EMS Hub's never do)."""
+    return any(item.get("opentherm") for item in (doc or {}).get("settings", {}).values())
+
+
+def advanced_about(texts, doc):
+    """What Advanced does, for this kind of Hub: on an OpenTherm Hub only the boiler's whole range; on an EMS Hub also the
+    installer settings (burner power, pump)."""
+    return texts["advanced_about_opentherm" if is_opentherm(doc) else "advanced_about_ems"]
+
+
+def warning_text(texts, warning):
+    return texts.get("warning_" + warning, "") if warning else ""
 
 
 def writes_state(telemetry):

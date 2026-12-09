@@ -130,8 +130,13 @@ def _int(value, low, high):
     return type(value) is int and low <= value <= high
 
 
-def parse(payload):
-    """The validated document of a retained payload; None when empty (cleared) or invalid (ignored)."""
+def parse(payload, partial=False):
+    """The validated document of a retained payload; None when empty (cleared) or invalid (ignored).
+
+    partial (1.4.11, EISEN-WAARDEN-OPENTHERM-1411, Deel 2, H5; the retained topic): a family, state, reason, route or proof word
+    this version does not know is None ("no value", told once in the log) and the rest of the document is used; 1.4.10 ignored the
+    whole document. Without it (the share of a test run, GET /boiler/match) such a document is still None.
+    """
     if payload in ("", b"", None):
         return None
     try:
@@ -154,10 +159,13 @@ def parse(payload):
     if version is not None and (type(version) is not str or not VERSION.fullmatch(version)):
         return None
     row = match.get("row_nvs_id")
-    if (identity.get("family") not in FAMILIES or match.get("state") not in E32_STATES
-            or match.get("reason") not in REASONS or type(match.get("confirmed")) is not bool
-            or (row is not None and not _int(row, 1, 255)) or control.get("route") not in ROUTES
-            or any(caps.get(k) not in PROOF for k in CAPABILITIES)):
+    if type(match.get("confirmed")) is not bool or (row is not None and not _int(row, 1, 255)):
+        return None
+    words = {"family": (identity.get("family"), FAMILIES), "state": (match.get("state"), E32_STATES),
+             "reason": (match.get("reason"), REASONS), "route": (control.get("route"), ROUTES),
+             **{k: (caps.get(k), PROOF) for k in CAPABILITIES}}
+    unknown = [k for k, (word, known) in words.items() if word not in known]
+    if unknown and not partial:
         return None
     refresh = control.get("refresh_s")
     if refresh is not None and not _int(refresh, 1, 255):
@@ -168,12 +176,17 @@ def parse(payload):
         if type(items) is not list or len(items) > 32 or not all(type(i) is str and SETTING_ID.fullmatch(i) for i in items):
             return None
         lists[key] = list(items)
+    if unknown:
+        from .unknown_parts import note
+        for k in unknown:
+            note(TOPIC, f"{k} {words[k][0]}")
+    known = {k: (word if k not in unknown else None) for k, (word, _known) in words.items()}
     table = value.get("table")
     return {"table": table if type(table) is str and re.fullmatch(r"[0-9a-f]{8}", table) else None,
-            "product": product, "version": version, "family": identity["family"],
-            "state": "not_recognised" if match["state"] == "unknown" else match["state"], "reason": match["reason"],
-            "confirmed": match["confirmed"], "row_nvs_id": row, "route": control["route"], "refresh_s": refresh,
-            "capabilities": {k: caps[k] for k in CAPABILITIES},
+            "product": product, "version": version, "family": known["family"],
+            "state": "not_recognised" if known["state"] == "unknown" else known["state"], "reason": known["reason"],
+            "confirmed": match["confirmed"], "row_nvs_id": row, "route": known["route"], "refresh_s": refresh,
+            "capabilities": {k: known[k] for k in CAPABILITIES},
             "settings": {**lists, "more": settings.get("more") if _int(settings.get("more"), 0, 64) else 0}}
 
 
@@ -208,9 +221,15 @@ def controls(doc):
 
 
 def sentence_key(doc):
-    """The TEXT key of the state's sentence, per family and route (E7): five states, words that are true for each."""
+    """The TEXT key of the state's sentence, per family and route (E7): five states, words that are true for each.
+
+    None (1.4.11) when a word it rests on is one this version does not know: no sentence rather than one that may be wrong."""
     state, classic = doc["state"], doc["family"] == "classic"
+    if state is None or (doc["family"] is None and state in ("read_only", "probe_passed", "other_boiler")):
+        return None
     if state == "read_only" and classic:
+        if doc["reason"] is None:
+            return None
         return "state.read_only.classic_unlisted" if doc["reason"] == "unknown_product" else "state.read_only.classic"
     if state == "probe_passed" and not classic:
         return "state.probe_passed.plus"
@@ -221,11 +240,12 @@ def sentence_key(doc):
 
 def state_sentence(doc, lang):
     """The state in one or two plain sentences (EMSPLUS-PLAN 3.6, true per family since E7), or None without one."""
-    return TEXT[_lang(lang)][sentence_key(doc)] if doc else None
+    key = sentence_key(doc) if doc else None
+    return TEXT[_lang(lang)][key] if key else None
 
 
 def reason_text(doc, lang):
-    return TEXT[_lang(lang)]["reason." + doc["reason"]] if doc else None
+    return TEXT[_lang(lang)]["reason." + doc["reason"]] if doc and doc["reason"] else None
 
 
 def boiler_name(doc, lang):
@@ -244,12 +264,13 @@ def recognised_line(doc, lang):
     """One line for Configure -> Heating and boiler -> Boiler model, or "" without a document (older firmware)."""
     if not doc:
         return ""
-    return TEXT[_lang(lang)]["recognised"].format(boiler=boiler_name(doc, lang), sentence=state_sentence(doc, lang))
+    return TEXT[_lang(lang)]["recognised"].format(boiler=boiler_name(doc, lang), sentence=state_sentence(doc, lang) or "").rstrip()
 
 
 def listening_replaced(doc):
-    """"Your boiler" (insight.py): the E32 cannot control this boiler, so its "still listening" is this sentence."""
-    return bool(doc) and not controls(doc)
+    """"Your boiler" (insight.py): the E32 cannot control this boiler, so its "still listening" is this sentence (not while
+    the sentence rests on a word this version does not know)."""
+    return bool(doc) and not controls(doc) and sentence_key(doc) is not None
 
 
 def current(hass, entry_id):
@@ -350,7 +371,7 @@ async def async_setup_boiler_capabilities(hass, entry, async_add_entities, optio
 
     @callback
     def received(message):
-        doc = parse(message.payload)
+        doc = parse(message.payload, partial=True)
         if doc is None and message.payload not in ("", b"", None):
             return  # invalid: ignored, the last valid document stays
         if doc is None:

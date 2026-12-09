@@ -334,31 +334,113 @@ def printable_text(index, raw):
     return 0 <= raw < 1 << (8 * width) and all(32 <= (raw >> (8 * k)) & 255 <= 126 for k in range(width))
 
 
-def _validate_values(value):
-    if (type(value) is not dict or set(value) != {"schema", "sampled_at_ms", "profile", "fields"}
-            or type(value["schema"]) is not int or value["schema"] != 1
-            or not _integer(value["sampled_at_ms"])
-            or value["profile"] not in ("classic_observed", "plus_observed", "unknown", "conflicting_families")
-            or type(value["fields"]) is not list):
+PROFILES = ("classic_observed", "plus_observed", "unknown", "conflicting_families")
+VALUE_KEYS = ("schema", "sampled_at_ms", "profile", "fields")
+
+
+def _validate_values(value, topic):
+    """The parts that say which document it is (schema 1, a known profile, the snapshot's clock), or ValueError; a key this
+    version does not know is told once and left out (1.4.11, EISEN-WAARDEN-OPENTHERM-1411 H5). Returns whether one was."""
+    if (type(value) is not dict or type(value.get("schema")) is not int or value["schema"] != 1
+            or not _integer(value.get("sampled_at_ms")) or value.get("profile") not in PROFILES):
         raise ValueError("boiler group schema")
+    unknown = [key for key in value if key not in VALUE_KEYS]
+    for key in unknown:
+        _note(topic, "key " + str(key))
+    return bool(unknown)
+
+
+def _note(topic, part):
+    from .unknown_parts import note
+    note(topic, part)
+
+
+def _read_row(field, index, sampled, topic):
+    """One ``[index, raw, observed_ms, quality, source type]`` row of a field this version knows: the row itself, its first five
+    parts, or an unobserved row (no value) when a part is one this version does not understand (told once)."""
+    row = field[:5] if len(field) > 5 else field
+    if row is not field:
+        _note(topic, "more parts in the row of field " + str(index))
+    try:
+        validate_field(row, index, sampled)
+        return row
+    except (ValueError, TypeError, IndexError):
+        _note(topic, "value of field " + str(index))
+        return [index, None, None, 0, 0]
+
+
+def _read_rows(fields, sampled, topic, allowed):
+    """The rows of the fields this version knows, each once (``allowed(index)``); the rest is told once and left out."""
+    rows, seen, changed = [], set(), False
+    for field in fields:
+        index = field[0] if type(field) is list and field else None
+        if type(index) is not int or index not in INDEX_SET or index in seen or not allowed(index):
+            _note(topic, "field " + str(index))
+            changed = True
+            continue
+        seen.add(index)
+        row = _read_row(field, index, sampled, topic)
+        rows.append(row)
+        changed = changed or row is not field
+    return rows, changed
 
 
 def validate_rows(value):
-    """``fw/state/boiler``: the same values with any known field indexes, each once."""
-    _validate_values(value)
-    seen = set()
-    if not 1 <= len(value["fields"]) <= 32:
-        raise ValueError("boiler state size")
-    for field in value["fields"]:
-        index = field[0] if type(field) is list and field else None
-        if type(index) is not int or index not in INDEX_SET or index in seen:
-            raise ValueError("boiler state index")
-        seen.add(index)
-        validate_field(field, index, value["sampled_at_ms"])
-    return value
+    """``fw/state/boiler``: the same values with any known field indexes, each once.
+
+    1.4.11 (H5): a field this version does not know, a repeat, or more than 32 rows is left out; a known field with a part it does
+    not understand is unobserved (no value). Returns ``value`` itself when every part was understood, else a copy."""
+    topic = "fw/state/boiler"
+    changed = _validate_values(value, topic)
+    fields = value.get("fields")
+    if type(fields) is not list:
+        _note(topic, "fields")
+        fields, changed = [], True
+    if len(fields) > 32:
+        _note(topic, "more than 32 fields")
+        fields, changed = fields[:32], True
+    rows, altered = _read_rows(fields, value["sampled_at_ms"], topic, lambda index: True)
+    if not (changed or altered):
+        return value
+    return {"schema": 1, "sampled_at_ms": value["sampled_at_ms"], "profile": value["profile"], "fields": rows}
+
+
+def group_indexes(group):
+    """The field indexes of one group that this version knows (a catalog group of an older E32 may send fewer)."""
+    begin = group * PER_GROUP
+    end = len(FIELDS) if group < GROUPS else CATALOG_BASE + len(CATALOG_FIELDS)
+    return range(begin, min(begin + PER_GROUP, end))
 
 
 def validate_group(value, group):
+    """The ``values`` of one boiler group (``fw/state/boiler_fields/<g>`` or the session's), or ValueError (refused whole).
+
+    Refused whole only when it cannot be this document: schema 1, a known profile, the snapshot's clock, a group this version
+    knows. Since 1.4.11 (H5) the rest is read field by field: a field of another group, one this version does not know, or a
+    repeat is left out; a field whose quality, source or value it does not understand is unobserved (no value); a missing
+    ``fields`` has no rows. Each part left out is told once (unknown_parts.py). A field the group does not list keeps no old value
+    (BoilerFieldCache.accept_state). Returns ``value`` itself when every part was understood, else a copy.
+    """
+    if not _integer(group, 0, GROUPS_V2 - 1):
+        raise ValueError("boiler group schema")
+    topic = "fw/state/boiler_fields/" + str(group)
+    changed = _validate_values(value, topic)
+    fields = value.get("fields")
+    if type(fields) is not list:
+        _note(topic, "fields")
+        fields, changed = [], True
+    indexes = group_indexes(group)
+    rows, altered = _read_rows(fields, value["sampled_at_ms"], topic, lambda index: index in indexes)
+    if not (changed or altered):
+        return value
+    return {"schema": 1, "sampled_at_ms": value["sampled_at_ms"], "profile": value["profile"], "fields": rows}
+
+
+def validate_group_whole(value, group):
+    """The session's boiler group (fw/telemetry/boiler_fields, BoilerFieldCache.accept), checked as in 1.4.10: refused whole on
+    any slip. The session keeps its rules on purpose (a refused group makes every session value unusable, invalidate); the Hub
+    sends the same rows there as in its retained groups, which 1.4.10 also reads (EISEN-WAARDEN-OPENTHERM-1411 H1, H3).
+    """
     def integer(v, lo=0, hi=9007199254740991):
         return type(v) is int and lo <= v <= hi
     if (type(value) is not dict or set(value) != {"schema", "sampled_at_ms", "profile", "fields"}
@@ -466,7 +548,7 @@ class BoilerFieldCache:
         """A retained ``fw/state/ot_fields/<g>``: its ``values`` (ValueError when refused whole). A device that says
         its boiler bus is EMS is not an OpenTherm one: nothing is taken. True when the cache changed."""
         from .ot_fields import apply_group, validate_group
-        validate_group(value, group)
+        value = validate_group(value, group)
         if self.link == "ems" or (self.state_mode and not self.opentherm and self.records):
             return False  # EMS values are here already: one boiler bus per device, the first family stays
         return apply_group(self, value, group, now)
@@ -563,10 +645,7 @@ class BoilerFieldCache:
 
     def accept_state(self, value, group, now):
         """A retained ``fw/state/boiler_fields/<g>`` (group) or ``fw/state/boiler`` (group None)."""
-        if group is None:
-            validate_rows(value)
-        else:
-            validate_group(value, group)
+        value = validate_rows(value) if group is None else validate_group(value, group)
         if self.opentherm:
             if self.link == "opentherm":
                 return  # a device with an OpenTherm boiler: EMS documents are leftovers of an earlier configuration
@@ -575,7 +654,14 @@ class BoilerFieldCache:
             self.reset()
             self.state_mode = True
         sampled = value["sampled_at_ms"]
-        for field in value["fields"]:
+        rows = value["fields"]
+        if group is not None:
+            # 1.4.11 (H5): a field of this group that the document does not list (left out above, or not sent) has no value now;
+            # no old value is kept without the Hub saying it still holds. A field never seen gets no record (no new entity).
+            listed = {field[0] for field in rows}
+            rows = rows + [[index, None, None, 0, 0] for index in group_indexes(group)
+                           if index not in listed and index in self.records and self.records[index][0][2] is not None]
+        for field in rows:
             index = field[0]
             if sampled < self.sampled_by_index.get(index, -1):
                 continue  # a newer value of this field came on the other topic
@@ -591,7 +677,7 @@ class BoilerFieldCache:
             self.first_state_at = now
 
     def accept(self, value, group, sequence, now):
-        validate_group(value, group)
+        validate_group_whole(value, group)
         if type(sequence) is not int or not 1 <= sequence <= 4294967295:
             raise ValueError("boiler sequence")
         if sequence <= self.sequence:
