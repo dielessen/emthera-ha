@@ -465,7 +465,7 @@ TEXT = {
                 "action": "Lower the water temperature to the heating: the boiler maximum or the weather compensation on "
                           "the boiler, or the Hub's highest water temperature. If the water going out and coming back "
                           "are close together, a lower pump speed makes the returning water cooler.",
-                "where": "On the boiler: on many models a knob, on others the boiler menu or its app. Home Assistant: Emthera dashboard → Settings → Heating and boiler (or on the Hub: Home → Water temperature limits).",
+                "where": "On the boiler: on many models a knob, on others the boiler menu or its app. Home Assistant: Emthera dashboard → Settings → Heating and boiler (or on the Hub: Settings → Heating and boiler → Smart warm-up and heating curve).",
             },
             "flow_higher_wasteful": {
                 "title": "{room}: cooler water is enough",
@@ -481,7 +481,7 @@ TEXT = {
                 "action@norule": "No action needed now. Once the Hub controls the boiler, it will ask this lower "
                                  "temperature itself.",
                 "action+maxflow": " It is now {max_flow} °C.",
-                "where": "Home Assistant: Emthera dashboard → Settings → Heating and boiler (or on the Hub: Home → Water temperature limits).",
+                "where": "Home Assistant: Emthera dashboard → Settings → Heating and boiler (or on the Hub: Settings → Heating and boiler → Smart warm-up and heating curve).",
             },
             "flow_lower_too_slow": {
                 "title": "{room} needs warmer water",
@@ -494,7 +494,7 @@ TEXT = {
                 "action": "Check that the Hub's highest water temperature and the boiler maximum "
                           "allow {need} °C, or start heating earlier in the week program.",
                 "action+cap": " The Hub's highest water temperature ({max_flow} °C) is below what this room needs.",
-                "where": "Home Assistant: Emthera dashboard → Settings → Heating and boiler (or on the Hub: Home → Water temperature limits). The week program: Settings → Rooms on the Emthera dashboard → the room's week program.",
+                "where": "Home Assistant: Emthera dashboard → Settings → Heating and boiler (or on the Hub: Settings → Heating and boiler → Smart warm-up and heating curve). The week program: Settings → Rooms on the Emthera dashboard → the room's week program.",
             },
             "night_setback": {
                 "title": "{room}: a different night temperature saves gas",
@@ -584,12 +584,12 @@ TEXT = {
             },
         },
         "missing": {
-            "no_burner_count": "The Hub reports no burner starts yet (needs Hub firmware that counts them).",
+            "no_burner_count": "The Hub reports no burner starts yet (needs Hub software that counts them).",
             "no_max_ch": "The boiler does not report the boiler maximum.",
             "few_days": "Needs at least {needed} days with heating; {days} so far.",
             "no_return": "The boiler does not report a return temperature while heating.",
             "few_heating": "Needs at least 1 h of heating with a return temperature.",
-            "no_learning": "The Hub reports no learned rooms (needs Hub firmware that learns).",
+            "no_learning": "The Hub reports no learned rooms (needs Hub software that learns).",
             "not_learned": "No room is learned yet.",
             "no_plans": "The Hub has no night estimate yet (needs a trusted clock and learned rooms).",
             "no_dhw": "The boiler does not report its hot water temperature.",
@@ -608,7 +608,7 @@ TEXT = {
                 "observed+hyst": " Schakelmarges (hysterese): aan {hyst_on} K, uit {hyst_off} K.",
                 "observed+maxch": " Maximum van de ketel: {max_ch} °C.",
                 "why": "Elke start kost extra gas (voorspoelen en opwarmen), slijt de ontsteking en ventilator, "
-                       "en maakt de kamertemperatuur onrustiger.",
+                       "en maakt de ruimtetemperatuur onrustiger.",
                 "action": "Laat de brander langer rusten tussen starts: verhoog de rusttijd brander tussen starts op de ketel, bijvoorbeeld naar "
                           "{mbp_target} min. Overweeg ook het maximum van de ketel te verlagen, zodat "
                           "de ketel minder snel zijn uitschakelpunt bereikt.",
@@ -623,7 +623,7 @@ TEXT = {
                 "observed": "Het maximum van de ketel staat op {max_ch} °C, maar de afgelopen {days} "
                             "dagen met verwarming was de hoogste watertemperatuur die aan de ketel werd gevraagd (thermostaat en de Hub) {peak} °C.",
                 "why": "Een lager maximum houdt het retourwater koeler, zodat de ketel meer condenseert (minder "
-                       "gas), en beperkt doorschieten en pendelen. Vloerverwarming heeft meestal een eigen klep "
+                       "gas), en beperkt doorschieten en pendelen. Vloerverwarming heeft meestal een eigen kraan "
                        "die het water op ongeveer 50 °C begrenst; een hoger maximum van de ketel dient dan alleen de "
                        "radiatoren.",
                 "action": "Verlaag het maximum van de ketel naar {suggest} °C — bij veel modellen "
@@ -642,7 +642,7 @@ TEXT = {
                 "action": "Verlaag de watertemperatuur naar de verwarming: het maximum van de ketel of de weerafhankelijke regeling op de ketel, of "
                           "de hoogste watertemperatuur van de Hub. Liggen het uitgaande en terugkomende water dicht bij elkaar, "
                           "dan maakt een lagere pompstand het terugkomende water koeler.",
-                "where": "Op de ketel: bij veel modellen een draaiknop, bij andere het ketelmenu of de app van de ketel. Home Assistant: Emthera-dashboard → Instellen → Verwarming en ketel (of op de Hub: Huis → Grenzen watertemperatuur).",
+                "where": "Op de ketel: bij veel modellen een draaiknop, bij andere het ketelmenu of de app van de ketel. Home Assistant: Emthera-dashboard → Instellingen → Verwarming en ketel (of op de Hub: Instellingen → Verwarming en ketel → Slim opwarmen en stooklijn).",
             },
             "flow_higher_wasteful": {
                 "title": "{room}: koeler water is genoeg",
@@ -658,7 +658,7 @@ TEXT = {
                 "action@norule": "Nu niets doen. Zodra de Hub de ketel regelt, vraagt hij zelf deze lagere "
                                  "temperatuur.",
                 "action+maxflow": " Die staat nu op {max_flow} °C.",
-                "where": "Home Assistant: Emthera-dashboard → Instellen → Verwarming en ketel (of op de Hub: Huis → Grenzen watertemperatuur).",
+                "where": "Home Assistant: Emthera-dashboard → Instellingen → Verwarming en ketel (of op de Hub: Instellingen → Verwarming en ketel → Slim opwarmen en stooklijn).",
             },
             "flow_lower_too_slow": {
                 "title": "{room} heeft warmer water nodig",
@@ -672,7 +672,7 @@ TEXT = {
                           "ketel {need} °C toelaten, of begin eerder met verwarmen in het weekprogramma.",
                 "action+cap": " De hoogste watertemperatuur van de Hub ({max_flow} °C) ligt onder wat deze ruimte nodig "
                               "heeft.",
-                "where": "Home Assistant: Emthera-dashboard → Instellen → Verwarming en ketel (of op de Hub: Huis → Grenzen watertemperatuur). Het weekprogramma: Instellen → Ruimtes op het Emthera-dashboard → het weekprogramma van de ruimte.",
+                "where": "Home Assistant: Emthera-dashboard → Instellingen → Verwarming en ketel (of op de Hub: Instellingen → Verwarming en ketel → Slim opwarmen en stooklijn). Het weekprogramma: Instellingen → Ruimtes op het Emthera-dashboard → het weekprogramma van de ruimte.",
             },
             "night_setback": {
                 "title": "{room}: een andere nachttemperatuur bespaart gas",
@@ -691,7 +691,7 @@ TEXT = {
                                       "gezien.",
                 "action+rough": " Zonder het vermogen van je ketel is dit maar een ruwe schatting: stel het in "
                                 "onder Energie en buitentemperatuur.",
-                "where": "Home Assistant: Emthera-dashboard → Instellen → Ruimtes → het weekprogramma van de "
+                "where": "Home Assistant: Emthera-dashboard → Instellingen → Ruimtes → het weekprogramma van de "
                          "ruimte.",
             },
             "dhw_high": {
@@ -762,16 +762,16 @@ TEXT = {
                        "een verkeerde besparing.",
                 "action": "Kijk het nominale verwarmingsvermogen na op het typeplaatje van de ketel en vul het alleen "
                           "in als het afwijkt.",
-                "where": "Home Assistant: Emthera-dashboard → Instellen → Energie en buitentemperatuur.",
+                "where": "Home Assistant: Emthera-dashboard → Instellingen → Energie en buitentemperatuur.",
             },
         },
         "missing": {
-            "no_burner_count": "De Hub meldt nog geen branderstarts (vereist Hub-firmware die ze telt).",
+            "no_burner_count": "De Hub meldt nog geen branderstarts (vereist Hub-software die ze telt).",
             "no_max_ch": "De ketel meldt zijn maximum niet.",
             "few_days": "Vereist minstens {needed} dagen met verwarming; tot nu toe {days}.",
             "no_return": "De ketel meldt geen retourtemperatuur tijdens verwarmen.",
             "few_heating": "Vereist minstens 1 uur verwarmen met een retourtemperatuur.",
-            "no_learning": "De Hub meldt geen geleerde ruimtes (vereist Hub-firmware die leert).",
+            "no_learning": "De Hub meldt geen geleerde ruimtes (vereist Hub-software die leert).",
             "not_learned": "Nog geen ruimte is uitgeleerd.",
             "no_plans": "De Hub heeft nog geen nachtschatting (vereist een betrouwbare klok en geleerde ruimtes).",
             "no_dhw": "De ketel meldt zijn warmwatertemperatuur niet.",

@@ -120,14 +120,14 @@ def report_password(hass, entry, default):
 
 
 def password_page_url(entry):
-    """The E32's own password form (About page), or None without a valid stored address.
+    """The E32's own password form (Settings → System → Password and language, address #password), or None without a valid stored address.
 
     Only the address is used: the password itself never leaves the entry.
     """
     from .controller_link import ControllerLinkError, controller_address
     from .controller_setup_flow import CONTROLLER_ADDRESS
     try:
-        return controller_address(entry.data.get(CONTROLLER_ADDRESS)) + "/#about"
+        return controller_address(entry.data.get(CONTROLLER_ADDRESS)) + "/#password"
     except ControllerLinkError:
         return None
 

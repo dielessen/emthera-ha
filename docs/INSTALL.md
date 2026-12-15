@@ -7,8 +7,8 @@
 
 This guide takes you from a new BBQKees E32 V2 gateway to a working
 Emthera with Home Assistant. The device is called **the Hub**; a BBQKees
-Gateway E32 V2 that runs this firmware is a Hub too; this guide says "E32 V2" or
-"the E32" only where it means that hardware. The steps: firmware installed, connected to your
+Gateway E32 V2 that runs this software is a Hub too; this guide says "E32 V2" or
+"the E32" only where it means that hardware. The steps: software installed, connected to your
 network and boiler, linked to Home Assistant, and your rooms set up with a
 week program. You do not need to be a developer. You do need to be
 comfortable adding a custom integration to Home Assistant (with the Marketplace, or by
@@ -16,21 +16,21 @@ copying files) and, once, connecting the Hub to your boiler.
 
 Emthera was called OpenThermostat before; if you know it by that name, you are in the right place, and nothing you set up changes.
 
-It matches the firmware version you install and the Home Assistant
-integration that the release notes pair with it. Always install the firmware
-and the integration versions that the release notes pair together: a firmware
+It matches the software version you install and the Home Assistant
+integration that the release notes pair with it. Always install the software
+and the integration versions that the release notes pair together: a software
 and an integration from different releases may not understand each other.
 
-> **The Hub sends nothing to the boiler until you confirm the takeover.** The
-> default path is: connect the Hub, run the **boiler test**, take over. When the
+> **The Hub does not control the boiler until you confirm the takeover.** The
+> default path is: connect the Hub, take over in the installation, then the
+> optional **boiler test**. When the
 > Hub hears that your old thermostat still asks the boiler for heat, it first
 > runs a **trial run** (shadow mode) beside it: it measures your rooms, follows
 > your week programs and calculates what it *would* ask of the boiler, and your
-> thermostat keeps controlling the boiler. The trial run is optional: you can
-> always go straight to the boiler test. The one thing that acts on your home
+> thermostat keeps controlling the boiler. The trial run is optional. The one thing that acts on your home
 > before the takeover is an optional *setting device* (a valve or thermostat
 > that Home Assistant sets to your week program); see
-> [The route to the takeover](#12-the-route-to-the-takeover-boiler-test-or-a-trial-run-first).
+> [The takeover, then the boiler test](#12-the-takeover-then-the-boiler-test).
 
 Want someone to check the guide as they go? Give them the
 [installation checklist](INSTALL-CHECK.md): each step, its expected result
@@ -46,17 +46,17 @@ Assistant.
 ## Contents
 
 1. [What you need](#1-what-you-need)
-2. [Install the firmware on the E32 (first time, over USB)](#2-install-the-firmware-on-the-e32-first-time-over-usb)
-3. [First start: connect the Hub to your Wi-Fi](#3-first-start-connect-the-e32-to-your-wi-fi)
+2. [Install the software on the E32 (first time, over USB)](#2-install-the-software-on-the-e32-first-time-over-usb)
+3. [First start: connect the Hub to your Wi-Fi](#3-first-start-connect-the-hub-to-your-wi-fi)
 4. [Sign in and change the admin password](#4-sign-in-and-change-the-admin-password)
 5. [Basic settings: time zone and boiler reception](#5-basic-settings-time-zone-and-boiler-reception)
-6. [Connect the Hub to the boiler](#6-connect-the-e32-to-the-boiler)
+6. [Connect the Hub to the boiler](#6-connect-the-hub-to-the-boiler)
 7. [Pair Bluetooth thermometers (optional)](#7-pair-bluetooth-thermometers-optional)
-8. [MQTT: let the Hub talk to Home Assistant](#8-mqtt-let-the-e32-talk-to-home-assistant)
+8. [MQTT: let the Hub talk to Home Assistant](#8-mqtt-let-the-hub-talk-to-home-assistant)
 9. [Install the Home Assistant integration](#9-install-the-home-assistant-integration)
-10. [Add the integration and connect the Hub](#10-add-the-integration-and-connect-the-e32)
+10. [Add the integration and connect the Hub](#10-add-the-integration-and-connect-the-hub)
 11. [Add your rooms](#11-add-your-rooms)
-12. [The route to the takeover: boiler test, or a trial run first](#12-the-route-to-the-takeover-boiler-test-or-a-trial-run-first)
+12. [The takeover, then the boiler test](#12-the-takeover-then-the-boiler-test)
 13. [Updates](#13-updates)
 14. [Backup and restore](#14-backup-and-restore)
 15. [Secure your setup](#15-secure-your-setup)
@@ -71,13 +71,13 @@ Assistant.
   are built for this board only; the original E32 and the ESP32-S3 gateways
   are different boards.
 - A boiler that speaks **EMS Classic (EMS 1.0)**, connected directly or
-  through an adapter such as the Bosch EasyControl Adapter. Boilers that only
-  speak **EMS+ (EMS 2.0) are supported read-only until their model is
-  verified**: the Hub reads them and runs a trial run beside the thermostat,
-  but does not control them. Today no EMS+ model is verified (see
-  [an EMS+ boiler](#an-ems-boiler-the-attended-test-with-the-thermostat-disconnected)).
+  through an adapter such as the Bosch EasyControl Adapter. A boiler that
+  speaks **EMS+ (EMS 2.0)**: on the Emthera Hub the boiler you choose in the
+  installation decides how the Hub controls it; an E32 V2 reads it and does not
+  control it (see
+  [an EMS+ boiler](#an-ems-boiler-does-the-boiler-follow)).
 - A **USB-C cable that carries data** (not a charge-only cable) and a
-  computer. A new E32 gets its first firmware over USB; later updates go over
+  computer. A new E32 gets its first software over USB; later updates go over
   the network.
 - At least one **temperature source per room**: a supported Bluetooth
   thermometer, or a temperature sensor or thermostat that is already in Home
@@ -95,7 +95,7 @@ Assistant.
   Assistant's **MQTT integration**. All live values travel between the Hub and
   Home Assistant over MQTT. Section 8 explains how to set it up.
 - Internet access for Home Assistant, so it can fetch the signed update list
-  and the firmware files from the Emthera update website
+  and the software files from the Emthera update website
   (`updates.emthera.nl`).
 - The **Marketplace** (**Settings → Marketplace**, built into Home Assistant
   2026.11 and newer) is the easiest way to install and update the integration
@@ -113,11 +113,12 @@ Assistant.
 
 **Not needed:** a cloud account or the ESPHome integration. Without
 Home Assistant, sections 8 to 11 do not apply: you then set up the rooms on
-the Hub itself (see the [user guide](USER-GUIDE.md#6-add-your-first-room-on-the-e32)).
+the Hub itself (see the [user guide](USER-GUIDE.md#6-add-your-first-room-on-the-hub)).
 
 <a id="2-install-the-firmware-on-a-new-e32-usb"></a>
 
-## 2. Install the firmware on the E32 (first time, over USB)
+<a id="2-install-the-firmware-on-the-e32-first-time-over-usb"></a>
+## 2. Install the software on the E32 (first time, over USB)
 
 You do this only once. Later updates go over your network and keep your
 settings (see [Updates](#13-updates)).
@@ -129,10 +130,10 @@ settings (see [Updates](#13-updates)).
 
 ### 2.1 Download the installation image
 
-The firmware is not on GitHub. It comes from **emthera.nl/firmware**.
+The software is not on GitHub. It comes from **emthera.nl/firmware**.
 
 1. Open [emthera.nl/firmware](https://emthera.nl/firmware) and choose the
-   newest firmware for the **BBQKees Gateway E32 V2**.
+   newest software for the **BBQKees Gateway E32 V2**.
 2. Download the installation image for a first installation. You need two
    files:
    - `e32v2-factory.bin`: the complete installation image, written at address
@@ -141,8 +142,7 @@ The firmware is not on GitHub. It comes from **emthera.nl/firmware**.
      check that the image was written correctly.
 
    The update file on the same page (`firmware.bin`, or a file named after
-   the version) is for updates only: you upload it on the Hub's page **System →
-   Firmware update**, or Home Assistant installs it for you (section 13). The
+   the version) is for updates only: you upload it under **Settings → Installation → Update by hand** or Home Assistant installs it (section 13). The
    factory image is only for a first installation or a clean reinstall.
 
 ### 2.2 Connect the E32 to your computer
@@ -153,7 +153,7 @@ The firmware is not on GitHub. It comes from **emthera.nl/firmware**.
    install.
 3. If your computer shows no new serial port (a COM port on Windows), install
    the USB driver that BBQKees recommends; see the
-   [BBQKees firmware update guide](https://bbqkees-electronics.nl/wiki/gateway/firmware-update-and-downgrade.html#gateway-s3-s3-lr-and-e32-v2).
+   [BBQKees software update guide](https://bbqkees-electronics.nl/wiki/gateway/firmware-update-and-downgrade.html#gateway-s3-s3-lr-and-e32-v2).
 
 Then choose one of the two routes below. Route A needs no installation on
 your computer.
@@ -241,8 +241,7 @@ The setup network stays open for about 15 minutes. If it closes before you
 are done, unplug the Hub and plug it in again: it opens again as long as no
 Wi-Fi network has been saved.
 
-**Ethernet instead of Wi-Fi (optional):** after signing in, open **System → Settings**,
-section **Network**, set **Hub network (active after restart)** to
+**Ethernet instead of Wi-Fi (optional):** open **Settings → System → Network**, set **Hub network (active after restart)** to
 **Ethernet only**, choose **Save settings**, let the Hub restart and plug in
 the network cable. Your router then gives the Hub a new address; look it up in
 the router.
@@ -259,12 +258,12 @@ the router.
    your old thermostat always works (a button on this step while the Hub
    controls the boiler).
 
-*Why it matters:* with the default password, anyone on your network could
+*Why it matters:* with the factory password, anyone on your network could
 change your heating. Write the new password down: Home Assistant asks for it in
 section 10. If you ever forget it, you can reset it over USB
 ([section 16](#16-forgotten-password-and-wi-fi-recovery-over-usb)).
 
-*A Hub that was set up with an older firmware and still uses `admin`:* after the
+*A Hub that was set up with older software and still uses `admin`:* after the
 update it keeps heating as before and Home Assistant keeps reading it, but
 changes wait. Home Assistant shows the repair **Hub still uses the default
 password**; choose **Fix**, enter a new password twice and submit. Home
@@ -272,25 +271,22 @@ Assistant changes it on the Hub and stores it, in one step. You can also sign
 in on the Hub page, which asks for the new password at once; Home Assistant
 then asks you for it once (Settings → Devices & services).
 
-The Hub menu reads **Overview, Rooms, Home, Boiler** and **System**. System
-holds Settings, Password, Backup and restore, Installation (what was checked
-while you set up, with a button to repeat each check), Devices
-(Bluetooth sensors and Shelly devices), Firmware update, Diagnostics and system log, About, Restart device
-and, once you are signed in, **Sign out**. In Dutch: Overzicht, Ruimtes, Huis,
-Ketel and Systeem (Sign out is Afmelden). The language follows your browser;
-change it at the bottom of any page.
+The Hub menu reads **Overview, Rooms, Boiler, Learning, Diagnostics** and **Settings**
+(on a phone **Learning** and **Diagnostics** are under **More**). Settings
+has six lines: **Rooms**, **House**, **Heating and boiler**, **Devices** (your Bluetooth sensors and Shelly devices), **Installation** and
+**System** (Password and language, Network, Home Assistant, Software update, Make a backup, About, Restart device and, once you are signed in, **Sign out**).
+In Dutch: Overzicht, Ruimtes, Ketel, Leren, Diagnose and Instellingen (Meer on a phone; Sign out is Afmelden). The language follows your browser;
+change it in **Password and language**.
 
-**System → Settings** opens the page with the sections Password, Network,
-Home Assistant (the link and its MQTT broker), Time, Backup and restore and
-Advanced; Password and Backup and restore also have their own menu rows. The
-tools for developers are under **System → Diagnostics and system log → For
-developers**. Messages of an older Home Assistant integration may still name the earlier
-menu path *System → Network and Home Assistant → MQTT*; it is now **System →
-Settings → Home Assistant**.
+**Settings → System → Network** has the sections Network, Time and
+Advanced. The
+tools for developers are under **Diagnostics → Diagnostics and system log → For
+developers**. The link with Home Assistant and its MQTT broker are under
+**Settings → System → Home Assistant**.
 
 ## 5. Basic settings: time zone and boiler reception
 
-Both are on the **System → Settings** page. When you are done, choose **Save settings**
+Both are on **Settings → System → Network**. When you are done, choose **Save settings**
 at the bottom. The Hub then offers a restart so the changes take
 effect; choose **Restart now**.
 
@@ -302,7 +298,7 @@ effect; choose **Restart now**.
    Advanced)" and enter it under **Advanced**, for example
    `EST5EDT,M3.2.0,M11.1.0` for US Eastern.
 2. **Boiler reception** (fold **Advanced**, near the bottom):
-   tick **Boiler bus (EMS) on**. A newly installed Hub starts with this off, so it
+   tick **EMS on**. A newly installed Hub starts with this off, so it
    receives no boiler data until you turn it on. Turning it on only lets the
    Hub *listen* to the boiler; it does not let it send heat requests.
 
@@ -323,19 +319,19 @@ Leave the other settings as they are for now. MQTT follows in section 8.
    describes for your setup.
 2. **Leave your existing thermostat connected and in control for now.** The
    Hub only listens; it hears whether a thermostat still asks the boiler for
-   heat and picks its route from that (section 12). The boiler test tells you
-   when to disconnect it.
+   heat. You disconnect it before you take over (section 12).
 3. Switch the boiler on again.
-4. On the Hub, open **Boiler**. Within a few minutes it shows live values such
-   as flow and return temperature, the burner status and the boiler's
-   **Display code** in words. "Listening to the boiler bus (EMS) is off."
-   means the **Boiler bus (EMS) on** setting from section 5 is still off.
-5. Open **Boiler model**, choose your boiler and choose **Save boiler
-   selection**. This only changes the name and picture shown; it does not
-   change how the Hub talks to the boiler.
-6. After about 10 minutes, the tab **My boiler** names the boiler the Hub
-   recognised on the bus, and whether it may control it
-   ([boiler recognition](USER-GUIDE-REFERENCE.md#boiler-recognition-my-boiler)).
+4. On the Hub, open **Diagnostics → All boiler data**. Within minutes it shows values such
+   as flow and return temperature, the burner status and the
+   **Display code** in words. "Listening to EMS is off."
+   means the **EMS on** setting from section 5 is still off.
+5. Open **Settings → Heating and boiler → Choose and connect the boiler**. Under **Your boiler**, choose **Choose the type** (or
+   **Choose another boiler**). Choose the brand, then the type, or **My boiler
+   is not in the list**, then **Next**. The type is only a name and says
+   which table explains the display code.
+6. After about 10 minutes, **Your boiler** names the boiler the Hub
+   recognised on the bus
+   ([boiler recognition](USER-GUIDE-REFERENCE.md#boiler-recognition)).
 
 Not every boiler reports every value; water pressure, for example, is missing
 on many models. The Hub never makes up a value that the boiler does not
@@ -348,13 +344,12 @@ Bluetooth thermometers have one advantage: the Hub receives them itself, so
 they keep working when Home Assistant is offline.
 
 Supported: **Shelly BLU H&T Display**, **Xiaomi Monitor 3 (MJWSD05MMC)** with
-its bindkey, and thermometers with **pvvx firmware** (BTHome v2, plain or with
+its bindkey, and thermometers with **pvvx software** (BTHome v2, plain or with
 a bindkey, or the older PVVX Custom format).
 
 1. Place the sensor in the room, away from radiators, windows and direct sun,
-   and within Bluetooth range of the Hub.
-2. On the Hub, open **System → Devices** and, under **Bluetooth sensors**, choose **Search nearby**. The list shows
-   up to 32 of the strongest nearby devices.
+   in Bluetooth range.
+2. Open **Settings → Devices**, choose **Add a device**, then **Bluetooth sensor** and **Search nearby**; it lists up to 32 of the strongest nearby devices.
 3. Click your sensor. Give it a clear name (for example "Living room
    thermometer") and check its profile. Enter the encryption key only if the
    sensor uses one; Xiaomi Monitor 3 always needs its bindkey. Keys are stored
@@ -380,7 +375,7 @@ example for a pvvx thermometer.
 MQTT is the messenger between the Hub and Home Assistant: the Hub sends its
 room temperatures, boiler values and calculations through an MQTT *broker*,
 and Home Assistant reads them there. Home Assistant's own setup step
-([section 10](#10-add-the-integration-and-connect-the-e32)) refuses to
+([section 10](#10-add-the-integration-and-connect-the-hub)) refuses to
 continue until MQTT is on, so do this first.
 
 ### 8.1 A broker and Home Assistant's MQTT integration
@@ -409,7 +404,7 @@ user does not need to be an administrator.
 
 ### 8.3 MQTT settings on the Hub
 
-On the Hub, open **System → Settings**, section **Home Assistant**, part
+Open **Settings → System → Home Assistant**, part
 **MQTT broker**:
 
 1. Tick **Connect to the MQTT broker**.
@@ -424,13 +419,11 @@ On the Hub, open **System → Settings**, section **Home Assistant**, part
 6. Leave **Home Assistant link** and **HA adapter ID** at the top of the same
    section alone. Home Assistant fills them in itself in section 10.
 7. Choose **Save settings** and let the Hub restart. Under the broker switch
-   the page says (firmware 1.4.5) that the Hub sends nothing over MQTT without the
+   the page says (software 1.4.5) that the Hub sends nothing over MQTT without the
    Home Assistant link: that is right at this point. **Connect Hub** in Home
    Assistant (section 10) switches the link on.
 
-After the restart, the log on **System → Diagnostics and system log** shows
-whether the Hub reached the broker; the console command `mqtt` on the same
-page shows the connection and its counters.
+Afterwards the log on **Diagnostics → Diagnostics and system log** shows whether the Hub reached the broker; the console command `mqtt` there shows its connection and counters.
 
 ## 9. Install the Home Assistant integration
 
@@ -443,7 +436,7 @@ See 9.3 to move to the Marketplace. Coming from OpenThermostat
 (1.4.6 or older)? See 9.4.
 
 Always install the integration version that the release notes pair with your
-Hub firmware.
+Hub software.
 
 ### 9.1 With the Marketplace (recommended)
 
@@ -482,7 +475,7 @@ repositories move to the Marketplace by themselves.
 ### 9.2 Without the Marketplace: the release ZIP
 
 1. On the [releases page of the integration](https://github.com/dielessen/emthera-ha/releases),
-   choose the release that the release notes pair with your firmware. Its name
+   choose the release that the release notes pair with your software. Its name
    is the version, for example `1.4.6`. Under **Assets**, download **Source
    code (zip)**.
 2. Extract the ZIP on your computer. It contains a folder
@@ -510,7 +503,7 @@ stay as they are. Nothing needs to be removed first.
 2. Keep the Emthera entry under **Settings → Devices & services**. Do
    not delete it and do not add the integration a second time.
 3. Follow 9.1: add the custom repository and install the version that
-   matches your Hub firmware (the version you have, or the newer one the
+   matches your Hub software (the version you have, or the newer one the
    release notes pair with it). The Marketplace replaces the files in
    `custom_components/emthera`.
 4. Restart Home Assistant.
@@ -666,7 +659,7 @@ a room**). Fill in the **Hub room** form:
    any. Tick **Use the Bluetooth sensors first** to make them lead and keep the
    Home Assistant sources as backup.
 6. **Setting device (optional)**: see [11.3](#113-the-setting-device).
-7. **Temperature without a week program**: a safe fixed temperature, for
+7. **Temperature without a week program**: a fixed temperature, for
    example 19 °C. The room keeps it when it has no week program, and until the
    Hub has a valid clock.
 8. **Week program on the Hub**: the form fills in the **Workdays and weekend**
@@ -685,7 +678,7 @@ a room**). Fill in the **Hub room** form:
    it for the next) and **Pause after** (2 minutes by default). See 11.5.
 10. **Temperature limits** (folded section): the lowest and highest target this
     room may get. The program and any manual change stay within them.
-11. **Persons** (folded section, optional): **Persons of this room**, for
+11. **People** (folded section, optional): **People in this room**, for
     example the people who sleep in a bedroom. See 11.5.
 12. Choose **Submit**. The room is saved on the Hub right away. Choose **Add a
     room** for the next one, or close the window.
@@ -695,16 +688,15 @@ from 08:30, 20 °C from 17:00 and 16 °C from 22:30; at the weekend 20 °C from
 08:00 and 16 °C from 23:00.
 
 To change or remove a room later: the dashboard's **Settings → Rooms**, then the
-room (**Remove room** is at the bottom); its radiator valves, persons and
+room (**Remove room** is at the bottom); its radiator valves, people and
 temperature limits are on the same screen (see
 [Radiator valves](USER-GUIDE-REFERENCE.md#radiator-valves)). Without the dashboard:
 **Configure → Rooms → Edit or remove a room**, pick the room and choose **Edit
 room**.
 
-On the Hub **Rooms** page each room is a card that opens with a click. Inside
-it, the blocks **Temperature**, **Week program**, **Windows and doors**,
-**Persons** and, since 1.4.4, **Learning** (with **Learn again**) fold open too; a
-closed block shows a one-line summary.
+On the Hub **Rooms** page each room is a card that opens a page with the room
+now and a menu: **Week program**, **Temperatures**, **Windows & doors**,
+**People** and **Set up this room** (there: **Learning**, with **Learn again**).
 
 ### 11.2 Edit the week program in the visual planner
 
@@ -781,8 +773,7 @@ These limits are the lowest and highest water temperature to the heating
 (flow temperature) that the Hub may ask of the boiler, for all rooms
 together. Check them on the dashboard's **Settings → Heating and boiler → Water
 temperature limits** in Home Assistant (without the dashboard: **Configure →
-Heating and boiler → Water temperature limits**; without Home Assistant: the Hub
-**Home** page, section **Water temperature limits**, then **Save limits**). The default is 30–60 °C. Floor
+Heating and boiler → Water temperature limits**; without Home Assistant: **Settings → Heating and boiler → Smart warm-up and heating curve**, then **Save limits**). The default is 30–60 °C. Floor
 heating fed without a mixing valve usually needs at most 45–50 °C; radiators
 often need 60–75 °C on cold days. The Hub never asks for more than the maximum heating temperature
 set on the boiler itself.
@@ -800,17 +791,17 @@ On the dashboard's **Settings** tab (without the dashboard: the same items under
   house, how long everyone must be away, and the temperature for an empty
   house. In the house mode Automatic the rooms go to the away temperature once
   everyone has been away for that time (15 minutes by default). A room can
-  also have **persons of its own** (Configure's room form, section **Persons**):
+  also have **people of its own** (Configure's room form, section **People**):
   it goes to the away temperature when they are all away, also while others are
   home.
 - **Settings → House → House mode and holiday**: the **House mode**
   **Automatic**, **At home**, **Away** or **Holiday** (for a holiday that starts
   now you also choose when it ends); the same control is on the Hub device, on
-  the dashboard and on the Hub's **Home** page. Under it the holiday planner,
+  the dashboard and on the Hub's **Settings → House** page. Under it the holiday planner,
   next.
 - **Holiday planner** (**Planned holidays** with **Plan a holiday**, and
   **Temperature on holiday**; in Configure without the dashboard: **House →
-  House mode and holiday**; on the Hub: the **Home** page, block **Holidays**):
+  House mode and holiday**; on the Hub: the **Settings → House** page, block **Holidays**):
   plan up to 8 holidays ahead,
   each with a start and an end (back home, at most a year ahead). A holiday
   starts and ends by itself. During it every room stays at most **Temperature
@@ -845,83 +836,67 @@ On the dashboard's **Settings** tab (without the dashboard: the same items under
 - The **Emthera** dashboard in the sidebar opens on the **Overview**
   tab. It starts with the **house card**: what the boiler does now, the boiler
   request while rooms want heat, today's gas and burner starts and the day so
-  far. Under it is a status card for each room with its temperature and target
-  and, in one line, why the room heats or not (the rooms that are on come
-  first; the house card shows the room that is on as a figure too). Next to the room cards
-  stand **Today** (when each room warms up next) and **House** (home or away,
-  holiday, outdoor temperature). The **Rooms** tab has the 24-hour graph of
-  each room. The Hub's own **Overview** shows the same line on
+  far. Under it is the drawing **Heat now**: the boiler, the manifolds and each
+  room with its temperature and target and, in one line, why the room heats or
+  not. Then come **Today** (when each room warms up next) and **House** (home or
+  away, holiday, outdoor temperature). The **Rooms** tab has the thermostat and
+  the 24-hour graph of each room. The Hub's own **Overview** shows the same line on
   each room's card, in the same words, also without Home Assistant.
 - Each room has its own group on the integration page, with a thermostat
   (climate entity).
 - The **Heating problem** sensor is off when all is well, and **Settings →
   System → Repairs** shows no **Heating needs attention** message.
 - On the Hub, the **Rooms** page shows the rooms read-only with "Managed in
-  Home Assistant". **Edit here anyway** unlocks editing on the Hub for when
+  Home Assistant". **Edit here** unlocks editing on the Hub for when
   Home Assistant is not reachable.
 - Once the Hub has measured a day, **Yesterday** shows how it went: heating
   hours, burner starts per heating hour, short burner runs, gas for heating
   (an estimate), degree-days and, per room, how many minutes late or early it
   was warm and how far it overshot. In Home Assistant it is the section
   **Yesterday** of the **Learning** tab (each figure is
-  also a sensor); on the Hub it is on the **Home** page, under **What the Hub has learned**.
+  also a sensor); on the Hub it is under **Learning**.
 
 **Without Home Assistant**, rooms are set up on the Hub **Rooms** page
-instead; see [Add your first room on the Hub](USER-GUIDE.md#6-add-your-first-room-on-the-e32).
+instead; see [Add your first room on the Hub](USER-GUIDE.md#6-add-your-first-room-on-the-hub).
 
 <a id="12-what-the-trial-run-does-and-does-not-do"></a>
 
-## 12. The route to the takeover: boiler test, or a trial run first
+## 12. The takeover, then the boiler test
 
-The route to the takeover follows what the Hub hears on the boiler bus
-during its first two minutes, as long as it has no room plan stored yet:
+On a Hub you confirm the takeover only in the installation (in Home Assistant
+also with **Fix**): **Settings → Heating and boiler → Boiler test and takeover** has no button for it. The test runs only after it. Before the
+takeover **Test whether the boiler follows** has no
+start button; it says: "The Hub does not control your boiler yet. The takeover comes first: let the Hub take over in the installation. Then this test can run as an extra check." and has the button **Go to the takeover**. After
+the takeover the button is **Start the boiler test**, or **Run the test anyway**
+when the Hub controlled this boiler before.
 
-- **Another thermostat still asks the boiler for heat** (an EMS thermostat
-  such as a tado on the bus): the Hub starts with a **trial run** beside it.
-  It calculates and compares, sends nothing, and the Rooms page shows
-  **Ready for the Hub to control the boiler?**; its last step is the boiler
-  test below.
-- **No other thermostat is heard** (none, already removed, or one that is not
-  an EMS thermostat): the plan starts in **active control**, and the Rooms page
-  leads you through the **Boiler test and takeover**. Active control still
-  sends nothing to the boiler until you confirm the takeover.
-- **Still listening:** the page says "Checking the boiler bus…" and the Hub
-  stays in the trial run until it knows.
+Before you take over, switch the boiler off, disconnect your old thermostat from
+the boiler and switch the boiler on again. The installation then shows the
+screen "Let the Hub take over". It says: "Your old thermostat must be off or
+disconnected from the boiler." Tick: "My old thermostat is off or disconnected.
+The Hub may ask the boiler for heat from now on." Then choose **Confirm the
+takeover**.
 
-The Rooms page says which route it chose and why, and you can always choose
-the other one: **Trial run first (compare with your thermostat)** or **Go
-straight to the boiler test**. An installation that already has a room plan
-keeps its mode.
-
-**Boiler test and takeover** (Hub **Boiler** page, tab **Test and takeover**). With someone at the boiler,
-about 30 minutes; **Start the boiler test** first asks you to stay near the
+**The boiler test** (optional, after the takeover; with someone at the boiler,
+about 30 minutes). **Start the boiler test** first asks you to stay near the
 boiler, so you can switch it off if something looks wrong. The Hub checks each
 step itself from what the boiler reports and shows it as passed, waiting or
 failed, with what to do. No existing thermostat is required: the page speaks
 of an old thermostat only when the Hub has heard another controller ask the
 boiler for heat (it remembers that).
 
-1. **No other thermostat on the boiler** (**Disconnect your old thermostat**
-   when the Hub heard one): with an old thermostat, switch the boiler off,
-   disconnect the thermostat from the boiler and switch the boiler on again.
-   Passes when no other thermostat is heard for 2 minutes while boiler
-   messages arrive.
-2. **Confirm the takeover:** **Confirm the takeover** opens the usual
-   confirmation ("Let the Hub control the boiler?"; after an old thermostat:
-   "Confirm that your current thermostat is disconnected…"). Passes once the
-   Hub controls the boiler.
-3. **Start heating:** the Hub sets the first active room with a working sensor
+1. **Start heating:** the Hub sets the first active room with a working sensor
    about 1 °C above its temperature, as a temporary change with an end time
    (the week program is not changed). Passes when the burner starts for
    heating within 10 minutes and the water to heating gets at least 3 °C
    warmer within 15 minutes.
-4. **Hot water while heating:** open a hot tap for 3 minutes. Passes when hot
+2. **Hot water while heating:** open a hot tap for 3 minutes. Passes when hot
    water goes first and heating resumes within 5 minutes after it, without a
    warning. A boiler without hot water can skip this step.
-5. **Stop heating:** the room is set 0.5 °C below its temperature. Passes when
+3. **Stop heating:** the room is set 0.5 °C below its temperature. Passes when
    the burner switches off within about 45 seconds of the Hub's request for no
    heat (after its shortest run) and stays off for 5 minutes.
-6. **Done:** "The Hub now controls your boiler." The temporary change ends and
+4. **Done:** "The Hub now controls your boiler." The temporary change ends and
    the week program continues.
 
 Each step has a time limit. The Hub stops the test with "Stop and give control
@@ -933,8 +908,7 @@ temperature, the boiler is silent for 3 minutes, or a boiler settings change
 or the installer check (Diagnostics, **For the installer**) uses the connection to the boiler
 (a start is refused while one runs). **Stop the test** ends it at any step.
 
-**The Hub remembers the test** over restarts and firmware updates. The Boiler
-page says for example "Last test: passed on 1 Nov 2026, 21:12." with the
+**The Hub remembers the test** over restarts and software updates. **Boiler test and takeover** says for example "Last test: passed on 1 Nov 2026, 21:12." with the
 highest water temperature the Hub asked during it; a test that was still
 running when the Hub restarted shows as ended by the restart. **I have already
 done this test** marks it as done without running it: the page then says
@@ -944,8 +918,8 @@ it. A Hub that has controlled this boiler before (for example since an
 earlier release) shows "Not needed: the Hub has controlled this boiler
 before." When the test passed, is marked or is not needed, its steps fold away
 and **Run the test anyway** stays available. While the test needs you (running,
-before the takeover, after a safety stop), **Active control** on the Rooms page
-says so in one line with a link to it. Home
+before the takeover, after a safety stop), **Who controls the boiler** says where things stand in one line, and **Go to the
+takeover** opens the takeover. Home
 Assistant shows it as attributes of the sensor *Ready for Hub control*
 (`boiler_test`, `boiler_test_summary`, `boiler_test_at`, `boiler_test_flow_c`,
 `boiler_test_marked_at`, `boiler_test_steps`, `boiler_test_step`,
@@ -954,9 +928,7 @@ takeover now** does the same takeover without it. Starting the test during a tri
 run asks first, because it ends the trial run; a start the Hub refuses leaves the
 trial run as it was.
 
-This is the only boiler test: the attended heating test of the
-Boiler page is retired. What stays, since 1.2.0 under **System → Diagnostics and
-system log → For the installer**, never asks the boiler for heat: the zero-only
+This is the only boiler test: the attended heating test is retired. What stays, under **Diagnostics → Diagnostics and system log → For the installer**, never asks the boiler for heat: the zero-only
 check, reading the heating settings and a device identity, and the measurement
 report.
 
@@ -980,7 +952,6 @@ The trial run is optional. **The Hub does:**
 - send any heat request to the boiler. Your existing thermostat keeps
   controlling the boiler. The Overview says **Your thermostat controls the
   boiler** and, under **How this works**, that this is a trial run;
-- change any boiler setting;
 - learn from how your boiler answers its requests (its ceiling and rest, see
   [Listening to the boiler](USER-GUIDE-REFERENCE.md#listening-to-the-boiler)); the
   boiler's response says **Hub not controlling the boiler** until the takeover;
@@ -1004,57 +975,28 @@ That is usually what you want, but it means your heating can change on the
 day you set it up. If you only want to watch during the trial run first, leave the
 setting device empty and add it later.
 
-The firmware can control the boiler, but it never starts on its own. The Hub
+The software can control the boiler, but it never starts on its own. The Hub
 takes over only after you confirm it (with an existing thermostat on the
-boiler: after you disconnected it): in the boiler test (step 2), or with **Let
-the Hub control the boiler** (after an old thermostat: **My thermostat is
-disconnected from the boiler — let the Hub take over**) in the **Active
-control** section of the **Rooms** page. Do that with someone at the boiler;
+boiler: after you disconnected it), on a Hub only in the installation; in Home
+Assistant also with **Fix** (section 12). Do that with someone at the boiler;
 the switch-over procedure has the details and the hand-back.
 Until then, an existing thermostat stays connected and in control.
 
-### An EMS+ boiler: the attended test with the thermostat disconnected
+### An EMS+ boiler: does the boiler follow?
 
-An EMS+ boiler is read, and the Hub runs a trial run beside your thermostat,
-but it does not control the boiler. The boiler test above does not run on an
-EMS+ boiler, and there is no takeover for it until its model is verified. Keep
-your thermostat connected and in control.
+On the Emthera Hub the boiler you choose in the installation decides how the Hub
+controls it. What the Hub recognises of your EMS+ boiler is only shown. The Hub
+controls a boiler only after you took it over yourself. An E32 V2 reads an EMS+
+boiler and does not control it.
 
-Testers who want to help can run one **attended test** instead. It is the only
-moment the thermostat is disconnected from an EMS+ boiler. The steps are in the
-[user guide](USER-GUIDE.md#b-the-attended-test-only-if-you-want-to-help); the
-details in the
-[reference](USER-GUIDE-REFERENCE.md#the-attended-test). In short:
-
-> **Warning.** During the test the Hub asks your boiler for heat, at a low
-> water temperature, for at most 10 minutes. Stay at the boiler for the whole
-> test, about 20 minutes. If anything looks wrong, switch the boiler off with
-> its main switch: heating stops at once.
-
-1. Photograph and label the thermostat's wires at the boiler.
-2. Switch the boiler off, disconnect the thermostat, switch the boiler on.
-3. Wait 10 minutes: the Hub starts the test only after 10 minutes without
-   another thermostat on the bus.
-4. On the Hub, open **Boiler**, block **Test your EMS+ boiler** (tab
-   **Settings**). Tick **The thermostat is disconnected** and choose **Start the
-   test**. Choose **I am at the boiler** within 60 seconds.
-5. Watch the boiler, with the Hub page open and signed in: the block shows each
-   step, its countdown and what the boiler shows. **Stop the test** ends it at
-   any moment. The Hub ends the test by itself, always with three requests for
-   no heat; at any doubt it does so at once, and also when your sign-in ends.
-
-**Put the thermostat back** as soon as the test has ended, also when it
-stopped early:
-
-1. Switch the boiler off.
-2. Reconnect the thermostat's two labelled wires, as in the photo.
-3. Switch the boiler on. Within a few minutes the thermostat asks for heat
-   again. Check hot water, the water pressure and the boiler display.
-
-The Hub goes back to its trial run by itself. The block says **Last test** and the result. A passed test makes **My
-boiler** say **Tested by you: the result waits for review** until the Hub
-restarts; the Hub still does not control the boiler. Share the result as the
-[user guide](USER-GUIDE.md#c-share-your-result) describes.
+**Diagnostics → All boiler data** shows the card **Does the boiler follow?** (the first block), Before the takeover it says: "The Hub does not
+control this boiler yet. After the takeover it watches whether the boiler
+follows." The card also says: "The Hub watches during ordinary heating whether
+the boiler does what it asks. It only watches: it changes nothing." Testers who want to help choose **Copy for Emthera** on that card and
+paste the text in a message; the steps are in the
+[user guide](USER-GUIDE.md#b-does-the-boiler-follow-only-if-you-want-to-help);
+the details in the
+[reference](USER-GUIDE-REFERENCE.md#does-the-boiler-follow).
 
 <a id="9-updates"></a>
 
@@ -1067,29 +1009,29 @@ erases everything.
 ### 13.1 Update order
 
 When a new release pair comes out, read its release notes first. They say
-which integration goes with which firmware. Home Assistant shows the firmware's
-notes with the update on the **Firmware** entity (Settings → Updates); the
+which integration goes with which software. Home Assistant shows the software's
+notes with the update on the **Software** entity (Settings → Updates); the
 integration's notes are on the
 [releases page of the integration](https://github.com/dielessen/emthera-ha/releases). Usually: **update the integration
-first, then the firmware.**
+first, then the software.**
 
 **The usual order,** for every release:
 
 1. Update Emthera in the Marketplace (**Settings → Updates**) and restart
    Home Assistant ([13.2](#132-update-the-integration)). The integration comes
    first.
-2. Install the Hub firmware from the **Firmware** update entity
-   ([13.3](#133-update-the-e32-firmware-from-home-assistant-recommended)), while
+2. Install the Hub software from the **Software** update entity
+   ([13.3](#133-update-the-hub-software-from-home-assistant-recommended)), while
    someone is home.
-3. The takeover stays. Since firmware 1.4.6 a firmware update keeps it while the
+3. The takeover stays. Since software 1.4.6 a software update keeps it while the
    boiler and the way the Hub talks to it are unchanged; the Hub resumes about
    two minutes after its restart, as after any restart. Only when something
    changed (another boiler, another way to talk to it, a boiler it could not
-   check, or a firmware with new takeover rules) does the Hub ask again, and
+   check, or a software with new takeover rules) does the Hub ask again, and
    until you confirm it only asks for heat for a room below 8 °C. Home Assistant then shows a
    repair that says why (Settings → System → Repairs): choose **Fix**, or confirm
-   on the Hub **Boiler** page under **Boiler test and takeover**. Up to 1.4.5
-   every firmware update asked again.
+   the takeover again in the installation. Up to 1.4.5
+   every software update asked again.
 
 Every release has one block below, newest first. **Two or more releases behind?**
 Updating straight from an older version works: read every block from your
@@ -1113,14 +1055,14 @@ are tested one step at a time, from one version to the next.
 | 1.1.0 | 1.2.0 | From 1.1.0 to 1.2.0 |
 | 1.0.0 | 1.1.0 | From 1.0.0 to 1.1.0 |
 
-**From 1.4.8 to 1.4.9** (Home Assistant integration 1.4.9; a BBQKees Gateway keeps firmware 1.4.6; the first firmware of the Hub is 1.4.9-rc.1). Update
+**From 1.4.8 to 1.4.9** (Home Assistant integration 1.4.9; a BBQKees Gateway keeps software 1.4.6; the first software of the Hub is 1.4.9-rc.1). Update
 Emthera in the Marketplace and restart Home Assistant. Nothing else is needed. If the cards look
 as before, reload the page in your browser once. Automations that read the attributes of the
 boiler's display-code sensor: for a code without a service number `severity`, `severity_text`,
 `meaning`, `advice` and `code_table` can now have a value where they said unknown. Nothing was
 renamed or removed.
 
-**From 1.4.7 to 1.4.8** (Home Assistant integration 1.4.8; the firmware stays 1.4.6). This
+**From 1.4.7 to 1.4.8** (Home Assistant integration 1.4.8; the software stays 1.4.6). This
 release only repairs the move to Emthera. Update the integration in the Marketplace and restart
 Home Assistant. Nothing else changes. If you installed 1.4.7 and the move did not complete
 (for example because Home Assistant holds a device of another integration with a three-part
@@ -1131,7 +1073,7 @@ carries the HomeKit bridge's accessory numbers to the new name, so Apple Home ke
 thermostats; if a bridge cannot be carried, the move goes on and its message says so. Not moved
 yet: see [9.4](#94-update-from-the-release-before-the-rename-146-and-older).
 
-**From 1.4.6 to 1.4.7** (Home Assistant integration 1.4.7; the firmware stays 1.4.6). This
+**From 1.4.6 to 1.4.7** (Home Assistant integration 1.4.7; the software stays 1.4.6). This
 release is not an update in the usual sense: the integration is now called
 **Emthera** and has its own repository, so you move. The steps are in
 [9.4](#94-update-from-the-release-before-the-rename-146-and-older). Do not
@@ -1143,18 +1085,18 @@ What the move changes in an existing installation:
   history, settings, learned data and automations stay as they are. Entity IDs
   stay; the pages and texts now call the device "the Hub" (the device is the
   same).
-- **The firmware update entity offers nothing today.** Its update list is not
+- **The software update entity offers nothing today.** Its update list is not
   published, so it says in one sentence that the list could not be verified.
-- **Home Assistant 1.4.7 with firmware 1.4.6:** everything works. The firmware
+- **Home Assistant 1.4.7 with software 1.4.6:** everything works. The software
   is not part of this release.
 
 **From 1.4.5 to 1.4.6** (Home Assistant integration 1.4.6). Update in the usual
-order (above): the integration first, then the firmware. You do not confirm the
+order (above): the integration first, then the software. You do not confirm the
 takeover again.
 
 What the update changes in an existing installation:
 
-- **The takeover is kept.** firmware 1.4.6 keeps the confirmation that 1.4.5 stored,
+- **The takeover is kept.** software 1.4.6 keeps the confirmation that 1.4.5 stored,
   checks that the boiler is the one 1.4.5 knew, and stores it from then on with
   the boiler and the way the Hub talks to it. The Hub controls the boiler again
   about two minutes after the update, as after any restart; nothing is asked.
@@ -1175,26 +1117,26 @@ What the update changes in an existing installation:
   (still learning)") instead of Unknown or Unavailable while nothing is to
   start; an automation that uses its time should check that the state is a
   time.
-- **Home Assistant 1.4.6 with firmware 1.4.5:** everything works; after an update of
-  the firmware the Hub asks again as before, with the usual repair.
-- **Home Assistant 1.4.5 with firmware 1.4.6:** everything works; when the Hub asks
-  again, the repair says "before its firmware was updated" whatever the reason.
-- **Back to firmware 1.4.5 (a firmware downgrade):** 1.4.5 asks for the takeover
-  again, as every firmware change did up to 1.4.5. Confirm it there; updating to
+- **Home Assistant 1.4.6 with software 1.4.5:** everything works; after an update of
+  the software the Hub asks again as before, with the usual repair.
+- **Home Assistant 1.4.5 with software 1.4.6:** everything works; when the Hub asks
+  again, the repair says "before its software was updated" whatever the reason.
+- **Back to software 1.4.5 (a software downgrade):** 1.4.5 asks for the takeover
+  again, as every software change did up to 1.4.5. Confirm it there; updating to
   1.4.6 again then keeps that confirmation.
 
 **From 1.4.4 to 1.4.5** (Home Assistant integration 1.4.5), while someone is
-home. Both the integration and the Hub firmware change. Update in the usual
-order (above): the integration first, then the firmware, then confirm the
+home. Both the integration and the Hub software change. Update in the usual
+order (above): the integration first, then the software, then confirm the
 takeover again. No reload is needed.
 
 What the update changes in an existing installation:
 
 - **Settings, rooms, programs, sensors, valves and what the Hub learned are
   kept.** Nothing of the integration is removed or renamed.
-- **While a boost runs,** the Hub Overview says "Set replaces the boost, until
-  22:30": choosing **Set** ends the boost and takes your temperature.
-- **The Hub's Home page shows House and boiler in the words and figures of the
+- **While a boost runs,** the room card on the Rooms page says what **Set**
+  does to the boost: choosing **Set** ends the boost and takes your temperature.
+- **The Hub's **Learning** page shows House and boiler in the words and figures of the
   Learning tab in Home Assistant:** the learned water line, the highest water,
   and where the boiler burns steadily and starts heating.
 - **A room with many valves no longer drops out of Home Assistant.** When its
@@ -1207,28 +1149,28 @@ What the update changes in an existing installation:
   **Tapping now** with the flow, or **No tapping**, under **Hot water**. The
   *Hot water flow* sensor is no longer under Diagnostic.
 - **Connect Hub** (a step of the Home Assistant integration, not of the
-  firmware) removes the old "OpenThermostat 1.0.0" MQTT entities that the
-  previous firmware left under the Hub's former MQTT base. A house linked
+  software) removes the old "OpenThermostat 1.0.0" MQTT entities that the
+  previous software left under the Hub's former MQTT base. A house linked
   before 1.4.5 keeps them until you delete that MQTT device by hand
   (**Settings → Devices & services → MQTT**).
-- **Hub Settings** explains that the MQTT broker alone sends nothing until you
-  use **Connect Hub** in Home Assistant. The E32 V2 firmware no longer carries
+- **Hub: Home Assistant** explains that the MQTT broker alone sends nothing until you
+  use **Connect Hub** in Home Assistant. The E32 V2 software no longer carries
   the old room scheduler from before the Hub room plan.
 - **Home Assistant:** the room card keeps all five presets on a narrow phone
   (two rows), and "The Hub cannot be reached" says how things are now.
-- **Home Assistant 1.4.4 with firmware 1.4.5:** everything works; a room that lost
+- **Home Assistant 1.4.4 with software 1.4.5:** everything works; a room that lost
   details can show a blank battery or no "set to" line for a valve. The hot
   water flow tile and the "shortened" note need the integration 1.4.5.
-- **Home Assistant 1.4.5 with firmware 1.4.4:** everything works; no "shortened"
+- **Home Assistant 1.4.5 with software 1.4.4:** everything works; no "shortened"
   note, and a very crowded room can still be missing.
-- **Back to firmware 1.4.4 (a firmware downgrade):** nothing stored changes. On a
+- **Back to software 1.4.4 (a software downgrade):** nothing stored changes. On a
   seven- or eight-room Hub the scoreboard and the hot-water days are refused
   again, and the copies 1.4.5 wrote go stale.
 
 **From 1.4.3 to 1.4.4** (Home Assistant integration 1.4.4), while someone is
-home. Both the integration and the Hub firmware change this time.
+home. Both the integration and the Hub software change this time.
 
-Update in the usual order (above). Home Assistant sees the new abilities of the firmware at once. No reload is needed.
+Update in the usual order (above). Home Assistant sees the new abilities of the software at once. No reload is needed.
 
 What the update changes in an existing installation:
 
@@ -1253,24 +1195,26 @@ What the update changes in an existing installation:
 - **Dashboard:** **Diagnostics** fills the screen and lists every radiator valve;
   **Heat along only** rooms show how often they reached their temperature; a
   setting device that reports only a range shows its temperature on the room
-  card (issue #16). See the [user guide](USER-GUIDE.md#13-let-the-e32-learn).
-- **Stop boost** on the Hub Overview, also for a room without a week program.
-  The Rooms page now says "temperature without a week program" in its help.
+  card (issue #16). See the [user guide](USER-GUIDE.md#13-let-the-hub-learn).
+- **Stop boost** on the Hub's Rooms page, also for a room without a week program.
+  The setting is called **Temperature without a week program (°C)**; its help
+  says it is kept when there is no week program or the Hub does not know the
+  time yet.
 
 Mixed versions:
 
-- **Home Assistant 1.4.4 with firmware 1.4.3:** everything works as before; the
+- **Home Assistant 1.4.4 with software 1.4.3:** everything works as before; the
   Learn again buttons are missing (the Hub does not offer it), and a TRV-ZBT
   stays unknown, as in 1.4.3.
-- **Home Assistant 1.4.3 with firmware 1.4.4:** the valves are read and show their
+- **Home Assistant 1.4.3 with software 1.4.4:** the valves are read and show their
   battery and set temperature; the Learn again buttons are missing in Home
   Assistant (the Hub's own pages have them), and a valve with a message that is
   too large looks like an unknown one on the room card.
-- **Back to firmware 1.4.3 (a firmware downgrade):** nothing stored changes; the
+- **Back to software 1.4.3 (a software downgrade):** nothing stored changes; the
   TRV-ZBT valves go back to unknown, and the learned record stays readable.
 
 **From 1.4.2 to 1.4.3** (Home Assistant integration 1.4.3), while someone is
-home. The update is small: the dashboard changes most; the Hub firmware only gets
+home. The update is small: the dashboard changes most; the Hub software only gets
 one fix.
 
 Update in the usual order (above). No reload is needed.
@@ -1287,15 +1231,15 @@ What the update changes in an existing installation:
   and holds everything the Hub learns, per room in figures. A fact the Hub does
   not know yet says what it still needs.
 - **Radiator valves:** what the Hub found on each valve (put back, own program,
-  switched off by you, not responding) shows on the room card. With firmware 1.4.2
+  switched off by you, not responding) shows on the room card. With software 1.4.2
   this appears as soon as the Hub reports it.
-- **With firmware 1.4.2 still installed,** Home Assistant 1.4.3 works as before; only
-  the House page fix needs the 1.4.3 firmware.
+- **With software 1.4.2 still installed,** Home Assistant 1.4.3 works as before; only
+  the House page fix needs the 1.4.3 software.
 
 **From 1.4.1 to 1.4.2** (Home Assistant integration 1.4.2), while someone is
 home.
 
-Update in the usual order (above). Home Assistant sees the new abilities of the firmware at once. No reload is needed.
+Update in the usual order (above). Home Assistant sees the new abilities of the software at once. No reload is needed.
 
 What the update changes in an existing installation:
 
@@ -1317,7 +1261,7 @@ What the update changes in an existing installation:
   device, delete it by hand (Settings → Devices & services → MQTT → the device →
   Delete). From 1.4.5 the integration's **Connect Hub** clears it for you when it
   links a Hub that still had that older MQTT base (Home Assistant does this,
-  not the firmware).
+  not the software).
 - **Length of a manual change is gone.** The option disappears from Configure
   and the panel by itself; no reload is needed.
 - **Hot water with a tank:** once the Hub has reported a tank for a full day,
@@ -1329,9 +1273,9 @@ What the update changes in an existing installation:
   once; switch it on again under the entity's settings if you use it.
 - **Nothing stays "Unavailable" after an update,** also when Home Assistant
   restarts while the Hub is off.
-- **With firmware 1.4.1 again** (a firmware downgrade): a change "until the next
+- **With software 1.4.1 again** (a software downgrade): a change "until the next
   switch time" lasts at most 24 hours, a hot water tank's taps are not
-  counted, and what the 1.4.2 firmware stored for its hot water day is ignored.
+  counted, and what the 1.4.2 software stored for its hot water day is ignored.
 
 **From 1.4.0 to 1.4.1** (Home Assistant integration 1.4.1), while someone is
 home.
@@ -1351,12 +1295,12 @@ What the update changes in an existing installation:
 - **The Week program tab is gone** from the dashboard: the program is on the
   room's screen (**Settings → Rooms**, the room); every link that led to the tab
   now opens that screen.
-- **Summer mode** is a fifth house mode (needs Hub firmware 1.4.1): the heating
+- **Summer mode** is a fifth house mode (needs Hub software 1.4.1): the heating
   stays off until you switch it off; hot water stays on and a room below 8 °C still asks for heat. A
   banner on every dashboard tab says so, and once a week the Hub exercises the
   floor valves and pumps for a minute. After five warm days Home Assistant asks
   once whether to switch it on. Switch summer mode off before you go back to an
-  older firmware.
+  older software.
 - **The dashboard cards look like the Settings tab:** each room shows its state
   as a coloured label and one line for what it does now, and the house card
   shows the house mode large.
@@ -1386,13 +1330,13 @@ What the update changes in an existing installation:
   start: a room with one temperature source, a room group that came back, the
   renewed boiler counters and room estimates, and "Give your rooms a week
   program".
-- **The Hub device gets the sensor Errors** once firmware 1.4.0 runs: the error
+- **The Hub device gets the sensor Errors** once software 1.4.0 runs: the error
   lines in the Hub's system log since the last restart, with the last one.
 - **A room that is Off shows its temperature** on the Hub and in Home
   Assistant.
 - **A weather forecast you chose** under **Energy and outdoor temperature** now
   reaches the Hub.
-- **Going back to 1.3.0 is safe.** The firmware 1.3.0 ignores reset times and a room's
+- **Going back to 1.3.0:** the software 1.3.0 ignores reset times and a room's
   own Smart warm-up: every room follows the house's Smart warm-up again, and the
   reset times are lost. The integration 1.3.0 has no Settings tab; Configure has
   all its items again.
@@ -1406,23 +1350,21 @@ What the update changes in an existing installation:
 
 - **Settings, rooms, programs, sensors, valves and what the Hub learned are
   kept.** The Hub starts to learn the steady water temperature downwards: once a
-  day it tries one step lower water for half an hour. **Home → What the Hub has
-  learned** tells what was tried.
-- **The lowest water temperature is automatic only if it was 30 °C.** A value
-  you set yourself stays set by you. To let the Hub decide, tick **Lowest water
-  temperature: automatic** under **Home → Water temperature limits** (or in Home
-  Assistant on the dashboard's **Settings → Heating and boiler → Water temperature
+  day it tries one step lower water for half an hour. **Learning**
+  tells what was tried.
+- **The lowest water temperature is automatic only if it was 30 °C.** A value you set yourself stays. To let the Hub decide, tick **Lowest water
+  temperature: automatic** under **Settings → Heating and boiler → Smart warm-up and heating curve** (or on the dashboard's **Settings → Heating and boiler → Water temperature
   limits**).
 - **Every heating setting stays adjustable on the Hub** while Home Assistant is
   linked; a change on either side reaches the other.
 - **The status light stays off** until you choose the name printed on your board
-  under **System → Settings → Advanced**.
+  under **Settings → System → Network → Advanced**.
 - **The devices have one page:** Bluetooth sensors, Shelly devices and the
-  devices heard on the boiler bus are under **System → Devices** on the Hub and
+  devices heard on the boiler bus are under **Settings → Devices** on the Hub and
   on the dashboard's **Settings → Devices** in Home Assistant (without the
   dashboard: **Configure → Hub devices**). Nothing has to be added
   again.
-- **Going back to 1.2.0 is safe.** It learns the steady water temperature again
+- **Going back to 1.2.0:** it learns the steady water temperature again
   from the start, and a room set to **Heat along only** is Off there.
 
 **From 1.1.0 to 1.2.0** (Home Assistant integration 1.2.0), while someone is
@@ -1449,10 +1391,10 @@ What the update changes in an existing installation:
   **Settings → Notifications** (without the dashboard: **Configure →
   Notifications**).
 - **The Hub plans the heating only after you confirm once.** It watches first
-  (the Home page shows "If the Hub planned the heating: ..."). After at least a week of good
+  (the **Settings → House** page shows "If the Hub planned the heating: ..."). After at least a week of good
   predictions it asks (Settings → Repairs, the button on the Hub device, or the
-  Home page). Nothing changes until you confirm.
-- **Going back to 1.1.0 is safe.** It skips the new learned data. A backup made
+  **Settings → House** page). Nothing changes until you confirm.
+- **Going back to 1.1.0:** it skips the new learned data. A backup made
   on 1.2.0 and restored on 1.1.0 leaves out only the learned part.
 
 **From 1.0.0 to 1.1.0** (Home Assistant integration 1.1.0): update in the
@@ -1482,45 +1424,46 @@ it again. If you copied blueprints, copy them again.
 
 <a id="133-update-the-e32-firmware-from-home-assistant-recommended"></a>
 
-### 13.3 Update the Hub firmware from Home Assistant (recommended)
+<a id="133-update-the-hub-firmware-from-home-assistant-recommended"></a>
+### 13.3 Update the Hub software from Home Assistant (recommended)
 
-1. The Emthera device has an update entity called **Firmware**. Home
+1. The Emthera device has an update entity called **Software**. Home
    Assistant reads the signed update list of the Emthera update
    website every 6 hours. If the list cannot be reached, is out of date or
    cannot be verified, no update is offered and the entity says so in one
    sentence.
 2. A new version appears under **Settings → Updates**.
    Choose it and choose **Install**.
-3. Home Assistant downloads the firmware file, checks its size, checksum and
+3. Home Assistant downloads the software file, checks its size, checksum and
    signature and that it is meant for your device, uploads it to the Hub and
    waits until the Hub reports the new version. Keep the Hub powered.
 
-### 13.4 Update the firmware without Home Assistant
+### 13.4 Update the software without Home Assistant
 
-The Hub does not look for new firmware by itself: updates normally arrive
+The Hub does not look for new software by itself: updates normally arrive
 through Home Assistant (13.3). Without Home Assistant, or when you prefer to do
 it by hand, you update with a file:
 
-1. Download the firmware file for your device from
+1. Download the software file for your device from
    [emthera.nl/firmware](https://emthera.nl/firmware).
-2. On the Hub, open **System → Firmware update**. Under **Update by hand**,
-   leave **Select firmware file type** on **Firmware**, choose **Choose
-   firmware file...** and pick the file. The page reads the file in your browser
+2. Open **Settings → Installation → Update by hand**.
+   Leave **Select software file type** on **Software**, choose **Choose
+   software file...** and pick the file. The page reads the file in your browser
    and says what it is (its version and the board it is for); nothing is sent
    yet. If it is a file for another board, the page says so.
-3. Choose **Upload firmware**. The Hub checks the file. If the upload or the
-   check fails, it keeps its current firmware. When the file is accepted the
+3. Choose **Upload software**. The Hub checks the file. If the upload or the
+   check fails, it keeps its current software. When the file is accepted the
    Hub restarts by itself (or choose **Restart and apply update**). Keep it
    powered, and update while someone is home.
 
 The other file type, **Web files**, replaces the pages stored on the Hub and can
 overwrite rooms and programs; use it only when the instructions that came with
-the file say so. **Restore previous firmware** goes back to the version that ran
+the file say so. **Restore previous software** goes back to the version that ran
 before the update; your settings are kept.
 
 ### 13.5 Automatic rollback
 
-A new firmware confirms itself after it has run normally for about a minute
+A new software confirms itself after it has run normally for about a minute
 and the network has worked. If it fails to start, or gets no working network
 connection within 10 minutes (router, MQTT broker or the web page answering),
 the Hub goes back to the previous version by itself.
@@ -1534,19 +1477,18 @@ and language.
 
 ### 14.1 Make a backup
 
-1. On the Hub, open **System → Backup and restore**.
+1. On the Hub, open **Settings → System → Make a backup**.
 2. Optionally tick **Include passwords and Bluetooth keys, encrypted with a
    passphrase** and enter a **Passphrase** (12 to 64 characters) twice. Without
-   it the file holds no secrets, and the page lists what you would need to
+   it the file holds no secrets; the page lists what you would need to
    enter again after a restore (the MQTT password and the Bluetooth sensor
    keys).
-3. Choose **Download backup** and keep the file somewhere safe. Keep the
-   passphrase too: nobody can recover it.
+3. Choose **Download backup** and keep the file. Keep the passphrase: nobody can recover it.
 
 The Wi-Fi password and the Hub web password are never in a backup. The
 encrypted passwords are tied to the network settings in the same file: a
 backup whose broker address was edited does not open them. (Backups made
-by older firmware still restore; the Hub says they are older. Make a new one
+by older software still restore; the Hub says they are older. Make a new one
 afterwards.)
 
 ### 14.2 Restore a backup
@@ -1554,7 +1496,7 @@ afterwards.)
 Use this on a new or reset Hub, or to undo a change.
 
 1. First connect the Hub to your network (section 3) and sign in.
-2. Open **System → Backup and restore**, section **Restore a backup**.
+2. Open **Settings → Installation → Restore a backup**.
    Choose the **Backup file**, enter the **Passphrase of this backup** if it
    has one, and choose **Check backup**.
 3. The Hub shows what will change, what it skips and what you need to enter
@@ -1562,13 +1504,13 @@ Use this on a new or reset Hub, or to undo a change.
 4. Choose **Restore these settings**. If network or Bluetooth settings change,
    the Hub restarts about 10 seconds later; sign in again afterwards.
 5. If the backup had no passphrase, enter the MQTT password again under
-   **System → Settings → Home Assistant**. *Why:* MQTT stays off until you do, so Home Assistant
+   **Settings → System → Home Assistant**. *Why:* MQTT stays off until you do, so Home Assistant
    receives nothing.
 
 A restore never changes the Wi-Fi network or the web page port. The rooms keep
 the mode of the backup (active control stays active), but the takeover is not
-part of a backup: a new or reset Hub sends nothing to the boiler until you
-confirm the takeover on its Rooms page again. It is refused while a boiler test
+part of a backup: a new or reset Hub does not control the boiler until you
+confirm the takeover in the installation again. It is refused while a boiler test
 runs.
 
 Home Assistant's own backup (Settings → System → Backups) covers the
@@ -1630,12 +1572,11 @@ steps make a big difference.
    ```
 
    Use the user names you created, restart the add-on and check that Home
-   Assistant, the Hub (System → Diagnostics, console command `mqtt`) and
+   Assistant, the Hub (Diagnostics → Diagnostics and system log) and
    Zigbee2MQTT still connect. Replace `openthermostat` if your Base differs.
 3. **Broker TLS (optional).** Home Assistant and Zigbee2MQTT can reach the
    broker over TLS (usually port 8883). The Hub itself connects without TLS on
-   port 1883 for now; keep that port reachable only from your home network,
-   never from the internet.
+   port 1883 for now; keep that port reachable only from your home network.
 4. **The setup network.** The setup Wi-Fi `Emthera-xxxxxx` (`OpenThermostat-xxxxxx` on an E32 V2) uses the
    password `emtherahub` for every Hub (`openthermostat` on an E32 V2). It only opens on a new Hub without
    Wi-Fi settings, or after the `setup` command over USB, and closes itself
@@ -1668,7 +1609,7 @@ so nobody can use them over the network.
      change. The old network settings stay until a new connection works.
 
 While the Hub still works on your network, you can also change Wi-Fi from
-**System → Settings → Network → Start WiFi setup (restart)**.
+**Settings → System → Network → Start Wi-Fi setup (restart)**.
 
 <a id="16-troubleshooting"></a>
 
@@ -1710,40 +1651,40 @@ The form says what is wrong. The most common messages:
 - *The Hub could not be reached*: check the address in a browser on the same
   network as Home Assistant.
 - *The Hub needs its own MQTT login first*: MQTT is off on the Hub, or has no
-  user name or password. Complete [section 8.3](#83-mqtt-settings-on-the-e32)
+  user name or password. Complete [section 8.3](#83-mqtt-settings-on-the-hub)
   and let the Hub restart.
 - *Home Assistant received nothing from it over MQTT within 90 seconds*: the
   Hub and Home Assistant do not use the same broker, or the broker refused
-  the Hub's login. Compare **System → Settings → Home Assistant** on the Hub with Home
-  Assistant's MQTT integration, check the Hub's **System → Diagnostics and system log**, and
+  the Hub's login. Compare **Settings → System → Home Assistant** with Home
+  Assistant's MQTT integration, check **Diagnostics → Diagnostics and system log**, and
   try again.
 - *This integration needs Home Assistant 2026.10.0 or newer*: update Home
   Assistant.
 - *The Hub is updating or restarting, or it waits for a restart*: wait a
   minute until its web page opens normally and try again.
-- *This Hub is already linked to another Emthera installation*: the Hub
+- *This Hub is already linked to another Emthera installation*: it
   is still linked to another Emthera entry in Home Assistant (for
   example an old one). Remove the old entry, or connect from the entry it is
   linked to.
 - *The Hub has too many open sign-ins*: sign out on the Hub web page, or sign
-  in there with **End previous web sessions and sign in**, then try again.
-- *The firmware on this Hub is too old for this version of the integration*:
-  update the Hub first (**System → Firmware update**), then connect.
+  in with **End previous web sessions and sign in**, then try again.
+- *The software on this Hub is too old for this version of the integration*:
+  update the Hub first (**Settings → System → Software update**), then connect.
 
 ### No values in Home Assistant
 
 All live values come over MQTT.
 
 1. In Home Assistant, check that the MQTT integration is set up and connected.
-2. On the Hub, check **System → Settings → Home Assistant**: **Connect to the MQTT broker** ticked, the right
+2. On the Hub, check **Settings → System → Home Assistant**: **Connect to the MQTT broker** ticked, the right
    broker address and port, and a user name and password the broker accepts.
-   Save and restart after a change. **System → Diagnostics and system log** shows connection
+   Save and restart after a change. **Diagnostics → Diagnostics and system log** shows
    errors.
-3. The **Base** on the Hub (System → Settings → Home Assistant → Advanced) and the controller
+3. The **Base** (Settings → System → Home Assistant → Advanced) and the controller
    MQTT prefix of the integration must match. Connect Hub sets this up; if you
    changed either by hand, run **Configure → Hub connection** again.
-4. Check that the firmware and integration versions are a pair from the same
-   release notes. An older integration does not understand newer firmware, and
+4. Check that the software and integration versions are a pair from the same
+   release notes. An older integration does not understand newer software, and
    the other way round.
 
 Values become unavailable only when the Hub reports itself offline or about 3
@@ -1778,7 +1719,7 @@ The Hub learns which values your boiler really reports and Home Assistant only
 creates entities for those. This keeps Home Assistant free of empty sensors,
 but it can look as if something is missing.
 
-- On the Hub, open **Boiler → What your boiler reports**. It lists:
+- Open **Diagnostics → All boiler data**. It lists:
   - **Values available**: what your boiler reports;
   - **Not fitted on this boiler**: the boiler always answers "no sensor" for
     these, for example a water pressure sensor it does not have;
@@ -1789,8 +1730,8 @@ but it can look as if something is missing.
   **Show anyway** next to it.
 - In Home Assistant, values the boiler never reported are created disabled.
   You can enable them on the device page.
-- No boiler values at all? Check that **Boiler bus (EMS) on** is ticked
-  (section 5) and that the Boiler page does not say "Listening to the boiler bus (EMS) is off.".
+- No boiler values? Check **EMS on** is ticked
+  (section 5) and **Diagnostics → All boiler data** does not say "Listening to EMS is off.".
 
 ### A room shows no measurement
 
@@ -1808,7 +1749,7 @@ but it can look as if something is missing.
   room that is alone on its own pump: without a reading the Hub does not
   run that pump.
 - **"No reading: this room does not ask for heat"**: still no reading after
-  30 minutes and no room measures at all (or the Hub's firmware is older
+  30 minutes and no room measures at all (or the Hub's software is older
   than this rule): the Hub asks the boiler for no heat until a reading
   returns.
 
@@ -1864,23 +1805,22 @@ a repair **Choose a temperature source for ...** asks you to pick a new one.
 
 ### An update was rolled back
 
-The Hub shows the previous version after an update when the new firmware did
-not start properly or did not reach the network within 10 minutes. Check
-that the router and the MQTT broker were available, then try again.
-**System → Firmware update** shows the installed version, and **System → Diagnostics
-and system log** shows what happened. If Home Assistant says the Hub did not report the new version
-in time, check the version on the Hub itself before trying again. A failed
-installation from Home Assistant now says in words where it stopped
+The Hub shows the previous version after an update when the new software did
+not start or reach the network within 10 minutes. Check
+that the router and the MQTT broker were available, then retry.
+**Settings → System → Software update** shows the installed version, and **Diagnostics → Diagnostics and system log** shows what happened. If Home Assistant says the Hub did not report the new version
+in time, check the version on the Hub before trying again. A failed
+installation from Home Assistant says in words where it stopped
 (downloading, checking the file, sending it to the Hub, or the Hub not
-confirming the new version).
+confirming).
 
 ### Something else
 
 The [user guide](USER-GUIDE.md) takes you through the setup, and its
 [reference](USER-GUIDE-REFERENCE.md) explains every setting. For a return to the
-original firmware, see [USB backup and recovery](FLASHING.md). When you
+original software, see [USB backup and recovery](FLASHING.md). When you
 report a problem on the [issues page of the integration](https://github.com/dielessen/emthera-ha/issues),
-include the firmware and integration versions,
+include the software and integration versions,
 the relevant part of the Hub system log and, if you can, Home Assistant's
 **Download diagnostics** file of the integration (it leaves out passwords,
 keys, addresses and Wi-Fi names). Remove any passwords from logs before you

@@ -48,7 +48,6 @@ import logging
 import time
 from typing import Any
 
-from homeassistant.util import dt as dt_util
 
 from .const import CONF_CREATE_DASHBOARD
 from .settings import (LIVE, SettingsError, commit_general, general_unchanged, general_values, language, read_general,
@@ -172,36 +171,6 @@ async def save_installation(hass, entry, item, values):
         _remember_logging(state, model)
         return model
     raise SettingsError("unknown_section")
-
-
-# -- the overview line ---------------------------------------------------------------------------------------------
-
-TEXT = {
-    "en": {"today": "Backup from today", "yesterday": "Backup from yesterday", "days": "Backup from {n} days ago",
-           "none": "No backup yet", "room_one": "1 old Home Assistant room", "rooms": "{n} old Home Assistant rooms"},
-    "nl": {"today": "Back-up van vandaag", "yesterday": "Back-up van gisteren", "days": "Back-up van {n} dagen geleden",
-           "none": "Nog geen back-up", "room_one": "1 oude Home Assistant-ruimte", "rooms": "{n} oude Home Assistant-ruimtes"},
-}
-
-
-def summary_installation(hass, entry, hub, lang):
-    """"Thuis · Back-up van gisteren · 1 oude Home Assistant-ruimte": the name, how old the last E32 backup is (with
-    an E32 connection) and the older Home Assistant rooms that are left. From memory only."""
-    from .e32_backup import backups
-    from .e32_link import legacy_zones
-    t, parts = TEXT[lang], [entry.title]
-    manager = backups(hass, entry)
-    if manager is not None:
-        last = manager.last_success
-        if last is None:
-            parts.append(t["none"])
-        else:
-            days = (dt_util.now().date() - dt_util.as_local(last).date()).days
-            parts.append(t["today"] if days <= 0 else t["yesterday"] if days == 1 else t["days"].format(n=days))
-    rooms = len(legacy_zones(entry))
-    if rooms:
-        parts.append(t["room_one"] if rooms == 1 else t["rooms"].format(n=rooms))
-    return [" · ".join(parts)]
 
 
 # -- restore a backup ----------------------------------------------------------------------------------------------
@@ -508,7 +477,16 @@ ACTIONS = {"restore_check": restore_check, "restore_apply": restore_apply, "rest
 from .settings_share import ACTIONS as SHARE_ACTIONS  # noqa: E402
 from .settings_tester import ACTIONS as TESTER_ACTIONS  # noqa: E402
 
-ACTIONS = {**ACTIONS, **TESTER_ACTIONS, **SHARE_ACTIONS}
 
-register_section("installation", read_installation, save_installation, summary=summary_installation, order=8,
+
+async def boiler_choice_page(hass, entry, item, values):
+    """The page of the Hub where the boiler is chosen, for the block "Share data" (D1): the one of the card "Your boiler" under Heating. The address is
+    given only when the administrator taps the button; it is not in the screen's model."""
+    from .settings_heating import _boiler_choice_page
+    return await _boiler_choice_page(hass, entry, item, values)
+
+
+ACTIONS = {**ACTIONS, **TESTER_ACTIONS, **SHARE_ACTIONS, "boiler_choice_page": boiler_choice_page}
+
+register_section("installation", read_installation, save_installation, order=8,
                  actions=ACTIONS)

@@ -25,7 +25,7 @@ const T = {
   advanced: 'Advanced: edit as text', textHelp: 'One line per group of days, for example: mon-fri: 06:30 20.5; 22:30 18', apply: 'Apply text',
   bad: 'Line {line} cannot be read: {text}', outside: 'Line {line}: temperatures must lie between {min} and {max}.', many: 'Line {line}: at most 6 switch times per day.',
   textApplied: 'Text applied.', inF: 'Temperatures in °F.',
-  warmUp: 'The thermostat starts heating early by itself, so it is warm at the time you set.',
+  warmUp: 'The Hub starts heating early by itself, so it is warm at the time you set.',
   warmUpOff: 'Smart warm-up is off: heating starts at the time you set.'},
  nl: {days: ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag', 'Zondag'], short: ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'],
   text: ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'], names: {comfort: 'Comfort', eco: 'Eco', night: 'Nacht'}, levels: 'Temperatuurniveaus',
@@ -41,7 +41,7 @@ const T = {
   advanced: 'Geavanceerd: als tekst bewerken', textHelp: 'Eén regel per groep dagen, bijvoorbeeld: ma-vr: 06:30 20,5; 22:30 18', apply: 'Tekst toepassen',
   bad: 'Regel {line} is niet te lezen: {text}', outside: 'Regel {line}: temperaturen moeten tussen {min} en {max} liggen.', many: 'Regel {line}: maximaal 6 schakeltijden per dag.',
   textApplied: 'Tekst toegepast.', inF: 'Temperaturen in °F.',
-  warmUp: 'De thermostaat begint vanzelf eerder met verwarmen, zodat het warm is op de tijd die je instelt.',
+  warmUp: 'De Hub begint vanzelf eerder met verwarmen, zodat het warm is op de tijd die je instelt.',
   warmUpOff: 'Slim opwarmen staat uit: verwarmen begint pas op de tijd die je instelt.'}};
 // Templates in level names; the owner's level temperatures fill them in.
 const WORK = [[390, 'comfort'], [510, 'eco'], [1020, 'comfort'], [1350, 'night']], HOME = [[420, 'comfort'], [1350, 'night']], FREE = [[480, 'comfort'], [1380, 'night']];
@@ -323,10 +323,10 @@ function mount(host, options) {
  }
  // On a phone the bars are narrow: the blocks of one day as a list with large rows (tap = edit).
  function renderList() {
-  const d = listDay ?? (sel ? sel.d : 0), box = el('div', null, {class: 'wpe-list', role: 'group', 'aria-label': fill(t.blocks, {day: t.days[d]})});
+  const d = listDay ?? (sel ? sel.d : 0), box = el('div', null, {class: 'wpe-list', role: 'group', 'aria-label': fill(t.blocks, {day: o.lang === 'nl' ? t.days[d].toLowerCase() : t.days[d]})});
   const days = el('div', null, {class: 'wpe-row2'});
   t.days.forEach((n, i) => days.append(el('button', t.short[i], {type: 'button', 'aria-pressed': String(i === d), 'aria-label': n, 'data-k': 'listday' + i}, () => { listDay = i; sel = null; copyFrom = null; })));
-  box.append(el('h4', fill(t.blocks, {day: t.days[d]})), days);
+  box.append(el('h4', fill(t.blocks, {day: o.lang === 'nl' ? t.days[d].toLowerCase() : t.days[d]})), days);
   segs(d).forEach((g, i) => {
    const on = !!(sel && sel.d === d && sel.i === i), row = el('button', null, {type: 'button', class: on ? 'wpe-on' : null, 'aria-pressed': String(on), 'aria-label': blockLabel(d, g), 'data-k': 'row' + d + '-' + g.s},
     () => { sel = {d, i}; listDay = d; copyFrom = null; say(''); });

@@ -1,3 +1,60 @@
+# HA 1.4.12 — the same menu as the Hub, and "Heat now"
+<!-- user-release-notes:v2:en -->
+
+This version goes with the Hub software 1.4.12, which brings the Hub's new interface. The Hub and Emthera in Home
+Assistant now have the same menu. New in Home Assistant are the card "Heat now" and the boiler you chose on the Hub.
+Needs Home Assistant 2026.10.0 or newer. Nothing here was seen in a real Home Assistant with a Hub on 1.4.12: see
+Limitations.
+
+## New
+
+- **The card "Heat now".** On the Overview, below the home card: a drawing of the boiler, the manifolds and the
+  rooms that get heat, with how far a manifold valve is open. While this card is there, the Overview no longer has
+  a block per room; the rooms are in the drawing and on the tab Rooms.
+- **"Your boiler" shows the choice of the Hub.** Under "Heating and boiler" the card "Your boiler" shows the make
+  and type you chose on the Hub, for EMS and OpenTherm alike, with the button "Open the Hub" to change it. The
+  boiler device in Home Assistant takes the name of that boiler.
+- **Sharing with Emthera no longer asks for your boiler.** Under Installation the block shows "Your boiler: …"
+  above "Yes, share". Without a chosen boiler the Hub sends what it hears from the boiler itself, and the block
+  says so. The text you say yes to is not changed.
+- **A sensor "Valve open" per manifold with a valve.** It shows how far the valve is open, in percent. It appears
+  only with a Hub on 1.4.12.
+- **The Settings list is shorter.** A row is a name only; the line of description under each row is gone.
+- **The texts name the Hub's new menu.** Where Home Assistant sends you to the Hub, it names the place as the Hub
+  now calls it, and the buttons open that place.
+
+## Changed names
+
+- In Dutch the tab "Instellen" is now "Instellingen", the same word as on the Hub. In English it stays "Settings".
+- The update entity "Firmware" is now called "Software", and "Radio firmware" is now "Radio chip software". The
+  entity ids stay the same.
+- The texts say "software" where they said "firmware", "factory password" where they said "default password", and
+  "room" everywhere. In English the part "Persons" of a room is now "People".
+
+## Removed
+
+- "Boiler model" in the heating settings. It listed EMS boilers only and was a second place to choose the same thing.
+
+## Fixed
+
+- Nothing that was wrong in 1.4.11 is repaired in the integration in this version.
+
+## Updating
+
+- Update Emthera in the Marketplace and restart Home Assistant. If the cards look as before, reload the page once.
+- Update the Hub's software to 1.4.12 from its own page or from the Software entity. With a Hub on 1.4.11 the card
+  "Your boiler" asks you to update the Hub, the sharing block works as before, and the places the texts name are
+  those of the new menu, which that Hub does not have yet.
+
+## Limitations
+
+- Tried in tests against a pretended Hub, and on Home Assistant 2026.10 and 2026.11; not in a real Home
+  Assistant with a real Hub.
+- The boiler can be changed on the Hub only, not from Home Assistant.
+- Fault codes of an OpenTherm boiler are still shown as a number, without words.
+- Not changed in this version: the heating control and the learning. The points listed under 1.4.10 and 1.4.11
+  still hold.
+
 # HA 1.4.11 — an OpenTherm boiler like an EMS boiler: faults on the dashboard, boiler settings, hot water today, and nothing drops out after a Hub update
 <!-- user-release-notes:v2:en -->
 

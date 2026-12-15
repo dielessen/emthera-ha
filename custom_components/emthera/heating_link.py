@@ -287,15 +287,15 @@ def decode_circuit(payload, topic_id):
     """One ``fw/state/circuit/<id>`` document whose id is the topic's, or None (E32 1.1, CircuitControl::json).
 
     {"id","kind","demand","heat","pump"?:{"state","wanted","reason","control","acting","power_w"?,"manual"?,"warm"?},
-    "supply_c"?,"supply_health"?,"return_c"?,"return_health"?,"delta_c"?,"fault"?}; reasons and faults are short
-    codes (a later firmware's new one is kept; e32_shelly shows it as unknown).
+    "supply_c"?,"supply_health"?,"return_c"?,"return_health"?,"delta_c"?,"fault"?,"valve_health"?,"valve_pos_pct"?};
+    reasons and faults are short codes (a later firmware's new one is kept; e32_shelly shows it as unknown).
     """
     value = decode_document(payload)
     if (value is None or type(topic_id) is not str or not CIRCUIT_ID.fullmatch(topic_id) or value.get("id") != topic_id
             or type(value.get("demand")) is not bool
             or type(value.get("heat")) is not bool or ("fault" in value and not _code(value["fault"]))
             or not all(_optional_number(value, key, -50, 150) for key in ("supply_c", "return_c", "delta_c"))
-            or any(key in value and not _code(value[key]) for key in ("supply_health", "return_health"))):
+            or any(key in value and not _code(value[key]) for key in ("supply_health", "return_health", "valve_health"))):
         return None
     topic = CIRCUIT_TOPIC + topic_id
     pump = value.get("pump")
@@ -313,6 +313,8 @@ def decode_circuit(payload, topic_id):
         value = {**value, "pump": pump}
     value = dict(value)
     del value["schema"]
+    if "valve_pos_pct" in value and (type(value["valve_pos_pct"]) not in (int, float) or number(value["valve_pos_pct"], 0, 100) is None):
+        del value["valve_pos_pct"]    # 1.4.12: no stand rather than a wrong one (the valve's health still says what it is)
     return value
 
 

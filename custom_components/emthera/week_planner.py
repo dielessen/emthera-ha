@@ -24,9 +24,9 @@ _LOGGER = logging.getLogger(__name__)
 _KEY = DOMAIN + "_week_frontend"
 # Versioned like the card and editor URLs (the manifest version): a changed module is never taken
 # from the browser cache. The older URLs stay served for pages loaded before an update.
-URL = "/emthera/week-planner-1.4.11.js"
+URL = "/emthera/week-planner-1.4.12.js"
 # The Emthera icon set and the sidebar icon swap (DASH-ICON-1): a small script of its own, loaded on every page, first.
-ICON_URL = "/emthera/emthera-icons-1.4.11.js"
+ICON_URL = "/emthera/emthera-icons-1.4.12.js"
 LEGACY_URLS = ("/emthera/week-planner-0.4.0b4.js", "/emthera/week-planner-0.4.0.dev41.js")
 ROOM_CARD_TYPE = "custom:openthermostat-room-editor-v42"
 
@@ -154,11 +154,12 @@ def card_modules(hass=None):
     from .room_overview import BOILER_NOW_CARD_URL, CARD_URL as ROOM_STATUS_URL, HOUSE_BANNER_URL, HOUSE_CARD_URL
     from .room_overview import BOILER_HISTORY_CARD_URL  # BOILER-HISTORY-1: the Boiler view's boiler messages
     from .room_overview import ROOM_CARD_URL  # 1.4.3: the Rooms view's room card
+    from .room_overview import WARMTH_CARD_URL  # 1.4.12: the Overview's Heat now card
     # The dashboard's settings panel (1.4): only its core; it loads its kit and sections itself when the tab opens (1.4.1).
     from .settings import URL as SETTINGS_URL
     legacy = (URL,) if hass is None or legacy_planner_needed(hass) else ()
     return (ICON_URL, CARD_URL, *legacy, ROOM_STATUS_URL, CURVE_CARD_URL, HOUSE_CARD_URL, BOILER_NOW_CARD_URL, HOUSE_BANNER_URL,
-            ROOM_CARD_URL, SETTINGS_URL, LEARNING_ROOM_CARD_URL, BOILER_HISTORY_CARD_URL)
+            ROOM_CARD_URL, SETTINGS_URL, LEARNING_ROOM_CARD_URL, BOILER_HISTORY_CARD_URL, WARMTH_CARD_URL)
 
 
 @callback
@@ -235,6 +236,7 @@ async def async_setup_planner(hass):
         from .room_overview import BOILER_HISTORY_CARD_URL  # the Boiler view's boiler messages (BOILER-HISTORY-1)
         from .room_overview import HOUSE_BANNER_URL  # the house banner on every dashboard view (1.4.1)
         from .room_overview import ROOM_CARD_URL  # the Rooms view's room card (1.4.3)
+        from .room_overview import WARMTH_CARD_URL  # the Overview's Heat now card (1.4.12)
         from .e32_flow import CURVE_CARD_URL  # water temperature by outdoor temperature (E32 rc.5)
         from .e32_flow import LEARNING_ROOM_CARD_URL  # the Learning view's card per room (1.4.3)
         # The settings panel (1.4), its kit and its sections (1.4.1: served here, loaded by the panel when the tab opens).
@@ -246,7 +248,7 @@ async def async_setup_planner(hass):
                           (HOUSE_CARD_URL, "house-card.js"), (BOILER_NOW_CARD_URL, "boiler-now-card.js"),
                           (BOILER_HISTORY_CARD_URL, "boiler-history-card.js"),
                           (HOUSE_BANNER_URL, "emthera-house-banner.js"), (ROOM_CARD_URL, "room-card.js"),
-                          (LEARNING_ROOM_CARD_URL, "learning-room-card.js"),
+                          (LEARNING_ROOM_CARD_URL, "learning-room-card.js"), (WARMTH_CARD_URL, "warmth-now-card.js"),
                           (SETTINGS_URL, "emthera-settings.js"), (SETTINGS_KIT_URL, "emthera-settings-kit.js"),
                           *SECTION_MODULES):
             await _async_serve(hass, url, name)

@@ -61,8 +61,8 @@ INSTALL_ERRORS = {"download_failed": "radio_download_failed", "verification_fail
                   "hub_first": "radio_hub_update_first", "busy": "radio_busy"}
 # What a person reads when there is no offer but something to say (release_summary), English and Dutch.
 TEXTS = {
-    "hub_first": ("The Hub must be updated first: the new radio firmware needs a newer Hub version.",
-                  "De Hub moet eerst worden bijgewerkt: de nieuwe radiofirmware heeft een nieuwere versie van de Hub nodig."),
+    "hub_first": ("The Hub must be updated first: the new radio chip software needs a newer Hub version.",
+                  "De Hub moet eerst worden bijgewerkt: de nieuwe software van de radiochip heeft een nieuwere versie van de Hub nodig."),
 }
 
 

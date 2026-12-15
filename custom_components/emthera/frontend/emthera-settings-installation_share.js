@@ -59,7 +59,7 @@ const TEXTS = {
   'This version of the Hub software can no longer share. After an update it can again; the heating does not notice it.': 'Deze versie van de Hub-software kan niet meer delen. Na een update kan het weer; het verwarmen merkt er niets van.',
   'Sent on {date}. The Hub is waiting for a better half hour.': 'Verstuurd op {date}. De Hub wacht op een beter half uur.',
   'The data was sent on {date}. The Hub still waits for one half hour in which it sees the boiler heat and make hot water. It then sends once more by itself.': 'De gegevens zijn verstuurd op {date}. De Hub wacht nog op één half uur waarin hij de ketel ziet verwarmen en warm water maken. Daarna verstuurt hij ze nog één keer vanzelf.',
-  'Sharing is off. Switch it on to choose your boiler.': 'Delen staat uit. Zet het aan om je ketel te kiezen.',
+  'Sharing is off. Switch it on to share the name of your boiler.': 'Delen staat uit. Zet het aan om de naam van je ketel te delen.',
   'The Hub waits at most {n} more days for a better half hour.': 'De Hub wacht hooguit nog {n} dagen op een beter half uur.',
   'The Hub waits at most 1 more day for a better half hour.': 'De Hub wacht hooguit nog 1 dag op een beter half uur.',
   'This boiler connection cannot share data yet.': 'Deze ketelaansluiting kan nog geen gegevens delen.',
@@ -92,12 +92,12 @@ const TEXTS = {
   'The boiler\'s numbers': 'De nummers van je ketel',
   'Read out': 'Uitgelezen',
   'Reading the boiler': 'Wordt uitgelezen',
-  'The Hub has not read out your boiler yet and does not start by itself. Start it with \'Read everything\' on the Boiler page. After that the Hub sends the result by itself.': 'De Hub heeft je ketel nog niet uitgelezen en begint daar niet vanzelf mee. Start het met \'Alles uitlezen\' op de pagina Ketel. Daarna verstuurt de Hub de uitkomst vanzelf.',
+  'The Hub has not read out your boiler yet and does not start by itself. Start it with \'Read everything\' on the Hub under Diagnostics → All boiler data. After that the Hub sends the result by itself.': 'De Hub heeft je ketel nog niet uitgelezen en begint daar niet vanzelf mee. Start het met \'Alles uitlezen\' op de Hub onder Diagnose → Alle ketelgegevens. Daarna verstuurt de Hub de uitkomst vanzelf.',
   'The Hub has no memory free to read out your boiler. The heating works as usual.': 'De Hub heeft geen geheugen vrij om je ketel uit te lezen. De verwarming werkt gewoon.',
   'The data about sharing cannot be read right now.': 'De gegevens over delen zijn nu niet te lezen.',
   'Not read out yet': 'Nog niet uitgelezen',
   'The Hub waits until it has read out all the numbers of your boiler. This takes 20 to 35 minutes and happens by itself.': 'De Hub wacht tot hij alle nummers van je ketel heeft uitgelezen. Dat duurt 20 tot 35 minuten en gebeurt vanzelf.',
-  'Reading the boiler has stopped and does not start again by itself. Start it again with \'Read everything\' on the Boiler page. After that the Hub sends the result by itself.': 'Het uitlezen van de ketel is gestopt en begint niet vanzelf opnieuw. Start het opnieuw met \'Alles uitlezen\' op de pagina Ketel. Daarna verstuurt de Hub de uitkomst vanzelf.',
+  'Reading the boiler has stopped and does not start again by itself. Start it again with \'Read everything\' on the Hub under Diagnostics → All boiler data. After that the Hub sends the result by itself.': 'Het uitlezen van de ketel is gestopt en begint niet vanzelf opnieuw. Start het opnieuw met \'Alles uitlezen\' op de Hub onder Diagnose → Alle ketelgegevens. Daarna verstuurt de Hub de uitkomst vanzelf.',
   'Sent on {date}. The Hub is waiting until it has read out all the numbers of your boiler.': 'Verstuurd op {date}. De Hub wacht tot hij alle nummers van je ketel heeft uitgelezen.',
   'The Hub has read out your boiler and sends it by itself.': 'De Hub heeft je ketel uitgelezen en verstuurt het vanzelf.',
   'This starts by itself as soon as the Hub has read out the numbers of your boiler.': 'Dat gaat vanzelf zodra de Hub de nummers van je ketel heeft uitgelezen.',
@@ -116,6 +116,15 @@ const TEXTS = {
   'Choose your boiler': 'Kies je ketel',
   'Save choice': 'Keuze bewaren',
   'Your choice was saved.': 'Je keuze is bewaard.',
+  'Your boiler: {name}': 'Je ketel: {name}',
+  'Other EMS boiler': 'Andere EMS-ketel',
+  'Other EMS+ boiler': 'Andere EMS+-ketel',
+  'Other OpenTherm boiler': 'Andere OpenTherm-ketel',
+  'not chosen yet': 'nog niet gekozen',
+  'The type of your boiler goes with the data as its name.': 'Het type van je ketel gaat als naam mee met de gegevens.',
+  'You choose your boiler on the Hub.': 'Je kiest je ketel op de Hub.',
+  'Without a chosen boiler the Hub sends what it hears from the boiler itself, without a name you chose.': 'Zonder gekozen ketel stuurt de Hub wat hij zelf van de ketel hoort, zonder de naam die jij koos.',
+  'Open the Hub': 'Open de Hub',
  }};
 const ERRORS = {};
 const OTHER = /^[A-Za-z0-9 \-/.]{1,40}$/;
@@ -123,6 +132,8 @@ const OTHER = /^[A-Za-z0-9 \-/.]{1,40}$/;
 // other characters (a few Buderus names carry an asterisk) goes as the same words with a space in their place.
 const sendable = text => String(text).replace(/[^A-Za-z0-9 \-/.]/g, ' ').replace(/ +/g, ' ').trim().slice(0, 40).trim();
 const REFRESH_MS = 30000;
+// 1.4.12 (D1): the words of the three "other" boilers, as the card "Your boiler" under Heating says them.
+const OTHER_BOILER = {ems: 'Other EMS boiler', ems_plus: 'Other EMS+ boiler', opentherm: 'Other OpenTherm boiler'};
 const STYLE = `.sh{display:grid;gap:var(--ot-s2)}.sh p{margin:0;overflow-wrap:anywhere}.sh-head{display:flex;align-items:center;justify-content:space-between;gap:var(--ot-s3)}
 .sh-rows{margin:0;padding:0;list-style:none;border:1px solid var(--ot-divider);border-radius:var(--ot-radius-s)}
 .sh-rows li{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--ot-s3);padding:var(--ot-s3);border-top:1px solid var(--ot-divider)}.sh-rows li:first-child{border-top:0}
@@ -173,9 +184,9 @@ const build = ({notice}) => {
    ...(ot ? [] : [row(t('Brand and type'), identity ? 'ok' : 'accent', identity ? t('Read by the Hub') : t('Waiting'),
     chose ? t('You chose: {boiler}', {boiler: chose}) : (identity ? null : t('Not read yet. The Hub reads them as soon as the boiler passes them on.')))]),
    ...(ot ? [row(t('The boiler\'s numbers'), scanned ? 'ok' : 'accent', scanned ? t('Read out') : readout === 'running' ? t('Reading the boiler') : t('Not read out yet'),
-    scanned ? null : scanStopped ? t('Reading the boiler has stopped and does not start again by itself. Start it again with \'Read everything\' on the Boiler page. After that the Hub sends the result by itself.')
+    scanned ? null : scanStopped ? t('Reading the boiler has stopped and does not start again by itself. Start it again with \'Read everything\' on the Hub under Diagnostics → All boiler data. After that the Hub sends the result by itself.')
      : byItself ? t('The Hub waits until it has read out all the numbers of your boiler. This takes 20 to 35 minutes and happens by itself.')
-     : readout === 'never' ? t('The Hub has not read out your boiler yet and does not start by itself. Start it with \'Read everything\' on the Boiler page. After that the Hub sends the result by itself.')
+     : readout === 'never' ? t('The Hub has not read out your boiler yet and does not start by itself. Start it with \'Read everything\' on the Hub under Diagnostics → All boiler data. After that the Hub sends the result by itself.')
      : readout === 'unavailable' ? t('The Hub has no memory free to read out your boiler. The heating works as usual.') : null)] : [
    row(t('The boiler heats'), heat ? 'ok' : 'accent', heat ? t('Seen by the Hub') : t('Waiting'), heat ? null : t('Not seen yet. This comes by itself as soon as the boiler heats.')),
    row(t('The boiler makes hot water'), water ? 'ok' : 'accent', water ? t('Seen by the Hub') : t('Waiting'), water ? null : t('Not seen yet. This comes by itself as soon as someone uses hot water.'))])];
@@ -206,6 +217,28 @@ const build = ({notice}) => {
   else if (state === 'given_up') lines.push(h('p', {class: 'sh-quiet', text: t('There is nothing you can do about this yourself.')}));
   if (sending) lines.push(notice(ctx, t('With this data Emthera can see what your boiler can do.'), 'info'));
   return {rows: h('ul', {class: 'sh-rows', 'data-part': 'share-rows'}, rows), lines};
+ }
+
+ // D1: on a Hub that says the boiler choice (view.choice) the block asks nothing about the boiler: one line says which boiler goes along, and where
+ // there is no type, one sentence and a button say where it is chosen (the Hub; the address is only asked for when the button is tapped).
+ // D2: on OpenTherm nothing is asked and no pick is sent, whatever the Hub is.
+ function choiceLine(ctx, choice, ot) {
+  const {kit, t} = ctx, {h} = kit;
+  const name = choice.name || (choice.other ? t(OTHER_BOILER[choice.other]) : t('not chosen yet'));   // the words of the Hub: "Your boiler: not chosen yet"
+  const parts = [h('p', {'data-part': 'share-boiler', text: t('Your boiler: {name}', {name})})];
+  if (!choice.type && !choice.name && !choice.other) parts.push(h('p', {class: 'sh-quiet', 'data-part': 'share-boiler-none', text: t('Without a chosen boiler the Hub sends what it hears from the boiler itself, without a name you chose.')}));   // B1: sharing works without a chosen boiler
+  if (choice.type) parts.push(h('p', {class: 'sh-quiet', 'data-part': 'share-boiler-type', text: t('The type of your boiler goes with the data as its name.')}));
+  if (!choice.type && !(ot && choice.name)) {
+   const said = h('div', {'data-part': 'share-boiler-said'});
+   const go = kit.button(t('Open the Hub'), async () => {
+    go.disabled = true; said.replaceChildren();
+    try { const answer = await ctx.action('boiler_choice_page', {}); if (answer?.url) window.open(answer.url, '_blank', 'noopener'); }
+    catch (err) { said.replaceChildren(kit.inlineError(err?.text || ctx.errorText(err?.code || 'unknown'))); }
+    go.disabled = false;
+   }, 'outlined', {'data-action': 'share-boiler-hub'});
+   parts.push(h('p', {class: 'sh-quiet', text: t('You choose your boiler on the Hub.')}), ctx.readOnly ? null : go, said);
+  }
+  return h('div', {class: 'sh-boiler', 'data-part': 'share-boiler-choice'}, ...parts.filter(Boolean));
  }
 
  // The pick: brand, then type, from the catalogue the model carries; or a boiler that is not in the list, with a free text of at most 40 characters.
@@ -245,7 +278,7 @@ const build = ({notice}) => {
     const answer = await ctx.action('share_pick', {...b, language: ctx.lang});
     m.view = answer?.share || null; m.pick = null; m.answeredAt = Date.now();
     return true;
-   } catch (e) { p.error = e?.code === 'share_busy' ? t('The Hub is busy. Try again in a moment.') : e?.code === 'share_permission_off' ? t('Sharing is off. Switch it on to choose your boiler.') : t('The Hub did not accept this choice.'); redraw(); return false; }
+   } catch (e) { p.error = e?.code === 'share_busy' ? t('The Hub is busy. Try again in a moment.') : e?.code === 'share_permission_off' ? t('Sharing is off. Switch it on to share the name of your boiler.') : t('The Hub did not accept this choice.'); redraw(); return false; }
   };
   return {el: h('div', {class: 'sh-pick', 'data-part': 'share-pick'}, ...parts), check, commit};
  }
@@ -311,7 +344,9 @@ const build = ({notice}) => {
    const doc = view.doc, on = doc.permission.on === true, words = view.text || {};
    const kids = [h('style', {text: STYLE}), h('header', {class: 'ot-card-head'}, h('div', {class: 'ot-card-titles'}, h('h3', {class: 'ot-card-title', text: t('Share data with Emthera')}))),
     h('div', {class: 'sh-head'}, kit.chip(on ? t('Sharing on') : t('Sharing off'), on ? 'ok' : 'rest'))];
-   const pick = pickBox(ctx, m, view, paint);
+   // The boiler is asked for only on a Hub that does not say its choice (1.4.10, 1.4.11) and not on OpenTherm (D1, D2, D3).
+   const ot = doc.link === 'opentherm', choice = view.choice && typeof view.choice === 'object' ? view.choice : null, asks = !ot && !choice;
+   const pick = asks ? pickBox(ctx, m, view, paint) : null;
    // The reference is shown once, where the block asks for it: a refusal of a bundle ("if you want us to look into it, send us the reference below").
    const reference = doc.reference && on && doc.state === 'refused' ? h('p', {class: 'sh-quiet', 'data-part': 'share-reference'}, t('Reference:') + ' ', h('span', {class: 'sh-ref', text: doc.reference})) : null;
    const problem = m.error ? notice(ctx, m.error, 'error') : null;
@@ -319,7 +354,7 @@ const build = ({notice}) => {
    if (on) {
     const s = status(ctx, doc, h, view.readout || undefined);
     kids.push(s.rows, ...s.lines, reference);
-    kids.push(kit.fold({key: 'share-pick', title: doc.boiler.recognised === true ? t('Choose your boiler yourself') : t('Choose your boiler'), icon: 'info', open: m.foldOpen || doc.boiler.recognised !== true || !!(doc.boiler.pick && (doc.boiler.pick.other || doc.boiler.pick.brand)),
+    if (asks) kids.push(kit.fold({key: 'share-pick', title: doc.boiler.recognised === true ? t('Choose your boiler yourself') : t('Choose your boiler'), icon: 'info', open: m.foldOpen || doc.boiler.recognised !== true || !!(doc.boiler.pick && (doc.boiler.pick.other || doc.boiler.pick.brand)),
      onToggle: o => { m.foldOpen = o; }, data: {section: 'share-pick'}}, pick.el,
      ctx.readOnly ? null : h('div', {class: 'sh-actions'}, kit.button(t('Save choice'), async () => { if (await pick.commit()) { m.saved = true; paint(); setTimeout(() => { m.saved = false; paint(); }, 4000); } }, 'outlined', {'data-action': 'share-save-pick'})),
      m.saved ? h('p', {class: 'sh-quiet', role: 'status', text: t('Your choice was saved.')}) : null));
@@ -330,9 +365,9 @@ const build = ({notice}) => {
    } else {
     const known = doc.boiler.recognised === true;
     if (!forget.undelivered) kids.push(h('p', {class: 'sh-quiet', text: m.declined ? t('You do not share anything. You can switch this on whenever you like.') : forget.pending ? t('The Hub no longer records anything.') : t('The Hub records nothing and sends nothing.')}));
-    if (!known) kids.push(notice(ctx, t('The Hub does not know this boiler yet.') + ' ' + t('The boiler only passes on numbers, not a name. Choose your boiler below.'), 'warning'));
-    if (known) kids.push(kit.button(t('Choose your boiler yourself'), () => { m.wrongOpen = true; paint(); }, 'text', {'data-action': 'share-wrong', hidden: m.wrongOpen || !!(doc.boiler.pick && (doc.boiler.pick.other || doc.boiler.pick.brand)), class: 'btn text sh-link'}));
-    if (!known || m.wrongOpen || (doc.boiler.pick && (doc.boiler.pick.other || doc.boiler.pick.brand))) kids.push(pick.el);
+    if (asks && !known) kids.push(notice(ctx, t('The Hub does not know this boiler yet.') + ' ' + t('The boiler only passes on numbers, not a name. Choose your boiler below.'), 'warning'));
+    if (asks && known) kids.push(kit.button(t('Choose your boiler yourself'), () => { m.wrongOpen = true; paint(); }, 'text', {'data-action': 'share-wrong', hidden: m.wrongOpen || !!(doc.boiler.pick && (doc.boiler.pick.other || doc.boiler.pick.brand)), class: 'btn text sh-link'}));
+    if (asks && (!known || m.wrongOpen || (doc.boiler.pick && (doc.boiler.pick.other || doc.boiler.pick.brand)))) kids.push(pick.el);
     kids.push(...forget.status);
     // N2: the key of this software expired: the one line stays with sharing off as well (a request to delete still goes)
     if (doc.expired === true) kids.push(h('p', {class: 'sh-quiet', 'data-part': 'share-expired', text: t('This version of the Hub software can no longer share. After an update it can again; the heating does not notice it.')}));
@@ -350,8 +385,11 @@ const build = ({notice}) => {
     if (doc.configured !== true) kids.push(h('p', {class: 'sh-quiet', 'data-part': 'share-not-configured', text: t('This version of the Hub does not send anything yet: nothing leaves your home. Your choice is remembered.')}));
     kids.push(kit.fold({key: 'share-sent', title: t('What is sent?'), icon: 'info', open: false, data: {section: 'share-sent'}}, h('dl', null, (words.paragraphs || []).flatMap(p => [h('dt', {text: p.title}), h('dd', {text: p.text})]))));
     kids.push(problem);
+    if (choice) kids.push(choiceLine(ctx, choice, ot));
     if (!ctx.readOnly) kids.push(h('div', {class: 'sh-actions'},
-     kit.button(words.yes, async () => { if (pick.check()) { m.declined = false; /* the Hub keeps a pick only while the permission is on: the permission first, the pick after it */ if (await send('share_permission', {on: true, text_version: view.version})) await pick.commit(); } paint(); }, 'filled', {'data-action': 'share-yes', disabled: m.working}),
+     // The Hub keeps a pick only while the permission is on: the permission first, the pick after it. Where the boiler is asked (a Hub without the choice) the
+     // panel's list sends it; on a Hub that says the choice, settings_share.py sends the pick of its type after the yes (D5), and here nothing is sent.
+     kit.button(words.yes, async () => { if (!asks || pick.check()) { m.declined = false; if (await send('share_permission', {on: true, text_version: view.version}) && asks) await pick.commit(); } paint(); }, 'filled', {'data-action': 'share-yes', disabled: m.working}),
      kit.button(words.no, () => { m.declined = true; paint(); }, 'outlined', {'data-action': 'share-no'})));
    }
    host.replaceChildren(...kids.filter(Boolean));

@@ -22,9 +22,9 @@ ACTION_TIMEOUT_SECONDS = 10.0
 
 # (Dutch, English)
 MODE_MESSAGES = {
-    "local_schedule_active": ("De TV02 meldt een eigen weekprogramma. Dat kan het kamerdoel overschrijven.",
+    "local_schedule_active": ("De TV02 meldt een eigen weekprogramma. Dat kan het ruimtedoel overschrijven.",
                               "The TV02 reports automatic scheduling, which can override the room target."),
-    "holiday_mode_active": ("De TV02 meldt een vakantieprogramma. Dat kan het kamerdoel overschrijven.",
+    "holiday_mode_active": ("De TV02 meldt een vakantieprogramma. Dat kan het ruimtedoel overschrijven.",
                             "The TV02 reports a holiday program, which can override the room target."),
     "heating_disabled": ("De TV02 meldt verwarming uit; de software schakelt de kraan niet automatisch in.",
                          "The TV02 reports heating off; software will not turn the valve on automatically."),

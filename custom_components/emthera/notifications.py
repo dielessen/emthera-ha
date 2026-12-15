@@ -191,7 +191,7 @@ INPUT_WORDS = {"hub": ("the Hub's values are", "they are"), "problems": ("the he
                "maintenance": ("the boiler's maintenance message is", "it is"),
                "updates": ("the update list is", "it is"), "backup": ("the backup status is", "it is"),
                "season": ("the season hint is", "it is"), "plan": ("the Hub's heating plan is", "it is"),
-               "firmware_update": ("the Hub's firmware update entity is", "it is"),
+               "firmware_update": ("the Hub's software update entity is", "it is"),
                "integration_update": ("the Marketplace's update entity is", "it is")}
 READ_WORDS = {"problems": "the heating problems", "batteries": "the batteries", "display_code": "the boiler's display code",
               "maintenance": "the boiler's maintenance message", "updates": "the update entities",
@@ -203,7 +203,7 @@ KIND_WORDS = {"window": "window open", "cold": "room stays cold", "sensor": "no 
               "silent": "device stopped reporting", "battery": "battery low", "boiler_fault": "boiler fault",
               "e32_offline": "Hub not reporting", "e32_back": "Hub is back",
               "awaiting_confirmation": "waiting for your confirmation", "frost": "a room below 8 °C",
-              "pressure_low": "water pressure low", "maintenance": "boiler maintenance", "update": "new Hub firmware",
+              "pressure_low": "water pressure low", "maintenance": "boiler maintenance", "update": "new Hub software",
               "update_ha": "new Emthera version", "backup": "no recent backup", "plan_ready": "ready to plan",
               "season": "summer mode"}
 LOG = "Emthera notifications: "
@@ -262,7 +262,7 @@ TITLE = {
         "frost": "A room is below 8 °C",
         "maintenance": "Boiler maintenance {display_code}",
         "maintenance_ot": "Boiler maintenance",
-        "update": "New Hub firmware {version}",
+        "update": "New Hub software {version}",
         "update_ha": "New Emthera version {version}",
         "backup": "No recent backup of the Hub settings",
         "plan_ready": "The Hub is ready to plan",
@@ -280,7 +280,7 @@ TITLE = {
         "frost": "Een ruimte is onder 8 °C",
         "maintenance": "Onderhoud ketel {display_code}",
         "maintenance_ot": "Onderhoud ketel",
-        "update": "Nieuwe Hub-firmware {version}",
+        "update": "Nieuwe Hub-software {version}",
         "update_ha": "Nieuwe versie van Emthera {version}",
         "backup": "Geen recente back-up van de Hub-instellingen",
         "plan_ready": "De Hub is klaar om te plannen",
@@ -331,7 +331,7 @@ TEXT = {
                  "and that the heating works.",
         "maintenance": "Your boiler asks for maintenance ({display_code}). Make an appointment with your installer.",
         "maintenance_ot": "Your boiler asks for maintenance. Make an appointment with your installer.",
-        "update": "A new version of the Hub firmware is available ({version}). Install it from Settings > Updates "
+        "update": "A new version of the Hub software is available ({version}). Install it from Settings > Updates "
                   "when it suits you; the Hub keeps controlling the boiler afterwards and asks you "
                   "again only if the boiler, the way it talks to it or the takeover rules changed.",
         "update_ha": "A new version of the Emthera integration is available ({version}). Install it from "
@@ -385,7 +385,7 @@ TEXT = {
                  "een raam openstaat en of de verwarming werkt.",
         "maintenance": "Je ketel vraagt om onderhoud ({display_code}). Maak een afspraak met je installateur.",
         "maintenance_ot": "Je ketel vraagt om onderhoud. Maak een afspraak met je installateur.",
-        "update": "Er is een nieuwe versie van de Hub-firmware ({version}). Installeer hem via Instellingen > "
+        "update": "Er is een nieuwe versie van de Hub-software ({version}). Installeer hem via Instellingen > "
                   "Updates als het je uitkomt; de Hub blijft de ketel daarna regelen en vraagt alleen opnieuw om "
                   "je bevestiging als de ketel, de manier waarop hij ermee praat of de overnameregels veranderd zijn.",
         "update_ha": "Er is een nieuwe versie van de Emthera-integratie ({version}). Installeer hem via "

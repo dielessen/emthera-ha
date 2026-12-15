@@ -157,12 +157,12 @@ TEXT = {
         "display.dark": "niets (het display is donker)", "display.no_display": "de ketel heeft geen display",
         "form.note": "Alles wat je in het openbare formulier plaatst is openbaar, ook de opname en de foto. Het formulier is voor wie dat goed vindt.",
         "msg.complete.title": "Je ketelmelding is compleet",
-        "msg.complete": "De testronde is compleet en bewaard als {name}. Er is niets verstuurd. Download het bestand onder Instellen, Installatie, Testerprogramma en stuur het zoals afgesproken. Het blijft {days} dagen in Home Assistant en is alleen te openen als je bent aangemeld.",
+        "msg.complete": "De testronde is compleet en bewaard als {name}. Er is niets verstuurd. Download het bestand onder Instellingen, Installatie, Testerprogramma en stuur het zoals afgesproken. Het blijft {days} dagen in Home Assistant en is alleen te openen als je bent aangemeld.",
         "msg.incomplete.title": "Je ketelmelding is bewaard, maar niet compleet",
         "msg.incomplete": "De testronde is als onvolledig bewaard ({name}). Eén ding maakt hem compleet: {action} Er is niets verstuurd. Het blijft {days} dagen in Home Assistant en is alleen te openen als je bent aangemeld.",
         "form.title_unknown": "onbekende ketel",
         "msg.ready.title": "Je testopname is lang genoeg: rond je melding af",
-        "msg.ready": "De opname van je ketelkabel heeft lang genoeg gelopen. Open Instellen, Installatie, Testerprogramma en rond je melding af. Er wordt niets verstuurd.",
+        "msg.ready": "De opname van je ketelkabel heeft lang genoeg gelopen. Open Instellingen, Installatie, Testerprogramma en rond je melding af. Er wordt niets verstuurd.",
     },
 }
 

@@ -144,8 +144,8 @@ async def tester_test_page(hass, entry, item, values):
     link = run._link()
     if link is None:
         raise SettingsError("connect_e32")
-    page = "boiler_ot.html" if run._is_ot() else "boiler_test.html"   # an OpenTherm Hub has its own page of the boiler test
-    return {"url": f"{link.address.rstrip('/')}/{page}"}
+    # #boiler-test opens the boiler test on a Hub of 1.4.11 and of 1.4.12 (an OpenTherm Hub draws its own page for it)
+    return {"url": f"{link.address.rstrip('/')}/#boiler-test"}
 
 
 async def tester_new_code(hass, entry, item, values):

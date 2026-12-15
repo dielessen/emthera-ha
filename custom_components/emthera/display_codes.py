@@ -1,8 +1,9 @@
 """The boiler's display code in words: what it means, how serious it is and what to do.
 
 The tables come from the boiler profiles (docs/modern-thermostat/boiler-profiles, compiled
-into display_code_table.py by scripts/generate_display_codes.py) and follow the boiler model
-chosen on the E32 (``display_model`` in fw/config/boiler_profile). A model without its own
+into display_code_table.py by scripts/generate_display_codes.py) and follow the type of the boiler
+the owner chose on the Hub (``type`` in fw/config/boiler_choice, 1.4.12; a Hub before that says it as ``display_model`` in
+fw/config/boiler_profile; boiler_choice.py). A model without its own
 table, or firmware that does not say, uses the generic EMS table (display code + cause
 number). A model table can also list a cause number without a display code (the manual
 shows the number only); it matches that number with any display code. With a service

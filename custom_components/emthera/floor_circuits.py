@@ -83,7 +83,7 @@ def is_hard(record, circuit_id):
 
 
 def new_place(version, record=None):
-    """True when the floor is set at the room on the Hub (Rooms → the room → Heating type), False on the old gateway
+    """True when the floor is set at the room on the Hub (Rooms → the room → Set up this room → Name and type), False on the old gateway
     up to 1.4.6 (Home → Heating settings). A version above 1.4.6 decides; else the record does (G13: a
     record of before keeps today's words)."""
     found = _VERSION.fullmatch(version) if type(version) is str else None
@@ -95,7 +95,7 @@ def new_place(version, record=None):
 
 # The Hub's own words (floor.js, shelly.js; the Dutch from ui-messages*.js), word for word: test_floor_2a.py checks each.
 WORDS = {
-    "en": {"manifold": "Manifold", "manifold_n": "Manifold {n}", "place": "Rooms → the room → Heating type",
+    "en": {"manifold": "Manifold", "manifold_n": "Manifold {n}", "place": "Rooms → the room → Set up this room → Name and type",
            "not_mounted": "not yet mounted", "in_use": "in use", "smart": "Smart",
            "leaves": "When you save, this room leaves manifold {name}.",
            "leaves_removed": "When you save, this room leaves manifold {name}, and the manifold is removed: no other "
@@ -109,7 +109,7 @@ WORDS = {
            "set_at": "A Smart manifold (valve, probe and plug) is set on the Hub, at the room: {place}.",
            "in_manifold": "In manifold {name}", "valve_of": "Valve of manifold {name}",
            "pump_of": "Switches the pump of manifold {name}."},
-    "nl": {"manifold": "Verdeler", "manifold_n": "Verdeler {n}", "place": "Ruimtes → de ruimte → Verwarmingstype",
+    "nl": {"manifold": "Verdeler", "manifold_n": "Verdeler {n}", "place": "Ruimtes → de ruimte → Ruimte instellen → Naam en soort",
            "not_mounted": "nog niet gemonteerd", "in_use": "in gebruik", "smart": "Slim",
            "leaves": "Bij het opslaan gaat deze ruimte van verdeler {name} af.",
            "leaves_removed": "Bij het opslaan gaat deze ruimte van verdeler {name} af, en de verdeler wordt "

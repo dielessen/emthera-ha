@@ -6,21 +6,21 @@
 > not public have no link. Questions or problems: [open an issue](https://github.com/dielessen/emthera-ha/issues).
 
 **Installing Emthera for the first time?** Follow the
-[installation guide](INSTALL.md). It covers downloading the firmware, flashing
+[installation guide](INSTALL.md). It covers downloading the software, flashing
 `e32v2-factory.bin` over USB, the first start and everything after it.
 
 This page covers the less common USB tasks: a full backup before the first
-installation, a clean reinstall, and going back to the original firmware.
+installation, a clean reinstall, and going back to the original software.
 
 | Task | Where |
 | --- | --- |
-| First installation on a new E32 V2 | [Installation guide, section 2](INSTALL.md#2-install-the-firmware-on-a-new-e32-usb) |
-| Normal firmware update (keeps settings) | [Installation guide, section 13](INSTALL.md#13-updates) |
+| First installation on a new E32 V2 | [Installation guide, section 2](INSTALL.md#2-install-the-software-on-the-e32-first-time-over-usb) |
+| Normal software update (keeps settings) | [Installation guide, section 13](INSTALL.md#13-updates) |
 | Forgotten web password (`password-reset`) | [Installation guide, section 16](INSTALL.md#16-forgotten-password-and-wi-fi-recovery-over-usb) |
 | New router or Wi-Fi password (`setup`) | [Installation guide, section 16](INSTALL.md#16-forgotten-password-and-wi-fi-recovery-over-usb) |
 | Full backup before the first installation | [Below](#make-a-full-backup-first) |
 | Clean reinstall (erases all settings) | [Below](#clean-reinstall) |
-| Back to the original EMS-ESP firmware | [Below](#go-back-to-the-original-firmware) |
+| Back to the original EMS-ESP software | [Below](#go-back-to-the-original-software) |
 
 The steps below use the browser tool
 [ESPConnect](https://thelastoutpostworkshop.github.io/ESPConnect/) in Chrome
@@ -68,11 +68,12 @@ Wi-Fi and other passwords: never upload it to GitHub or share it.
 Flashing `e32v2-factory.bin` again gives a factory-fresh E32: Wi-Fi, password,
 rooms, paired sensors and all other settings are erased. Use it only when an
 ordinary update or the USB commands cannot help. Follow
-[section 2 of the installation guide](INSTALL.md#2-install-the-firmware-on-a-new-e32-usb)
+[section 2 of the installation guide](INSTALL.md#2-install-the-software-on-the-e32-first-time-over-usb)
 and then continue with the first start. If Home Assistant was connected, use
 **Configure → Hub connection** again afterwards.
 
-## Go back to the original firmware
+<a id="go-back-to-the-original-firmware"></a>
+## Go back to the original software
 
 You need a complete, verified backup of **this same E32** (see above), or
 BBQKees' official EMS-ESP recovery route.
@@ -87,7 +88,7 @@ BBQKees' official EMS-ESP recovery route.
    and network.
 
 Without a working backup, reinstall EMS-ESP as BBQKees describes in its
-[firmware update and downgrade guide](https://bbqkees-electronics.nl/wiki/gateway/firmware-update-and-downgrade.html#gateway-s3-s3-lr-and-e32-v2)
+[software update and downgrade guide](https://bbqkees-electronics.nl/wiki/gateway/firmware-update-and-downgrade.html#gateway-s3-s3-lr-and-e32-v2)
 and import the settings you downloaded in step 1 of the backup.
 
 Check the EMS-ESP settings before you connect the E32 to the boiler again: a

@@ -28,7 +28,7 @@ const TEXTS = {
   'Devices found': 'Gevonden apparaten',
   '{n} without a reading': '{n} zonder meting',
   'No sensors paired yet': 'Nog geen sensoren gekoppeld',
-  'Needs a newer Hub firmware': 'Vraagt om nieuwere Hub-firmware',
+  'Needs newer Hub software': 'Vraagt om nieuwere Hub-software',
   '{gateway} with 1 valve': '{gateway} met 1 kraan',
   '{gateway} with {n} valves': '{gateway} met {n} kranen',
   'Choose on a sensor\'s screen which room it measures for.': 'Op het scherm van een sensor kies je voor welke ruimte hij meet.',
@@ -81,7 +81,7 @@ const TEXTS = {
   'More devices were received than this list can hold. Search again nearer to the device you want to add.': 'Er zijn meer apparaten ontvangen dan in deze lijst passen. Zoek opnieuw dichter bij het apparaat dat je wilt toevoegen.',
   'Sensor type': 'Sensortype',
   'Guessed from the device name: check it.': 'Geraden uit de apparaatnaam: controleer het.',
-  'Thermometer with pvvx firmware (BTHome)': 'Thermometer met pvvx-firmware (BTHome)',
+  'Thermometer with pvvx software (BTHome)': 'Thermometer met pvvx-software (BTHome)',
   'Encryption': 'Versleuteling',
   'Unencrypted': 'Onversleuteld',
   'BTHome v2 encrypted': 'BTHome v2 versleuteld',
@@ -98,7 +98,7 @@ const TEXTS = {
   'Valve {id}': 'Kraan {id}',
   'Add a valve': 'Kraan toevoegen',
   'A gateway takes at most 5 valves.': 'Een gateway neemt hoogstens 5 kranen.',
-  'The devices the Hub hears on EMS. There is nothing to set here; their values are on the Boiler page.': 'De apparaten die de Hub op EMS hoort. Hier is niets in te stellen; hun waarden staan op de pagina Ketel.',
+  'The devices the Hub hears on EMS. There is nothing to set here; their values are on the Hub under Diagnostics → All boiler data.': 'De apparaten die de Hub op EMS hoort. Hier is niets in te stellen; hun waarden staan op de Hub onder Diagnose → Alle ketelgegevens.',
   'The Hub has not reported them yet.': 'De Hub heeft ze nog niet gemeld.',
   'Nothing heard yet.': 'Nog niets gehoord.',
   'Device password': 'Wachtwoord van het apparaat',
@@ -119,12 +119,12 @@ const TEXTS = {
   'First set the device up in the Shelly app: your Wi-Fi, a password and the cloud off.': 'Stel het apparaat eerst in met de Shelly-app: je wifi, een wachtwoord en de cloud uit.',
   'Give it a fixed address in your router (a DHCP reservation), so the Hub always finds it.': 'Geef het een vast adres in je router (een DHCP-reservering), zodat de Hub het altijd vindt.',
   'Pair the valve with the gateway in the Shelly app first.': 'Koppel de kraan eerst in de Shelly-app aan de gateway.',
-  'Then add it here by its number, from 200 to 299. Choose the valve\'s room under Rooms → the room → Radiator valves.': 'Voeg hem dan hier toe met zijn nummer, van 200 tot 299. De ruimte van de kraan kies je onder Ruimtes → de ruimte → Radiatorkranen.',
+  'Then add it here by its number, from 200 to 299. Choose the valve\'s room under Rooms → the room → Set up this room → Valves.': 'Voeg hem dan hier toe met zijn nummer, van 200 tot 299. De ruimte van de kraan kies je onder Ruimtes → de ruimte → Ruimte instellen → Kranen.',
   '{name} added.': '{name} toegevoegd.',
   '{name} removed.': '{name} verwijderd.',
   'Valves removed: {count}.': 'Kranen verwijderd: {count}.',
   'Connect the Hub first: Configure → Hub connection.': 'Verbind eerst de Hub: Configureren → Hub-verbinding.',
-  'This Hub\'s software does not support Shelly devices yet. Update the Hub (Settings → Updates → Emthera Hub Firmware), then try again.': 'De software van deze Hub ondersteunt Shelly-apparaten nog niet. Werk de Hub bij (Instellingen → Updates → Emthera Hub Firmware) en probeer het opnieuw.',
+  'This Hub\'s software does not support Shelly devices yet. Update the Hub (Settings → Updates → Emthera Hub Software), then try again.': 'De software van deze Hub ondersteunt Shelly-apparaten nog niet. Werk de Hub bij (Instellingen → Updates → Emthera Hub Software) en probeer het opnieuw.',
   'Use a name of 1 to 40 characters without line breaks.': 'Gebruik een naam van 1 tot 40 tekens zonder regeleinden.',
   'The Hub has no room left to store the sensors. Nothing was saved.': 'De Hub heeft geen ruimte meer om de sensoren op te slaan. Er is niets opgeslagen.',
   'The Hub refused the changes. Nothing was saved.': 'De Hub weigerde de wijzigingen. Er is niets opgeslagen.',
@@ -152,9 +152,9 @@ const TEXTS = {
   'This device is already in the list.': 'Dit apparaat staat al in de lijst.',
   'The Hub has no room for this device: it takes at most 6 Shelly devices. Remove a device or use shorter names.': 'De Hub heeft geen ruimte voor dit apparaat: hij neemt hoogstens 6 Shelly-apparaten. Verwijder een apparaat of gebruik kortere namen.',
   'The Hub has no room for more Shelly settings. Remove a device or use shorter names.': 'De Hub heeft geen ruimte voor meer Shelly-instellingen. Verwijder een apparaat of gebruik kortere namen.',
-  'A manifold uses this valve. Change the manifold first (Rooms → its room → Heating type).': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (Ruimtes → zijn ruimte → Verwarmingstype).',
-  'A manifold uses this plug for its pump. Change the manifold first (Rooms → its room → Heating type).': 'Een verdeler gebruikt deze plug voor zijn pomp. Wijzig eerst de verdeler (Ruimtes → zijn ruimte → Verwarmingstype).',
-  'A manifold uses this probe. Change the manifold first (Rooms → its room → Heating type).': 'Een verdeler gebruikt deze sonde. Wijzig eerst de verdeler (Ruimtes → zijn ruimte → Verwarmingstype).',
+  'A manifold uses this valve. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (op de Hub: Instellingen → Verwarming en ketel → Verdeler).',
+  'A manifold uses this plug for its pump. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).': 'Een verdeler gebruikt deze plug voor zijn pomp. Wijzig eerst de verdeler (op de Hub: Instellingen → Verwarming en ketel → Verdeler).',
+  'A manifold uses this probe. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).': 'Een verdeler gebruikt deze sonde. Wijzig eerst de verdeler (op de Hub: Instellingen → Verwarming en ketel → Verdeler).',
   'Use a name of at most 32 bytes. Letters with accents count as two.': 'Gebruik een naam van hoogstens 32 bytes. Letters met een accent tellen voor twee.',
   'Use a password of up to 64 characters, without accents.': 'Gebruik een wachtwoord van hoogstens 64 tekens, zonder accenten.',
   'The device has a password: enter it, so the Hub can talk to it.': 'Het apparaat heeft een wachtwoord: vul het in, zodat de Hub ermee kan praten.',
@@ -171,8 +171,8 @@ const TEXTS = {
   'The Hub is updating or restarting. Try again once its web page opens normally.': 'De Hub wordt bijgewerkt of start opnieuw. Probeer het opnieuw zodra zijn webpagina normaal opent.',
   'The Hub refused these settings. Nothing was saved.': 'De Hub weigerde deze instellingen. Er is niets opgeslagen.',
   'The Hub settings were changed meanwhile (on its web page?). Nothing was saved; try again.': 'De Hub-instellingen zijn intussen gewijzigd (op zijn webpagina?). Er is niets opgeslagen; probeer het opnieuw.',
-  'This Hub firmware does not offer this setting. Update the Hub (Firmware update) first.': 'Deze Hub-firmware heeft deze instelling niet. Werk de Hub eerst bij (Firmware-update).',
-  'The Hub still uses its default password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the default password”.': 'De Hub gebruikt nog het standaardwachtwoord en accepteert geen wijzigingen tot je een nieuw kiest: Instellingen → Reparaties → “De Hub gebruikt nog het standaardwachtwoord”.',
+  'This Hub software does not offer this setting. Update the Hub (Software update) first.': 'Deze Hub-software heeft deze instelling niet. Werk de Hub eerst bij (Software bijwerken).',
+  'The Hub still uses its factory password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the factory password”.': 'De Hub gebruikt nog het fabriekswachtwoord en accepteert geen wijzigingen tot je een nieuw kiest: Instellingen → Reparaties → “De Hub gebruikt nog het fabriekswachtwoord”.',
   'The Hub no longer accepts the saved password. Home Assistant asks for the new one: Settings → Devices & services → Emthera → Re-authenticate.': 'De Hub accepteert het bewaarde wachtwoord niet meer. Home Assistant vraagt om het nieuwe: Instellingen → Apparaten en diensten → Emthera → Opnieuw verifiëren.',
   'Plug: switches the floor pump': 'Plug: schakelt de vloerpomp',
   'The Pill: temperature probes on the pipes': 'The Pill: temperatuursondes op de leidingen',
@@ -208,18 +208,18 @@ const SUBTITLES = {'shelly-add': 'First set the device up in the Shelly app: you
  'valve-add': 'Pair the valve with the gateway in the Shelly app first.', batteries: 'Every device that reports a battery, the lowest first.'};
 // The rest of each add form's explanation, behind "More".
 const MORE = {'shelly-add': 'Give it a fixed address in your router (a DHCP reservation), so the Hub always finds it.',
- 'valve-add': 'Then add it here by its number, from 200 to 299. Choose the valve\'s room under Rooms → the room → Radiator valves.'};
+ 'valve-add': 'Then add it here by its number, from 200 to 299. Choose the valve\'s room under Rooms → the room → Set up this room → Valves.'};
 // The block screens of #devices: [title, one sentence]; the screen above each in PARENTS.
 const SCREENS = {
  bluetooth: ['Bluetooth sensors', 'Choose on a sensor\'s screen which room it measures for.'],
  pair: ['Pair a sensor', 'The Hub listens for about 30 seconds. Wake the sensor if needed.'],
  shelly: ['Shelly devices', 'The Hub talks to them itself over your home network, also without Home Assistant.'],
- bus: ['On EMS', 'The devices the Hub hears on EMS. There is nothing to set here; their values are on the Boiler page.']};
+ bus: ['On EMS', 'The devices the Hub hears on EMS. There is nothing to set here; their values are on the Hub under Diagnostics → All boiler data.']};
 const PARENTS = Object.freeze({bluetooth: 'list', pair: 'bluetooth', shelly: 'list', bus: 'list', sensor: 'bluetooth', device: 'shelly', batteries: 'list'});
 // The error codes of the save and of the actions (Configure's sentences; the actions' codes as glossary block "1.4.1 DEVICES-WS").
 const ERRORS = {
  connect_e32: 'Connect the Hub first: Configure → Hub connection.',
- shelly_unsupported: 'This Hub\'s software does not support Shelly devices yet. Update the Hub (Settings → Updates → Emthera Hub Firmware), then try again.',
+ shelly_unsupported: 'This Hub\'s software does not support Shelly devices yet. Update the Hub (Settings → Updates → Emthera Hub Software), then try again.',
  ble_name_invalid: 'Use a name of 1 to 40 characters without line breaks.',
  ble_storage_full: 'The Hub has no room left to store the sensors. Nothing was saved.',
  ble_rejected: 'The Hub refused the changes. Nothing was saved.',
@@ -253,14 +253,14 @@ const ERRORS = {
  shelly_duplicate_device: 'This device is already in the list.',
  shelly_full: 'The Hub has no room for this device: it takes at most 6 Shelly devices. Remove a device or use shorter names.',
  shelly_record_too_large: 'The Hub has no room for more Shelly settings. Remove a device or use shorter names.',
- manifold_valve_taken: 'A manifold uses this valve. Change the manifold first (Rooms → its room → Heating type).',
+ manifold_valve_taken: 'A manifold uses this valve. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).',
  shelly_label_invalid: 'Use a name of at most 32 bytes. Letters with accents count as two.',
  shelly_password_invalid: 'Use a password of up to 64 characters, without accents.',
  shelly_password_needed: 'The device has a password: enter it, so the Hub can talk to it.',
  shelly_pump_in_use: 'A heating circuit uses this plug for its pump. Take the pump out of the circuit first{on_hub}.',
  shelly_probe_in_use: 'A heating circuit uses a probe of this device. Change the circuit first{on_hub}.',
- shelly_pump_in_manifold: 'A manifold uses this plug for its pump. Change the manifold first (Rooms → its room → Heating type).',
- shelly_probe_in_manifold: 'A manifold uses this probe. Change the manifold first (Rooms → its room → Heating type).',
+ shelly_pump_in_manifold: 'A manifold uses this plug for its pump. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).',
+ shelly_probe_in_manifold: 'A manifold uses this probe. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).',
  shelly_valve_invalid: 'Use the valve\'s number, from 200 to 299.',
  shelly_valve_duplicate: 'This valve number is already in the list.',
  shelly_valve_name_invalid: 'Use a valve name of at most 32 bytes (letters with accents count as two), without quotes or backslashes.',
@@ -273,8 +273,8 @@ const ERRORS = {
  e32_settings_busy: 'The Hub is updating or restarting. Try again once its web page opens normally.',
  e32_settings_invalid: 'The Hub refused these settings. Nothing was saved.',
  e32_settings_changed: 'The Hub settings were changed meanwhile (on its web page?). Nothing was saved; try again.',
- e32_settings_update_required: 'This Hub firmware does not offer this setting. Update the Hub (Firmware update) first.',
- e32_settings_password_default: 'The Hub still uses its default password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the default password”.',
+ e32_settings_update_required: 'This Hub software does not offer this setting. Update the Hub (Software update) first.',
+ e32_settings_password_default: 'The Hub still uses its factory password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the factory password”.',
  e32_password_changed: 'The Hub no longer accepts the saved password. Home Assistant asks for the new one: Settings → Devices & services → Emthera → Re-authenticate.',
  battery_limit_invalid: 'Choose 15, 20, 25 or 30 %.'};
 // Product names and short type names stay as they are in every language.
@@ -470,9 +470,9 @@ function listScreen(ctx) {
  const {kit, t, model: m} = ctx, {h} = kit;
  const ble = m.bluetooth, sh = m.shelly, bus = m.live?.bus;
  const silent = ble ? bleFacts(ctx).filter(f => !f.temperature).length : 0;
- const bleLine = ble == null ? t('Needs a newer Hub firmware') : !ble.length ? t('No sensors paired yet')
+ const bleLine = ble == null ? t('Needs newer Hub software') : !ble.length ? t('No sensors paired yet')
   : [t('{n} paired', {n: ble.length}), silent ? t('{n} without a reading', {n: silent}) : ''].filter(Boolean).join(' · ');
- const shellyLine = sh == null ? t('Needs a newer Hub firmware') : !sh.devices.length ? t('No Shelly devices yet.')
+ const shellyLine = sh == null ? t('Needs newer Hub software') : !sh.devices.length ? t('No Shelly devices yet.')
   : sh.devices.map(d => (d.kind === 'gateway' ? ((d.valves || []).length === 1 ? t('{gateway} with 1 valve', {gateway: deviceName(d, m.live?.shelly, t)})
    : t('{gateway} with {n} valves', {gateway: deviceName(d, m.live?.shelly, t), n: (d.valves || []).length})) : deviceName(d, m.live?.shelly, t))).join(' · ');
  const busLine = bus == null ? t('The Hub has not reported them yet.') : !bus.length ? t('Nothing heard yet.')
@@ -642,7 +642,7 @@ function pairForm(ctx, address) {
  const add = (key, api) => { fields[key] = api; if (f.errors[key]) api.setError(f.errors[key]); return api.el; };
  const name = add('name', kit.fields.text({key: 'name', label: t('Name'), value: f.name, hass, maxlength: 40, required: true, disabled: ctx.readOnly,
   help: t('At most 40 characters (fewer with special letters).'), onChange: v => { f.name = v; }}));
- const help = {pvvx_thermometer: t('Thermometer with pvvx firmware (BTHome)'), shelly_ht_display: NAMES.shelly_ht_full,
+ const help = {pvvx_thermometer: t('Thermometer with pvvx software (BTHome)'), shelly_ht_display: NAMES.shelly_ht_full,
   xiaomi_monitor_3: `${NAMES.xiaomi_full} · ${t(ENCRYPTIONS.mibeacon_v4_v5)}`};
  const type = add('profile', kit.fields.segmented({key: 'profile', label: t('Sensor type'), value: f.profile, hass, disabled: ctx.readOnly,
   help: f.guessed ? t('Guessed from the device name: check it.') : null,

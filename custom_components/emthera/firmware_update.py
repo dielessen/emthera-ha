@@ -203,8 +203,8 @@ CATALOG_TEXTS = {
                           "De updatelijst kon niet worden gecontroleerd, dus er worden geen updates aangeboden."),
     "invalid": ("The update list cannot be used right now, so no updates are offered.",
                 "De updatelijst is nu niet bruikbaar, dus er worden geen updates aangeboden."),
-    "withdrawn": ("This firmware version was withdrawn by the maker.",
-                  "Deze firmwareversie is door de maker ingetrokken."),
+    "withdrawn": ("This software version was withdrawn by the maker.",
+                  "Deze softwareversie is door de maker ingetrokken."),
 }
 
 
@@ -467,6 +467,11 @@ class E32FirmwareUpdate(UpdateEntity):
         if isinstance(status, dict):
             board = status.get("board")
             self._board = board if isinstance(board, str) and 0 < len(board) <= 64 else None
+            # The recognised-boiler sentences ask which board this is (boiler_capabilities.is_hub): a Hub adds one line.
+            # Only into the entry's own state, never made here (_hub() takes its absence as "no hub for this entry").
+            state = self.hass.data.get(DOMAIN, {}).get(getattr(self._entry, "entry_id", None))
+            if isinstance(state, dict):
+                state["board"] = self._board
             self._sync_device_model()
 
     async def _read_version(self):
@@ -547,7 +552,7 @@ class E32FirmwareUpdate(UpdateEntity):
                 limit = (catalog.size_bound("hub", self._facts()) if self.product == "hub"
                          else MAX_IMAGE.get(self.product, MAX_IMAGE["e32v2"]))
                 if len(image) > limit:  # the list's own bound is the same slot; never upload more than it holds
-                    raise _InstallFailed("firmware larger than the update slot")
+                    raise _InstallFailed("software larger than the update slot")
                 outcome["result"] = "upload_failed"
                 async with self._client() as client:
                     # The owner pressed Install: wait for a free E32 web session (all 4 in use).

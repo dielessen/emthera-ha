@@ -45,9 +45,8 @@ Zigbee2MQTT op dezelfde MQTT-broker, ook als Home Assistant weg is. Kies voor el
 - modus: `system_mode`, dan `preset`; alleen om te zien dat iemand de kraan heeft uitgezet, die de Hub dan met rust
   laat.
 
-Een bericht dat de Hub niet kan lezen (te groot, afgebroken, geen apparaatstatus) valt nooit stil weg: de pagina
-**Systeem → Diagnose en systeemlog** van de Hub en het tabblad **Diagnose** in Home Assistant (Verbinding met de Hub)
-zeggen "Berichten die de Hub niet kon lezen sinds hij startte: 3, laatste: zigbee2mqtt/…, te groot (7,1 KB)". Zet die regel in je melding.
+Een bericht dat de Hub niet kan lezen (te groot, afgebroken, geen apparaatstatus) valt nooit weg: de pagina
+**Diagnose → Diagnose en systeemlog** van de Hub en het tabblad **Diagnose** in Home Assistant zeggen "Berichten die de Hub niet kon lezen sinds hij startte: 3, laatste: zigbee2mqtt/…, te groot (7,1 KB)". Zet die regel in je melding.
 
 ## De apparatentabel
 
@@ -61,8 +60,8 @@ zegt precies wat de tests bevatten.
 | Apparaat | Hoe aangesloten | Status | Wat de Hub leest | Bekende beperkingen |
 | --- | --- | --- | --- | --- |
 | Bosch BTH-RA (Radiator thermostat II) | Zigbee2MQTT, door de Hub gelezen als `bosch_bth_ra` of als climate-entiteit in Home Assistant | Gemaakt uit de apparaatbeschrijving, nog niet bevestigd | gewenste temperatuur; stand; batterij %; eigen temperatuur; modus | operating_mode pause is zijn eigen raamdetectie: de Hub laat die met rust. |
-| Sonoff TRV Gen2 (TRV-ZBT) | Zigbee2MQTT, door de Hub gelezen als `sonoff_trv_zbt` | Bevestigd met een echte opname | gewenste temperatuur; batterij %; eigen temperatuur; modus; sensorkeuze | De stand is niet uit te lezen: heating/idle_valve_position zijn grenzen, geen terugmelding; daarom is hij niet op stand te sturen en stuurt de Hub hem bewust op temperatuur. Vraagt Zigbee2MQTT 2.12.1 of nieuwer. Zijn hele status is 2,2-2,4 KB: gelezen sinds firmware 1.4.4 (tot 6 KB); firmware 1.4.3 liet hem vallen (#15). |
-| Sonoff TRV Gen2 (TRV-ZBT), update on offer | Zigbee2MQTT, door de Hub gelezen als `sonoff_trv_zbt` | Bevestigd met een echte opname | gewenste temperatuur; batterij %; eigen temperatuur; modus; sensorkeuze | De stand is niet uit te lezen: heating/idle_valve_position zijn grenzen, geen terugmelding; daarom is hij niet op stand te sturen en stuurt de Hub hem bewust op temperatuur. Vraagt Zigbee2MQTT 2.12.1 of nieuwer. Zijn hele status is 2,2-2,4 KB: gelezen sinds firmware 1.4.4 (tot 6 KB); firmware 1.4.3 liet hem vallen (#15). |
+| Sonoff TRV Gen2 (TRV-ZBT) | Zigbee2MQTT, door de Hub gelezen als `sonoff_trv_zbt` | Bevestigd met een echte opname | gewenste temperatuur; batterij %; eigen temperatuur; modus; sensorkeuze | De stand is niet uit te lezen: heating/idle_valve_position zijn grenzen, geen terugmelding; daarom is hij niet op stand te sturen en stuurt de Hub hem bewust op temperatuur. Vraagt Zigbee2MQTT 2.12.1 of nieuwer. Zijn hele status is 2,2-2,4 KB: gelezen sinds software 1.4.4 (tot 6 KB); software 1.4.3 liet hem vallen (#15). |
+| Sonoff TRV Gen2 (TRV-ZBT), update on offer | Zigbee2MQTT, door de Hub gelezen als `sonoff_trv_zbt` | Bevestigd met een echte opname | gewenste temperatuur; batterij %; eigen temperatuur; modus; sensorkeuze | De stand is niet uit te lezen: heating/idle_valve_position zijn grenzen, geen terugmelding; daarom is hij niet op stand te sturen en stuurt de Hub hem bewust op temperatuur. Vraagt Zigbee2MQTT 2.12.1 of nieuwer. Zijn hele status is 2,2-2,4 KB: gelezen sinds software 1.4.4 (tot 6 KB); software 1.4.3 liet hem vallen (#15). |
 | Sonoff TRVZB | Zigbee2MQTT, door de Hub gelezen als `sonoff_trvzb` of als climate-entiteit in Home Assistant | Gemaakt uit de apparaatbeschrijving, nog niet bevestigd | gewenste temperatuur; batterij %; eigen temperatuur; modus; sensorkeuze | De stand is niet uit te lezen (valve_opening_degree is een grens); gestuurd op temperatuur. Oudere Zigbee2MQTT noemt de sensorkeuze external/internal: de Hub leest beide. |
 | Tuya TV02 (TS0601) | Zigbee2MQTT, door de Hub gelezen als `tuya_tv02` of als climate-entiteit in Home Assistant | Gemaakt uit de apparaatbeschrijving, nog niet bevestigd | gewenste temperatuur; melding batterij bijna leeg; eigen temperatuur; modus | Alleen een melding batterij bijna leeg, geen percentage. De stand is niet uit te lezen; gestuurd op temperatuur. |
 

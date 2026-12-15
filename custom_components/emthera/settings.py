@@ -1,4 +1,4 @@
-"""The settings panel of the OpenThermostat dashboard (tab "Settings" / "Instellen" / "Ustawienia", 1.4).
+"""The settings panel of the OpenThermostat dashboard (tab "Settings" / "Instellingen", 1.4).
 
 The panel (frontend/emthera-settings.js) is one web component on one dashboard view; this module is its
 backend: a small registry of sections and three websocket commands. The design is
@@ -7,14 +7,13 @@ builds on it.
 
 Sections, in the order of the overview: rooms, house, heating, devices, notifications, energy, installation
 (1.4.1: "Dashboard and name" and "Advanced" of 1.4 live in Installation, settings_installation.py; their functions
-stay here and in settings_advanced.py). Each has a summary (the lines under its name on the overview, plain text in the viewer's language,
-built from the config entry and what Home Assistant already holds in memory; never a call to the E32) and
-optionally an editor: ``read(hass, entry, item)`` returns the model of one screen, ``save(hass, entry, item,
+stay here and in settings_advanced.py). A row of the overview is its icon, its name and the arrow (1.4.12: no line of
+description under it). Each section has optionally an editor: ``read(hass, entry, item)`` returns the model of one screen, ``save(hass, entry, item,
 values)`` validates and writes it and returns the fresh model. A section without an editor opens in the panel as
-its summary with a link to Configure.
+a page with a link to Configure.
 
 - ``emthera/settings/overview`` (``entry_id``, optional ``language``): any signed-in user. Per section
-  its ``title_key``, ``summary`` lines, ``available`` (false with ``reason``), ``editable``; and ``admin``.
+  its ``title_key``, ``available`` (false with ``reason``), ``editable``; and ``admin``.
 - ``emthera/settings/get`` (``entry_id``, ``section``, optional ``item``): any signed-in user (the panel
   shows a non-administrator a read-only page). ``{"model", "token"}``: the token is the SHA-256 of the model's
   canonical JSON.
@@ -59,36 +58,36 @@ _LOGGER = logging.getLogger(__name__)
 
 # The panel's module, served and loaded with the dashboard cards (week_planner.card_modules); the release script
 # moves the version in the name (tools/dev/prepare_release.py, "frontend URLs").
-URL = "/emthera/emthera-settings-1.4.11.js"
+URL = "/emthera/emthera-settings-1.4.12.js"
 # 1.4.1: the component kit (frontend/emthera-settings-kit.js) and the section modules are no longer loaded on every
 # Home Assistant page: only the core is (URL above, week_planner.card_modules); the core loads the kit and the sections
 # when the Settings tab opens, from the overview's ``modules`` list (modules()).
-KIT_URL = "/emthera/emthera-settings-kit-1.4.11.js"
+KIT_URL = "/emthera/emthera-settings-kit-1.4.12.js"
 CARD_TYPE = "custom:openthermostat-settings"
 # A section package's own module (frontend/emthera-settings-<section>.js, it calls the kit's defineSection), served
 # with the panel and loaded by it on the first visit of the tab: one (URL, file) line per package, the URL versioned as
 # the panel's.
 SECTION_MODULES: tuple[tuple[str, str], ...] = (
     # ("/emthera/emthera-settings-<section>-<HA version>.js", "emthera-settings-<section>.js"),
-    ("/emthera/emthera-settings-rooms-1.4.11.js", "emthera-settings-rooms.js"),
+    ("/emthera/emthera-settings-rooms-1.4.12.js", "emthera-settings-rooms.js"),
     # 1.4.5: Rooms' part the room's fields (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-rooms_fields-1.4.11.js", "emthera-settings-rooms_fields.js"),
-    ("/emthera/emthera-settings-house-1.4.11.js", "emthera-settings-house.js"),
-    ("/emthera/emthera-settings-heating-1.4.11.js", "emthera-settings-heating.js"),
+    ("/emthera/emthera-settings-rooms_fields-1.4.12.js", "emthera-settings-rooms_fields.js"),
+    ("/emthera/emthera-settings-house-1.4.12.js", "emthera-settings-house.js"),
+    ("/emthera/emthera-settings-heating-1.4.12.js", "emthera-settings-heating.js"),
     # 1.4.5: Heating and boiler's part Boiler settings (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-heating_boiler-1.4.11.js", "emthera-settings-heating_boiler.js"),
-    ("/emthera/emthera-settings-devices-1.4.11.js", "emthera-settings-devices.js"),
+    ("/emthera/emthera-settings-heating_boiler-1.4.12.js", "emthera-settings-heating_boiler.js"),
+    ("/emthera/emthera-settings-devices-1.4.12.js", "emthera-settings-devices.js"),
     # 1.4.5: Devices' part Shelly devices (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-devices_shelly-1.4.11.js", "emthera-settings-devices_shelly.js"),
-    ("/emthera/emthera-settings-energy-1.4.11.js", "emthera-settings-energy.js"),
-    ("/emthera/emthera-settings-notifications-1.4.11.js", "emthera-settings-notifications.js"),
-    ("/emthera/emthera-settings-installation-1.4.11.js", "emthera-settings-installation.js"),
+    ("/emthera/emthera-settings-devices_shelly-1.4.12.js", "emthera-settings-devices_shelly.js"),
+    ("/emthera/emthera-settings-energy-1.4.12.js", "emthera-settings-energy.js"),
+    ("/emthera/emthera-settings-notifications-1.4.12.js", "emthera-settings-notifications.js"),
+    ("/emthera/emthera-settings-installation-1.4.12.js", "emthera-settings-installation.js"),
     # 1.4.5: Installation's part Maintenance (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-installation_maintenance-1.4.11.js", "emthera-settings-installation_maintenance.js"),
+    ("/emthera/emthera-settings-installation_maintenance-1.4.12.js", "emthera-settings-installation_maintenance.js"),
     # TESTER-P2: the tester run is its own part (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-installation_tester-1.4.11.js", "emthera-settings-installation_tester.js"),
+    ("/emthera/emthera-settings-installation_tester-1.4.12.js", "emthera-settings-installation_tester.js"),
     # TESTER-AUTO-5: the block "Share data with Emthera" is its own part of Installation (the module budget).
-    ("/emthera/emthera-settings-installation_share-1.4.11.js", "emthera-settings-installation_share.js"),
+    ("/emthera/emthera-settings-installation_share-1.4.12.js", "emthera-settings-installation_share.js"),
 )
 VIEW_PATH = "settings"  # the dashboard view: /<dashboard>/settings#<route>
 CONFIGURE_PATH = "/config/integrations/integration/" + DOMAIN
@@ -127,11 +126,10 @@ def as_settings_error(err):
 
 @dataclass(slots=True)
 class Section:
-    """One section of the panel. ``summary(hass, entry, hub, lang) -> [str]``; ``available(hass, entry, hub) ->
-    None | reason key``; ``read``/``save`` as the module docstring says (sync or async)."""
+    """One section of the panel. ``available(hass, entry, hub) -> None | reason key``; ``read``/``save`` as the
+    module docstring says (sync or async)."""
     name: str
     order: int
-    summary: Callable | None = None
     available: Callable | None = None
     read: Callable | None = None
     save: Callable | None = None
@@ -141,9 +139,9 @@ class Section:
 SECTIONS: dict[str, Section] = {}
 
 
-def register_section(name, read=None, save=None, *, summary=None, available=None, order=None, actions=None):
+def register_section(name, read=None, save=None, *, available=None, order=None, actions=None):
     """Add a section or complete one: what is given replaces, what is left out stays (a section package registers
-    its editor, ``register_section("rooms", read_rooms, save_rooms)``, and keeps the core's summary and place).
+    its editor, ``register_section("rooms", read_rooms, save_rooms)``, and keeps the core's place).
     ``actions`` adds operations that are not a save of the model (a scan, a probe, a restore step):
     ``{"scan": fn}`` with ``fn(hass, entry, item, values) -> dict`` (sync or async), reached through the websocket
     command ``settings/action``; a later call adds more actions, the same name replaces."""
@@ -156,7 +154,7 @@ def register_section(name, read=None, save=None, *, summary=None, available=None
     if save is not None and read is None and (section is None or section.read is None):
         raise ValueError(f"section {name}: save needs read (the token is made from what read returns)")
     section = section or Section(name, len(SECTIONS) if order is None else order)
-    for key, value in (("read", read), ("save", save), ("summary", summary), ("available", available)):
+    for key, value in (("read", read), ("save", save), ("available", available)):
         if value is not None:
             setattr(section, key, value)
     if order is not None:
@@ -219,7 +217,7 @@ async def read_model(hass, entry, section, item=None):
     return {"model": model, "token": token(model)}
 
 
-# -- language and plain figures ---------------------------------------------------------------------------------
+# -- language ----------------------------------------------------------------------------------------------------
 
 def language(hass, wanted=None):
     """en or nl: the viewer's language when the panel names one, else Home Assistant's, else English."""
@@ -227,23 +225,6 @@ def language(hass, wanted=None):
         if type(value) is str and value[:2].lower() in LANGUAGES:
             return value[:2].lower()
     return "en"
-
-
-def figure(value, lang, digits=None):
-    """A number as the page writes it: 20.5 / 20,5; whole numbers without decimals unless ``digits`` asks."""
-    if digits is None:
-        text = f"{round(float(value), 1):g}"
-    else:
-        text = f"{float(value):.{digits}f}"
-    return text.replace(".", ",") if lang == "nl" else text
-
-
-def degrees(value, lang):
-    return f"{figure(value, lang)} °C"
-
-
-def _number(value):
-    return value if type(value) in (int, float) and value == value else None
 
 
 # -- what Home Assistant already holds -----------------------------------------------------------------------------
@@ -275,35 +256,16 @@ def _connected(hass, entry, hub):
     return None if has_room_plan(entry) else "connect_e32"
 
 
-# The words of the summaries (EN, NL). The house modes are the select's words (strings.json
-# entity.select.house_mode, checked by test_settings_panel.py); the room states are the shared words of 1.4.
-TEXT = {
-    "en": {"no_data": "No data from the Hub yet", "no_rooms": "No rooms yet", "more": "and {n} more",
-           "follow": "heat along only", "off": "off", "auto": "Automatic", "home": "At home", "away": "Away",
-           "holiday": "Holiday", "summer": "Summer mode", "away_after": "away after {n} min, then {t}", "away_at": "away: {t}",
-           "limits_own": "Water temperature: {low}–{high} °C",
-           "limits_auto": "Water temperature: at most {high} °C, lowest automatic",
-           "limits_auto_now": "Water temperature: at most {high} °C, lowest automatic (now {now} °C)",
-           "boiler": "Boiler", "ble_one": "1 Bluetooth sensor", "ble": "{n} Bluetooth sensors",
-           "shelly_one": "1 Shelly valve", "shelly": "{n} Shelly valves",
-           "circuit_one": "1 heating circuit", "circuit": "{n} heating circuits",
-           "no_devices": "No Bluetooth sensors or Shelly devices", "on": "On", "notifications_off": "Off",
-           "gas_meter": "Gas meter", "gas_price": "Gas price", "outdoor": "outdoor: {name}", "boiler_kw": "{kw} kW",
-           "water_meter": "Water meter", "forecast": "Weather forecast", "energy_none": "Nothing set yet"},
-    "nl": {"no_data": "Nog geen gegevens van de Hub", "no_rooms": "Nog geen ruimtes", "more": "en nog {n}",
-           "follow": "alleen meeverwarmen", "off": "uit", "auto": "Automatisch", "home": "Thuis", "away": "Afwezig",
-           "holiday": "Vakantie", "summer": "Zomerstand", "away_after": "afwezig na {n} min, dan {t}", "away_at": "afwezig: {t}",
-           "limits_own": "Watertemperatuur: {low}–{high} °C",
-           "limits_auto": "Watertemperatuur: hoogstens {high} °C, laagste automatisch",
-           "limits_auto_now": "Watertemperatuur: hoogstens {high} °C, laagste automatisch (nu {now} °C)",
-           "boiler": "Ketel", "ble_one": "1 Bluetooth-sensor", "ble": "{n} Bluetooth-sensoren",
-           "shelly_one": "1 Shelly-kraan", "shelly": "{n} Shelly-kranen",
-           "circuit_one": "1 verwarmingscircuit", "circuit": "{n} verwarmingscircuits",
-           "no_devices": "Geen Bluetooth-sensoren of Shelly-apparaten", "on": "Aan", "notifications_off": "Uit",
-           "gas_meter": "Gasmeter", "gas_price": "Gasprijs", "outdoor": "buiten: {name}", "boiler_kw": "{kw} kW",
-           "water_meter": "Watermeter", "forecast": "Weersverwachting", "energy_none": "Nog niets ingesteld"},
-}
-ROOMS_SHOWN = 6  # the overview names this many rooms, then "and 2 more"
+BOILER = {"en": "Boiler", "nl": "Ketel"}  # the glance's name for a boiler that has no name of its own
+
+
+def _boiler_name(hass, entry, lang):
+    """The boiler device's name (named after the chosen model, or by the user), else "Boiler"."""
+    from homeassistant.helpers import device_registry as dr
+    from .ems_devices import boiler_identifier
+    prefix = entry.data.get(CONF_TOPIC_PREFIX)
+    device = dr.async_get(hass).async_get_device_by_identifier(boiler_identifier(prefix), entry.entry_id) if prefix else None
+    return (device and (device.name_by_user or device.name)) or BOILER[lang]
 
 
 def _room_name(hass, entry, room):
@@ -314,117 +276,6 @@ def _room_name(hass, entry, room):
     device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, f"{prefix}_e32_room_{room['id']}"),
                                                                 entry.entry_id) if prefix else None
     return (device and (device.name_by_user or device.name)) or label(room)
-
-
-def summary_rooms(hass, entry, hub, lang):
-    """"Living room 20.5 °C · Basement 16 °C (heat along only) · Bathroom (off)": each room the E32 reports, in its
-    order, with its target from the E32's status and its state."""
-    t = TEXT[lang]
-    if hub is None or not hub.fresh:
-        return [t["no_data"]]
-    rooms = list(hub.rooms.values())
-    if not rooms:
-        return [t["no_rooms"]]
-    parts = []
-    for room in rooms[:ROOMS_SHOWN]:
-        name, target = _room_name(hass, entry, room), _number(room.get("setpoint"))
-        if room.get("state") == "inactive":
-            parts.append(f"{name} ({t['off']})")
-            continue
-        text = f"{name} {degrees(target, lang)}" if target is not None else name
-        parts.append(f"{text} ({t['follow']})" if room.get("state") == "follow" else text)
-    if len(rooms) > ROOMS_SHOWN:
-        parts.append(t["more"].format(n=len(rooms) - ROOMS_SHOWN))
-    return [" · ".join(parts)]
-
-
-def summary_house(hass, entry, hub, lang):
-    """"Automatic · away after 15 min, then 16 °C": the house mode, and the away temperature (with the wait when
-    people are chosen for presence)."""
-    from .e32_comfort import comfort_options
-    from .e32_house import house_away, house_mode
-    t = TEXT[lang]
-    if hub is None or not hub.fresh:
-        return [t["no_data"]]
-    away = house_away(hub)
-    parts = [t[house_mode(away)]]
-    target = _number(away.get("target_c")) if away else None
-    if target is not None:
-        settings = comfort_options(entry)
-        people = settings.get("presence_entities") or ([settings["presence_entity"]] if settings.get("presence_entity") else [])
-        delay = _number(settings.get("away_delay_min"))
-        parts.append(t["away_after"].format(n=round(delay), t=degrees(target, lang)) if people and delay is not None
-                     else t["away_at"].format(t=degrees(target, lang)))
-    return [" · ".join(parts)]
-
-
-def _boiler_name(hass, entry, lang):
-    """The boiler device's name (named after the chosen model, or by the user), else "Boiler"."""
-    from homeassistant.helpers import device_registry as dr
-    from .ems_devices import boiler_identifier
-    prefix = entry.data.get(CONF_TOPIC_PREFIX)
-    device = dr.async_get(hass).async_get_device_by_identifier(boiler_identifier(prefix), entry.entry_id) if prefix else None
-    return (device and (device.name_by_user or device.name)) or TEXT[lang]["boiler"]
-
-
-def summary_heating(hass, entry, hub, lang):
-    """The boiler's name, then the water temperature limits of the room plan as Home Assistant last read it, with
-    the lowest one automatic and its value now (fw/telemetry/flow) on an E32 that has the choice."""
-    from .e32_room_flow import MINIMUM_AUTOMATIC_KEY, minimum_flow_now
-    t = TEXT[lang]
-    lines = [_boiler_name(hass, entry, lang)]
-    plan = _plan(hub)
-    low, high = (_number(plan.get(key)) for key in ("minimum_flow_c", "maximum_flow_c")) if plan else (None, None)
-    if high is not None:
-        if plan.get(MINIMUM_AUTOMATIC_KEY) is True:
-            now = minimum_flow_now(getattr(hub, "summary", None))
-            lines.append(t["limits_auto_now"].format(high=figure(high, lang), now=figure(round(now[0]), lang))
-                         if now is not None else t["limits_auto"].format(high=figure(high, lang)))
-        elif low is not None:
-            lines.append(t["limits_own"].format(low=figure(low, lang), high=figure(high, lang)))
-    return lines
-
-
-def summary_devices(hass, entry, hub, lang):
-    """"2 Bluetooth sensors · 3 Shelly valves · 1 heating circuit": what the E32 reports it talks to itself."""
-    from .e32_valves import GATEWAY_MODEL
-    t = TEXT[lang]
-    if hub is None or not hub.fresh:
-        return [t["no_data"]]
-    valves = sum(1 for room in hub.valves.values() if isinstance(room, dict)
-                 for valve in room.get("valves", []) if isinstance(valve, dict) and valve.get("model") == GATEWAY_MODEL)
-    parts = []
-    for count, key in ((len(hub.ble), "ble"), (valves, "shelly"), (len(hub.circuits), "circuit")):
-        if count:
-            parts.append(t[key + "_one"] if count == 1 else t[key].format(n=count))
-    return [" · ".join(parts) if parts else t["no_devices"]]
-
-
-def summary_notifications(hass, entry, hub, lang):
-    from .notifications import anything_on, notification_options
-    return [TEXT[lang]["on" if anything_on(notification_options(entry)) else "notifications_off"]]
-
-
-def summary_energy(hass, entry, hub, lang):
-    """"Gas meter · Gas price · outdoor: KNMI · 22 kW": which optional inputs are set (Configure → Energy)."""
-    from .energy_input import (CONF_BOILER_KW, CONF_FORECAST, CONF_GAS_METER, CONF_GAS_PRICE, CONF_GAS_PRICE_ENTITY,
-                               CONF_OUTDOOR, CONF_WATER_METER, energy_options)
-    t, options, parts = TEXT[lang], energy_options(entry), []
-    if options.get(CONF_GAS_METER):
-        parts.append(t["gas_meter"])
-    if options.get(CONF_GAS_PRICE_ENTITY) or options.get(CONF_GAS_PRICE) is not None:
-        parts.append(t["gas_price"])
-    if (outdoor := options.get(CONF_OUTDOOR)) and type(outdoor) is str:
-        state = hass.states.get(outdoor)
-        name = state.attributes.get("friendly_name") if state is not None else None
-        parts.append(t["outdoor"].format(name=name if type(name) is str and name else outdoor))
-    if _number(options.get(CONF_BOILER_KW)) is not None:
-        parts.append(t["boiler_kw"].format(kw=figure(options[CONF_BOILER_KW], lang)))
-    if options.get(CONF_WATER_METER):
-        parts.append(t["water_meter"])
-    if options.get(CONF_FORECAST):
-        parts.append(t["forecast"])
-    return [" · ".join(parts) if parts else t["energy_none"]]
 
 
 # -- Dashboard and name: the options step "general" and Installation's list (settings_installation.py) share these --
@@ -464,34 +315,31 @@ def read_general(hass, entry, item=None):
 # 1.4.1: the sections "general" (Dashboard and name) and "advanced" of 1.4 are retired; Installation (order 8, after
 # energy) holds both (settings_installation.py). Their old routes #general and #advanced/<item> open #installation in
 # the panel (frontend/emthera-settings-installation.js).
-for _order, (_name, _summary, _available) in enumerate((
-        ("rooms", summary_rooms, _connected), ("house", summary_house, _connected),
-        ("heating", summary_heating, _connected), ("devices", summary_devices, _connected),
-        ("notifications", summary_notifications, None), ("energy", summary_energy, None))):
-    register_section(_name, summary=_summary, available=_available, order=_order)
+for _order, (_name, _available) in enumerate((
+        ("rooms", _connected), ("house", _connected), ("heating", _connected), ("devices", _connected),
+        ("notifications", None), ("energy", None))):
+    register_section(_name, available=_available, order=_order)
 _load_sections()
 
 
 # -- the overview -------------------------------------------------------------------------------------------------
 
-_FAILED: set[str] = set()  # sections whose summary failed once in this run (logged once, not on every overview)
+_FAILED: set[str] = set()  # sections whose check failed once in this run (logged once, not on every overview)
 
 
 def overview(hass, entry, lang, admin):
-    """The overview answer: per section its summary lines, whether it is available and has an editor."""
+    """The overview answer: per section whether it is available (and why not) and has an editor."""
     hub = _hub(hass, entry)
     sections = []
     for section in sorted(SECTIONS.values(), key=lambda s: s.order):
         try:
             reason = section.available(hass, entry, hub) if section.available else None
-            lines = [line for line in (section.summary(hass, entry, hub, lang) if section.summary else [])
-                     if type(line) is str and line]
-        except Exception:  # noqa: BLE001 - one section's summary never breaks the overview
+        except Exception:  # noqa: BLE001 - one section's check never breaks the overview
             if section.name not in _FAILED:
                 _FAILED.add(section.name)
-                _LOGGER.exception("The summary of the settings section %s could not be made", section.name)
-            reason, lines = None, []
-        sections.append({"name": section.name, "title_key": section.name, "summary": lines,
+                _LOGGER.exception("The availability of the settings section %s could not be checked", section.name)
+            reason = None
+        sections.append({"name": section.name, "title_key": section.name,
                          "available": reason is None, "reason": reason,
                          "editable": section.read is not None and section.save is not None})
     return {"admin": admin, "language": lang, "module_url": URL, "configure_path": CONFIGURE_PATH,

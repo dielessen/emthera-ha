@@ -132,4 +132,4 @@ source. Each version here is exactly the released package of that version, check
 
 Emthera is an independent project. It is not made or supported by BBQKees Electronics. It started as
 [OpenThermostat by Pawel Filipczak / intuibase](https://github.com/intuibase/open_thermostat). Further development and
-releases are by Mark Dielessen.
+releases are by Emthera.

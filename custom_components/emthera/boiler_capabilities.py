@@ -20,11 +20,11 @@ On the product device, once the topic arrived (older firmware: no entity, nothin
 "Boiler recognition" (state: not_recognised, read_only, probe_passed, verified, other_boiler; attributes
 the product, version, family, model, route, reason and the state in one sentence). For other_boiler a
 Repairs issue "A different boiler is connected", whose fix confirms the boiler on the E32
-(POST /boiler/match/acknowledge, with the stored sign-in). The same words appear in Configure ->
-Heating and boiler -> Boiler model and in "Your boiler" on the Learning tab (insight.py). EN/NL,
-the plan's texts (EMSPLUS-PLAN 3.6) and E2's reason words. Since E7 the sentence follows the family (sentence_key):
-a Classic boiler keeps the Classic route, also unlisted or after another boiler; an EMS+ boiler with only its own
-passed test waits for review and is not controlled.
+(POST /boiler/match/acknowledge, with the stored sign-in). The same words appear in "Your boiler" on the Learning tab
+(insight.py). EN/NL,
+the plan's texts (EMSPLUS-PLAN 3.6) and E2's reason words. Since 1.4.12 the sentences are the Hub page's own and say
+nothing about who controls the boiler; the sentence still follows the family (sentence_key). Only a Hub adds the line
+that the recognition is shown only (state_sentence).
 """
 from __future__ import annotations
 
@@ -44,6 +44,8 @@ TOPIC = "fw/config/boiler_capabilities"
 MAX_BYTES = 1024
 STATE_KEY = "boiler_capabilities"  # hass.data[DOMAIN][entry_id]: the last valid document, or absent
 ISSUE = "boiler_other_boiler"
+BOARD_KEY = "board"  # hass.data[DOMAIN][entry_id]: the board the device reported in /status (firmware_update), or absent
+HUB_BOARD = "emthera_hub_v1"
 # The E32's "unknown" is a Home Assistant state of its own: the sensor says not_recognised.
 STATES = ("not_recognised", "read_only", "probe_passed", "verified", "other_boiler")
 E32_STATES = ("unknown", "read_only", "probe_passed", "verified", "other_boiler")
@@ -58,70 +60,62 @@ SETTING_ID = re.compile(r"[a-z][a-z.]{0,31}")
 VERSION = re.compile(r"[0-9]{1,3}\.[0-9]{1,3}")
 
 TEXT = {
+    # 1.4.12 (HA1): the sentences of the Hub's own page (data/html/heat-boiler.html STATES and HUB_STATES, Dutch in
+    # ui-messages-boiler.js). They say what the Hub recognised and claim nothing about who controls the boiler, so they are
+    # true for every board. Only a Hub adds "meaning" (HA2).
     "en": {
         "state.not_recognised": "Not recognised yet: the Hub is waiting for the boiler to identify itself.",
-        "state.read_only": "Reading only: this boiler model has not been tested with Emthera yet. The Hub shows "
-                           "its values and what it would ask, but does not control it.",
-        "state.probe_passed": "Tested by you: the Hub can control this boiler. Share the result so others can too.",
+        "state.read_only": "This boiler model has not been tested with Emthera yet.",
+        "state.probe_passed": "Tested by you.",
         "state.verified": "Verified: the Hub can control this boiler.",
-        "state.other_boiler": "A different boiler is connected. Control is off until this boiler is confirmed.",
-        # E7: the words per family. A Classic boiler keeps the Classic route (its own gate, not the table); an
-        # EMS+ boiler with a passed test of its own waits for review (board::emsPlusProbePassedControl is off).
-        "state.read_only.classic_unlisted": "Not in the list yet: the Hub controls it the Classic way, as it did before; "
-                                            "share a recording so it can be listed.",
-        "state.read_only.classic": "Not tested with Emthera yet: the Hub controls it the Classic way, as it did "
-                                   "before; share a recording so it can be tested.",
-        "state.probe_passed.plus": "Tested by you: the result waits for review; the Hub does not control this boiler yet.",
-        "state.other_boiler.classic": "A different boiler is connected. The Hub still controls it the Classic way; "
-                                      "confirm the boiler so it is recognised again.",
+        "state.other_boiler": "A different boiler is connected than the one the Hub recognised before.",
+        "state.read_only.classic_unlisted": "Not in the list yet: share a recording so it can be listed.",
+        "state.read_only.classic": "Not tested with Emthera yet: share a recording so it can be tested.",
+        "state.probe_passed.plus": "Tested by you: your result is not reviewed yet.",
+        "state.other_boiler.classic": "A different boiler is connected than the one the Hub recognised before.",
+        "meaning": "This is shown only: the Hub controls the boiler as you chose it in the installation.",
         "reason.awaiting_identity": "Waiting for the boiler to identify itself",
         "reason.awaiting_family": "No boiler reports yet",
         "reason.family_settling": "Recognising the boiler (10 minutes)",
-        "reason.family_conflict": "The boiler speaks two protocols, reading only",
+        "reason.family_conflict": "The boiler speaks two protocols",
         "reason.unknown_product": "This boiler model is not in the list yet",
         "reason.other_family": "This boiler talks differently than its listed model",
         "reason.version_not_listed": "This boiler software version is not tested yet",
         "reason.unverified_profile": "Not tested with Emthera yet",
-        "reason.not_supported": "Cannot be controlled (no clean stop)",
+        "reason.not_supported": "Does not stop cleanly when asked for no heat",
         "reason.tested_profile": "Tested on this boiler, not yet reviewed",
         "reason.verified_profile": "Verified for this boiler model",
         "reason.other_boiler": "A different boiler is connected",
         "unknown_model": "Unknown model",
         "product": "product {product}",
         "version": "version {version}",
-        "recognised": "Recognised on EMS: {boiler}. {sentence}",
     },
     "nl": {
         "state.not_recognised": "Nog niet herkend: de Hub wacht tot de ketel zich meldt.",
-        "state.read_only": "Alleen lezen: dit ketelmodel is nog niet getest met Emthera. De Hub toont de waarden "
-                           "en wat hij zou vragen, maar stuurt de ketel niet aan.",
-        "state.probe_passed": "Door jou getest: de Hub kan deze ketel aansturen. Deel het resultaat, dan kunnen anderen "
-                              "het ook.",
-        "state.verified": "Geverifieerd: de Hub kan deze ketel aansturen.",
-        "state.other_boiler": "Er hangt een andere ketel aan. Aansturen staat uit tot deze ketel bevestigd is.",
-        "state.read_only.classic_unlisted": "Nog niet in de lijst: de Hub stuurt hem aan op de Classic-manier, zoals "
-                                            "voorheen; deel een opname zodat hij in de lijst kan.",
-        "state.read_only.classic": "Nog niet getest met Emthera: de Hub stuurt hem aan op de Classic-manier, zoals "
-                                   "voorheen; deel een opname zodat hij getest kan worden.",
-        "state.probe_passed.plus": "Door jou getest: de uitslag wacht op beoordeling; de Hub stuurt deze ketel nog niet aan.",
-        "state.other_boiler.classic": "Er hangt een andere ketel aan. De Hub stuurt hem nog aan op de Classic-manier; "
-                                      "bevestig de ketel zodat hij opnieuw herkend wordt.",
+        "state.read_only": "Dit ketelmodel is nog niet met Emthera getest.",
+        "state.probe_passed": "Door jou getest.",
+        "state.verified": "Geverifieerd: de Hub kan deze ketel regelen.",
+        "state.other_boiler": "Er is een andere ketel aangesloten dan de ketel die de Hub eerder herkende.",
+        "state.read_only.classic_unlisted": "Nog niet in de lijst: deel een opname, zodat hij in de lijst kan komen.",
+        "state.read_only.classic": "Nog niet met Emthera getest: deel een opname, zodat hij getest kan worden.",
+        "state.probe_passed.plus": "Door jou getest: je resultaat is nog niet beoordeeld.",
+        "state.other_boiler.classic": "Er is een andere ketel aangesloten dan de ketel die de Hub eerder herkende.",
+        "meaning": "Dit wordt alleen getoond: de Hub regelt de ketel zoals je hem in de installatie hebt gekozen.",
         "reason.awaiting_identity": "Wacht tot de ketel zich meldt",
         "reason.awaiting_family": "Nog geen berichten van de ketel",
         "reason.family_settling": "Ketel wordt herkend (10 minuten)",
-        "reason.family_conflict": "De ketel spreekt twee protocollen, alleen lezen",
+        "reason.family_conflict": "De ketel spreekt twee protocollen",
         "reason.unknown_product": "Dit ketelmodel staat nog niet in de lijst",
         "reason.other_family": "Deze ketel praat anders dan zijn model in de lijst",
         "reason.version_not_listed": "Deze softwareversie van de ketel is nog niet getest",
         "reason.unverified_profile": "Nog niet getest met Emthera",
-        "reason.not_supported": "Niet aan te sturen (geen schone stop)",
+        "reason.not_supported": "Stopt niet netjes als om geen warmte gevraagd wordt",
         "reason.tested_profile": "Getest op deze ketel, nog niet beoordeeld",
-        "reason.verified_profile": "Geverifieerd voor dit ketelmodel",
+        "reason.verified_profile": "Bevestigd voor dit ketelmodel",
         "reason.other_boiler": "Er hangt een andere ketel aan",
         "unknown_model": "Onbekend model",
         "product": "product {product}",
         "version": "versie {version}",
-        "recognised": "Herkend op EMS: {boiler}. {sentence}",
     },
 }
 
@@ -238,10 +232,21 @@ def sentence_key(doc):
     return "state." + state
 
 
-def state_sentence(doc, lang):
-    """The state in one or two plain sentences (EMSPLUS-PLAN 3.6, true per family since E7), or None without one."""
+def is_hub(hass, entry_id):
+    """Whether the device of this entry reported the Hub's board (firmware_update stores it); False while it is not known."""
+    data = getattr(hass, "data", None)
+    state = data.get(DOMAIN, {}).get(entry_id) if isinstance(data, dict) and entry_id else None
+    return isinstance(state, dict) and state.get(BOARD_KEY) == HUB_BOARD
+
+
+def state_sentence(doc, lang, hub=False):
+    """The state in one plain sentence, the Hub page's own (1.4.12), or None without one. On a Hub (``hub``) the one
+    line follows that the recognition is only shown (HA2): the owner's choice in the installation decides control."""
     key = sentence_key(doc) if doc else None
-    return TEXT[_lang(lang)][key] if key else None
+    if not key:
+        return None
+    text = TEXT[_lang(lang)]
+    return f"{text[key]} {text['meaning']}" if hub else text[key]
 
 
 def reason_text(doc, lang):
@@ -258,13 +263,6 @@ def boiler_name(doc, lang):
         parts.append(t["version"].format(version=doc["version"]))
     name = model or family_name(doc) or t["unknown_model"]
     return f"{name} ({', '.join(parts)})" if parts else name
-
-
-def recognised_line(doc, lang):
-    """One line for Configure -> Heating and boiler -> Boiler model, or "" without a document (older firmware)."""
-    if not doc:
-        return ""
-    return TEXT[_lang(lang)]["recognised"].format(boiler=boiler_name(doc, lang), sentence=state_sentence(doc, lang) or "").rstrip()
 
 
 def listening_replaced(doc):
@@ -326,7 +324,7 @@ class BoilerRecognitionSensor(SensorEntity):
         return {"product": doc["product"], "version": doc["version"], "family": doc["family"],
                 "model": model or family_name(doc),
                 "profile": row_id, "route": doc["route"], "reason": doc["reason"], "reason_text": reason_text(doc, lang),
-                "sentence": state_sentence(doc, lang), "confirmed": doc["confirmed"],
+                "sentence": state_sentence(doc, lang, is_hub(self.hass, self._entry_id)), "confirmed": doc["confirmed"],
                 "capabilities": doc["capabilities"], "settings_verified": doc["settings"]["verified"],
                 "settings_tested": doc["settings"]["tested"], "table_current": table_current(doc)}
 

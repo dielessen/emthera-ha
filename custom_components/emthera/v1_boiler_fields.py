@@ -203,7 +203,7 @@ async def _async_retained_source(hass, entry, state):
     await mqtt.async_wait_for_mqtt_client(hass)
     # fw/state/ot_fields/+ and fw/config/boiler_link (boiler.fields.v3) stay silent on a device whose boiler is EMS.
     for suffix in ("fw/state/boiler_fields/+", "fw/state/boiler", "fw/config/boiler_profile", "fw/heartbeat",
-                   "fw/availability", "fw/state/ot_fields/+", "fw/config/boiler_link"):
+                   "fw/availability", "fw/state/ot_fields/+", "fw/config/boiler_link", "fw/config/boiler_choice"):
         entry.async_on_unload(await mqtt.async_subscribe(hass, base + suffix, received))
     @callback
     def forget():

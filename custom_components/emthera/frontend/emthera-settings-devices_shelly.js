@@ -43,7 +43,7 @@ const TEXTS = {
   'Add a valve': 'Kraan toevoegen',
   'Remove': 'Verwijderen',
   'Remove {valve}': '{valve} verwijderen',
-  'The Hub stops reading and driving these valves. A valve in a room stays there until you remove it under Rooms → the room → Radiator valves.': 'De Hub leest en stuurt deze kranen niet meer. Een kraan in een ruimte blijft daar tot je hem verwijdert onder Ruimtes → de ruimte → Radiatorkranen.',
+  'The Hub stops reading and driving these valves. A valve in a room stays there until you remove it under Rooms → the room → Set up this room → Valves.': 'De Hub leest en stuurt deze kranen niet meer. Een kraan in een ruimte blijft daar tot je hem verwijdert onder Ruimtes → de ruimte → Ruimte instellen → Kranen.',
   'Look for valves at the gateway': 'Kranen zoeken bij de gateway',
   'Search again': 'Opnieuw zoeken',
   'Searching…': 'Zoeken…',
@@ -63,7 +63,7 @@ const TEXTS = {
   'Found {n} valves, but the search could not be finished:': '{n} kranen gevonden, maar het zoeken is niet helemaal gelukt:',
   'No valves found:': 'Geen kranen gevonden:',
   "The gateway's list is too long for the Hub. The valve numbers 200 to 209 were asked one by one instead.": 'De lijst van de gateway is te lang voor de Hub. In plaats daarvan zijn de kraannummers 200 tot en met 209 een voor een gevraagd.',
-  'This gateway cannot give a list of its valves (older firmware?). The numbers 200 to 209 were asked one by one instead.': 'Deze gateway kan geen lijst van zijn kranen geven (oudere firmware?). In plaats daarvan zijn de nummers 200 tot en met 209 een voor een gevraagd.',
+  'This gateway cannot give a list of its valves (older software?). The numbers 200 to 209 were asked one by one instead.': 'Deze gateway kan geen lijst van zijn kranen geven (oudere software?). In plaats daarvan zijn de nummers 200 tot en met 209 een voor een gevraagd.',
   "The gateway's list could not be read. The numbers 200 to 209 were asked one by one instead.": 'De lijst van de gateway kon niet gelezen worden. In plaats daarvan zijn de nummers 200 tot en met 209 een voor een gevraagd.',
   'The gateway has more components than the Hub looks at. Valves far down its list may be missing.': 'De gateway heeft meer onderdelen dan de Hub bekijkt. Kranen ver onderaan de lijst kunnen ontbreken.',
   'The gateway did not answer (tried twice).': 'De gateway antwoordde niet (twee keer geprobeerd).',
@@ -128,7 +128,7 @@ const PROBE_HEALTH = {waiting: 'Waiting for a reading', no_reading: 'No reading'
 const STEPS = {list: 'Looking at the gateway\'s list of valves…', ids: 'Asking the gateway for each valve number (200 to 209)…', names: 'Reading the names of the valves…'};
 // What went wrong in the list step (problems: step "list"), in the Hub page's words.
 const LIST_WORDS = {too_large: 'The gateway\'s list is too long for the Hub. The valve numbers 200 to 209 were asked one by one instead.',
- rpc_error: 'This gateway cannot give a list of its valves (older firmware?). The numbers 200 to 209 were asked one by one instead.',
+ rpc_error: 'This gateway cannot give a list of its valves (older software?). The numbers 200 to 209 were asked one by one instead.',
  malformed: 'The gateway\'s list could not be read. The numbers 200 to 209 were asked one by one instead.',
  cut: 'The gateway has more components than the Hub looks at. Valves far down its list may be missing.'};
 // One plain sentence for one problem the search reports ({step, error, id?}); one for a code it does not know.
@@ -407,7 +407,7 @@ function gatewayCards(ctx, d) {
    chips: [VALVE_HEALTH[health] ? [t(VALVE_HEALTH[health]), problem(bad), bad ? 'alert' : null] : null],
    trailing: ctx.readOnly ? null : h('span', {class: 'dv-acts'}, renameButton(ctx, d, v, name, own), kit.iconButton('close', t('Remove {valve}', {valve: name}), () => ctx.act({action: 'valves_remove', valves: [key]}, {
     title: t('Remove {name}?', {name}),
-    text: t('The Hub stops reading and driving these valves. A valve in a room stays there until you remove it under Rooms → the room → Radiator valves.'),
+    text: t('The Hub stops reading and driving these valves. A valve in a room stays there until you remove it under Rooms → the room → Set up this room → Valves.'),
     confirm: t('Remove'), danger: true}), {'data-remove-valve': key}))}));
   if (open) list.append(renameBox(ctx, d, v, own, name));
   else if (s) list.append(suggestionBox(ctx, d, v, s));

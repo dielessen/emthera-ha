@@ -124,4 +124,4 @@ SHA-256-lijst.
 
 Emthera is een onafhankelijk project. Het is niet gemaakt of ondersteund door BBQKees Electronics. Het begon als
 [OpenThermostat van Pawel Filipczak / intuibase](https://github.com/intuibase/open_thermostat). Verdere ontwikkeling en
-releases zijn van Mark Dielessen.
+releases zijn van Emthera.

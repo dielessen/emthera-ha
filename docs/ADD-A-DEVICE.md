@@ -33,7 +33,7 @@ It waits for the device's next message (at most 15 minutes) and prints it. Turn 
 target temperature to make it send one at once. `<device name>` is the device's friendly name in Zigbee2MQTT,
 spaces included (keep the quotes).
 
-Also note the **Zigbee2MQTT version** (Zigbee2MQTT → **Settings** → **About**) and the device's own **firmware
+Also note the **Zigbee2MQTT version** (Zigbee2MQTT → **Settings** → **About**) and the device's own **software
 version** (the device's **About** tab).
 
 ## 2. The Home Assistant entity (every device in Home Assistant)
@@ -47,8 +47,8 @@ for a thermostat or a radiator valve the `climate.` one, for a sensor its `senso
 
 ## 3. The Hub Diagnostics line
 
-Since firmware 1.4.4 the Hub counts every device message it received and could not read. Look on the Hub's page
-**System → Diagnostics and system log**, or in Home Assistant on the Emthera dashboard's **Diagnostics** tab
+Since software 1.4.4 the Hub counts every device message it could not read. Look on the Hub's page
+**Diagnostics → Diagnostics and system log**, or in Home Assistant on the dashboard's **Diagnostics** tab
 under **Connection with the Hub**, for a line like:
 
 > Messages the Hub could not read since it started: 3, last: zigbee2mqtt/Living room valve, too large (7.1 KB)

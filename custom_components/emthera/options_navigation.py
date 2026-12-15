@@ -27,7 +27,7 @@ UNCHANGED = {"en": "Nothing changed.", "nl": "Niets veranderd."}
 # Abort reasons that only say "saved" (a menu with SAVED) or "nothing changed" (a menu with UNCHANGED).
 SAVED_REASONS = frozenset({
     "comfort_saved", "presence_saved", "installation_saved", "energy_saved", "e32_flow_options_saved",
-    "e32_flow_limits_saved", "care_saved", "e32_logging_saved", "e32_time_zone_saved", "boiler_model_saved",
+    "e32_flow_limits_saved", "care_saved", "e32_logging_saved", "e32_time_zone_saved",
     "house_mode_saved", "room_saved", "e32_room_saved", "heating_circuit_saved",
     # Boiler settings (e32_boiler_settings_flow.MENU_RESULTS): the result of a change, shown on its menu.
     "boiler_settings_allowed", "boiler_settings_stopped", "boiler_setting_saved", "boiler_setting_kept",

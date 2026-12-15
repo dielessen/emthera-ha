@@ -1,7 +1,7 @@
 /* The section Heating and boiler of the settings panel, on the kit v2 (1.4.1): the list (#heating) and its screens
    #heating/flow (Smart warm-up, weather compensation, comfort style, water in hard frost), #heating/limits (the water
    temperature limits), #heating/circuits, #heating/care (Comfort and boiler care: a compact list, each setting its own
-   small screen inside the page), #heating/model (the boiler model) and #heating/boiler (Boiler settings: allow, change,
+   small screen inside the page) and #heating/boiler (Boiler settings: allow, change,
    watch, put back, Advanced, stop; every change an action of settings/action, CONTRACT-1.4.1 §3; since 1.4.5 in its own
    module emthera-settings-heating_boiler.js). Backend
    settings_heating.py; each model names its screen. The words are Configure's and the E32 pages'
@@ -16,7 +16,7 @@ const TEXTS = {
   'Clear what the Hub learned for the house?': 'Wis wat de Hub voor het huis leerde?',
   'It learns again by itself; the week programs stay.': 'Het leert vanzelf opnieuw; de weekprogramma\'s blijven.',
   'Cleared: the Hub starts learning the house again.': 'Gewist: de Hub begint opnieuw te leren voor het huis.',
-  'This Hub firmware cannot start learning again on request. Update the Hub first (Settings → Updates → Emthera Hub Firmware).': 'Deze Hub-firmware kan niet op verzoek opnieuw beginnen met leren. Werk de Hub eerst bij (Instellingen → Updates → Emthera Hub Firmware).',
+  'This Hub software cannot start learning again on request. Update the Hub first (Settings → Updates → Emthera Hub Software).': 'Deze Hub-software kan niet op verzoek opnieuw beginnen met leren. Werk de Hub eerst bij (Instellingen → Updates → Emthera Hub Software).',
   'The Hub did not clear what it learned. Check the connection and try again.': 'De Hub heeft niet gewist wat hij geleerd heeft. Controleer de verbinding en probeer het opnieuw.',
   'Smart warm-up: on': 'Slim opwarmen: aan',
   'Smart warm-up: off': 'Slim opwarmen: uit',
@@ -61,13 +61,19 @@ const TEXTS = {
   'The valve\'s open position is too little for the floor. Switch it off, open the valve and switch it on again.': 'De open stand van de kraan is te weinig voor de vloer. Zet het uit, zet de kraan open en zet het weer aan.',
   'The valve does not open. The floor may stay cold. Check that the valve is within reach and that its battery is full.': 'De kraan gaat niet open. De vloer kan koud blijven. Kijk of de kraan bereikbaar is en of de batterij vol is.',
   'The valve stays at its open position; its own regulation is off.': 'De kraan blijft op zijn open stand staan; zijn eigen regeling staat uit.',
-  'Rooms → the room → Heating type': 'Ruimtes → de ruimte → Verwarmingstype',
+  'Rooms → the room → Set up this room → Name and type': 'Ruimtes → de ruimte → Ruimte instellen → Naam en soort',
   'Comfort and boiler care': 'Comfort en zorg voor de ketel',
   'Automatic': 'Automatisch',
   '1 setting set by you': '1 instelling door jou ingesteld',
   '{n} settings set by you': '{n} instellingen door jou ingesteld',
-  'Boiler model': 'Ketelmodel',
   'No boiler selected yet': 'Nog geen ketel gekozen',
+  'Your boiler': 'Je ketel',
+  'Other EMS boiler': 'Andere EMS-ketel',
+  'Other EMS+ boiler': 'Andere EMS+-ketel',
+  'Other OpenTherm boiler': 'Andere OpenTherm-ketel',
+  'You choose your boiler on the Hub.': 'Je kiest je ketel op de Hub.',
+  'Update the Hub to see here the boiler you chose on it.': 'Werk de Hub bij om hier de ketel te zien die je erop koos.',
+  'Open the Hub': 'Open de Hub',
   'Boiler settings (preview)': 'Ketelinstellingen (voorproefje)',
   'Boiler settings': 'Ketelinstellingen',
   'Off': 'Uit',
@@ -93,14 +99,14 @@ const TEXTS = {
   'The lowest the Hub asks for while it heats ({minimum_range}).': 'Het laagste dat de Hub vraagt zolang hij verwarmt ({minimum_range}).',
   'Highest water temperature': 'Hoogste watertemperatuur',
   'The most the Hub ever asks for ({maximum_range}).': 'Het meeste dat de Hub ooit vraagt ({maximum_range}).',
-  'The highest water temperature the Hub ever asks for ({maximum_range}, above the lowest). Floor heating fed without a mixing valve: usually at most 45–50 °C. Radiators: often 60–75 °C on cold days.': 'De hoogste watertemperatuur die de Hub ooit vraagt ({maximum_range}, boven de laagste). Vloerverwarming zonder mengklep: meestal hoogstens 45–50 °C. Radiatoren: op koude dagen vaak 60–75 °C.',
+  'The highest water temperature the Hub ever asks for ({maximum_range}, above the lowest). Floor heating fed without a mixing valve: usually at most 45–50 °C. Radiators: often 60–75 °C on cold days.': 'De hoogste watertemperatuur die de Hub ooit vraagt ({maximum_range}, boven de laagste). Vloerverwarming zonder mengkraan: meestal hoogstens 45–50 °C. Radiatoren: op koude dagen vaak 60–75 °C.',
   'The boiler itself goes up to {maximum}': 'De ketel zelf gaat tot {maximum}',
   'Pump control by the Hub': 'Pomp door de Hub',
   'The Hub switches the pump itself while it controls the boiler.': 'De Hub zet de pomp zelf aan en uit zolang hij de ketel regelt.',
   'On: the Hub switches the pump on and off itself, but only while it controls the boiler. Off: it only shows what it would do.': 'Aan: de Hub zet de pomp zelf aan en uit, maar alleen zolang hij de ketel regelt. Uit: hij laat alleen zien wat hij zou doen.',
   'Highest water temperature to the floor': 'Hoogste watertemperatuur naar de vloer',
   '50 °C is usual for a floor.': '50 °C is gebruikelijk voor een vloer.',
-  'When the water to the floor stays 5 °C above this for 2 minutes, the Hub switches the pump off: the mixing valve lets too hot water through. 50 °C is usual for a floor.': 'Blijft het water naar de vloer 2 minuten lang 5 °C boven deze waarde, dan zet de Hub de pomp uit: de mengklep laat te heet water door. 50 °C is gebruikelijk voor een vloer.',
+  'When the water to the floor stays 5 °C above this for 2 minutes, the Hub switches the pump off: the mixing valve lets too hot water through. 50 °C is usual for a floor.': 'Blijft het water naar de vloer 2 minuten lang 5 °C boven deze waarde, dan zet de Hub de pomp uit: de mengkraan laat te heet water door. 50 °C is gebruikelijk voor een vloer.',
   'Run on at most (minutes)': 'Hoogstens nalopen (minuten)',
   '30 minutes is usual; needs both water probes.': '30 minuten is gebruikelijk; daarvoor zijn beide watersondes nodig.',
   'After the heat the pump keeps running while the water to the floor is still at least 2 °C warmer than the water back, so the floor takes up the remaining heat. It stops sooner once that difference is gone or a room is warm enough; this is the longest it runs on. 30 minutes is usual. Needs both water probes.': 'Na de warmte loopt de pomp door zolang het water naar de vloer nog minstens 2 °C warmer is dan het water terug, zodat de vloer de restwarmte opneemt. Hij stopt eerder zodra dat verschil weg is of een ruimte warm genoeg is; dit is het langst dat hij naloopt. 30 minuten is gebruikelijk. Daarvoor zijn beide watersondes nodig.',
@@ -118,25 +124,18 @@ const TEXTS = {
   'Set by the Hub itself': 'Door de Hub zelf ingesteld',
   'The Hub adjusts these itself, at most one small step a day.': 'De Hub past deze zelf aan, hoogstens één kleine stap per dag.',
   'Fixed settings': 'Vaste instellingen',
-  'Choosing a model only names your boiler; whether the Hub may control it is shown under Boiler recognition.': 'Een model kiezen geeft je ketel alleen een naam; of de Hub hem mag regelen, staat bij Ketelherkenning.',
-  'It names the boiler in Home Assistant and on the Hub and chooses the explanation of its display codes; it does not change how the boiler is controlled.': 'Het geeft de ketel zijn naam in Home Assistant en op de Hub en kiest de uitleg van zijn displaycodes; het verandert niet hoe de ketel wordt geregeld.',
-  'product {product}': 'productnummer {product}',
-  'version {version}': 'versie {version}',
-  'Unknown model': 'Onbekend model',
-  'Recognised on EMS: {boiler}. {sentence}': 'Herkend op EMS: {boiler}. {sentence}',
   'Keep this highest water temperature?': 'Deze hoogste watertemperatuur houden?',
   'Save this maximum': 'Dit maximum opslaan',
   'The lowest and highest temperature of the water the boiler sends to the radiators and floor, for all rooms together.': 'De laagste en hoogste temperatuur van het water dat de ketel naar de radiatoren en vloer stuurt, voor alle ruimtes samen.',
   'While Pump control by the Hub is off, the Hub only shows what it would do with the pump and leaves the pump as it is. Switch it on once that looks right.': 'Zolang Pomp door de Hub uit staat, laat de Hub alleen zien wat hij met de pomp zou doen en laat hij de pomp zoals hij is. Zet het aan zodra dat klopt.',
   'The Hub sets these itself as it learns your house; change one only if you want it differently.': 'De Hub stelt deze zelf in terwijl hij je huis leert kennen; wijzig er alleen een als je het anders wilt.',
-  'Choose your boiler, as on the Hub\'s Boiler page.': 'Kies je ketel, net als op de pagina Ketel van de Hub.',
   'The boiler\'s own settings, such as the hot water temperature.': 'De eigen instellingen van de ketel, zoals de warmwatertemperatuur.',
   'Connect the Hub first: Configure → Hub connection.': 'Verbind eerst de Hub: Configureren → Hub-verbinding.',
-  'This Hub firmware does not offer this setting. Update the Hub (Firmware update) first.': 'Deze Hub-firmware heeft deze instelling niet. Werk de Hub eerst bij (Firmware-update).',
+  'This Hub software does not offer this setting. Update the Hub (Software update) first.': 'Deze Hub-software heeft deze instelling niet. Werk de Hub eerst bij (Software bijwerken).',
   'The Hub did not save the change. Check the connection and try again.': 'De Hub heeft de wijziging niet opgeslagen. Controleer de verbinding en probeer het opnieuw.',
   'Enter whole degrees: minimum {minimum_range}, maximum {maximum_range}.': 'Vul hele graden in: minimum {minimum_range}, maximum {maximum_range}.',
   'The lowest water temperature must be below the highest.': 'De laagste watertemperatuur moet lager zijn dan de hoogste.',
-  'A room has floor heating. Above {floor_maximum} floor heating without a mixing valve can get too hot.': 'Een ruimte heeft vloerverwarming. Boven {floor_maximum} kan vloerverwarming zonder mengklep te heet worden.',
+  'A room has floor heating. Above {floor_maximum} floor heating without a mixing valve can get too hot.': 'Een ruimte heeft vloerverwarming. Boven {floor_maximum} kan vloerverwarming zonder mengkraan te heet worden.',
   'This maximum is above your boiler\'s own maximum; the boiler does not go higher anyway.': 'Dit maximum ligt boven het eigen maximum van je ketel; de ketel gaat toch niet hoger.',
   'The Hub did not accept these water temperature limits. Older Hub software accepts at most 60 °C; update the Hub to use a higher maximum.': 'De Hub accepteert deze grenzen van de watertemperatuur niet. Oudere Hub-software accepteert hoogstens 60 °C; werk de Hub bij om een hoger maximum te gebruiken.',
   'The room plan was changed on the Hub twice while saving. Nothing was saved; try again.': 'Het ruimteplan is tijdens het opslaan twee keer op de Hub gewijzigd. Er is niets opgeslagen; probeer het opnieuw.',
@@ -144,24 +143,23 @@ const TEXTS = {
   'The Hub refused the room plan. Nothing was saved.': 'De Hub weigerde het ruimteplan. Er is niets opgeslagen.',
   'The Hub could not be reached. Nothing was saved.': 'De Hub was niet bereikbaar. Er is niets opgeslagen.',
   'The Hub could not confirm that the room plan was saved. Check the room before trying again.': 'De Hub kon niet bevestigen dat het ruimteplan is opgeslagen. Controleer de ruimte voordat je het opnieuw probeert.',
-  'The Hub returned a room plan this version cannot read. Update the Hub firmware and the integration together.': 'De Hub gaf een ruimteplan dat deze versie niet kan lezen. Werk de Hub-firmware en de integratie samen bij.',
+  'The Hub returned a room plan this version cannot read. Update the Hub software and the integration together.': 'De Hub gaf een ruimteplan dat deze versie niet kan lezen. Werk de Hub-software en de integratie samen bij.',
   'The Hub no longer accepts the saved password. Home Assistant asks for the new one: Settings → Devices & services → Emthera → Re-authenticate.': 'De Hub accepteert het bewaarde wachtwoord niet meer. Home Assistant vraagt om het nieuwe: Instellingen → Apparaten en diensten → Emthera → Opnieuw verifiëren.',
   'The Hub did not store the change. Try again in a minute.': 'De Hub heeft de wijziging niet opgeslagen. Probeer het over een minuut opnieuw.',
   'The highest temperature in the manifold is at most 50 °C.': 'De hoogste temperatuur in de verdeler is hoogstens 50 °C.',
-  'With a Smart manifold in use, the Hub switches the pump. If you do not want that, choose Standard for its rooms.': 'Bij een verdeler op Slim die in gebruik is, schakelt de Hub de pomp. Wil je dat niet, kies dan Standaard voor zijn ruimtes.',
+  'With a manifold in use, the Hub switches the pump. If you do not want that, choose Without a smart manifold for its rooms.': 'Bij een verdeler die in gebruik is, schakelt de Hub de pomp. Wil je dat niet, kies dan Zonder slimme verdeler voor zijn ruimtes.',
   'The Hub did not answer, so the heating circuits cannot be shown. Nothing was changed. Try again in a minute.': 'De Hub gaf geen antwoord, dus de verwarmingscircuits kunnen niet worden getoond. Er is niets gewijzigd. Probeer het over een minuut opnieuw.',
   'Enter a whole number within the limits.': 'Vul een heel getal binnen de grenzen in.',
   'This value is not possible. Use a value within {range}.': 'Deze waarde kan niet. Gebruik een waarde binnen {range}.',
   'The Hub refused the change. Nothing was saved.': 'De Hub weigerde de wijziging. Er is niets opgeslagen.',
   'The Hub could not confirm that the change was saved. Check the setting before trying again.': 'De Hub kon niet bevestigen dat de wijziging is opgeslagen. Controleer de instelling voordat je het opnieuw probeert.',
   'The Hub has no free web session: close Hub pages you do not use, or wait two minutes, then try again.': 'De Hub heeft geen vrije websessie: sluit Hub-pagina\'s die je niet gebruikt, of wacht twee minuten, en probeer het opnieuw.',
-  'This Hub firmware shows these settings but cannot change them from Home Assistant. Update the Hub (Firmware update) first.': 'Deze Hub-firmware toont deze instellingen, maar kan ze niet vanuit Home Assistant wijzigen. Werk de Hub eerst bij (Firmware-update).',
-  'Choose a model from the list.': 'Kies een model uit de lijst.',
+  'This Hub software shows these settings but cannot change them from Home Assistant. Update the Hub (Software update) first.': 'Deze Hub-software toont deze instellingen, maar kan ze niet vanuit Home Assistant wijzigen. Werk de Hub eerst bij (Software bijwerken).',
   'The Hub could not confirm that the settings were saved. Check them on the Hub before trying again.': 'De Hub kon niet bevestigen dat de instellingen zijn opgeslagen. Controleer ze op de Hub voordat je het opnieuw probeert.',
   'The Hub is updating or restarting. Try again once its web page opens normally.': 'De Hub wordt bijgewerkt of start opnieuw. Probeer het opnieuw zodra zijn webpagina normaal opent.',
   'The Hub refused these settings. Nothing was saved.': 'De Hub weigerde deze instellingen. Er is niets opgeslagen.',
   'The Hub settings were changed meanwhile (on its web page?). Nothing was saved; try again.': 'De Hub-instellingen zijn intussen gewijzigd (op zijn webpagina?). Er is niets opgeslagen; probeer het opnieuw.',
-  'The Hub still uses its default password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the default password”.': 'De Hub gebruikt nog het standaardwachtwoord en accepteert geen wijzigingen tot je een nieuw kiest: Instellingen → Reparaties → “De Hub gebruikt nog het standaardwachtwoord”.',
+  'The Hub still uses its factory password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the factory password”.': 'De Hub gebruikt nog het fabriekswachtwoord en accepteert geen wijzigingen tot je een nieuw kiest: Instellingen → Reparaties → “De Hub gebruikt nog het fabriekswachtwoord”.',
   'Comfort first': 'Comfort eerst',
   'Warm on time above all; it may use a little more gas.': 'Vooral op tijd warm; dat mag iets meer gas kosten.',
   'Balanced': 'In balans',
@@ -192,31 +190,21 @@ const TEXTS = {
   'Radiator circuit': 'Radiatorcircuit',
   'Lowest water temperature now: {value} (standard).': 'Laagste watertemperatuur nu: {value} (standaard).',
   'Lowest water temperature now: {value} (set by you).': 'Laagste watertemperatuur nu: {value} (door jou ingesteld).',
-  'Lowest water temperature now: {value} (learned).': 'Laagste watertemperatuur nu: {value} (geleerd).',
-  'Not recognised yet: the Hub is waiting for the boiler to identify itself.': 'Nog niet herkend: de Hub wacht tot de ketel zich meldt.',
-  'Reading only: this boiler model has not been tested with Emthera yet. The Hub shows its values and what it would ask, but does not control it.': 'Alleen lezen: dit ketelmodel is nog niet getest met Emthera. De Hub toont de waarden en wat hij zou vragen, maar stuurt de ketel niet aan.',
-  'Tested by you: the Hub can control this boiler. Share the result so others can too.': 'Door jou getest: de Hub kan deze ketel aansturen. Deel het resultaat, dan kunnen anderen het ook.',
-  'Verified: the Hub can control this boiler.': 'Geverifieerd: de Hub kan deze ketel aansturen.',
-  'A different boiler is connected. Control is off until this boiler is confirmed.': 'Er hangt een andere ketel aan. Aansturen staat uit tot deze ketel bevestigd is.',
-  'Not in the list yet: the Hub controls it the Classic way, as it did before; share a recording so it can be listed.': 'Nog niet in de lijst: de Hub stuurt hem aan op de Classic-manier, zoals voorheen; deel een opname zodat hij in de lijst kan.',
-  'Not tested with Emthera yet: the Hub controls it the Classic way, as it did before; share a recording so it can be tested.': 'Nog niet getest met Emthera: de Hub stuurt hem aan op de Classic-manier, zoals voorheen; deel een opname zodat hij getest kan worden.',
-  'Tested by you: the result waits for review; the Hub does not control this boiler yet.': 'Door jou getest: de uitslag wacht op beoordeling; de Hub stuurt deze ketel nog niet aan.',
-  'A different boiler is connected. The Hub still controls it the Classic way; confirm the boiler so it is recognised again.': 'Er hangt een andere ketel aan. De Hub stuurt hem nog aan op de Classic-manier; bevestig de ketel zodat hij opnieuw herkend wordt.'}};
+  'Lowest water temperature now: {value} (learned).': 'Laagste watertemperatuur nu: {value} (geleerd).'}};
 const TITLES = {flow: 'Smart warm-up and weather compensation', limits: 'Water temperature limits', circuits: 'Heating circuits',
- care: 'Comfort and boiler care', model: 'Boiler model', boiler: 'Boiler settings'};
+ care: 'Comfort and boiler care', boiler: 'Boiler settings'};
 const SUBTITLES = {
  limits: 'The lowest and highest temperature of the water the boiler sends to the radiators and floor, for all rooms together.',
  circuits: 'While Pump control by the Hub is off, the Hub only shows what it would do with the pump and leaves the pump as it is. Switch it on once that looks right.',
  care: 'The Hub sets these itself as it learns your house; change one only if you want it differently.',
- model: 'Choose your boiler, as on the Hub\'s Boiler page.',
  boiler: 'The boiler\'s own settings, such as the hot water temperature.'};
 const ERRORS = {
  connect_e32: 'Connect the Hub first: Configure → Hub connection.',
  // 1.4.4: Learn again: house (e32_learned.relearn_action).
- relearn_update_required: 'This Hub firmware cannot start learning again on request. Update the Hub first (Settings → Updates → Emthera Hub Firmware).',
+ relearn_update_required: 'This Hub software cannot start learning again on request. Update the Hub first (Settings → Updates → Emthera Hub Software).',
  relearn_no_free_session: 'The Hub has no free web session: close Hub pages you do not use, or wait two minutes, then try again.',
  relearn_failed: 'The Hub did not clear what it learned. Check the connection and try again.',
- e32_settings_update_required: 'This Hub firmware does not offer this setting. Update the Hub (Firmware update) first.',
+ e32_settings_update_required: 'This Hub software does not offer this setting. Update the Hub (Software update) first.',
  e32_flow_options_failed: 'The Hub did not save the change. Check the connection and try again.',
  e32_flow_limits_invalid: 'Enter whole degrees: minimum {minimum_range}, maximum {maximum_range}.',
  e32_flow_limits_order: 'The lowest water temperature must be below the highest.',
@@ -228,13 +216,13 @@ const ERRORS = {
  e32_rejected: 'The Hub refused the room plan. Nothing was saved.',
  e32_unreachable: 'The Hub could not be reached. Nothing was saved.',
  e32_unconfirmed: 'The Hub could not confirm that the room plan was saved. Check the room before trying again.',
- e32_plan_invalid: 'The Hub returned a room plan this version cannot read. Update the Hub firmware and the integration together.',
+ e32_plan_invalid: 'The Hub returned a room plan this version cannot read. Update the Hub software and the integration together.',
  e32_password_changed: 'The Hub no longer accepts the saved password. Home Assistant asks for the new one: Settings → Devices & services → Emthera → Re-authenticate.',
  heating_circuit_failed: 'The Hub did not store the change. Try again in a minute.',
  heating_valve_not_open: 'The valve is now at {n} %. Open it first (at least 40 %); then the Hub can learn it.',
  heating_valve_not_open_unknown: 'Open the valve first (at least 40 %); then the Hub can learn it.',
  heating_manifold_above_limit: 'The highest temperature in the manifold is at most 50 °C.',
- heating_pump_not_switched: 'With a Smart manifold in use, the Hub switches the pump. If you do not want that, choose Standard for its rooms.',
+ heating_pump_not_switched: 'With a manifold in use, the Hub switches the pump. If you do not want that, choose Without a smart manifold for its rooms.',
  heating_circuit_unreadable: 'The Hub did not answer, so the heating circuits cannot be shown. Nothing was changed. Try again in a minute.',
  whole_number_invalid: 'Enter a whole number within the limits.',
  care_value_invalid: 'This value is not possible. Use a value within {range}.',
@@ -242,15 +230,14 @@ const ERRORS = {
  care_unconfirmed: 'The Hub could not confirm that the change was saved. Check the setting before trying again.',
  care_unreachable: 'The Hub could not be reached. Nothing was saved.',
  care_no_free_session: 'The Hub has no free web session: close Hub pages you do not use, or wait two minutes, then try again.',
- care_update_required: 'This Hub firmware shows these settings but cannot change them from Home Assistant. Update the Hub (Firmware update) first.',
- boiler_model_invalid: 'Choose a model from the list.',
+ care_update_required: 'This Hub software shows these settings but cannot change them from Home Assistant. Update the Hub (Software update) first.',
  e32_settings_unreachable: 'The Hub could not be reached. Nothing was saved.',
  e32_settings_unconfirmed: 'The Hub could not confirm that the settings were saved. Check them on the Hub before trying again.',
  e32_settings_no_free_session: 'The Hub has no free web session: close Hub pages you do not use, or wait two minutes, then try again.',
  e32_settings_busy: 'The Hub is updating or restarting. Try again once its web page opens normally.',
  e32_settings_invalid: 'The Hub refused these settings. Nothing was saved.',
  e32_settings_changed: 'The Hub settings were changed meanwhile (on its web page?). Nothing was saved; try again.',
- e32_settings_password_default: 'The Hub still uses its default password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the default password”.'};
+ e32_settings_password_default: 'The Hub still uses its factory password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the factory password”.'};
 // The comfort style (Configure's choice: the select's state names, their explanation after the colon) and the knobs of
 // Comfort and boiler care (Configure's names, the E32 Home page's explanation).
 const STYLES = {comfort: ['Comfort first', 'Warm on time above all; it may use a little more gas.'],
@@ -272,19 +259,6 @@ const CIRCUITS = {floor: 'Floor circuit', radiators: 'Radiator circuit'};
 const circuitName = (t, c) => c.slim ? (c.name || (c.n > 1 ? t('Manifold {n}', {n: c.n}) : t('Manifold'))) : t(CIRCUITS[c.kind] || 'Floor circuit');
 const NOW = {standard: 'Lowest water temperature now: {value} (standard).', own: 'Lowest water temperature now: {value} (set by you).',
  learned: 'Lowest water temperature now: {value} (learned).'};
-// What the E32 recognised on the bus (boiler_capabilities.py, the words of Configure → Boiler model).
-const RECOGNISED = {
- 'state.not_recognised': 'Not recognised yet: the Hub is waiting for the boiler to identify itself.',
- 'state.read_only': 'Reading only: this boiler model has not been tested with Emthera yet. The Hub shows its values and what it would ask, but does not control it.',
- 'state.probe_passed': 'Tested by you: the Hub can control this boiler. Share the result so others can too.',
- 'state.verified': 'Verified: the Hub can control this boiler.',
- 'state.other_boiler': 'A different boiler is connected. Control is off until this boiler is confirmed.',
- 'state.read_only.classic_unlisted': 'Not in the list yet: the Hub controls it the Classic way, as it did before; share a recording so it can be listed.',
- 'state.read_only.classic': 'Not tested with Emthera yet: the Hub controls it the Classic way, as it did before; share a recording so it can be tested.',
- 'state.probe_passed.plus': 'Tested by you: the result waits for review; the Hub does not control this boiler yet.',
- 'state.other_boiler.classic': 'A different boiler is connected. The Hub still controls it the Classic way; confirm the boiler so it is recognised again.'};
-// Colours with meaning (CONTRACT-1.4.1 §8): the boiler settings' state, a result, what the E32 recognised.
-const recognisedTone = {'state.verified': 'ok', 'state.probe_passed': 'ok', 'state.other_boiler': 'attention', 'state.other_boiler.classic': 'attention'};
 const CSS = `.ot-heating{display:block}.ht-status{margin:-8px 0 var(--ot-s3)}.ht-status strong{font-weight:700}
 .ht-stack{display:grid;gap:var(--ot-s3)}.ht-relearn{display:grid;justify-items:start;gap:var(--ot-s2)}.ht-relearn-said:empty{display:none}
 .ht-list .row{min-height:64px}.ht-list .row-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -331,7 +305,6 @@ function values(m) {
  const pick = keys => Object.fromEntries(keys.filter(k => k in m).map(k => [k, m[k]]));
  if (m.screen === 'flow') return pick(['smart_warm_up', 'comfort_style', 'weather_compensation', 'hard_frost_water_temperature']);
  if (m.screen === 'limits') return pick(['minimum_flow_automatic', 'minimum_flow_temperature', 'maximum_flow_temperature']);
- if (m.screen === 'model') return pick(['model']);
  if (m.screen === 'circuits') return pick(Object.keys(m).filter(k => k.includes(':')));
  // Care (1.4.2): an automatic knob's value is the self-tuning's, under live (outside the token); it starts your own.
  if (m.screen === 'care') return {...pick(Object.keys(m).filter(k => k.includes(':'))), ...Object.fromEntries(Object.entries(m.live || {})
@@ -380,15 +353,34 @@ function list(ctx) {
   summary: [m.circuits.map(c => circuitName(t, c)).join(' · ')]}));
  if (m.care_offered) rows.push(ctx.row({label: t('Comfort and boiler care'), icon: 'thermostat', route: '#heating/care', data: {item: 'care'},
   summary: m.care ? [!m.care.yours ? t('Automatic') : m.care.yours === 1 ? t('1 setting set by you') : t('{n} settings set by you', {n: m.care.yours})] : []}));
- rows.push(ctx.row({label: t('Boiler model'), icon: 'fire', summary: [m.boiler_model || t('No boiler selected yet')], route: '#heating/model', data: {item: 'model'}}));
  if (m.boiler_settings) {
   const now = m.live?.boiler_settings;
   rows.push(ctx.row({label: now?.preview === false ? t('Boiler settings') : t('Boiler settings (preview)'), icon: 'wrench', route: '#heating/boiler',
    data: {item: 'boiler'}, summary: [boilerLine(t, now)]}));
  }
  const box = kit.h('div', {class: 'card list ht-list'}, ...rows);
+ const stack = [yourBoiler(ctx), box];
  // 1.4.4 (plan 2.3): Learn again for the house, under the list, only on firmware that offers it, for an administrator.
- return m.relearn && !ctx.readOnly ? kit.h('div', {class: 'ht-stack'}, box, relearnHouse(ctx)) : box;
+ if (m.relearn && !ctx.readOnly) stack.push(relearnHouse(ctx));
+ return kit.h('div', {class: 'ht-stack'}, ...stack);
+}
+// 1.4.12: one line for your boiler. You choose it on the Hub (the screen "Kies je ketel"); here it is shown, never changed. The
+// words for the three "other" boilers and for no choice are this module's own (A3); the type or family comes as a name.
+const OTHER = {ems: 'Other EMS boiler', ems_plus: 'Other EMS+ boiler', opentherm: 'Other OpenTherm boiler'};
+function yourBoiler(ctx) {
+ const {kit, t, model: m} = ctx, {h} = kit, c = m.boiler_choice || {};
+ const said = h('div', {class: 'ht-relearn-said', 'data-boiler-said': ''});
+ const go = kit.button(t('Open the Hub'), async () => {
+  go.disabled = true; said.replaceChildren();
+  try { const answer = await ctx.action('boiler_choice_page', {}); if (answer?.url) window.open(answer.url, '_blank', 'noopener'); }
+  catch (err) { said.replaceChildren(kit.inlineError(err?.text || ctx.errorText(err?.code || 'unknown'))); }
+  go.disabled = false;
+ }, 'outlined', {'data-action': 'boiler-choice'});
+ return kit.card({title: t('Your boiler'), icon: 'fire', summary: [c.name || (c.other ? t(OTHER[c.other]) : t('No boiler selected yet'))],
+  cls: 'form ht-relearn ht-boiler', data: {boiler: 'choice'}},
+  h('p', {class: 'help', text: t('You choose your boiler on the Hub.')}),
+  c.update ? h('p', {class: 'help', 'data-boiler-update': '', text: t('Update the Hub to see here the boiler you chose on it.')}) : null,
+  ctx.readOnly ? null : go, said);
 }
 function relearnHouse(ctx) {
  const {kit, t} = ctx, {h} = kit, said = h('div', {class: 'ht-relearn-said', 'data-relearn-said': ''});
@@ -492,7 +484,7 @@ function circuits(ctx) {
    c.rooms?.length ? kit.h('p', {class: 'ht-fact', 'data-fact': 'rooms'}, t('Rooms: {rooms}', {rooms: c.rooms.map(r => r.name).join(', ')})) : null,
    kit.h('p', {class: 'ht-fact', 'data-fact': 'highest'}, t('Highest temperature in the manifold: {n} °C', {n: c.highest})),
    kit.h('p', {class: 'ht-fact', 'data-fact': 'state'}, c.in_use ? t('In use') : t('Not yet mounted')),
-   kit.h('p', {class: 'ht-fact', 'data-fact': 'place'}, t('You change this manifold on the Hub: {place}.', {place: t('Rooms → the room → Heating type')})),
+   kit.h('p', {class: 'ht-fact', 'data-fact': 'place'}, t('You change this manifold on the Hub: {place}.', {place: t('Rooms → the room → Set up this room → Name and type')})),
    `${c.id}:valve_learn` in m ? learnBlock(ctx, c) : null))
   : kit.card({title: circuitName(t, c), icon: c.kind === 'radiators' ? 'radiator' : 'floor', cls: 'form',
   data: {circuit: c.id}}, kit.h('div', {class: 'fields'},
@@ -578,23 +570,7 @@ function care(ctx) {
  return h('div', {class: 'ht-care'}, listView, subView);
 }
 
-/* ---- the boiler model ---- */
-function boiler(ctx) {
- const {kit, t, model: m} = ctx, {h} = kit, r = m.live?.recognised;
- let status = null;
- if (r && RECOGNISED[r.sentence]) {
-  const facts = [r.product != null ? t('product {product}', {product: r.product}) : null, r.version ? t('version {version}', {version: r.version}) : null].filter(Boolean);
-  const name = (r.name || t('Unknown model')) + (facts.length ? ` (${facts.join(', ')})` : '');
-  status = h('div', {class: 'ht-status', 'data-live': 'recognised'},
-   kit.statusLine(t('Recognised on EMS: {boiler}. {sentence}', {boiler: name, sentence: t(RECOGNISED[r.sentence])}), recognisedTone[r.sentence] || 'rest'));
- }
- return h('div', {}, status, kit.card({cls: 'form ht-plain'}, h('div', {class: 'fields'},
-  ctx.field('select', 'model', {label: t('Boiler model'), options: [{value: 'none', label: t('No boiler selected yet')}, ...m.options],
-   help: t('Choosing a model only names your boiler; whether the Hub may control it is shown under Boiler recognition.'),
-   more: t('It names the boiler in Home Assistant and on the Hub and chooses the explanation of its display codes; it does not change how the boiler is controlled.')}))));
-}
-
-const SCREENS = {flow, limits, circuits, care, model: boiler};
+const SCREENS = {flow, limits, circuits, care};
 // 1.4.5 (HA-PANEL-145, the module budget): Boiler settings is its own module (emthera-settings-heating_boiler.js), loaded
 // with this one; this section registers once its part is here, with the part's texts and errors, so no screen draws
 // before it can. A part that does not load leaves the section unloaded, as a section module that does not load.

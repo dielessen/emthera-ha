@@ -13,7 +13,7 @@ const TEXTS = {
   'Use limits between {range} with the minimum not above the maximum, and a temperature without a week program within them.': 'Gebruik grenzen tussen {range} met het minimum niet boven het maximum, en een temperatuur zonder weekprogramma daartussen.',
   'A temperature of the week program is outside the room\'s temperature limits.': 'Een temperatuur van het weekprogramma ligt buiten de temperatuurgrenzen van de ruimte.',
   'A floor loop valve cannot be kept open as the water\'s path: choose it in one of the two lists only.': 'Een kraan van een vloergroep kan niet open blijven als weg voor het water: kies hem in maar één van de twee lijsten.',
-  'This needs newer Hub firmware. Update the Hub first (Settings → Updates → Emthera Hub Firmware), then try again. Nothing has been changed.': 'Hiervoor is nieuwere Hub-firmware nodig. Werk de Hub eerst bij (Instellingen → Updates → Emthera Hub Firmware) en probeer het opnieuw. Er is niets gewijzigd.',
+  'This needs newer Hub software. Update the Hub first (Settings → Updates → Emthera Hub Software), then try again. Nothing has been changed.': 'Hiervoor is nieuwere Hub-software nodig. Werk de Hub eerst bij (Instellingen → Updates → Emthera Hub Software) en probeer het opnieuw. Er is niets gewijzigd.',
   'Something in the form was not valid. Try again.': 'Iets in het formulier klopte niet. Probeer het opnieuw.',
   'Rooms': 'Ruimtes',
   'No room that asks for heat has a thermometer the Hub reads itself. When Home Assistant is away the week program keeps running, but after a while the boiler gets no heat request until a reading returns. Give one of these rooms such a thermometer, preferably the living room.': 'Geen enkele ruimte die warmte vraagt heeft een thermometer die de Hub zelf leest. Als Home Assistant wegvalt blijft het weekprogramma doorlopen, maar na een tijdje krijgt de ketel geen warmtevraag tot er weer een meting is. Geef een van deze ruimtes zo\'n thermometer, het liefst de woonkamer.',
@@ -43,7 +43,7 @@ const TEXTS = {
   'in use': 'in gebruik',
   'not yet mounted': 'nog niet gemonteerd',
   'A Smart manifold (valve, probe and plug) is set on the Hub, at the room: {place}.': 'Een verdeler op Slim (kraan, sonde en plug) stel je op de Hub in, bij de ruimte: {place}.',
-  'Rooms → the room → Heating type': 'Ruimtes → de ruimte → Verwarmingstype',
+  'Rooms → the room → Set up this room → Name and type': 'Ruimtes → de ruimte → Ruimte instellen → Naam en soort',
   'Temperature sources': 'Temperatuurbronnen',
   'The first one with a fresh value is used; the others are backups. With one source: if it fails, the room stops asking for heat after 30 minutes. A second source, for example a Bluetooth sensor, covers that.': 'De eerste met een actuele waarde wordt gebruikt; de andere zijn reserve. Met één bron: valt die weg, dan vraagt de ruimte na 30 minuten geen warmte meer. Een tweede bron, bijvoorbeeld een Bluetooth-sensor, vangt dat op.',
   'Search by name': 'Zoek op naam',
@@ -85,7 +85,7 @@ const TEXTS = {
   '“Workdays and weekend”: 20 °C by day, 18 °C while away on workdays, 16 °C at night. You change it afterwards in the week planner. Off: the room keeps its temperature without a week program.': '“Werkdagen en weekend”: overdag 20 °C, 18 °C als je op werkdagen weg bent, ’s nachts 16 °C. Je wijzigt het daarna in de weekplanner. Uit: de ruimte houdt haar temperatuur zonder weekprogramma.',
   'At most four reset times per room.': 'Hoogstens vier terugzetmomenten per ruimte.',
   'Smart warm-up': 'Slim opwarmen',
-  'As the house': 'Als het huis',
+  'As the house': 'Zoals het huis',
   'No window or door contacts': 'Geen raam- of deurcontacten',
   'Remove room': 'Ruimte verwijderen',
   'Remove {name}?': '{name} verwijderen?',
@@ -116,7 +116,7 @@ const TEXTS = {
   'Cleared: the Hub starts learning {name} again.': 'Gewist: de Hub begint opnieuw te leren voor {name}.',
   'Reaches {temperature} {pct} % of the time ({days} days)': 'Haalt {temperature} in {pct} % van de tijd ({days} dagen)',
   'Still counting: day {n} of {m}': 'Nog aan het tellen: dag {n} van {m}',
-  'This Hub firmware cannot start learning again on request. Update the Hub first (Settings → Updates → Emthera Hub Firmware).': 'Deze Hub-firmware kan niet op verzoek opnieuw beginnen met leren. Werk de Hub eerst bij (Instellingen → Updates → Emthera Hub Firmware).',
+  'This Hub software cannot start learning again on request. Update the Hub first (Settings → Updates → Emthera Hub Software).': 'Deze Hub-software kan niet op verzoek opnieuw beginnen met leren. Werk de Hub eerst bij (Instellingen → Updates → Emthera Hub Software).',
   'The Hub has no free web session: close Hub pages you do not use, or wait two minutes, then try again.': 'De Hub heeft geen vrije websessie: sluit Hub-pagina\'s die je niet gebruikt, of wacht twee minuten, en probeer het opnieuw.',
   'The Hub did not clear what it learned. Check the connection and try again.': 'De Hub heeft niet gewist wat hij geleerd heeft. Controleer de verbinding en probeer het opnieuw.',
   'The rooms were changed on the Hub twice while saving. Nothing was saved; try again.': 'De ruimtes zijn tijdens het opslaan twee keer op de Hub gewijzigd. Er is niets opgeslagen; probeer het opnieuw.',
@@ -126,7 +126,7 @@ const TEXTS = {
   'Choose one of the people in the list.': 'Kies een van de personen in de lijst.',
   'The Hub could not confirm the change. Reload the page to see what is saved.': 'De Hub kon de wijziging niet bevestigen. Laad de pagina opnieuw om te zien wat er is opgeslagen.',
   'The Hub could not be reached. Nothing was saved.': 'De Hub was niet bereikbaar. Er is niets opgeslagen.',
-  'The Hub sent rooms this version cannot read. Update the Hub firmware and the integration together.': 'De Hub stuurde ruimtes die deze versie niet kan lezen. Werk de Hub-firmware en de integratie samen bij.',
+  'The Hub sent rooms this version cannot read. Update the Hub software and the integration together.': 'De Hub stuurde ruimtes die deze versie niet kan lezen. Werk de Hub-software en de integratie samen bij.',
   'The Hub no longer accepts the saved password. Home Assistant asks for the new one: Settings → Devices & services → Emthera → Re-authenticate.': 'De Hub accepteert het bewaarde wachtwoord niet meer. Home Assistant vraagt om het nieuwe: Instellingen → Apparaten en diensten → Emthera → Opnieuw verifiëren.',
   'The Hub did not accept the room. Nothing was saved.': 'De Hub heeft de ruimte niet aangenomen. Er is niets opgeslagen.',
   'The Hub did not accept the week program. Check it in the week planner.': 'De Hub heeft het weekprogramma niet aangenomen. Controleer het in de weekplanner.',
@@ -134,7 +134,7 @@ const TEXTS = {
   'Temperature': 'Temperatuur',
   'Windows and doors': 'Ramen en deuren',
   'Radiator valves': 'Radiatorkranen',
-  'Persons': 'Personen',
+  'People': 'Personen',
   'Notifications for this room': 'Meldingen voor deze ruimte',
   'Temperature limits': 'Temperatuurgrenzen',
   'The radiator valves could not be read. Reload.': 'De radiatorkranen konden niet gelezen worden. Herlaad.',
@@ -184,7 +184,7 @@ const TEXTS = {
   'The Hub did not accept the radiator valves.': 'De Hub heeft de radiatorkranen niet aangenomen.',
   'The Hub could not store a room\'s manifold, so it saved nothing. Try again.': 'De Hub kon de verdeler van een ruimte niet opslaan en heeft daarom niets opgeslagen. Probeer het opnieuw.',
   'The Hub has no room for this manifold. Use shorter names, or remove a Shelly device you no longer use.': 'De Hub heeft geen ruimte voor deze verdeler. Gebruik kortere namen, of haal een Shelly-apparaat weg dat je niet meer gebruikt.',
-  'A manifold uses this valve. Change the manifold first (Rooms → its room → Heating type).': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (Ruimtes → zijn ruimte → Verwarmingstype).',
+  'A manifold uses this valve. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (op de Hub: Instellingen → Verwarming en ketel → Verdeler).',
   'A room uses this valve as a radiator valve. Choose another valve or take it out of that room first.': 'Een ruimte gebruikt deze kraan als radiatorkraan. Kies een andere kraan of haal hem eerst uit die ruimte.',
   'Choose a temperature between {away_range}, or leave it empty for the house away temperature.': 'Kies een temperatuur tussen {away_range}, of laat het veld leeg voor de afwezigheidstemperatuur van het huis.',
   'Choose a person, group, zone or switch that exists.': 'Kies een bestaande persoon, groep, zone of schakelaar.',
@@ -205,7 +205,7 @@ const ERRORS = {
  e32_limits_invalid: 'Use limits between {range} with the minimum not above the maximum, and a temperature without a week program within them.',
  e32_program_outside_limits: 'A temperature of the week program is outside the room\'s temperature limits.',
  e32_valve_keep_open_loop: 'A floor loop valve cannot be kept open as the water\'s path: choose it in one of the two lists only.',
- controller_room_plan_update_required: 'This needs newer Hub firmware. Update the Hub first (Settings → Updates → Emthera Hub Firmware), then try again. Nothing has been changed.',
+ controller_room_plan_update_required: 'This needs newer Hub software. Update the Hub first (Settings → Updates → Emthera Hub Software), then try again. Nothing has been changed.',
  notification_invalid: 'Something in the form was not valid. Try again.',
  e32_resets_invalid: 'Reset time {line}: choose a time, at least one day and a temperature in whole or half degrees.',
  e32_resets_outside_limits: 'Reset time {line}: the temperature is outside the room\'s temperature limits.',
@@ -220,7 +220,7 @@ const ERRORS = {
  e32_storage_full: 'The Hub has no storage space left for its rooms. Remove a room you no longer use, or a few switch times, and save again. Nothing was saved.',
  e32_unconfirmed: 'The Hub could not confirm the change. Reload the page to see what is saved.',
  e32_unreachable: 'The Hub could not be reached. Nothing was saved.',
- e32_plan_invalid: 'The Hub sent rooms this version cannot read. Update the Hub firmware and the integration together.',
+ e32_plan_invalid: 'The Hub sent rooms this version cannot read. Update the Hub software and the integration together.',
  e32_password_changed: 'The Hub no longer accepts the saved password. Home Assistant asks for the new one: Settings → Devices & services → Emthera → Re-authenticate.',
  e32_rejected: 'The Hub did not accept the room. Nothing was saved.',
  e32_rejected_schedule: 'The Hub did not accept the week program. Check it in the week planner.',
@@ -236,7 +236,7 @@ const ERRORS = {
  e32_valves_rejected: 'The Hub did not accept the radiator valves.',
  e32_manifold_not_stored: 'The Hub could not store a room\'s manifold, so it saved nothing. Try again.',
  e32_manifold_no_room: 'The Hub has no room for this manifold. Use shorter names, or remove a Shelly device you no longer use.',
- e32_valve_is_manifold_valve: 'A manifold uses this valve. Change the manifold first (Rooms → its room → Heating type).',
+ e32_valve_is_manifold_valve: 'A manifold uses this valve. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).',
  e32_manifold_valve_in_room: 'A room uses this valve as a radiator valve. Choose another valve or take it out of that room first.',
  e32_away_invalid: 'Choose a temperature between {away_range}, or leave it empty for the house away temperature.',
  presence_entity_invalid: 'Choose a person, group, zone or switch that exists.',
@@ -247,7 +247,7 @@ const ERRORS = {
  advice_changed: 'The advice changed in the meantime. Reload the page.',
  advice_unavailable: 'There is no advice to use for this room right now. Reload the page.',
  // 1.4.4: Learn again (e32_learned.relearn_action).
- relearn_update_required: 'This Hub firmware cannot start learning again on request. Update the Hub first (Settings → Updates → Emthera Hub Firmware).',
+ relearn_update_required: 'This Hub software cannot start learning again on request. Update the Hub first (Settings → Updates → Emthera Hub Software).',
  relearn_no_free_session: 'The Hub has no free web session: close Hub pages you do not use, or wait two minutes, then try again.',
  relearn_failed: 'The Hub did not clear what it learned. Check the connection and try again.'};
 
@@ -272,7 +272,7 @@ const RESET = ['Resets at {time} to {value}', 'At {time} to {value}'];
 const REASON = 'component.emthera.entity.sensor.room_reason.state_attributes.';
 // The sections of a room's screen, in the plan's order (HA-INSTELPANEEL-FASE2.nl.md 3.1): [key, title, icon].
 const FOLDS = [['general', 'General', 'thermostat'], ['temperature', 'Temperature', 'thermometer'], ['week', 'Week program', 'calendar'],
- ['contacts', 'Windows and doors', 'window'], ['valves', 'Radiator valves', 'radiator'], ['persons', 'Persons', 'account'],
+ ['contacts', 'Windows and doors', 'window'], ['valves', 'Radiator valves', 'radiator'], ['persons', 'People', 'account'],
  ['notifications', 'Notifications for this room', 'bell'], ['limits', 'Temperature limits', 'limits'], ['learning', 'Learning', 'clock']];
 // The values of a room's screen (save keys, CONTRACT-1.4.1 §1); the planner saves the program, reset times and Smart warm-up.
 const PLAIN = ['name', 'state', 'emitter', 'sources', 'setpoint_entity', 'fallback_temperature', 'inactive_until', 'standard_program'];
@@ -429,7 +429,7 @@ function roomPage(ctx) {
   if (f && v.emitter === 'floor') {
    kids.push(f.manifold ? h('p', {class: 'help', 'data-floor-manifold': ''}, t('Manifold {name}: {facts}', {name: f.manifold.name,
      facts: [f.manifold.smart ? t('Smart') : '', f.manifold.in_use ? t('in use') : t('not yet mounted')].filter(Boolean).join(', ')}))
-    : h('p', {class: 'help', 'data-floor-place': ''}, t('A Smart manifold (valve, probe and plug) is set on the Hub, at the room: {place}.', {place: t('Rooms → the room → Heating type')})));
+    : h('p', {class: 'help', 'data-floor-place': ''}, t('A Smart manifold (valve, probe and plug) is set on the Hub, at the room: {place}.', {place: t('Rooms → the room → Set up this room → Name and type')})));
   } else if (f && m.emitter === 'floor' && m.leaves) kids.push(h('div', {'data-leaves': ''}, kit.notice(m.leaves, 'warning')));
   floorNote.replaceChildren(...kids);
  };

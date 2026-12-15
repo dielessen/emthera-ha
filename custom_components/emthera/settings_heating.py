@@ -4,7 +4,7 @@ frontend/emthera-settings-heating.js; design docs/engineering/HA-INSTELPANEEL-ON
 The screens (the panel's item; ``#heating/<item>``):
 
 - ``None``: the list, what is set now from what Home Assistant already holds (the room plan it last read, the
-  flow options the E32 last reported, the boiler model of its last profile, the circuits of its telemetry); no E32
+  flow options the E32 last reported, the circuits of its telemetry); no E32
   read. Read-only: each row opens its screen. ``live.boiler_settings`` (1.4.1) is the Boiler settings row's line from
   the telemetry Home Assistant holds (off, on, busy or blocked, the changes of today), no E32 read.
 - ``flow``: Smart warm-up, Weather compensation, the comfort style (firmware that has it) and the water temperature
@@ -18,8 +18,6 @@ The screens (the panel's item; ``#heating/<item>``):
 - ``care``: Comfort and boiler care, every knob automatic or your value in one save (``e32_care.changes_for``), and
   the two actions "Back to automatic for all" and "Back to start values" (``{"action": "auto_all" | "reset"}``).
   Read from the E32 on every opening (its self-tuning moves the values), as Configure does.
-- ``model``: the boiler model (``e32_boiler_model.async_read_model``, ``async_save_model``), with what the E32
-  recognised on the bus (boiler_capabilities) beside it.
 - ``boiler`` (1.4.1): Boiler settings, the boiler's own settings changed by the E32 on the owner's word, as
   Configure → Heating and boiler → Boiler settings shows them (one read of the E32, the words of Configure in Home
   Assistant's language beside the raw values). Nothing is saved through ``settings/save``: every change is an action
@@ -41,7 +39,7 @@ from . import valve_learn as vl
 from .const import DOMAIN
 from .settings import SettingsError, register_section
 
-ITEMS = (None, "flow", "limits", "circuits", "care", "model", "boiler")
+ITEMS = (None, "flow", "limits", "circuits", "care", "boiler")
 
 
 # -- what Home Assistant holds -------------------------------------------------------------------------------------
@@ -150,15 +148,13 @@ def _list(hass, entry):
     settings = getattr(link, "settings", None)
     circuits = [_card(hub, circuit_id, circuit) for circuit_id, circuit in (getattr(hub, "circuits", None) or {}).items()
                 if CIRCUIT_ID.fullmatch(str(circuit_id)) and pump_of(circuit) is not None]
-    model_id = _state(hass, entry).get("ems_boiler_model")
-    from .e32_boiler_model import model_name
     return {"unit": unit, "limits": limits,
             "flow_offered": link is not None and not link.unsupported,
             "flow": _options(settings) if type(settings) is dict else None,
             "care_offered": care_offered(hass, entry),
             "care": {"yours": len(settings["tuning_manual"])} if type(settings) is dict and "tuning_manual" in settings else None,
             "circuits": circuits,
-            "boiler_model": model_name(model_id, "en") if type(model_id) is str and model_id != "none" else None,
+            "boiler_choice": _boiler_choice(hass, entry),
             "boiler_settings": boiler_settings_offered(hass, entry),
             # 1.4.4: Learn again: house (e32_learned.py), only on firmware that offers it.
             "relearn": _relearn(hub),
@@ -468,63 +464,24 @@ async def _save_care(hass, entry, values):
     return None
 
 
-# -- the boiler model -----------------------------------------------------------------------------------------------
+# -- your boiler (1.4.12): the choice the Hub keeps, shown here and made on the Hub -----------------------------------------
 
-def _recognised(hass, entry):
-    """What the E32 recognised on the bus (boiler_capabilities), language-neutral: the panel words it as Configure."""
-    from .boiler_capabilities import current, family_name, row, sentence_key
-    doc = current(hass, entry.entry_id)
-    if not doc:
-        return None
-    return {"name": row(doc)[1] or family_name(doc), "product": doc.get("product"), "version": doc.get("version"),
-            "sentence": sentence_key(doc)}
-
-
-async def _boiler_model(hass, entry):
-    from .controller_link import ControllerLinkError
-    from .e32_boiler_model import async_read_model, models, options
-    from .e32_system import failure, link_for
-    from .ems_devices import products
-    link = link_for(hass, entry)
-    if link is None:
-        raise SettingsError("connect_e32")
-    await hass.async_add_executor_job(products)  # read once, never in the event loop
-    if not models():
-        raise SettingsError("e32_settings_update_required")
-    try:
-        current = await async_read_model(link)
-    except ControllerLinkError as err:
-        key, placeholders = failure(err)
-        raise SettingsError(key, **placeholders) from None
-    return link, current, [c for c in options(current, "en") if c["value"] != "none"]
+def _boiler_choice(hass, entry):
+    """The line "Your boiler" (boiler_choice.py), language-neutral: {name, other, update}. Nothing is read from the Hub here and
+    nothing is kept: the cache of the boiler values holds what the Hub said."""
+    from .v1_boiler_fields import boiler_cache
+    cache = boiler_cache(hass, entry.entry_id)
+    shown = cache.shown() if hasattr(cache, "shown") else {"name": None, "other": None, "update": False}
+    return {"name": shown["name"], "other": shown["other"], "update": shown["update"]}
 
 
-async def _read_model(hass, entry):
-    _link, current, choices = await _boiler_model(hass, entry)
-    return {"model": current, "options": choices, "live": {"recognised": _recognised(hass, entry)}}
+async def _boiler_choice_page(hass, entry, item, values):
+    """The page of the Hub where the boiler is chosen. Given only when the administrator taps the button: the address is
+    not in the screen's model (as for the tester's test page)."""
+    return {"url": f"{_boiler_link(hass, entry).address.rstrip('/')}/#boiler-model"}
 
 
-async def _save_model(hass, entry, values):
-    from .controller_link import ControllerLinkError
-    from .e32_boiler_model import NONE, async_save_model
-    from .e32_system import failure
-    link, current, choices = await _boiler_model(hass, entry)
-    chosen = values.get("model")
-    if chosen != NONE and chosen not in {c["value"] for c in choices}:
-        raise SettingsError("boiler_model_invalid", "model")
-    if chosen == current:
-        return None
-    try:
-        confirmed = await async_save_model(hass, entry, link, chosen)
-    except ControllerLinkError as err:
-        key, placeholders = failure(err)
-        raise SettingsError(key, **placeholders) from None
-    if not confirmed:
-        raise SettingsError("e32_settings_unconfirmed")
-    return None
-
-
-# -- Boiler settings (1.4.1): the model and the actions, on Configure's own functions (e32_boiler_settings_flow) --------
+# -- Boiler settings (1.4.1): the screen and the actions, on Configure's own functions (e32_boiler_settings_flow) --------
 
 # The word "preview" stays in the heading until a real boiler confirmed the boiler settings (plan 3.3).
 PREVIEW = True
@@ -862,23 +819,24 @@ async def _boiler_checked(hass, entry, item, values):
     return {"acknowledged": True}
 
 
-ACTIONS = {"boiler_allow": _boiler_allow, "boiler_write": _boiler_write, "boiler_watch": _boiler_watch,
+ACTIONS = {"boiler_choice_page": _boiler_choice_page, "boiler_allow": _boiler_allow, "boiler_write": _boiler_write, "boiler_watch": _boiler_watch,
            "boiler_checked": _boiler_checked, "boiler_put_back": _boiler_put_back, "boiler_stop": _boiler_stop,
            "boiler_advanced": _boiler_advanced}
 
 
 # -- the section ----------------------------------------------------------------------------------------------------
 
-READ = {"flow": _read_flow, "limits": _read_limits, "circuits": _read_circuits, "care": _read_care, "model": _read_model,
-        "boiler": _read_boiler}
-SAVE = {"flow": _save_flow, "limits": _save_limits, "circuits": _save_circuits, "care": _save_care, "model": _save_model}
+READ = {"flow": _read_flow, "limits": _read_limits, "circuits": _read_circuits, "care": _read_care, "boiler": _read_boiler}
+SAVE = {"flow": _save_flow, "limits": _save_limits, "circuits": _save_circuits, "care": _save_care}
 
 
 async def read_heating(hass, entry, item=None):
+    if item == "model":
+        item = None  # 1.4.12: the address of the screen "Boiler model", which is gone, comes out at the list ("Your boiler")
     if item is None:
         _plan_link(hass, entry)
         from .ems_devices import products
-        await hass.async_add_executor_job(products)  # the boiler catalog names the model: read once, off the loop
+        await hass.async_add_executor_job(products)  # the list of types names the boiler: read once, off the loop
         return _list(hass, entry)
     if item not in READ:
         raise SettingsError("unknown_section")

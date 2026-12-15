@@ -255,7 +255,6 @@ from .e32_comfort import ComfortOptionsSteps  # noqa: E402
 from .e32_backup_flow import E32RestoreSteps  # noqa: E402
 from .e32_care import CareOptionsSteps  # noqa: E402
 from .e32_system import SystemOptionsSteps  # noqa: E402
-from .e32_boiler_model import BoilerModelSteps  # noqa: E402
 from .e32_boiler_settings_flow import BoilerSettingsSteps  # noqa: E402
 from .e32_bluetooth import BluetoothOptionsSteps  # noqa: E402
 from .e32_devices import DevicesOptionsSteps  # noqa: E402
@@ -266,7 +265,7 @@ from .e32_tester import TesterSteps  # noqa: E402
 from .notifications_flow import NotificationOptionsSteps  # noqa: E402
 
 
-class ProductOptionsFlow(MenuNavigation, NotificationOptionsSteps, HouseHeatingSteps, CircuitOptionsSteps, TesterSteps, E32RestoreSteps, CareOptionsSteps, SystemOptionsSteps, BoilerModelSteps, BoilerSettingsSteps, BluetoothOptionsSteps, DevicesOptionsSteps, ComfortOptionsSteps, E32RoomFlow, LegacyRoomsSteps, ControllerSetupFlow, ShadowOptionsFlow,
+class ProductOptionsFlow(MenuNavigation, NotificationOptionsSteps, HouseHeatingSteps, CircuitOptionsSteps, TesterSteps, E32RestoreSteps, CareOptionsSteps, SystemOptionsSteps, BoilerSettingsSteps, BluetoothOptionsSteps, DevicesOptionsSteps, ComfortOptionsSteps, E32RoomFlow, LegacyRoomsSteps, ControllerSetupFlow, ShadowOptionsFlow,
                          ProductRoomFlow):
     """One central options entrypoint, using the same room editor and native Store.
 
@@ -305,7 +304,7 @@ class ProductOptionsFlow(MenuNavigation, NotificationOptionsSteps, HouseHeatingS
     async def async_step_heating_boiler(self, user_input=None):
         """Configure → Heating and boiler: Smart warm-up, Weather compensation, the water temperature limits,
         Comfort and boiler care (when the E32 can change them), the heating circuits (when the E32 reports one
-        with a pump, E32 1.1), the boiler model and the boiler's own settings (when the E32 sends them,
+        with a pump, E32 1.1) and the boiler's own settings (when the E32 sends them,
         e32_boiler_settings)."""
         from .e32_boiler_settings import offered as boiler_settings_offered
         from .e32_care import care_offered
@@ -320,7 +319,7 @@ class ProductOptionsFlow(MenuNavigation, NotificationOptionsSteps, HouseHeatingS
         row = circuits_menu_key(self.hass, self.config_entry)  # F-2a (G2): the row's words fit what it opens
         circuits = [row] if row else []
         return self.async_show_menu(step_id="heating_boiler", menu_options=[
-            *flow, "heating_boiler_limits", *circuits, *care, "boiler_model", *settings])
+            *flow, "heating_boiler_limits", *circuits, *care, *settings])
 
     async def async_step_heating_boiler_limits(self, user_input=None):
         """The E32 plan's water temperature limits (e32_room_flow.py)."""
@@ -708,7 +707,7 @@ def main_menu(entry):
     E32 room plan without the OpenThermostat dashboard (so without its Settings tab): Rooms, House, Heating and boiler,
     Energy and outdoor temperature, Notifications, E32 connection, E32 devices, Dashboard and name, Advanced and
     diagnostics (1.1.1, the owner's Q6: Dashboard and name on the main menu, its last row before Advanced; 1.3: E32
-    devices, the Bluetooth sensors and the Shelly devices as on the E32's page System → Devices). A new installation
+    devices, the Bluetooth sensors and the Shelly devices as on the E32's page Settings → Devices). A new installation
     whose E32 is not connected yet starts with E32 connection (rooms and heating need it).
     Older installations on the Home Assistant room route keep their menu.
     """

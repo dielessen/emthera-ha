@@ -38,7 +38,7 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 Object.assign(TEXT.nl,{
  valveReceptionTitle:'Laatste ontvangst',valveReceptionProperties:'Aanwezige gegevens',valveReceptionAgeUnknown:'Ontvangstouderdom onbekend',valveReceptionKinds:{commandDataResponse:'Apparaatantwoord',commandDataReport:'Apparaatrapport',commandActiveStatusReport:'Actueel apparaatrapport',commandActiveStatusReportAlt:'Actueel apparaatrapport'},
  valveReportTitle:'Oorspronkelijk kraanbericht',valveReportAge:'Ontvangstouderdom bij laden',valveReportSeconds:'s',
- valveReportDisclaimer:'Een ontvangen doel is geen bevestiging van een opdracht, klepstand of geleverde warmte. De fysieke werking is nog niet bevestigd.',
+ valveReportDisclaimer:'Een ontvangen doel is geen bevestiging van een opdracht, kraanstand of geleverde warmte. De fysieke werking is nog niet bevestigd.',
  valveReportUnavailable:'De oorspronkelijke kraanontvangst is niet beschikbaar of kon niet worden beoordeeld.',
  valveReportStates:{metadata_unavailable:'Wachten op apparaatmetadata; de oorspronkelijke kraanberichten worden nog niet ontvangen.',unavailable:'De ontvangst van kraanberichten is niet beschikbaar.',waiting:'Nog geen oorspronkelijk kraanbericht ontvangen.',received_unqualified:'Een oorspronkelijk kraanbericht is ontvangen; de fysieke werking is nog niet bevestigd.',stale:'Het laatste oorspronkelijke kraanbericht is te oud.',disconnected:'De ontvangst van kraanberichten is onderbroken.',binding_changed:'De oorspronkelijke kraankoppeling is gewijzigd; laad opnieuw.',clock_invalid:'De ouderdom van het kraanbericht kan niet worden vastgesteld.',run_limit:'De kraanbron moet opnieuw worden gecontroleerd.',closed:'De ontvangst van kraanberichten is gestopt.'},
  valveReportFields:{target_centi_c:'Gemeld doel',local_temperature_centi_c:'Eigen kraantemperatuur',preset:'Gemeld programma',heating_stop:'Verwarmingsstop',frost_protection:'Vorstinstelling van de kraan'},
@@ -54,7 +54,7 @@ Object.assign(TEXT.nl,{
  metadataDraft:'Sla wijzigingen eerst op om de bijbehorende apparaten te controleren.',metadataMissing:'Geen apparaatdefinitie ontvangen.',
  metadataDiagnostic:'Deze bron levert apparaattemperatuur. Of deze meting geschikt is als temperatuur van de ruimte moet nog worden gecontroleerd.',
  metadataAbsent:'niet vermeld in de apparaatdefinitie',metadataDeclared:'instelbaar gemeld',metadataReadOnly:'alleen uitlezen gemeld',metadataOptions:'MQTT-opties',
- metadataRoles:{device_temperature:'Apparaattemperatuur',temperature:'Temperatuur',local_temperature:'Eigen temperatuurmeting',calibration:'Meetcorrectie',external_temperature:'Externe temperatuurinvoer',temperature_source:'Temperatuurbron',setpoint:'Doeltemperatuur',valve_position:'Klepstand',system_mode:'Verwarmingsmodus',preset:'Programmamodus',running_state:'Werkingsstatus',local_schedule:'Eigen kraanprogramma'},
+ metadataRoles:{device_temperature:'Apparaattemperatuur',temperature:'Temperatuur',local_temperature:'Eigen temperatuurmeting',calibration:'Meetcorrectie',external_temperature:'Externe temperatuurinvoer',temperature_source:'Temperatuurbron',setpoint:'Doeltemperatuur',valve_position:'Kraanstand',system_mode:'Verwarmingsmodus',preset:'Programmamodus',running_state:'Werkingsstatus',local_schedule:'Eigen kraanprogramma'},
  nameHelp:'Deze naam verschijnt bij de ruimte. Hernoemen behoudt de koppelingen en het weekprogramma.',
  valveReview:'Controle gekoppelde kranen',reviewScope:'Opgeslagen doelen en gemelde kraaneigenschappen en bedrijfsmodus bij laden.',
  reviewModes:{local_schedule_active:'De TV02 meldt een eigen weekprogramma. Dat kan de gewenste temperatuur van de ruimte overschrijven.',holiday_mode_active:'De TV02 meldt een vakantieprogramma. Dat kan de gewenste temperatuur van de ruimte overschrijven.',heating_disabled:'De TV02 meldt verwarming uit; de software schakelt de kraan niet automatisch in.',operating_mode_unknown:'De bedrijfsmodus van de TV02 is niet bevestigd. Controleer de kraan en laad opnieuw.'},
@@ -64,7 +64,7 @@ Object.assign(TEXT.nl,{
  reviewPending:'Je hebt kranen, temperatuurgrenzen of programmadoelen gewijzigd. Na Alles opslaan worden deze opnieuw gecontroleerd.',
  reviewFits:'De opgeslagen lokale doelen passen bij de gemelde kraaneigenschappen.',
  reviewExternal:'Het bestaande externe programma is niet gecontroleerd.',
- reviewDisclaimer:'Deze controle wijzigt niets. Passende doelen bewijzen geen klepstand of fysieke werking.',
+ reviewDisclaimer:'Deze controle wijzigt niets. Passende doelen bewijzen geen kraanstand of fysieke werking.',
  reviewStep:'stap',reviewOutside:'valt buiten het kraanbereik',reviewRounds:'wordt afgerond naar',reviewDetails:'Temperaturen die aandacht vragen',reviewBase:'Basistemperatuur'
 });
 Object.assign(TEXT.en,{

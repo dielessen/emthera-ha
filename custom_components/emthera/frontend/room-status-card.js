@@ -27,7 +27,7 @@ const CHIP = {off: 'Off', window_open: 'Paused', window_pending: 'Pausing soon',
  boiler_pause: 'Waiting', warm_up: 'Warming up', away_return: 'Warming up', holiday: 'Holiday', away: 'Away', room_away: 'Away',
  house_away: 'Away', boost: 'Boost', temporary: 'Temporary', follow: 'Heats along', heating: 'Heating', wants_heat: 'Wants heat', warm_enough: 'At temperature', summer: 'Summer mode'};
 // The sentence of each variant (state_attributes.line): the English last resort, key for key as strings.json.
-const LINE = {off: 'Off: asks for heat below 8 °C', off_until: 'Off until {until}, then on again',
+const LINE = {off: 'Off. It only asks for heat if it gets colder than 8 °C here.', off_until: 'Off until {until}, then on again',
  off_until_follow: 'Off until {until}, then heating along again', window_open: 'Paused: a window or door is open',
  window_open_contact: 'Paused: {contact} open since {since}', window_open_window: 'Paused: a window is open',
  window_open_door: 'Paused: a door is open', window_pending: 'A window or door is open: the room pauses soon',

@@ -45,8 +45,8 @@ on the same MQTT broker itself, also when Home Assistant is away. For any other 
 - mode: `system_mode`, then `preset`; only to see that someone switched the valve off, which the Hub then leaves
   alone.
 
-A message the Hub cannot read (too large, cut off, not a device state) is never dropped silently: the Hub's
-**System → Diagnostics and system log** page and Home Assistant's **Diagnostics** tab (Connection with the Hub) say
+A message the Hub cannot read (too large, cut off, not a device state) is never dropped: the Hub's
+**Diagnostics → Diagnostics and system log** and Home Assistant's **Diagnostics** tab (Connection with the Hub) say
 "Messages the Hub could not read since it started: 3, last: zigbee2mqtt/…, too large (7.1 KB)". Put that line in your report.
 
 ## The device matrix
@@ -61,8 +61,8 @@ says exactly what the tests hold.
 | Device | How it is connected | Status | What the Hub reads | Known limits |
 | --- | --- | --- | --- | --- |
 | Bosch BTH-RA (Radiator thermostat II) | Zigbee2MQTT, read by the Hub as `bosch_bth_ra` or as a Home Assistant climate entity | Built from the device description, not yet confirmed | target temperature; opening; battery %; its own temperature; mode | operating_mode pause is its own window detection: the Hub leaves it alone. |
-| Sonoff TRV Gen2 (TRV-ZBT) | Zigbee2MQTT, read by the Hub as `sonoff_trv_zbt` | Verified with a real capture | target temperature; battery %; its own temperature; mode; sensor choice | No valve position: heating/idle_valve_position are limits, not a readback, so it cannot be driven by position and the Hub drives it by temperature, on purpose. Needs Zigbee2MQTT 2.12.1 or later. Its whole state is 2.2-2.4 KB: read since firmware 1.4.4 (up to 6 KB); firmware 1.4.3 dropped it (#15). |
-| Sonoff TRV Gen2 (TRV-ZBT), update on offer | Zigbee2MQTT, read by the Hub as `sonoff_trv_zbt` | Verified with a real capture | target temperature; battery %; its own temperature; mode; sensor choice | No valve position: heating/idle_valve_position are limits, not a readback, so it cannot be driven by position and the Hub drives it by temperature, on purpose. Needs Zigbee2MQTT 2.12.1 or later. Its whole state is 2.2-2.4 KB: read since firmware 1.4.4 (up to 6 KB); firmware 1.4.3 dropped it (#15). |
+| Sonoff TRV Gen2 (TRV-ZBT) | Zigbee2MQTT, read by the Hub as `sonoff_trv_zbt` | Verified with a real capture | target temperature; battery %; its own temperature; mode; sensor choice | No valve position: heating/idle_valve_position are limits, not a readback, so it cannot be driven by position and the Hub drives it by temperature, on purpose. Needs Zigbee2MQTT 2.12.1 or later. Its whole state is 2.2-2.4 KB: read since software 1.4.4 (up to 6 KB); software 1.4.3 dropped it (#15). |
+| Sonoff TRV Gen2 (TRV-ZBT), update on offer | Zigbee2MQTT, read by the Hub as `sonoff_trv_zbt` | Verified with a real capture | target temperature; battery %; its own temperature; mode; sensor choice | No valve position: heating/idle_valve_position are limits, not a readback, so it cannot be driven by position and the Hub drives it by temperature, on purpose. Needs Zigbee2MQTT 2.12.1 or later. Its whole state is 2.2-2.4 KB: read since software 1.4.4 (up to 6 KB); software 1.4.3 dropped it (#15). |
 | Sonoff TRVZB | Zigbee2MQTT, read by the Hub as `sonoff_trvzb` or as a Home Assistant climate entity | Built from the device description, not yet confirmed | target temperature; battery %; its own temperature; mode; sensor choice | No valve position (valve_opening_degree is a limit); driven by temperature. Older Zigbee2MQTT names the sensor select external/internal: the Hub reads both. |
 | Tuya TV02 (TS0601) | Zigbee2MQTT, read by the Hub as `tuya_tv02` or as a Home Assistant climate entity | Built from the device description, not yet confirmed | target temperature; low-battery flag; its own temperature; mode | A low-battery flag only, no battery percentage. No valve position; driven by temperature. |
 

@@ -33,7 +33,7 @@ Het wacht op het volgende bericht van het apparaat (hooguit 15 minuten) en drukt
 of verander zijn gewenste temperatuur, dan stuurt hij er meteen een. `<naam van het apparaat>` is de friendly name in
 Zigbee2MQTT, met spaties (laat de aanhalingstekens staan).
 
-Noteer ook de **versie van Zigbee2MQTT** (Zigbee2MQTT → **Settings** → **About**) en de **firmwareversie** van het
+Noteer ook de **versie van Zigbee2MQTT** (Zigbee2MQTT → **Settings** → **About**) en de **softwareversie** van het
 apparaat zelf (het tabblad **About** van het apparaat).
 
 ## 2. De entiteit in Home Assistant (elk apparaat in Home Assistant)
@@ -48,8 +48,7 @@ Kopieer:
 
 ## 3. De regel op Diagnose van de Hub
 
-Sinds firmware 1.4.4 telt de Hub elk apparaatbericht dat hij ontving en niet kon lezen. Kijk op de Hub-pagina **Systeem →
-Diagnose en systeemlog**, of in Home Assistant op het tabblad **Diagnose** van het Emthera-dashboard onder
+Sinds software 1.4.4 telt de Hub elk onleesbaar apparaatbericht. Kijk op **Diagnose → Diagnose en systeemlog**, of in Home Assistant op het tabblad **Diagnose** van het dashboard onder
 **Verbinding met de Hub**, naar een regel zoals:
 
 > Berichten die de Hub niet kon lezen sinds hij startte: 3, laatste: zigbee2mqtt/Kraan woonkamer, te groot (7,1 KB)

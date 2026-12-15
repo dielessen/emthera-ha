@@ -6,7 +6,7 @@
    panel. One save writes the program, the reset times and Smart warm-up of the room (e32_week.py).
    setConfig({entry_id, room_id, embedded: true}) (the settings panel's room screen, CONTRACT-1.4.1 §4): one room, no
    room tabs, no title, a compact save row, and the event openthermostat-week-dirty ({dirty}) on every change. */
-const EDITOR = '/emthera/week-editor-1.4.11.js';
+const EDITOR = '/emthera/week-editor-1.4.12.js';
 const TEXT = {
  en: {title: 'Week program', loading: 'Loading…', reading: 'Reading the week programs from the Hub…', intro: 'The Hub follows this program on its own, also when Home Assistant is offline.',
   follows: 'This room follows {entity} while Home Assistant gives a target temperature; the week program applies when it gives none.',
@@ -57,7 +57,7 @@ const TEXT = {
   waiting: 'Wachten op de Hub…', retrying: 'Opnieuw proberen…',
   outdated: 'Emthera is bijgewerkt. Laad de pagina opnieuw (Ctrl+F5) om de nieuwe versie van deze kaart te gebruiken.',
   saved: 'Opgeslagen op de Hub.', removedNote: 'Zonder weekprogramma houdt de ruimte de vaste temperatuur van {value} aan.', rooms: 'Ruimtes',
-  none: 'Nog geen ruimtes. Voeg er een toe op het Emthera-dashboard via Instellen → Ruimtes.',
+  none: 'Nog geen ruimtes. Voeg er een toe op het Emthera-dashboard via Instellingen → Ruimtes.',
   resetMark: 'Terugzetmoment {time}: {value}', states: {active: 'Aan', follow: 'Alleen meeverwarmen', inactive: 'Uit'},
   stateShort: {active: 'aan', follow: 'mee', inactive: 'uit'},
   resetNote: 'Terugzetmoment: op dat moment eindigt een handmatige wijziging en krijgt de ruimte deze waarde; de Hub werkt er niet naartoe.',
@@ -73,7 +73,7 @@ const TEXT = {
   textTitle: 'Terugzetmomenten', textHelp: 'Eén per regel, bijvoorbeeld: ma-vr 22:00 14 of dag 23:00 meeverwarmen', textApply: 'Terugzetmomenten toepassen',
   textBad: 'Regel {line} is niet te lezen: {text}', textOutside: 'Regel {line}: de temperatuur ligt buiten de temperatuurgrenzen van de ruimte.',
   textSame: 'Regel {line}: op die dag en dat tijdstip staat al een terugzetmoment.', textApplied: 'Terugzetmomenten toegepast.',
-  smart: 'Slim opwarmen', smartChoices: {house: 'Als het huis', on: 'Aan', off: 'Uit'},
+  smart: 'Slim opwarmen', smartChoices: {house: 'Zoals het huis', on: 'Aan', off: 'Uit'},
   smartHelp: {house: 'Volgt Slim opwarmen van het huis (Verwarming en ketel).', on: 'Deze ruimte is warm op haar schakeltijden.', off: 'Deze ruimte begint pas op haar schakeltijden met verwarmen.'},
   errors: {plan_changed: 'Het ruimteplan is elders gewijzigd. Laad opnieuw om het huidige programma te zien; je wijzigingen zijn niet opgeslagen.',
    week_changed: 'Dit weekprogramma is elders gewijzigd. Laad opnieuw om het huidige programma te zien; je wijzigingen zijn niet opgeslagen.',

@@ -7,7 +7,7 @@ then it keeps only frost protection. This is a fault that needs the owner (the
 house is not heated), so it is a Repair; it clears by itself once confirmed.
 This issue offers that one confirmation (``POST /config/heating/handover``); the
 E32 checks it again (its firmware gate, the plan active) and answers with its
-active-control status. The E32 Boiler page (Boiler test and takeover) confirms
+active-control status. The E32 Heating page (Boiler test and takeover) confirms
 too; handing back stays on the E32 Rooms page (Active control).
 
 Up to E32 1.4.5 every firmware update asked again. Since 1.4.6 the confirmation

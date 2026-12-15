@@ -11,7 +11,7 @@ Each step says what to do, what you see, and what to do if it fails.
 Emthera was called OpenThermostat before; if you know it by that name, you are in the right place, and nothing you set up changes.
 
 The device is called **the Hub**. A BBQKees Gateway E32 V2 that runs this
-firmware is a Hub too; this guide says "E32 V2" only where it means that
+software is a Hub too; this guide says "E32 V2" only where it means that
 hardware.
 
 **Entity IDs in this manual.** Home Assistant builds an entity's ID from the
@@ -42,15 +42,16 @@ Want to know how something works, or every detail? See the
 
 Check these first. Each line says how.
 
-- [ ] **An E32 V2 with the Emthera firmware.** Check: when switched on,
+- [ ] **An E32 V2 with the Emthera software.** Check: when switched on,
   the Wi-Fi network **OpenThermostat-xxxxxx** appears. Not installed yet? See
-  [installing the firmware](INSTALL.md#2-install-the-firmware-on-the-e32-first-time-over-usb).
+  [installing the software](INSTALL.md#2-install-the-software-on-the-e32-first-time-over-usb).
 - [ ] **The Hub is connected to your boiler.** Check: the boiler cable is in, and
-  the boiler is on. How: [connect the Hub to the boiler](INSTALL.md#6-connect-the-e32-to-the-boiler).
+  the boiler is on. How: [connect the Hub to the boiler](INSTALL.md#6-connect-the-hub-to-the-boiler).
 - [ ] **An EMS Classic boiler** (also called EMS 1.0), for example behind a Bosch
   EasyControl Adapter. Check: your installer or boiler manual says EMS, not EMS+.
-  An EMS+ boiler? The Hub reads it, but does not control it yet. See
-  [an EMS+ boiler](#an-ems-boiler-watch-test-and-share).
+  An EMS+ boiler? On the Emthera Hub the boiler you choose in the installation
+  decides how the Hub controls it. An E32 V2 reads an EMS+ boiler and does not
+  control it. See [an EMS+ boiler](#an-ems-boiler-watch-test-and-share).
 - [ ] **A 2.4 GHz Wi-Fi network.** Check: you know its name and password.
 - [ ] **Home Assistant 2026.10.0 or newer.** Check: **Settings → About**.
 - [ ] **The message broker (Mosquitto) that Home Assistant uses.** It carries the
@@ -63,7 +64,7 @@ Check these first. Each line says how.
 
 Good to know:
 
-- Keep your old thermostat connected for now. The Hub sends nothing until step 14.
+- Keep your old thermostat connected for now. The Hub does not control the boiler until you confirm the takeover (step 14).
 - Home Assistant is optional. Steps 1 to 6 also work without it.
 - Steps 1 to 12 take about an hour and a half. Step 14 takes 30 minutes.
 - Shelly devices for a floor pump and valves are optional: steps 17 to 19.
@@ -92,14 +93,15 @@ plug it in again. Only 2.4 GHz networks are listed.
 
 1. Open the Hub's address in your browser.
 2. Sign in with user `admin` and password `admin`. The sign-in page shows the
-   firmware version at the bottom. (After too many wrong attempts it says how many
+   software version at the bottom. (After too many wrong attempts it says how many
    seconds to wait.)
 3. The page asks you to **Choose your own password**. Type it twice (8 to 64
    characters).
 4. Choose **Save password**. Write the password down: Home Assistant needs it.
 
 **You see:** the **Overview** page. The menu reads **Overview**, **Rooms**,
-**Home**, **Boiler** and **System**.
+**Boiler**, **Learning**, **Diagnostics** and **Settings** (on a phone **Learning** and
+**Diagnostics** are under **More**).
 
 **If not:** forgot the password? You can [reset it over USB](INSTALL.md#16-forgotten-password-and-wi-fi-recovery-over-usb).
 
@@ -109,9 +111,9 @@ Week programs follow the Hub's own clock. So it must know your time zone.
 
 **Do**
 
-1. Open **System → Settings**.
-2. In the section **Time**, choose your **Time zone**. Or choose **Use this time
-   zone** when the page offers it.
+1. Open **Settings → System → Network**.
+2. In **Time**, choose your **Time zone**. Or choose **Use this time
+   zone** if offered.
 3. Choose **Save settings** at the bottom. Choose **Restart now** to let the Hub restart.
 
 **You see:** after the restart, your time zone is still selected.
@@ -121,20 +123,27 @@ Week programs follow the Hub's own clock. So it must know your time zone.
 
 ### 4. Let the Hub listen to your boiler
 
-A new Hub does not listen to the boiler yet. Listening sends nothing to it.
+A new Hub does not listen to the boiler yet. Listening does not control the boiler:
+the Hub controls it only after you confirm the takeover. It does ask the boiler
+for a few settings and its name.
 
 **Do**
 
-1. Open **System → Settings** and, near the bottom, **Advanced**.
-2. Tick **Boiler bus (EMS) on**. Choose **Save settings** and let the Hub restart.
-3. Open the **Boiler** page. Wait a few minutes.
-4. In **My boiler**, open **Boiler model and picture**, pick your boiler and choose
-   **Save boiler selection**.
+1. Open **Settings → System → Network** and, near the bottom, **Advanced**.
+2. Tick **EMS on**. Choose **Save settings** and let the Hub restart.
+3. Open **Settings → Heating and boiler → Choose and connect the boiler**. Under **Your boiler**, choose **Choose the type** (or
+   **Choose another boiler**). The step **Choose your boiler** opens: choose
+   the brand, then the type. Is your boiler not in the list? Choose **My boiler
+   is not in the list**. Choose **Next**. The type is only a name, and it says
+   which table explains the **Display code**; the boiler you choose in the
+   installation decides how the Hub controls it.
 
-**You see:** temperatures and the boiler's status on the **Boiler** page. The
-**Display code** of your boiler is shown in words. After about 10 minutes,
-**My boiler** names your boiler. See
-[does the Hub know your boiler?](#does-the-e32-know-your-boiler)
+Does your boiler use OpenTherm instead of EMS, or the other way round? Choose **Change the connection** under **Your boiler**; the Hub lets you do that as long as it does not control the boiler. Your choice of boiler is cleared then: you choose your boiler again.
+
+**You see:** temperatures and status on **Diagnostics → All boiler data**, the
+**Display code** in words. After about 10 minutes,
+**Choose and connect the boiler** names your boiler. See
+[does the Hub know your boiler?](#does-the-hub-know-your-boiler)
 
 **If not:** no values after five minutes? Check the boiler cable and that the
 boiler is on. Not every boiler reports every value; see
@@ -151,8 +160,8 @@ Skip this step if your rooms use sensors or thermostats in Home Assistant.
    Devices → Bluetooth sensors**, and choose **Pair a sensor**. The Hub starts
    listening by itself for about 30 seconds ("Searching nearby…"). Wake the
    sensor if needed; **Search nearby** looks again.
-   (Not connected to Home Assistant yet? On the Hub open **System → Devices**
-   and choose **Search nearby** under **Bluetooth sensors**; the steps are the
+   (Not connected to Home Assistant yet? On the Hub open **Settings → Devices**
+   and choose **Add a device**, then **Bluetooth sensor**; the steps are the
    same.)
 3. Under **Choose your sensor**, choose your thermometer: the list shows its
    name, address and signal strength. A sensor that is already paired says
@@ -170,7 +179,7 @@ list of Bluetooth sensors with its temperature.
 
 The Hub's own page is the second way, and the only one without Home Assistant.
 
-![System → Devices on the Hub, the second way to pair: the Bluetooth sensors, the Shelly devices and the devices on the boiler bus](img/screenshots/e32-devices-144.png)
+![The Hub Devices page, the second way to pair: the Bluetooth sensors, the Shelly devices and the devices on the boiler bus](img/screenshots/e32-devices-144.png)
 
 **If not:** "Waiting" means nothing has come in yet. Check the distance and the
 battery. More in [Bluetooth thermometers](USER-GUIDE-REFERENCE.md#bluetooth-thermometers).
@@ -200,10 +209,10 @@ capture](ADD-A-DEVICE.md).
 Home Assistant**? Then set up the room in Home Assistant (step 10).
 
 Floor heating without a mixing valve? It usually needs water of at most 45–50 °C.
-Set that on the **Home** page under **Water temperature limits**, then **Save limits**.
+Set that under **Settings → Heating and boiler → Smart warm-up and heating curve**, and save.
 Leave **Lowest water temperature: automatic** on: the Hub then finds the lowest
-water temperature itself and never goes below 30 °C. Turn it off only if you
-want a lowest value of your own; the line under the fields says what the Hub
+water temperature itself and never goes below 30 °C. Turn it off only for a
+lowest value of your own; the line under the fields says what the Hub
 uses now.
 
 ### 7. Connect the Hub to the message broker
@@ -215,7 +224,7 @@ The Hub talks to Home Assistant through the broker. It needs its own login there
 1. In Home Assistant, open **Settings → People → Users → Add user**. Name it
    `e32` and give it a password. (No **Users** tab? Turn on **Advanced mode** in
    your user profile.)
-2. On the Hub, open **System → Settings**, section **Home Assistant**, part **MQTT broker**.
+2. Open **Settings → System → Home Assistant**, part **MQTT broker**.
 3. Tick **Connect to the MQTT broker**.
 4. **Broker address**: the address of your Home Assistant, for example
    `192.168.1.10`. **Broker port**: `1883`.
@@ -259,8 +268,8 @@ Home Assistant 2026.10 or older? There the same steps are done in **HACS**.
 **You see:** **Hub connected**. The Hub's **Overview** says **Home Assistant:
 connected**. The sidebar now has the **Emthera** dashboard. Under
 **Settings → Devices & services → Emthera** you find the device
-**Emthera Hub**, your boiler (named after the model you choose on the
-Hub's Boiler page, else **Boiler**) with its values and settings, one device per
+**Emthera Hub**, your boiler (named after the model you choose in
+**Choose and connect the boiler**, else **Boiler**) with its values and settings, one device per
 room and per Bluetooth sensor, and **Thermostat on the boiler bus** when the Hub
 hears another thermostat there.
 
@@ -272,10 +281,10 @@ entity IDs, removing old Home Assistant rooms) are under **Settings →
 Installation**. Without the Emthera dashboard, Configure keeps every setting
 in its own item (**Rooms**, **House**, **Heating and boiler** …), with the same names.
 
-![The Settings tab of the dashboard: seven entries, each with what is set now, and the installation at a glance](img/screenshots/ha-dashboard-settings-144.png)
+![The Settings tab of the dashboard: seven entries, and the installation at a glance](img/screenshots/ha-dashboard-settings-144.png)
 
 **If not:** the message says what is missing, mostly MQTT on the Hub (step 7).
-More in [Connect Hub does not work](INSTALL.md#connect-e32-does-not-work).
+More in [Connect Hub does not work](INSTALL.md#connect-hub-does-not-work).
 
 ### 10. Set up your rooms in Home Assistant
 
@@ -326,7 +335,7 @@ Your Hub rooms are already there. Here you add what Home Assistant knows.
    another brand, or one that shows no battery or "set to"? [Add a device: send a
    capture](ADD-A-DEVICE.md); the [device matrix](DEVICES.md) says what is
    verified.
-8. **Persons**: who uses this room (empty: the room follows the house), and the
+8. **People**: who uses this room (empty: the room follows the house), and the
    temperature while they are away.
 9. **Notifications for this room**: which messages, and **Who gets them**:
    **Everyone with a phone** or **Chosen people** (pick them as chips; nobody
@@ -340,7 +349,7 @@ Rooms → Edit or remove a room**.
 **You see:** the list of rooms, with what was saved. In Configure, for example
 "Week program: none; the room keeps 14 °C without a week program."
 
-![A room on the Settings tab: its sections General, Temperature, Week program, Windows and doors, Persons, Notifications, Temperature limits and Learning](img/screenshots/ha-dashboard-settings-room-144.png)
+![A room on the Settings tab: its sections General, Temperature, Week program, Windows and doors, People, Notifications, Temperature limits and Learning](img/screenshots/ha-dashboard-settings-room-144.png)
 
 **You see:** on the dashboard's **Overview** tab, a card for each room. It shows
 the temperature and one line why the room heats or not. Every tab of the dashboard
@@ -365,7 +374,7 @@ On the **Rooms** tab each room has one card:
 - The **line** is the last 24 hours: the measured temperature (blue) and the
   target (orange).
 - The **tiles** are the room's devices: thermometer, radiator valves, windows and
-  doors, persons. A valve's tile also says what the Hub found, for example "put
+  doors, people. A valve's tile also says what the Hub found, for example "put
   back to 17 °C".
 - **Week program** and **Settings** at the bottom open the room's own screen.
 
@@ -472,7 +481,7 @@ at its time, with "14°", "on", "heat along" or "off"), the list under it names
 them, and on the day itself the room's card on the Hub says "Resets at 22:00 to
 14.0 °C".
 
-**If not:** no such field or block? The Hub needs firmware 1.4 or newer. More in
+**If not:** no such field or block? The Hub needs software 1.4 or newer. More in
 [reset times](USER-GUIDE-REFERENCE.md#reset-times).
 
 ### 12. Set up away and holiday
@@ -516,7 +525,7 @@ until you switch it off; hot water stays on and a room below 8 °C still asks fo
 **You see:** "Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat." Each room says **Summer** and its thermostat
 is off.
 
-**If not:** no **Summer** in the list? The Hub needs firmware 1.4.1 or newer.
+**If not:** no **Summer** in the list? The Hub needs software 1.4.1 or newer.
 A thermostat that says "Summer mode is on: switch it off first." is not broken:
 in summer no room heats. More in
 [summer mode](USER-GUIDE-REFERENCE.md#summer-mode).
@@ -586,25 +595,24 @@ Further down: the water temperature chart, **Yesterday**, and **What it
 changed by itself**. With a plan, **Today's plan** shows what the Hub plans,
 why, when the room should be warm, and how the last morning went ("This
 morning: 6 minutes early."). On the Hub:
-**Home → What the Hub has learned**, and on that same page the panel **The
+**Learning → The Hub knows your house**, and on that same page the panel **The
 heating plan** with the same sentence, the button to confirm once it is ready,
 and the **Comfort style** choice.
 
 ![The Learning tab: what the Hub knows, the water temperature chart and yesterday](img/screenshots/ha-dashboard-learning-144.png)
 
 Under the water temperature chart the boiler's own figures say from which
-water it **burns steadily**: cooler water would make your boiler switch itself
-off and on, so the Hub asks a little more. Once a day the Hub tries 2 °C cooler
+water it **burns steadily**: cooler water would make your boiler switch
+off and on, so the Hub asks more. Once a day the Hub tries 2 °C cooler
 water for half an hour and keeps it when the boiler still burns steadily;
-**What the Hub has learned** says what it tried.
+**House and boiler** says what it tried (Hub: **Learning**).
 
 **Changed your heating? Learn again.** After a rebuild (new radiators, a new
 boiler, floor heating added, a room that is used differently) what the Hub
 learned may no longer be true. Choose **Learn again** and it forgets that and
 learns it again by itself. It asks first, and it only touches what it learned:
 your week programs and settings stay. On the Hub, for one room: **Rooms**, the
-room, block **Learning**. For the house: **Home**, under **What the Hub has
-learned**. In Home Assistant: the room's screen under **Settings → Rooms** (block
+room, block **Learning**. For the house: **Learning → Learn again**. In Home Assistant: the room's screen under **Settings → Rooms** (block
 **Learning**), **Settings → Heating and boiler** (**Learn again: house**) and a
 button at the foot of the room's card on the **Learning** tab. A Hub older than
 1.4.4 does not offer it.
@@ -624,7 +632,7 @@ after a real change: a quiet week is not a reason.
 
 **If not:** a tile that says what it still needs is normal in the first weeks. **House and boiler**
 fills in only after step 14. More in
-[learning](USER-GUIDE-REFERENCE.md#learning-how-the-e32-tunes-itself).
+[learning](USER-GUIDE-REFERENCE.md#learning-how-the-hub-tunes-itself).
 
 ### 14. Let the Hub control the boiler
 
@@ -632,17 +640,25 @@ This is the switch-over. Only after it does the Hub heat your home.
 Do it while you are at home, near the boiler. It takes about 30 minutes.
 
 Does the Hub hear your old thermostat? Then it first runs a **trial run**. It
-works out what it would do, but sends nothing. The **Rooms** page then shows
-**Ready for the Hub to control the boiler?**. You can wait until all its lines
-are green, or start the test straight away.
+works out what it would do, but sends nothing. **Boiler test and takeover** then shows
+**Ready for the Hub to control the boiler?**. Wait until all its lines
+are green. Take over in the installation; the boiler test comes after it.
 
 **Do**
 
-1. On the Hub, open **Boiler → Test and takeover** (the second tab, after **Now**).
-   Choose **Start the boiler test**.
+1. Open **Settings → Heating and boiler → Boiler test and takeover**.
+   Before the takeover it says: "The Hub does not control your boiler yet. The
+   takeover comes first: let the Hub take over in the installation. Then this
+   test can run as an extra check." Choose **Go to the takeover**. On a Hub you
+   confirm the takeover only in the installation; in Home Assistant also with
+   **Fix**.
 2. **No other thermostat on the boiler.** Have an old thermostat? Switch the
    boiler off, disconnect the thermostat, switch the boiler on.
 3. **Confirm the takeover.** Confirm that the Hub may control the boiler.
+
+Then the test can run as an extra check. Choose **Start the boiler test** (or
+**Run the test anyway**, when the Hub controlled this boiler before).
+
 4. **Start heating.** Wait. The burner starts within 10 minutes.
 5. **Hot water while heating.** Open a hot tap for 3 minutes. No hot water from
    this boiler? Choose **My boiler makes no hot water: skip this step**.
@@ -656,8 +672,6 @@ not red? Look at **Yesterday** each day.
 
 **If not:** the page stops the test and says what to do. To go back, choose
 **Give control back to my thermostat**. Then reconnect your old thermostat.
-An EMS+ boiler? Skip this step: the Hub does not control it yet. See
-[an EMS+ boiler](#an-ems-boiler-watch-test-and-share).
 Details: [the switch-over](USER-GUIDE-REFERENCE.md#the-attended-switch-over) and
 the switch-over procedure.
 
@@ -670,20 +684,20 @@ shows them with each update).
 
 1. First the integration. Open **Settings → Updates**. Choose **Emthera**,
    then **Install**. Restart Home Assistant.
-2. Then the firmware. In **Settings → Updates**, choose the Hub's **Firmware**,
+2. Then the software. In **Settings → Updates**, choose the Hub's **Software**,
    then **Install**. Keep the Hub switched on. Without Home Assistant: download
-   the firmware file from emthera.nl/firmware and upload it on the Hub's page
-   **System → Firmware update**.
+   the software file from emthera.nl/firmware and upload it under
+   **Settings → Installation → Update by hand**.
 3. The takeover stays: about two minutes after its restart the Hub controls the
    boiler again, without a question. Only when the boiler or the way the Hub
    talks to it changed does a repair appear (**Settings → System → Repairs**,
    for example **Confirm again that the Hub may control the boiler**). It says
    why: choose **Fix** and confirm.
 
-**You see:** the new version on the **Firmware** entity, and no repair.
+**You see:** the new version on the **Software** entity, and no repair.
 
 **If not:** while a repair asks you to confirm, the Hub only asks for heat for a room below 8 °C. A new
-firmware that does not start goes back by itself
+software that does not start goes back by itself
 ([automatic rollback](INSTALL.md#135-automatic-rollback)). Coming from an older
 version? The [update chain](INSTALL.md#131-update-order) says what each release
 changes.
@@ -696,7 +710,7 @@ water temperature. It is off until you allow it.
 **Do**
 
 1. Open the dashboard's **Settings → Heating and boiler → Boiler settings
-   (preview)**. No such row? Your Hub firmware does not have it yet.
+   (preview)**. No such row? Your Hub software does not have it yet.
 2. Read the warning under **Allow the Hub to change boiler settings** (the list
    under it shows the boiler's values now). Tick **I understand: I watch the
    boiler after a change** and choose **Allow**.
@@ -728,18 +742,23 @@ now** brings the dialog back.
 - "The Hub changes at most 12 boiler settings a day"? Try again tomorrow.
 - "The Hub is about to restart or update"? Try again in a minute. While the Hub
   heats with the boiler, a change works as usual.
-- An EMS+ boiler? Boiler settings work on EMS Classic boilers only, for now.
+- An EMS+ boiler? Its settings cannot be changed. After you switch it on, the
+  page says: "The boiler is busy with a test, a reading or an update. Try again
+  later." That stays so on an EMS+ boiler. Boiler settings can be changed on an
+  EMS Classic boiler, and on an OpenTherm boiler only as far as the boiler
+  allows; the page can say: "This boiler lets the Hub change no settings. The
+  Hub only reads."
 
 The installer settings are under **Advanced (installer settings)**: it asks
 first and stays open for 30 minutes ("Advanced open, 25 min left"; **Close**
 closes it sooner).
 
 To stop, choose **Stop the Hub changing boiler settings** at the bottom of the
-screen and confirm. The Hub **Boiler** page has the same. More in [boiler settings](USER-GUIDE-REFERENCE.md#boiler-settings-preview).
+screen and confirm. **Boiler settings** on the Hub has the same. More in [boiler settings](USER-GUIDE-REFERENCE.md#boiler-settings-preview).
 
 ## Optional: Shelly devices for the floor pump and valves
 
-Only for an E32 V2 with firmware 1.1 or newer, and only if you have them:
+Only for an E32 V2 with software 1.1 or newer, and only if you have them:
 
 - a **Shelly Plug S Gen3** on the floor pump,
 - **The Pill** with temperature probes on the floor pipes,
@@ -753,7 +772,7 @@ your time: each one first watches before anything is switched.
 
 First set up each device in the **Shelly app**:
 
-- your Wi-Fi, a password, the firmware up to date and the **cloud off**;
+- your Wi-Fi, a password, the software up to date and the **cloud off**;
 - a fixed address in your router (a **DHCP reservation**), so the Hub always
   finds it;
 - for the valves: pair **every** valve with the BLU Gateway in the Shelly app.
@@ -763,7 +782,7 @@ Leave the floor pump running as it does now.
 
 **Do**
 
-1. On the Hub, open **System → Devices**, section **Shelly devices**. (In Home
+1. Open **Settings → Devices** and choose **Add a device**. (In Home
    Assistant the same is on the dashboard tab **Settings → Devices → Shelly
    devices**: choose **Shelly device** (the screen is called **Add a Shelly
    device**), type the address, **What does it do?**, a name and the **Device
@@ -791,52 +810,56 @@ The gateway lists its valves with target, opening, battery and signal.
 **If not:** **Not reachable since …**? Check the address and that the device
 has power. **The password is not accepted**? Type it again under **Change or
 remove**. A valve **Not paired with the gateway**? Pair it in the Shelly app.
-**The gateway gave no list of its valves**? Update the gateway's firmware in
+**The gateway gave no list of its valves**? Update the gateway's software in
 the Shelly app, or add the valves by number. A weak signal? Move the gateway
 closer to the valves.
 
-### 18. Let the Hub watch the floor pump first, then switch it
+### 18. Set up the floor manifold, then let the Hub switch the pump
 
-Watching first shows what the Hub would do with the pump. You check that it is
-right before the Hub switches anything.
+A manifold is saved as **Not yet mounted**: the Hub does not switch its plug and
+does not use the probe's reading. You check that every part answers before the
+Hub switches anything.
 
 **Do**
 
-1. Open the **Home** page, **Heating settings → Heating circuits**. Choose
-   **Add the floor circuit**.
-2. Tick the floor rooms under **Rooms of this circuit**. Check the **Pump** and
-   the two probes. Leave **Pump control by the Hub** off. Choose **Save
-   circuit**.
-3. Try the pump by hand once. Under **Switch the pump by hand**, choose **On**,
-   then **Off**. The power follows. Then choose **Automatic**.
-4. Watch for two days. The card says, for example, "The Hub would switch the
-   pump on now: a room needs heat." Does that match your floor?
-5. Does it match, and does the Hub control your boiler (step 14)? Then tick
-   **Pump control by the Hub** and choose **Save circuit**. With Shelly valves,
-   do step 19 first.
+1. Try the pump by hand once, before the manifold exists. Open **Settings → Devices** and tap the Plug. Under **Switch the pump by hand**,
+   choose **On**, then **Off**. The power follows. Then **Automatic**.
+2. Open **Settings → Heating and boiler → Manifold**. Choose **Add manifold**. (It needs a room with
+   floor heating on no manifold yet: choose **Floor heating** at the
+   room first.)
+3. Tick the floor rooms under **Rooms on this manifold**. Choose the **Valve on
+   the manifold**, the **Probe in the manifold** and the **Plug of the pump**.
+   Check **Highest temperature in the manifold (°C)**: 30 to 50, usually 50 °C. Choose **Save**.
+4. Watch for two days. Each part says what it reports (**Reports**,
+   **Measures … now**, **Connected**), and the manifold says **Not yet
+   mounted.** Does that match your floor?
+5. Do all parts answer (**All parts answer.**), and does the Hub control your
+   boiler (step 14)? Then choose **Everything is mounted: switch on**. With
+   Shelly valves, do step 19 first.
 
-**You see:** **Pump on** or **Pump off**, why, the power, and the water to and
-back from the floor. After step 5: **The Hub switches the pump.**
+**You see:** each part with what it reports, and **All parts answer.** After
+step 5: **In use.** and **The manifold is in use. The Hub switches the pump.**
+On **Settings → Devices**, the Plug says **Switches the pump of manifold …** and
+shows its power.
 
-**Good to know:** after the heat the pump runs on while the water to the floor
-is still warmer than the water back, so the floor takes up the rest of the
-heat. The card then says, for example, "Running on: the water is still 3.8 °C
-warmer than the water back". It stops when the water back has caught up, or
-after 30 minutes at most. You change that under **Advanced**, or in Home
-Assistant on the dashboard tab **Settings → Heating and boiler → Heating
-circuits** (without the dashboard: **Configure → Heating and boiler → Heating
-circuits**), with
-**Highest water temperature to the floor** (50 °C is usual).
+**Good to know:** what the plug does when the Hub drops out depends on the
+manifold. A manifold made on **Settings → Heating and boiler → Manifold** says: "If the Hub drops out,
+the pump goes off within half an hour and the floor stays cold until the Hub is
+back." Its plug under **Settings → Devices** says the same ("... the plug
+switches the pump off within half an hour"). A floor circuit from before that
+choice, where the Hub switches the pump, says there: "If the
+Hub drops out, the plug switches the pump back on by itself within half an
+hour." If the Hub does not switch the pump of a circuit, the page has no such
+line. Until you switch a manifold on, its plug also switches the pump
+on within half an hour and leaves it on. A manual **On** lasts the
+time you choose. A maximum thermostat at the pump remains advisable.
 
-**Good to know:** when the Hub switches the pump off, the Plug switches it back
-on by itself within 30 minutes, unless the Hub repeats the "off". So a failed
-Hub or network never leaves the floor without its pump.
-
-**If not:** **The pump draws no power: is the pump switch still in the way?**
-The pump's own switch (a thermostat on the pipe) still holds it off. Have an
-installer bridge it or set it to its lowest. Keep a maximum limiter in place.
-**The floor water is too hot: check the mixing valve**? The Hub switched the
-pump off. Check the mixing valve; the pump starts again by itself.
+**If not:** no button **Everything is mounted: switch on**? A line under the
+manifold says why: a part that does not report yet (**The valve does not report
+yet**, **The probe does not report yet**, **The plug does not report yet**), or
+**The Hub does not control the boiler yet. The manifold can be switched on once
+it does.** Choose **Let the Hub take over the boiler** (step 14).
+Valve, probe or plug not listed? Pair it first under **Settings → Devices** (**Add a device**).
 
 ### 19. Add Shelly radiator and floor loop valves
 
@@ -860,7 +883,7 @@ boiler heats" when needed.
 
 **If not:** **Gateway not reachable**? Check the gateway's USB power and Wi-Fi.
 **Not found at the gateway**? Pair the valve again in the Shelly app, and check
-its number on **System → Devices**, section **Shelly devices**. **Silent for 15 minutes**? Check the
+its number on **Settings → Devices**. **Silent for 15 minutes**? Check the
 valve's battery and its distance to the gateway.
 
 More about Shelly devices, the pump rule and what happens when something is
@@ -871,32 +894,37 @@ The attended checks: Shelly acceptance.
 
 ## Does the Hub know your boiler?
 
-The **Boiler** page has a tab **My boiler**. It names the boiler the Hub
-found on the bus. It also says whether the Hub may control it.
+Under **Your boiler**, **Choose and connect the boiler** names the boiler found
+on the bus.
 
 **Do**
 
-1. Open **Boiler**. Wait about 10 minutes after the Hub starts.
-2. Read **My boiler**: the model, the product number and version, and one
+1. Open **Choose and connect the boiler**. Wait 10 minutes after the Hub starts.
+2. Read **Your boiler**: the model, product number and version, and one
    sentence.
 
 **You see:** one sentence. It starts with one of these words.
 
-| The sentence starts with | What it means for you |
+| The sentence starts with | The Hub shows |
 | --- | --- |
-| **Not recognised yet** | The Hub waits for the boiler to say which model it is. Nothing to do. |
-| **Reading only** | An EMS+ boiler not tested yet. The Hub shows the values and what it would ask. It does not control it. |
-| **Not in the list yet** / **Not tested with Emthera yet** | An EMS Classic boiler that is not in the list. The Hub controls it the Classic way after step 14, as before. Share a recording so it can be listed. |
-| **Tested by you** | A test on this boiler passed. An EMS Classic boiler: the Hub controls it after step 14. An EMS+ boiler: "the result waits for review"; the Hub still only watches. |
-| **Verified** | This boiler model is checked. The Hub may control it after you confirm. |
-| **A different boiler is connected** | The Hub found another boiler than before. An EMS+ boiler: it controls nothing until you confirm. An EMS Classic boiler: the Classic way goes on. |
+| **Not recognised yet** | Not recognised yet: the Hub is waiting for the boiler to identify itself. |
+| **This boiler model** | This boiler model has not been tested with Emthera yet. |
+| **Not in the list yet** | Not in the list yet: share a recording so it can be listed. |
+| **Not tested with Emthera yet** | Not tested with Emthera yet: share a recording so it can be tested. |
+| **Tested by you** | Tested by you. On an EMS+ boiler: Tested by you: your result is not reviewed yet. |
+| **Verified** | Verified: the Hub can control this boiler. |
+| **A different boiler is connected** | A different boiler is connected than the one the Hub recognised before. |
+
+Under the sentence the Hub says: "This is shown only: the Hub controls the
+boiler as you chose it in the installation."
 
 Under the sentence, **Why** gives the reason in a few words. Home Assistant
-shows the same on the sensor **Boiler recognition** (on the boiler device).
+has the sensor **Boiler recognition** (on the boiler device) with the same five
+state names.
 
 **If not:**
 
-- No **My boiler** block? Your Hub firmware does not have it yet.
+- No model under **Your boiler**? Your Hub software does not have it.
 - Still **Not recognised yet** after 30 minutes? Check the boiler cable, and
   that the boiler is on.
 - **A different boiler is connected**? Did you replace the boiler? Choose **I
@@ -904,85 +932,71 @@ shows the same on the sensor **Boiler recognition** (on the boiler device).
   boiler is connected** and choose **Fix**. Not replaced? Check the cable
   between the Hub and the boiler.
 
-More in [boiler recognition](USER-GUIDE-REFERENCE.md#boiler-recognition-my-boiler).
+More in [boiler recognition](USER-GUIDE-REFERENCE.md#boiler-recognition).
 
 ## An EMS+ boiler: watch, test and share
 
-The Hub reads an EMS+ boiler (EMS 2.0), but does not control it yet. It
-controls an EMS+ boiler only when its model is **Verified**. Today no EMS+
-model is verified. Your thermostat keeps controlling the boiler.
+On the Emthera Hub the boiler you choose in the installation decides how the
+Hub controls it. What the Hub recognises of your EMS+ boiler (EMS 2.0) is only
+shown. The Hub controls a boiler only after you took it over yourself
+(step 14). An E32 V2 reads an EMS+ boiler and does not control it.
 
-You can help to get your model verified. Do the steps below in order. Each
-one is optional.
+You can help: share a recording of your boiler's messages with the Emthera
+project (the tester program), so this model can be tested. Do the steps below
+in order. Each one is optional.
 
 ### A. Let the Hub watch your EMS+ boiler (trial run)
 
-In a trial run the Hub works out what it would ask. It sends nothing.
+**Comparison with your thermostat (today)** says: "Watching only (optional): the
+Hub works out what it would ask of the boiler, but sends nothing. Here you see
+that next to what your thermostat really asked."
 
 **Do**
 
-1. Keep your thermostat connected. Do steps 1 to 13. Skip step 14.
-2. Open **Boiler**. Find **Comparison with your thermostat (today)**.
-3. Watch for at least one day. Let the heating run, and use hot water.
+1. Keep your thermostat connected. Do steps 1 to 13.
+2. Open **Boiler test and takeover**. Find **Comparison with your thermostat (today)**.
+3. Watch for a day. Let the heating run, and use hot water.
 
-**You see:** the Hub's heating time and burner starts next to your
-thermostat's. They need not be equal. Both should heat on a cold morning, and
-both should rest when the house is warm. In Home Assistant: the
-**Comparison** view of the dashboard.
+**You see:** the rows **Heating time Hub / thermostat** and **Burner starts Hub /
+thermostat**. In Home Assistant: the **Comparison** view of the dashboard.
 
 **If not:** "No comparison data yet", or **Without thermostat data** keeps
 growing? Then the Hub does not hear what your thermostat asks. That is useful
 to know: share it (step C).
 
-### B. The attended test (only if you want to help)
+### B. Does the boiler follow? (only if you want to help)
 
-This test proves two things on your boiler. It takes the Hub's request for
-heat, and it stops again when the Hub asks for no heat. It takes about 20
-minutes. Stay at the boiler the whole time.
-
-It runs from the **Boiler** page, in the block **Test your EMS+ boiler** on the
-**Settings** tab. That block only shows on an EMS+ boiler. It says whether a test
-is possible now. A test needs your model in the list: **Why** says **Not tested
-with Emthera yet**.
+The card **Does the boiler follow?** says: "The Hub watches during ordinary
+heating whether the boiler does what it asks. It only watches: it changes
+nothing." It is the first block
+of **All boiler data**. The block
+**Test whether the boiler follows** on **Boiler test and takeover** says: "The takeover comes first: let the Hub take over in the installation. Then this test can run as an extra check." (step 14).
 
 **Do**
 
-1. Choose a quiet moment. The house is warm, and nobody needs hot water.
-2. Take a photo of your thermostat's wiring at the boiler.
-3. Switch the boiler off. Disconnect your thermostat. Switch the boiler on.
-4. Wait 10 minutes. The Hub must hear no thermostat for 10 minutes. Until then
-   the block says "The Hub still hears your thermostat", with the minutes left.
-5. On the Hub, open **Boiler**. In **Test your EMS+ boiler**, tick **The
-   thermostat is disconnected**. Choose **Start the test**.
-6. The Hub shows a code. Choose **I am at the boiler** within 60 seconds.
-7. Keep the Hub page open, stay signed in and stay at the boiler. Do not change
-   anything. The block shows each step, a countdown, and what the Hub asks and
-   the boiler shows. **Stop the test** ends it at any moment.
-8. When the burner heats, you may open a hot tap for 2 minutes. Not required.
-9. When the test is done, the block says **Last test** and the result. Switch
-   the boiler off. Reconnect your thermostat, as in the photo. Switch the boiler
-   on. Check that hot water works.
+1. Open **Diagnostics → All boiler data** and read **Does the boiler follow?**
+2. Read the line under it. Before the takeover it says "The Hub does not
+   control this boiler yet. After the takeover it watches whether the boiler
+   follows." Once it asks for heat: "The Hub asks for heat and watches
+   whether the boiler follows."
+3. Read the rows: **Latest heat request**, **Sent by the Hub**, **Taken over by
+   the boiler**, **Burner** and **Heat requests judged**. **What stops the Hub
+   now** says why the Hub does not ask for heat, if it does not.
+4. Do you want to help Emthera? Choose **Copy for Emthera** and paste the text
+   in a message. Does your browser not allow copying? The text is shown,
+   selected, to copy by hand.
 
-**You see:** first the Hub asks three times for no heat. Then it asks for a low
-water temperature, 5 °C above the lowest the Hub uses, for at most 10
-minutes. The burner should start within 5 minutes. Then the Hub asks for no
-heat again. The burner should go off within 2 minutes and stay off for 5
-minutes. **Last test** then says **Passed**, and **My boiler** says **Tested by
-you: the result waits for review**, until the Hub restarts.
+**You see:** one of the sentences "The boiler follows: it took over the asked
+water temperature and its burner started", "... and the water got warmer", or
+"... The water was already warm enough, so the burner did not need to start."
 
-**If not:** the Hub stops the test by itself when something looks wrong. It
-asks the boiler three times for no heat, and ends. That happens when another
-thermostat asks for heat, the boiler goes silent, or the water pressure drops
-below 1 bar. It also happens when the water gets 15 °C warmer than asked, or
-the boiler does not take the request. **Last test** then says why, in one
-sentence. A stopped test is a useful result too: share it. Did the test not
-start? The block says why, for example "Not confirmed in time. Start again."
-
-**Never during the test:** do not reconnect the thermostat. Do not let EMS-ESP
-or another device send on the same bus. Do not change boiler settings. Do not
-sign out of the Hub. During the test the Hub accepts no other changes; Home
-Assistant changes wait until it is done. If you sign out, or your sign-in
-ends, the Hub stops the test: that is on purpose, so nobody tests unwatched.
+**If not:** "The boiler did not take over the asked water temperature within …
+minutes", "The boiler took over the asked water temperature, but its burner did
+not start …", "The Hub could not send its request to the boiler" or "The boiler
+stopped reporting while the Hub asked for heat". The card tells what happened;
+it does not change anything. Share it with **Copy for Emthera**. While the
+boiler makes hot water the card says "The boiler makes hot water now; the Hub
+waits until it is done."
 
 ### C. Share your result
 
@@ -1011,7 +1025,7 @@ Nothing leaves your home by itself. You choose what to share.
 **You see:** a saved file and one message that says whether it is complete. Nothing was sent.
 
 **If not:** no run screen? Tick **Take part in the tester program** first. The recording is
-not available? Your Hub has no room for it, or its firmware is older. Take part without it: the report is then incomplete.
+not available? Your Hub has no room for it, or its software is older. Take part without it: the report is then incomplete.
 
 Good to know: the files hold the boiler's messages, the product number and
 the versions. They hold no passwords, network addresses or Wi-Fi names, and
@@ -1054,12 +1068,11 @@ room's temperature without a week program, for good. A temperature never
 changes the state of the room: an Off room stays Off. **Boost** heats for one
 hour.
 
-**On the Hub's own Overview** the room card has **Temperature**: type a
+**On the Hub's Rooms page** the room card has **Temporarily different** with **Temperature**: type a
 temperature and choose **Set**. A line says what it will do ("Until 22:00", or
 "Becomes the temperature without a week program"). **Boost 1 hour** heats at once.
-While a boost runs, the line under the field says "Set replaces the boost,
-until 22:30" (or without the time on a room without a week program): choosing
-**Set** ends the boost and takes your temperature instead. **Stop boost** stands
+While a boost runs, the line under the field says what **Set** does to the
+boost: choosing **Set** ends the boost and takes your temperature instead. **Stop boost** stands
 beside it: it ends the boost, also for
 a room without a week program, and the card says what the room does next
 ("Boost stopped: the room follows its week program again."). **Back to the week
@@ -1070,7 +1083,7 @@ duration to choose.
 Set **Heating** to **Off**, and fill in **Off until (optional)** for a stop that
 ends by itself. (In Configure's room form: **Off (no heat demand)**.)
 Its thermostat, its card and its page on the **Rooms** tab still show the room's
-temperature, for example "Off · 17.2 °C (Bluetooth sensor)" (firmware 1.4 or newer).
+temperature, for example "Off · 17.2 °C (Bluetooth sensor)" (software 1.4 or newer).
 
 **A room that only heats along** (a hallway, a cellar). Set **Heating** to
 **Heat along only**, or choose the preset **Heat along only** on the room's
@@ -1104,8 +1117,7 @@ More: [temporary changes, windows and away](USER-GUIDE-REFERENCE.md#temporary-ch
 ## The status light
 
 The Hub has a small light on its board. It is on from the first start; at night
-it is dimmed (22:00 to 07:00). You can switch it off or on again at **System →
-Settings → Advanced → Status light**: choose **Off** or **On** and **Save
+it is dimmed (22:00 to 07:00). You can switch it off or on again at **Settings → System → Network → Advanced → Status light**: choose **Off** or **On** and **Save
 settings**. The light changes at once.
 
 | The light | What it means |
@@ -1154,7 +1166,7 @@ Without the dashboard: **Configure → Notifications**, with the same parts
 them per room, on the room's screen under **Notifications for this room**. A
 room you never chose for sends to everyone with a phone; an empty list sends to
 nobody (the message shows in Home Assistant). After the update to 1.4.2 every
-room keeps the people it had. The **Persons** of a room (step 10) only decide
+room keeps the people it had. The **People** of a room (step 10) only decide
 whether the room follows the house or is away. House messages go only to the people with **Also messages about the house**
 on. When nobody has it on, **The house** says so, and the messages show in Home
 Assistant (the bell) instead; the same for someone with the tick but no phone
@@ -1171,7 +1183,7 @@ Assistant (the bell) instead; the same for someone with the tick but no phone
 - **The house, Problems:** a boiler fault, the Hub out of reach for 10 minutes
   (and a second message when it is back), the Hub waiting for your confirmation, a room below 8 °C and low water pressure. Day and night.
 - **The house, Maintenance:** the boiler asking for maintenance (its H code,
-  once per code), a new version of the Hub firmware or of this integration
+  once per code), a new version of the Hub software or of this integration
   (once per version), the daily backup of the Hub settings that keeps
   failing (once, until a backup works again), the Hub ready to plan the
   heating (once each time it is ready for your confirmation), and the season
@@ -1211,7 +1223,7 @@ Installation**, under **Maintenance**.
 2. **Tidy entity IDs**: open **Tidy entity IDs** (optional). It says how many
    entities can get a shorter ID and how many of those your automations,
    scripts or dashboards use. Under **Which entities** choose **Only entities
-   that are not used anywhere** (the safe choice) or **All, I will update the
+   that are not used anywhere** (no automation, script or dashboard of yours uses them) or **All, I will update the
    places where they are used**, tick **I have read the list and want to rename
    these entities** and choose **Tidy**. Within the days the screen names you can
    open **Undo the entity ID tidy** and choose **Put the old IDs back**.
@@ -1237,43 +1249,46 @@ the cause is gone. Still stuck? See [troubleshooting](INSTALL.md#17-troubleshoot
 | --- | --- | --- |
 | No measurement in a room | The room has had no temperature for 30 minutes. It no longer asks for heat itself and heats along while the boiler heats for a room that does measure. When no room measures at all, the Hub asks the boiler for no heat. | Check the sensor's battery and distance. Give at least one room, preferably the living room, a thermometer the Hub reads itself. |
 | The Hub is not reporting | Home Assistant has not heard the Hub for 10 minutes. | Check the Hub's power and Wi-Fi. |
-| The Hub sends no values | The Hub is online but sends no room and boiler values. | Restart the Hub: **System → Restart device**. |
+| The Hub sends no values | The Hub is online but sends no room and boiler values. | Restart: **Settings → System → Restart device**. |
 | Home Assistant lost the Hub | Rooms get no new targets from Home Assistant. | Choose **Configure → Hub connection** again. |
-| Confirm again that the Hub may control the boiler | The Hub controlled your boiler, but something it was confirmed for changed (another boiler, another way to talk to it, a boiler it could not check, or a firmware with new takeover rules). Since 1.4.6 an ordinary update keeps the takeover. It waits for you and only asks for heat for a room below 8 °C. | Choose **Fix** and confirm, or on the Hub: **Boiler → Boiler test and takeover**. |
-| Waiting for your confirmation | The Hub waits until you confirm that it may control the boiler. | On the Hub: **Rooms → Active control**, and confirm. |
-| Another thermostat is still active | Another thermostat still asks the boiler for heat. | Disconnect it from the boiler. |
+| Confirm again that the Hub may control the boiler | The Hub controlled your boiler, but something it was confirmed for changed (another boiler, another way to talk to it, a boiler it could not check, or software with new takeover rules). Since 1.4.6 an ordinary update keeps the takeover. It waits for you and only asks for heat for a room below 8 °C. | Choose **Fix** and confirm, or confirm the takeover again in the installation. |
+| Waiting for your confirmation | The Hub waits until you confirm it may control the boiler. | Confirm the takeover in the installation: **Settings → Heating and boiler → Boiler test and takeover** has the button **Go to the takeover**. |
+| Another thermostat is still active | Another thermostat still asks the boiler for heat. | Disconnect it from the boiler, then confirm the takeover again. |
 | Boiler does not respond / Cannot reach the boiler | The Hub cannot get its request to the boiler. | Check the boiler cable, and that the boiler is on. |
 | Room measurements lost | The Hub lost the room temperatures and stopped heating. | Check the room sensors: batteries and distance. |
 | A room stays too cold | It has been too cold for 3 hours, despite heating. | Check the radiators get warm. Raise the highest water temperature. |
 | Boiler water pressure low | The heating has too little water. | Top up to 1.5–2.0 bar, with the system cold. |
 | Burner switches on and off too often | The Hub already lengthened the rest; it did not help. | Have your installer check the boiler's settings. |
-| The Hub still uses the default password | The Hub accepts no changes. | Choose **Fix** and set a new password. |
+| The Hub still uses the factory password | The Hub accepts no changes. | Choose **Fix** and set a new password. |
 | The Hub has no free web session | Too many Hub pages are open. | Close Hub pages on other phones and computers. |
 | The Hub uses another time zone | Week programs would switch at the wrong time. | Choose **Fix**. |
 | Choose a new temperature source | A sensor was renamed or removed. | Choose **Fix** and pick another sensor. |
 | A device seems to run its own schedule | Your thermostat or valve changes by itself. | Set the device to manual mode. |
 | No recent backup of the Hub settings | No backup for 3 days. | Check the Hub is on and its password in Home Assistant. |
 | The Hub does not receive the room values | The Hub runs on its own sensors and programs. | If it stays, restart Home Assistant. |
-| **Messages the Hub could not read: n, last: …** (Diagnostics, firmware 1.4.4) | The Hub received device messages since it started that it could not read (too large, cut off, from no known device). Not a fault of your heating. | Note the topic and the reason, then [send a capture](ADD-A-DEVICE.md) of that device. The same line is on the Hub under **System → Diagnostics and system log**. |
+| **Messages the Hub could not read: n, last: …** (software 1.4.4) | The Hub received device messages since it started that it could not read (too large, cut off, from no known device). Not a fault of your heating. | Note the topic and reason, then [send a capture](ADD-A-DEVICE.md) of that device. The same line is on the Hub under **Diagnostics → Diagnostics and system log**. |
 | Radiator valve not reporting | The valve is silent for more than two hours. | Check its battery and the Zigbee connection. A low battery is a message and a line under Batteries, no longer a Repairs item. |
-| **shortened** beside a room (Diagnostics, firmware 1.4.5) | The room has so many valves with long names that the Hub left some of their details out to send the room at all. | Nothing: the valves still work. A blank battery or a missing "set to" line on such a valve is the reason. |
-| A radiator valve says **Message too large to read** (firmware 1.4.4) | The Hub cannot read the valve's Zigbee2MQTT message: it is larger than 6 KB or cut off. The room counts the valve as not working. Since firmware 1.4.5 it says so after three unreadable messages in a row, within minutes. | Report it with the valve model and its size. Nothing needs to change on the valve. |
+| **shortened** beside a room (Diagnostics, software 1.4.5) | The room has so many valves with long names that the Hub left some of their details out to send the room at all. | Nothing: the valves still work. A blank battery or a missing "set to" line on such a valve is the reason. |
+| A radiator valve says **Message too large to read** (software 1.4.4) | The Hub cannot read the valve's Zigbee2MQTT message: it is larger than 6 KB or cut off. The room counts the valve as not working. Since software 1.4.5 it says so after three unreadable messages in a row, within minutes. | Report it with the valve model and its size. Nothing needs to change on the valve. |
 | Check the boiler: a setting could not be put back | A boiler setting may still have the new value. | Check it on the boiler, then choose **Fix**. |
 | Boiler setting put back | Nobody kept a boiler setting within 15 minutes, or the boiler reported another value. | Nothing. Change it again if you want it. |
-| A different boiler is connected | The Hub found another boiler on the bus. An EMS+ boiler: it controls nothing. An EMS Classic boiler: the Classic way goes on. | Replaced it? Choose **Fix**. If not, check the boiler cable. |
-| My boiler: Not in the list yet, on an EMS Classic boiler | The model is not in the list. The Hub still controls it the Classic way. | Nothing. Want to help? Share a recording. |
-| My boiler: Not recognised yet, for 30 minutes | The boiler has not said which model it is. | Check the boiler cable, and that the boiler is on. |
-| My boiler: Reading only, on an EMS+ boiler | This model is not verified yet. The Hub only watches. | Nothing. Want to help? See [an EMS+ boiler](#an-ems-boiler-watch-test-and-share). |
-| Why: Tested on this boiler, not yet reviewed | Your test passed. The result is not checked yet. | Share your result. Until then the Hub only watches. |
-| Why: The boiler speaks two protocols, reading only | The Hub hears EMS Classic and EMS+ from the boiler. It only reads. | Share your result. |
-| Why: Cannot be controlled safely (no clean stop) | A test showed the boiler does not stop on "no heat". The Hub never controls it. | Keep your thermostat. Share your result. |
-| The Hub stopped controlling an EMS+ boiler | Another thermostat asked for heat, or the boiler twice ignored the Hub. Only for a verified model. | Disconnect the other thermostat. Restart the Hub to try again. |
+| The Hub asks an EMS+ boiler for nothing | The Hub heard another controller on the line in the last ten minutes. | Nothing: it passes by itself, without a restart. Did that controller ask for heat after you confirmed the takeover? Then the next row applies. |
+| Another thermostat asked the boiler for heat (after you confirmed the takeover) | The takeover ends, for every boiler. The page says: "Another thermostat asked the boiler for heat." | Disconnect that thermostat from the boiler, then confirm the takeover again. A restart alone does not help. |
+| The Hub stopped asking an EMS+ boiler for heat (another controller spoke while the Hub itself asked this boiler for heat) | The Hub stays off for this boiler until the next start. | Disconnect the other thermostat, restart the Hub, then confirm the takeover again. |
+| The Hub stopped asking an EMS+ boiler for heat (the boiler twice in a row did not show the asked temperature) | The Hub stops with this boiler until the next start. The takeover stays. | Restart the Hub. |
+| A different boiler is connected | The Hub shows: "A different boiler is connected than the one the Hub recognised before." | Replaced it? Choose **Fix**. If not, check the boiler cable. |
+| Your boiler: Not in the list yet | The Hub shows: "Not in the list yet: share a recording so it can be listed." | Nothing. Want to help? Share a recording. |
+| Your boiler: Not recognised yet, for 30 minutes | The boiler has not said which model it is. | Check the boiler cable, and that the boiler is on. |
+| Your boiler: This boiler model has not been tested with Emthera yet | The Hub shows exactly that. | Nothing. Want to help? See [an EMS+ boiler](#an-ems-boiler-watch-test-and-share). |
+| Why: Tested on this boiler, not yet reviewed | The Hub shows: "Tested by you: your result is not reviewed yet." | Share your result. |
+| Why: The boiler speaks two protocols | The Hub hears both EMS Classic and EMS+ from the boiler. | Share your result. |
+| Why: Does not stop cleanly when asked for no heat | The boiler does not stop cleanly when it is asked for no heat. | Share your result. |
 | A Bluetooth sensor stays "Waiting" | The Hub received nothing from it. | Move it closer; check the battery. |
-| The Hub page does not open | The Hub is off or not on your network. | See [the Hub is not reachable](INSTALL.md#the-e32-is-not-reachable). |
+| The Hub page does not open | The Hub is off or not on your network. | See [the Hub is not reachable](INSTALL.md#the-hub-is-not-reachable). |
 | A room is warm a little late | Normal in the first days. | Nothing: it learns every morning. |
-| The Hub could not save what it learned | Its settings memory has too few free places beside what it keeps for its own settings. It keeps what it learned in memory and tries again 6 hours later or at the next day change. | Nothing now. If it stays for days, share the Hub's diagnostics (**System → Diagnostics**). |
-| A Shelly device has a problem: see System → Devices | The Hub Overview line for any Shelly problem below. | Open **System → Devices**, section **Shelly devices**: the device says what is wrong. |
-| Not reachable since … / the pump's Plug does not answer | The Hub has not heard the device for 3 minutes. | Check its power and Wi-Fi, and its fixed address. The pump comes back on by itself within 30 minutes. |
+| The Hub could not save what it learned | Its settings memory has too few free places beside what it keeps for its own settings. It keeps what it learned in memory and tries again 6 hours later or at the next day change. | Nothing now. If it lasts days, share its diagnostics (**Diagnostics → Diagnostics and system log**). |
+| A Shelly device has a problem. | The Hub Overview line for any Shelly problem below. | Choose **Open the devices** (**Settings → Devices**, part **Shelly**): the device says what is wrong. |
+| Not reachable since … / the pump's Plug does not answer | The Hub has not heard the device for 3 minutes. | Check its power, Wi-Fi and fixed address. Within half an hour of the last contact the plug acts by itself: a manifold made on **Settings → Heating and boiler → Manifold** switches its pump off; on an older floor circuit a pump the Hub switched off comes back on. |
 | The pump takes no power | The Plug is on, but the pump draws almost nothing. | Have the pump's own switch bridged or set to its lowest. |
 | The supply probe gives no reading / probe gives no reading | A probe on The Pill has given no reading for 5 minutes. | Check its cable at The Pill, and that it sits firmly on the pipe. |
 | The BLU Gateway does not answer | The valves keep their last target. No new commands. | Check the gateway's USB power and Wi-Fi. |
@@ -1286,11 +1301,11 @@ the cause is gone. Still stuck? See [troubleshooting](INSTALL.md#17-troubleshoot
 The [reference](USER-GUIDE-REFERENCE.md) explains how everything works:
 [where you set what](USER-GUIDE-REFERENCE.md#where-do-i-set-what),
 [the dashboard](USER-GUIDE-REFERENCE.md#the-dashboard-in-home-assistant),
-[learning](USER-GUIDE-REFERENCE.md#learning-how-the-e32-tunes-itself),
+[learning](USER-GUIDE-REFERENCE.md#learning-how-the-hub-tunes-itself),
 [energy, gas and warnings](USER-GUIDE-REFERENCE.md#energy-gas-and-warnings),
 [radiator valves](USER-GUIDE-REFERENCE.md#radiator-valves),
 [the trial run and the switch-over](USER-GUIDE-REFERENCE.md#the-trial-run-and-the-switch-over),
 [backup and restore](USER-GUIDE-REFERENCE.md#backup-and-restore),
-[replacing a broken Hub](USER-GUIDE-REFERENCE.md#replacing-a-broken-e32),
+[replacing a broken Hub](USER-GUIDE-REFERENCE.md#replacing-a-broken-hub),
 [logs](USER-GUIDE-REFERENCE.md#logs-and-the-diagnostics-console) and
 [tidy entity IDs](USER-GUIDE-REFERENCE.md#tidy-entity-ids-optional).

@@ -32,7 +32,7 @@ const failedSentence = e => { const m = String(e?.message || '').trim(); return 
 const CHIP = {off: 'Off', window_open: 'Paused', window_pending: 'Pausing soon', no_measurement: 'No measurement', hot_water: 'Waiting',
  boiler_pause: 'Waiting', warm_up: 'Warming up', away_return: 'Warming up', holiday: 'Holiday', away: 'Away', room_away: 'Away',
  house_away: 'Away', boost: 'Boost', temporary: 'Temporary', follow: 'Heats along', heating: 'Heating', wants_heat: 'Wants heat', warm_enough: 'At temperature', summer: 'Summer mode'};
-const LINE = {off: 'Off: asks for heat below 8 °C', off_until: 'Off until {until}, then on again',
+const LINE = {off: 'Off. It only asks for heat if it gets colder than 8 °C here.', off_until: 'Off until {until}, then on again',
  off_until_follow: 'Off until {until}, then heating along again', window_open: 'Paused: a window or door is open',
  window_open_contact: 'Paused: {contact} open since {since}', window_open_window: 'Paused: a window is open',
  window_open_door: 'Paused: a door is open', window_pending: 'A window or door is open: the room pauses soon',
@@ -81,7 +81,7 @@ const TEXT = {
   on_back: 'Zet de ruimte weer op Aan', house_levels: 'Comfort, Eco en Nacht gebruiken de standaardwaarden voor ruimtes', switch_on: 'Nu aanzetten', summer_refused: 'Zomerstand staat aan: zet die eerst uit.',
   today: 'Vandaag', smart_start: 'Slim opwarmen start {time} · warm om {at}', smart_start_plain: 'Slim opwarmen start {time}',
   no_start_window: 'Geen vroege start: raam open', no_start_away: 'Geen vroege start: afwezig', no_program: 'Geen weekprogramma',
-  now: 'nu', smart: 'Slim opwarmen', last_day: 'Afgelopen 24 uur', no_history: 'Nog geen 24 uur aan metingen.', measured: 'Gemeten', devices: 'Apparaten', week: 'Weekprogramma', settings: 'Instellen',
+  now: 'nu', smart: 'Slim opwarmen', last_day: 'Afgelopen 24 uur', no_history: 'Nog geen 24 uur aan metingen.', measured: 'Gemeten', devices: 'Apparaten', week: 'Weekprogramma', settings: 'Instellingen',
   open_pct: '{n} % open', battery: 'batterij {n} %', set_to: 'staat op {t} °C', put_back: 'teruggezet naar {t} °C', put_back_plain: 'teruggezet',
   own_schedule: 'eigen programma', own_sensor: 'op eigen sensor', own_sensor_note: 'De Hub zet hem terug op de sensor van de ruimte.',
   off_by_user: 'door jou uitgezet', gave_up: 'geeft niet thuis',

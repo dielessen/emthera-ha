@@ -22,6 +22,7 @@ from .session_grant import register_grant_proof, consume_grant_proof, MAX_GRANT_
 from .ot_fields import (CAPABILITY as OT_CAPABILITY, FIELDS_TOPIC as OT_FIELDS_TOPIC, GROUPS as OT_GROUPS,
                         LINK_TOPIC as OT_LINK_TOPIC, validate_group_document as validate_ot_document)
 from .unknown_parts import note as note_unknown
+from .boiler_choice import CAPABILITY as CHOICE_CAPABILITY, TOPIC as CHOICE_TOPIC
 from .boiler_fields import CAPABILITY as BOILER_CAPABILITY, CAPABILITY_V2 as BOILER_CAPABILITY_V2, BoilerFieldCache, MAX_BYTES as MAX_BOILER_BYTES, CATALOG_FIELDS, GROUPS_V2 as BOILER_GROUPS_V2
 # boiler.output.v1 (E32 beta.22): asked for in ha/capabilities, the session then reports the real
 # boiler_output_enabled (True while the E32 itself sends the boiler request). Without the request
@@ -136,15 +137,15 @@ def parse(raw):
     return value
 
 
-BOILER_STATE_TOPICS = ("fw/state/boiler_fields/", "fw/state/boiler", "fw/config/boiler_profile", "fw/heartbeat")
+BOILER_STATE_TOPICS = ("fw/state/boiler_fields/", "fw/state/boiler", "fw/config/boiler_profile", CHOICE_TOPIC, "fw/heartbeat")
 
 
 def apply_boiler_state(cache, topic, raw, retained, now):
     """One retained boiler message (E32 beta.19) into a BoilerFieldCache; no session involved.
 
     ``fw/state/boiler_fields/<g>`` and ``fw/state/boiler`` (the values),
-    ``fw/config/boiler_profile`` (which fields this boiler has) and a live
-    ``fw/heartbeat`` (keeps the values usable). Returns (changed, diagnostic):
+    ``fw/config/boiler_profile`` (which fields this boiler has), ``fw/config/boiler_choice``
+    (the boiler the owner chose on the Hub, 1.4.12) and a live ``fw/heartbeat`` (keeps the values usable). Returns (changed, diagnostic):
     whether listeners should look again, and the diagnostics value for a value
     message (None for the others).
     """
@@ -161,6 +162,8 @@ def apply_boiler_state(cache, topic, raw, retained, now):
         return False, None
     if topic == "fw/config/boiler_profile":  # which fields this boiler has (boiler_fields.py, agent T)
         return cache.accept_profile(raw), None
+    if topic == CHOICE_TOPIC:  # the boiler the owner chose on the Hub (boiler_choice.py)
+        return cache.accept_choice(raw), None
     if topic == OT_LINK_TOPIC:  # boiler.fields.v3: which boiler bus this device has (ot_fields.py)
         return cache.accept_link(raw), None
     if topic.startswith(OT_FIELDS_TOPIC):  # boiler.fields.v3: the values of an OpenTherm boiler
@@ -1158,6 +1161,10 @@ class ShadowClient:
             link=p.get("boiler_link")
             self.boiler_link=link if link in ("ems","opentherm","none") else None
             self.boiler_fields.set_link(self.boiler_link)
+            # boiler.choice.v1 (1.4.12): the choice of the boiler comes from fw/config/boiler_choice alone; in whichever list the hello says it.
+            self.boiler_fields.set_choice_feature(any(type(words) is list and len(words) <= HELLO_WORDS
+                                                      and all(type(word) is str and len(word) <= 64 for word in words) and CHOICE_CAPABILITY in words
+                                                      for words in (session_caps, comfort_caps, caps)))
             self.boiler_output_supported=(type(caps) is list and len(caps)<=HELLO_WORDS
                 and all(isinstance(cap,str) and len(cap)<=64 for cap in caps) and BOILER_OUTPUT_CAPABILITY in caps)
             if not self.boiler_fields_supported:

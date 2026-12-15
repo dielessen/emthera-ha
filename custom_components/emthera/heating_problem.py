@@ -90,10 +90,10 @@ TEXT = {
         "e32_stalled": "The Hub's room values have not come in for more than 15 minutes, so Home Assistant shows "
                        "them as unavailable. Restart the Hub.",
         "awaiting_confirmation": "The Hub is waiting for you to confirm that it may control the boiler; it is not "
-                                 "heating until you do. Open the Hub page System → Installation.",
+                                 "heating until you do. Open the Hub page Settings → Heating and boiler → Boiler test and takeover.",
         "awaiting_confirmation_thermostat": "The Hub is waiting for you to confirm that the old thermostat is "
                                             "disconnected; it is not heating until you do. Open the Hub page "
-                                            "System → Installation.",
+                                            "Settings → Heating and boiler → Boiler test and takeover.",
         "pressure_low": "The water pressure is low ({pressure} bar). Top up the heating system.",
         "pressure_high": "The water pressure is high ({pressure} bar). Have the expansion vessel checked.",
         "active_foreign_controller": "Another thermostat still sends heat requests to the boiler, so the Hub cannot control it. "
@@ -106,7 +106,8 @@ TEXT = {
                                  "the boiler.",
         "room_slow": "{room} asks for heat but has stayed more than {margin} °C below its target for "
                      "{hours} hours. Check that the radiators or floor heating get warm and that the highest water "
-                     "temperature (on the boiler and on the Hub Home page) is high enough.",
+                     "temperature (on the boiler and on the Hub under Settings → Heating and boiler → "
+                     "Smart warm-up and heating curve) is high enough.",
         "session_lost": "The Hub is online, but Home Assistant has had no working connection with it for more "
                         "than {minutes} minutes, so rooms get no new targets from Home Assistant. If it does not "
                         "recover by itself, open the integration: Configure → Hub connection.",
@@ -130,10 +131,10 @@ TEXT = {
         "e32_stalled": "De ruimtewaarden van de Hub komen al meer dan 15 minuten niet binnen, dus Home Assistant "
                        "toont ze als niet beschikbaar. Herstart de Hub.",
         "awaiting_confirmation": "De Hub wacht tot je bevestigt dat hij de ketel mag regelen; tot dan verwarmt hij "
-                                 "niet. Open op de Hub de pagina Systeem → Installatie.",
+                                 "niet. Open op de Hub de pagina Instellingen → Verwarming en ketel → Keteltest en overname.",
         "awaiting_confirmation_thermostat": "De Hub wacht tot je bevestigt dat de oude thermostaat is losgekoppeld; "
                                             "tot dan verwarmt hij niet. Open op de Hub de pagina "
-                                            "Systeem → Installatie.",
+                                            "Instellingen → Verwarming en ketel → Keteltest en overname.",
         "pressure_low": "De waterdruk is laag ({pressure} bar). Vul de cv-installatie bij.",
         "pressure_high": "De waterdruk is hoog ({pressure} bar). Laat het expansievat controleren.",
         "active_foreign_controller": "Een andere thermostaat stuurt nog warmtevragen naar de ketel, dus de Hub kan hem niet "
@@ -146,7 +147,8 @@ TEXT = {
                                  "de ketel.",
         "room_slow": "{room} vraagt warmte, maar blijft al {hours} uur meer dan {margin} °C onder de gewenste "
                      "temperatuur. Kijk of de radiatoren of de vloerverwarming warm worden en of de hoogste "
-                     "watertemperatuur (op de ketel en op de Hub-pagina Huis) hoog genoeg is.",
+                     "watertemperatuur (op de ketel en op de Hub onder Instellingen → Verwarming en ketel → "
+                     "Slim opwarmen en stooklijn) hoog genoeg is.",
         "session_lost": "De Hub is online, maar Home Assistant heeft al meer dan {minutes} minuten geen werkende "
                         "verbinding met hem, dus de ruimtes krijgen geen nieuwe gewenste temperaturen uit Home Assistant. "
                         "Herstelt het niet vanzelf, open dan de integratie: Configureren → Hub-verbinding.",

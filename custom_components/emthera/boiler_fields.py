@@ -496,9 +496,11 @@ class BoilerFieldCache:
         self.profile_boiler = None
         self.profile_settled = False
         self.profile_sequence = 0
-        # The boiler-model selection on the E32 (its "display_model", E32 1.0): which
-        # display-code table applies (display_codes.py); None: older firmware or none.
-        self.display_model = None
+        # The boiler choice the Hub keeps (1.4.12, boiler_choice.py): its message fw/config/boiler_choice and, from a Hub without
+        # that message, the type in "display_model" of the profile (E32 1.0). ``display_model`` says which display-code table
+        # applies (display_codes.py); None: no type chosen.
+        from .boiler_choice import BoilerChoice   # here, as ot_fields below: the catalog of this module is also read on its own (tools/dev/ha-demo)
+        self.choice = BoilerChoice()
         # boiler.fields.v3 (an OpenTherm boiler, ot_fields.py): its rows, and the link this device says it has
         # ("ems", "opentherm", "none"; from the hello or fw/config/boiler_link). Retained configuration like the
         # profile: no reset clears the link; the rows go with the other values.
@@ -518,6 +520,25 @@ class BoilerFieldCache:
     def opentherm(self):
         """The values in this cache come from an OpenTherm boiler (boiler.fields.v3)."""
         return self.profile == "opentherm_observed"
+
+    @property
+    def display_model(self):
+        """The type of the boiler (an id) for the explanation of display codes, from the one source of the choice (A5)."""
+        return self.choice.type(self.link)
+
+    def set_choice_feature(self, feature):
+        """The hello names boiler.choice.v1 (True) or does not (False): which source the choice comes from."""
+        self.choice.feature = feature
+
+    def accept_choice(self, raw):
+        """A retained ``fw/config/boiler_choice``; empty clears it. True when it changed what this cache knows."""
+        return self.choice.accept(raw)
+
+    def shown(self):
+        """The line "Your boiler" (boiler_choice.BoilerChoice.shown); ``update`` only once the Hub was heard at all."""
+        heard = (self.state_mode or self.field_profile is not None or self.link is not None or self.online is not None
+                 or self.choice.doc is not None)
+        return self.choice.shown(self.link, heard)
 
     def set_link(self, link):
         """The hello's boiler_link: which boiler bus this device has (anything else is ignored)."""
@@ -577,7 +598,7 @@ class BoilerFieldCache:
         if raw in ("", b"", None):
             changed = self.field_profile is not None
             self.field_profile, self.profile_boiler, self.profile_settled = None, None, False
-            self.display_model = None
+            self.choice.accept_profile_type(None)
         else:
             try:
                 if not isinstance(raw, str) or len(raw) > PROFILE_MAX_BYTES:
@@ -589,9 +610,10 @@ class BoilerFieldCache:
             settled = value.get("settled") is True
             changed = (states, value["boiler"], settled) != (self.field_profile, self.profile_boiler, self.profile_settled)
             self.field_profile, self.profile_boiler, self.profile_settled = states, value["boiler"], settled
-            # Presentation only: a new model choice changes no entity, only the words of the codes.
+            # Presentation only: a new model choice changes no entity, only the words of the codes. Read for the type only from
+            # a Hub without boiler.choice.v1 (boiler_choice.BoilerChoice.type).
             model = value.get("display_model")
-            self.display_model = model if type(model) is str and DISPLAY_MODEL.fullmatch(model) else None
+            self.choice.accept_profile_type(model if type(model) is str and DISPLAY_MODEL.fullmatch(model) else None)
         if changed:
             self.profile_sequence += 1
         return True

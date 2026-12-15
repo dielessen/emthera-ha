@@ -597,10 +597,10 @@ class BoilerResponseSensor(_InsightSensor):
         if values.get("state") in ("collecting", "not_driving"):
             # E4: a boiler the E32 may not control (not recognised yet, reading only, another boiler) says why,
             # where it would say that the E32 is still listening.
-            from .boiler_capabilities import current, listening_replaced, state_sentence
+            from .boiler_capabilities import current, is_hub, listening_replaced, state_sentence
             doc = current(getattr(self, "hass", None), self.entry_id)
             if listening_replaced(doc):
-                sentence = state_sentence(doc, self._lang())
+                sentence = state_sentence(doc, self._lang(), is_hub(getattr(self, "hass", None), self.entry_id))
         return {**{key: values[key] for key in ("held_today", "rest_min", "ceiling_c", "absorbed_kw", "kw_per_k",
                                                 "return_reported")},
                 "sentence": sentence}

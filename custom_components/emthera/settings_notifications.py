@@ -52,10 +52,6 @@ from homeassistant.core import callback
 
 from .settings import SettingsError, register_section
 
-# The overview's line (the words of Configure → Notifications: "On now: the house, Woonkamer").
-WORDS = {"en": {"on": "On: {what}", "off": "Off", "house": "the house"},
-         "nl": {"on": "Aan: {what}", "off": "Uit", "house": "het huis"}}
-
 LANGUAGES = ("en", "nl")
 
 # One line per message kind: what causes it (cause_key = "cause_<kind>"). Every kind of notifications.ROOM_KINDS and
@@ -504,12 +500,4 @@ def add_recipients(hass, entry):
     return True
 
 
-def summary_notifications(hass, entry, hub, lang):
-    """"Off" until something is on; then what is on, as Configure says it ("On: the house, Woonkamer")."""
-    from .notifications import notification_options
-    words, settings = WORDS[lang], notification_options(entry)
-    on = ([words["house"]] if settings["house"]["on"] else []) + _rooms_on(hass, entry, settings)
-    return [words["on"].format(what=", ".join(on)) if on else words["off"]]
-
-
-register_section("notifications", read_notifications, save_notifications_section, summary=summary_notifications)
+register_section("notifications", read_notifications, save_notifications_section)

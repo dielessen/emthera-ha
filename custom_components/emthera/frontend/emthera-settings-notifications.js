@@ -56,7 +56,7 @@ const TEXTS = {
   'Water pressure low': 'Waterdruk te laag',
   'Boiler asks for maintenance': 'Ketel vraagt om onderhoud',
   'The boiler itself says that maintenance is needed.': 'De ketel meldt zelf dat er onderhoud nodig is.',
-  'New version of the Hub firmware or of this integration': 'Nieuwe versie van de Hub-firmware of van deze integratie',
+  'New version of the Hub software or of this integration': 'Nieuwe versie van de Hub-software of van deze integratie',
   'Daily backup of the Hub settings keeps failing': 'Dagelijkse back-up van de Hub-instellingen mislukt steeds',
   'The Hub is ready to plan the heating (asks for your confirmation once)': 'De Hub is klaar om de verwarming te plannen (vraagt één keer je bevestiging)',
   'Season: switch summer mode on or off?': 'Seizoen: zomerstand aan- of uitzetten?',
@@ -84,7 +84,7 @@ const KINDS = {
  frost: 'A room is below 8 °C',
  pressure_low: 'Water pressure low',
  maintenance: 'Boiler asks for maintenance',
- update: 'New version of the Hub firmware or of this integration',
+ update: 'New version of the Hub software or of this integration',
  backup: 'Daily backup of the Hub settings keeps failing',
  plan_ready: 'The Hub is ready to plan the heating (asks for your confirmation once)',
  season: 'Season: switch summer mode on or off?'};

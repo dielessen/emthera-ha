@@ -166,8 +166,8 @@ RESET_LINE = re.compile(r"(?:([a-z][a-z ,\-]*?)\s*:?\s+)?(\d{1,2})[:.](\d{2})\s+
 RESET_TEMPERATURE = re.compile(r"(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:°\s*[cf]?)?")
 # The form's one sentence while the E32 has no reset times (firmware before 1.4), after the program's help, EN/NL.
 RESETS_LATER_TEXT = {
-    "en": " With Hub firmware 1.4 or newer you can also set reset times here.",
-    "nl": " Met Hub-firmware 1.4 of nieuwer kun je hier ook terugzetmomenten instellen."}
+    "en": " With Hub software 1.4 or newer you can also set reset times here.",
+    "nl": " Met Hub-software 1.4 of nieuwer kun je hier ook terugzetmomenten instellen."}
 # After a save, the room list says what the room's week program and reset times now are (issue #7), EN/NL.
 SAVED_PROGRAM_TEXT = {
     "en": {"none": "Week program: none; the room keeps {temperature} without a week program.",

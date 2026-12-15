@@ -1,5 +1,5 @@
 """The settings panel's section Devices (1.4; settings.py registers it, the screens are
-frontend/emthera-settings-devices.js): the three blocks of the E32's page System → Devices.
+frontend/emthera-settings-devices.js): the three blocks of the E32's page Settings → Devices.
 
 - ``None`` (``#devices``): the Bluetooth sensors (rename, forget: collected and saved together, because every save
   restarts the E32 about 30 seconds later; e32_bluetooth.async_save_sensors), the Shelly devices (remove a device,
@@ -36,7 +36,7 @@ One sign-in reads the Bluetooth list, the Shelly record and the Shelly devices' 
 readings and battery of a sensor through its Home Assistant entities, the rooms that use it, a device's state, the
 boiler bus, what a save just did) is under ``live``, left out of the token (settings.LIVE).
 
-Actions (1.4.1, ``emthera/settings/action``, plan 3.4): what the E32's page System → Devices does besides
+Actions (1.4.1, ``emthera/settings/action``, plan 3.4): what the E32's page Settings → Devices does besides
 saving, each with the requests that page makes and the integration's E32 session (one sign-in per action):
 
 - ``scan`` → ``{"started": true}``: the Bluetooth search (``POST /config/bluetooth/scan``, about 30 s once the E32's

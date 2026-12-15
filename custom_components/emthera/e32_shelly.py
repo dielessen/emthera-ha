@@ -35,7 +35,7 @@ import probatio as vol
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.components.select import SelectEntity
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import EntityCategory, UnitOfPower, UnitOfTemperature
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfPower, UnitOfTemperature
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir, selector
@@ -76,6 +76,9 @@ def refusal_code(err):
 PENDING_SECONDS = 30
 # Per circuit: (entity key, platform); the unique id is <prefix>_e32_circuit_<id>_<key>.
 CIRCUIT_KEYS = ("pump", "pump_reason", "pump_power", "supply", "return", "delta", "problem", "pump_mode")
+# 1.4.12: how far the manifold's valve is open (valve_pos_pct, what the valve itself reports). Only with a valve: the Hub
+# then sends valve_health; a Hub without the field (1.4.11) and a manifold without a valve never get this entity.
+VALVE_KEY = "valve_open"
 # P5's decision for the house (FlowPolicy::addZoneJson, Zones::name): who asks for heat.
 ZONE_DEMANDS = ("floor_only", "radiators", "mixed", "none")
 ZONE_KEY = "heat_goes_to"
@@ -141,6 +144,8 @@ def circuit_keys(circuit):
         keys += ["pump", "pump_reason", "pump_power", "pump_mode"]
     supply, ret = "supply_health" in circuit, "return_health" in circuit
     keys += [key for key, wanted in (("supply", supply), ("return", ret), ("delta", supply and ret)) if wanted]
+    if "valve_health" in circuit:
+        keys.append(VALVE_KEY)
     return keys
 
 
@@ -534,6 +539,35 @@ class CircuitDeltaSensor(CircuitEntity, SensorEntity):
         return value if type(value) in (int, float) else None
 
 
+class CircuitValveOpenSensor(CircuitEntity, SensorEntity):
+    """How far the manifold's valve is open, in percent: the stand the valve itself reports, never an old one.
+
+    Like the probe's sensor: a valve that does not report (``valve_health`` not ok) has no number, and the reason is the
+    ``reading`` attribute; the sensor stays available, as the Hub says so itself."""
+
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 0
+    _attr_icon = "mdi:valve"
+
+    def __init__(self, hub, circuit_id, kind):
+        super().__init__(hub, circuit_id, kind, VALVE_KEY)
+
+    @property
+    def available(self):
+        return super().available and "valve_health" in self.circuit
+
+    @property
+    def native_value(self):
+        circuit = self.circuit or {}
+        value = circuit.get("valve_pos_pct")
+        return value if type(value) in (int, float) and 0 <= value <= 100 and circuit.get("valve_health") == "ok" else None
+
+    @property
+    def extra_state_attributes(self):
+        return {"reading": (self.circuit or {}).get("valve_health")}
+
+
 class CircuitProblemSensor(CircuitEntity, SensorEntity):
     """The circuit's problem in words (the state's translation): "No problem" while all is well."""
 
@@ -667,7 +701,7 @@ class HeatGoesToSensor(HubEntity, SensorEntity):
 
 
 SENSORS = {"pump_reason": CircuitPumpReasonSensor, "pump_power": CircuitPumpPowerSensor,
-           "delta": CircuitDeltaSensor, "problem": CircuitProblemSensor}
+           "delta": CircuitDeltaSensor, "problem": CircuitProblemSensor, VALVE_KEY: CircuitValveOpenSensor}
 
 
 def _circuits(hub):
@@ -736,7 +770,7 @@ def sync_issues(hass, entry, hub, raised):
 
 def _split(rest):
     """(circuit id, key) of the part after <prefix>_e32_circuit_, or None."""
-    for key in sorted(CIRCUIT_KEYS, key=len, reverse=True):
+    for key in sorted((*CIRCUIT_KEYS, VALVE_KEY), key=len, reverse=True):
         if rest.endswith("_" + key) and CIRCUIT_ID.fullmatch(rest[:-len(key) - 1]):
             return rest[:-len(key) - 1], key
     return None

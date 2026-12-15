@@ -307,7 +307,7 @@ TEXT = {
         "warmup_off": "Slim opwarmen staat uit: verwarmen begint om {time}.",
         "warmup_off_mean": "Zet Slim opwarmen aan om op tijd warm te zijn.",
         "warmup_room_off": "Slim opwarmen staat uit voor deze ruimte: verwarmen begint om {time}.",
-        "warmup_room_off_mean": "Zo gekozen in de instellingen van deze ruimte (Instellen → Ruimtes op het Emthera-dashboard).",
+        "warmup_room_off_mean": "Zo gekozen in de instellingen van deze ruimte (Instellingen → Ruimtes op het Emthera-dashboard).",
         "warmup_estimate": "Slim opwarmen: begint om {start} (schatting; hij leert van de ochtenden), zodat het om {time} {target} °C is.",
         "timing_learned": "De opwarmtijd is geleerd; de laagste watertemperatuur leert hij nog.",
         "timing_learned_mean": "Slim opwarmen plant daar al mee; voor de laagste watertemperatuur zijn nog een paar keer opwarmen bij andere watertemperaturen nodig.",
@@ -385,7 +385,7 @@ TEXT = {
         "minimum_auto": "Laagste watertemperatuur: automatisch, nu {flow} °C.",
         "minimum_auto_mean": "De Hub stelt hem in met wat hij over je ketel en huis leerde, nooit onder 30 °C.",
         "minimum_own": "Laagste watertemperatuur: door jou ingesteld, nu {flow} °C.",
-        "minimum_own_mean": "De Hub vraagt nooit koeler water, ook als je ketel met minder toe kan. Automatisch: Emthera-dashboard → Instellen → Verwarming en ketel → Grenzen van de watertemperatuur.",
+        "minimum_own_mean": "De Hub vraagt nooit koeler water, ook als je ketel met minder toe kan. Automatisch: Emthera-dashboard → Instellingen → Verwarming en ketel → Grenzen van de watertemperatuur.",
         "house_none": "Nog niets: dit verschijnt na de eerste dagen met verwarming.",
         "unavailable": "De Hub heeft nog niet gemeld wat hij geleerd heeft.",
         # rc7: the sentences review (R1, R3).

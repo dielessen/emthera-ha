@@ -7,12 +7,12 @@ collector, a Hub that cannot be reached) means the block is not shown. No entity
 
 The permission text is NOT written here: it comes from ``share_format/consent_auto.json`` (the one source; the Hub serves a byte for byte copy), in
 the viewer's language, with the form of the recording paragraph that belongs to the boiler link. The pick's list is the boiler catalogue Home
-Assistant ships (the same list the Hub's "Boiler model" pick uses), grouped by brand.
+Assistant ships (the list of types of the Hub's "Kies je ketel"), grouped by brand.
 
 Actions (administrators only, like every action of the panel; ``values`` may carry ``language``):
 
 - ``share_state`` -> ``{"share": None | {"doc", "text", "version", "boilers"[, "readout"]}}``; ``{"share": None, "unreadable": True}`` for a Hub that has the
-  routes but whose answer cannot be read (the block then says so in one line, as the Hub's own page does); ``readout`` (1.4.11, only when known) is what the Boiler page knows of the
+  routes but whose answer cannot be read (the block then says so in one line, as the Hub's own page does); ``readout`` (1.4.11, only when known) is what the Heating page knows of the
   round that reads an OpenTherm boiler out: "running", "auto", "never", "unavailable" or "stopped"
 - ``share_permission {on: bool, text_version}`` -> the same; ``on: true`` carries the version of the text the panel showed (``version`` of
   share_state), the Hub refuses another one
@@ -32,9 +32,39 @@ OTHER_MAX = 40
 PHRASE = re.compile(r"^[A-Za-z0-9 \-/.]{1,40}$")  # what the Hub accepts for a brand, a model or a free text
 
 
+def sendable(text):
+    """The words as the panel's list (and the Hub's own pages) send them: a few Buderus names carry an asterisk, which the Hub does not accept; it goes as a space."""
+    return re.sub(r" +", " ", re.sub(r"[^A-Za-z0-9 \-/.]", " ", str(text))).strip()[:40].strip()
+
+
+def pick_words(type_id):
+    """{brand, model} - exactly the words the pick list sends for a selectable type (_boilers) - or None for a type that is not in the list (D5, D7).
+    The Hub names its list id from these words alone (src/tester/SharePickList.h, pickListId): test_settings_share_choice.py proves that for every type."""
+    from .boiler_choice import models
+    item = models().get(type_id) if type(type_id) is str else None
+    if type(item) is not dict or item.get("selectable", True) is False:
+        return None
+    brand, name = item.get("brand"), item.get("name")
+    if type(brand) is not str or type(name) is not str or not brand or not name:
+        return None
+    words = {"brand": sendable(brand), "model": sendable(name[len(brand) + 1:] if name.startswith(brand + " ") else name)}
+    return words if all(PHRASE.fullmatch(v) for v in words.values()) else None
+
+
+def _choice(hass, entry):
+    """What the Hub says of the boiler choice (1.4.12, boiler_choice.py): ``None`` for a Hub that does not say it (1.4.10, 1.4.11: the block stays as it was),
+    else the line "Your boiler" ({name, other, type}), the connection and the words of the pick (None: nothing is sent). Nothing is kept here."""
+    from .v1_boiler_fields import boiler_cache
+    cache = boiler_cache(hass, getattr(entry, "entry_id", None))
+    if cache is None or not getattr(cache, "choice", None) or not cache.choice.active:
+        return None
+    shown = cache.shown()
+    return {"link": cache.link, "name": shown["name"], "other": shown["other"], "type": shown["type"], "words": pick_words(shown["type"]) if shown["type"] else None}
+
+
 def _boilers():
     """[{brand, types}] of the boiler catalogue Home Assistant ships (the selectable models), as the Hub's pick lists them."""
-    from .e32_boiler_model import models
+    from .boiler_choice import models
     brands: dict[str, set[str]] = {}
     for item in models().values():
         if type(item) is not dict or item.get("selectable", True) is False:
@@ -102,6 +132,9 @@ async def _view(hass, entry, doc, values):
     # the boiler catalogue is a packaged file (ems_devices.products): read once, never in the event loop
     view = {"doc": clean, "text": text, "version": await hass.async_add_executor_job(_version),
             "boilers": await hass.async_add_executor_job(_boilers)}
+    choice = await hass.async_add_executor_job(_choice, hass, entry)
+    if choice is not None:  # only on a Hub that says the choice: the block then asks for no boiler (D1); the words of the pick stay here
+        view["choice"] = {key: choice[key] for key in ("link", "name", "other", "type")}
     readout = await _readout(hass, entry, clean)
     if readout is not None:  # only where the Hub's own page has one; else the key is not there (the page then promises nothing)
         view["readout"] = readout
@@ -157,7 +190,32 @@ async def share_permission(hass, entry, item, values):
             raise SettingsError("setup_invalid", "text_version")
         document = {"on": True, "text_version": shown}
     doc = await _call(hass, entry, lambda c: c.async_share(SHARE_PERMISSION, document), True)
+    if on:
+        doc = await _name_with_yes(hass, entry, doc)
     return {"share": await _view(hass, entry, doc, values)}
+
+
+async def _name_with_yes(hass, entry, doc):
+    """D5: after a yes, and only on a Hub that says the choice, the type of the boiler goes along as the pick - exactly the words the pick list sends for that
+    type - when it is a type of that list and the Hub keeps another pick. Else nothing: no type, a type that is not in the list, an OpenTherm boiler (never a
+    pick, D2), a Hub without the choice (its own list does it). A pick that was there stays. The permission is already given: a Hub that refuses the pick
+    leaves the yes standing and the answer of the permission is what the panel gets."""
+    clean = _clean(doc)
+    if clean is None or clean.get("link") == "opentherm":
+        return doc
+    choice = await hass.async_add_executor_job(_choice, hass, entry)
+    if choice is None or choice["link"] == "opentherm" or choice["words"] is None:
+        return doc
+    stored = clean["boiler"].get("pick")
+    stored = stored if type(stored) is dict else {}
+    if not stored.get("other") and stored.get("brand") == choice["words"]["brand"] and stored.get("model") == choice["words"]["model"]:
+        return doc
+    from .controller_link import SHARE_PICK
+    try:
+        picked = await _call(hass, entry, lambda c: c.async_share(SHARE_PICK, dict(choice["words"])), True)
+    except SettingsError:
+        return doc
+    return picked if _clean(picked) is not None else doc
 
 
 async def share_pick(hass, entry, item, values):

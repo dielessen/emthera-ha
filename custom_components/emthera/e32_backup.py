@@ -670,7 +670,7 @@ _SECTIONS = {
     "bluetooth": ("Bluetooth sensors", "Bluetooth-sensoren"),
     "heating": ("Rooms", "Ruimtes"),
     "flow": ("Water temperature", "Watertemperatuur"),
-    "boiler_display": ("Boiler model", "Ketelmodel"),
+    "boiler_display": ("Boiler type", "Keteltype"),
     "learned": ("What the Hub has learned", "Wat de Hub heeft geleerd"),
     "learned_boiler": ("What the Hub learned about the boiler", "Wat de Hub over de ketel leerde"),
 }
@@ -718,7 +718,7 @@ _FIELDS = {
     "weather_curve": ("Weather compensation", "Weerafhankelijke regeling"),
     "apply_learned": ("Smart warm-up", "Slim opwarmen"),
     "curve_design_flow_c": ("Water temperature in hard frost (−10 °C)", "Watertemperatuur bij strenge vorst (−10 °C)"),
-    "model": ("Boiler model", "Ketelmodel"),
+    "model": ("Boiler type", "Keteltype"),
     "tuning": ("Comfort and boiler care", "Comfort en zorg voor de ketel"),
     "tuning_manual": ("Comfort and boiler care: set by you", "Comfort en zorg voor de ketel: door jou ingesteld"),
     "learned": ("What the Hub has learned", "Wat de Hub heeft geleerd"),
@@ -736,8 +736,8 @@ _REENTER = {
     "learned_boiler": ("What the Hub learned about the boiler", "Wat de Hub over de ketel leerde"),
 }
 _WARNINGS = {
-    "other_firmware": ("Made with firmware {v}.", "Gemaakt met firmware {v}."),
-    "unknown_key": ("Skipped, not known by this firmware: {v}", "Overgeslagen, onbekend voor deze firmware: {v}"),
+    "other_firmware": ("Made with software {v}.", "Gemaakt met software {v}."),
+    "unknown_key": ("Skipped, not known by this software: {v}", "Overgeslagen, onbekend voor deze software: {v}"),
     "invalid_value": ("Invalid value: {v}", "Ongeldige waarde: {v}"),
     "learned_skipped": ("What the Hub learned could not be read from this backup; it keeps learning from what it has.",
                         "Wat de Hub geleerd heeft kon niet uit deze back-up worden gelezen; hij leert verder met wat hij al weet."),
@@ -768,13 +768,13 @@ _WARNINGS = {
     # rc.2: a backup made before it carries its secrets without the binding to its network settings.
     "secrets_unbound": ("This backup was made before 1.0 rc.2; make a new backup after the restore.",
                         "Deze back-up is van vóór 1.0 rc.2; maak na het terugzetten een nieuwe back-up."),
-    "unknown_boiler_model": ("Unknown boiler model skipped: {v}", "Onbekend ketelmodel overgeslagen: {v}"),
+    "unknown_boiler_model": ("Unknown boiler type skipped: {v}", "Onbekend keteltype overgeslagen: {v}"),
     "unknown_language": ("Unknown language skipped.", "Onbekende taal overgeslagen."),
     # The boiler part of a Hub's backup (the Hub's own sentences, data/html/backup.js); a part that stays out says why.
     "learned_boiler_type": ("What the Hub learned about the boiler comes along. The Hub checks only the type of boiler, not the house: "
-                            "if this backup comes from another house, choose Learn again under Home → Learned afterwards.",
+                            "if this backup comes from another house, choose “Learn again” under Learning afterwards.",
                             "Wat de Hub over de ketel leerde, komt mee. De Hub herkent alleen het type ketel, niet het huis: komt deze "
-                            "back-up uit een ander huis, kies daarna Opnieuw leren onder Huis → Geleerd."),
+                            "back-up uit een ander huis, kies daarna “Opnieuw leren” onder Leren."),
     "learned_boiler_new": ("The Hub still has to get to know your boiler. The first time it heats, your boiler may switch on and off "
                            "more often. As soon as the Hub sees at which water temperature your boiler keeps burning steadily (after "
                            "half an hour of heating at the earliest), it asks for that. You need not do anything.",
@@ -821,7 +821,11 @@ def _coded(table, item, language):
     return _text(table, code, language, detail) if code in table else str(item)
 
 
-def _shown(value, language):
+def _shown(value, language, field=None):
+    if field == "model":  # the boiler type (G8: "none" is empty): its name when the list is here, else the id as it is
+        from .boiler_choice import models_if_loaded
+        known = models_if_loaded().get(value) if type(value) is str else None
+        return known["name"] if type(known) is dict and type(known.get("name")) is str else _shown(None if value == "none" else value, language)
     if value is True:
         return _text(_WORDS, "on", language)
     if value is False:
@@ -871,8 +875,9 @@ def summary_text(summary, language):
             if change["field"] in ("tuning", "tuning_manual") and not change.get("hidden"):
                 lines += _tuning_lines(change, label, language)
                 continue
+            kind = "model" if (change["section"], change["field"]) == ("boiler_display", "model") else None
             value = (_text(_WORDS, "hidden", language) if change.get("hidden")
-                     else f"{_shown(change.get('from'), language)} → {_shown(change.get('to'), language)}")
+                     else f"{_shown(change.get('from'), language, kind)} → {_shown(change.get('to'), language, kind)}")
             lines.append(f"- {label}: {value}")
     if summary["warnings"]:
         lines += ["", _text(_WORDS, "notes", language)]

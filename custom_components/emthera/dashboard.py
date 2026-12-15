@@ -2,7 +2,7 @@
 
 The views, built from the entity registry (renamed entity IDs are followed,
 disabled and absent entities are left out) with built-in cards, the week
-planner and, per room, the room status card (frontend/room-status-card.js):
+planner (the room status card, frontend/room-status-card.js, is no part of the Overview since 1.4.12 but stays a card anyone can add by hand):
 
 * Overview (first), as the owner's sketch: the house card across the top
   (custom:openthermostat-house: what the boiler does now in a band of its
@@ -10,12 +10,14 @@ planner and, per room, the room status card (frontend/room-status-card.js):
   with its reason that leads to Repairs, and the one room that is on; the day so
   far; without a heat request and boiler activity there is no card,
   and the rooms that want heat with the boiler request and the problem tile
-  stand there instead); under it, side by side on a wide screen and in this
-  order on a phone, Rooms (one status card per other room: now, why it heats or
-  not, what it does in a word), Today (when each room warms up and how yesterday
+  stand there instead); under it (1.4.12) the card "Heat now" (custom:openthermostat-warmth, frontend/warmth-now-card.js:
+  the Hub's own drawing of the boiler, the manifolds and the rooms), across the whole width; then, side by side on a wide screen and in this
+  order on a phone, Today (when each room warms up and how yesterday
   went, what weather compensation asks) and House (the holiday planner and the
   outdoor temperature; home or away and the next holiday only while there is no
-  house card, which shows them since 1.4.1). Nothing else;
+  house card, which shows them since 1.4.1). Nothing else. The rooms are in the drawing "Heat now": a room it
+  shows has no block of its own (1.4.12); a room without a Reason sensor keeps its tile under "Rooms" (so does every room
+  while there is no drawing: none has a Reason sensor then);
 * Rooms: per room its thermostat, 24-hour graph, sensors, windows and people,
   and what it learned for that room; then the sensors that feed no single room;
 * Room settings, only with rooms of the older Home Assistant setup: the first
@@ -223,7 +225,7 @@ TEXT = {
         "boiler_messages": "Recent boiler messages",
         "settings": "{room} settings",
         "boiler_request": "Boiler request", "flow": "Water to heating", "return": "Water back",
-        "modulation": "Burner power", "pressure": "Pressure", "dhw": "Hot water", "code": "Display code",
+        "modulation": "Burner power", "pressure": "Water pressure", "dhw": "Hot water", "code": "Display code",
         "max_ch": "Boiler maximum", "status": "Status", "problem": "Heating",
         "starts_hour": "Starts per hour", "short_cycling": "Switching on and off too often",
         "agreement": "Agreement with thermostat",
@@ -236,8 +238,8 @@ TEXT = {
         "shadow": "Watching only: the Hub only calculates and sends nothing to the boiler; your current "
                   "thermostat or the boiler's own control stays in charge.",
         "active": "The Hub controls the boiler.",
-        "next": "Next step: run the boiler test on the Hub's Boiler page and confirm the takeover under "
-                "System → Installation. Until then the Hub sends nothing to the boiler.",
+        "next": "Next step: run the boiler test and confirm the takeover on the Hub, under "
+                "Settings → Heating and boiler → Boiler test and takeover. Until then the Hub sends nothing to the boiler.",
         "how": "The Hub keeps your rooms running, also without Home Assistant.",
         "overview": "Overview",
         "house": "House",
@@ -291,7 +293,7 @@ TEXT = {
         "link_input_quiet": "Room values reach the Hub: none in the last 15 minutes; the last at {at}.",
         "link_input_no": "Room values reach the Hub: no, not since {at}.",
         "link_input_no_plain": "Room values reach the Hub: no.",
-        "link_input_unknown": "Room values reach the Hub: the Hub does not say (older firmware).",
+        "link_input_unknown": "Room values reach the Hub: the Hub does not say (older software).",
         "link_refused": "The Hub refused the last value at {at}: {why}.",
         "link_refused_earlier": "The Hub last refused a value at {at}: {why}.",
         "link_input_fix": "Until they arrive, the Hub runs the rooms on its own sensors and week programs. Home "
@@ -302,11 +304,11 @@ TEXT = {
         "send_timeout": "the broker did not take the value in time",
         "send_unreachable": "Home Assistant could not reach the broker",
         "send_waiting": "too many messages were waiting for the broker",
-        "link_firmware": "Firmware: {version}, up to date.",
-        "link_firmware_unread": "Firmware: {version}. The update list could not be read, so the Hub does not know whether a newer version exists.",
-        "link_firmware_new": "Firmware: {version}; {latest} is available under Settings → Updates.",
-        "link_firmware_skipped": "Firmware: {version}; you skipped {latest}.",
-        "link_firmware_installing": "Firmware: installing {latest} now.",
+        "link_firmware": "Software: {version}, up to date.",
+        "link_firmware_unread": "Software: {version}. The update list could not be read, so the Hub does not know whether a newer version exists.",
+        "link_firmware_new": "Software: {version}; {latest} is available under Settings → Updates.",
+        "link_firmware_skipped": "Software: {version}; you skipped {latest}.",
+        "link_firmware_installing": "Software: installing {latest} now.",
         "link_sent": "Home Assistant last sent a value at {at}.",
         "link_error": "Last send error at {at}.",
         "link_dropped": "Values dropped while the broker did not answer: {n}.",
@@ -319,7 +321,7 @@ TEXT = {
         "why_invalid_value": "the value was outside what it accepts", "why_unknown_room": "it does not know that room",
         "estimates": "Energy and hot water counters",
         "estimates_empty": "This boiler reports no energy or hot water counters yet; boilers that do (EMS+) fill "
-                           "them in here. The Boiler tab and the Hub's Home page estimate the gas per day from "
+                           "them in here. The Boiler tab and the Hub's House page estimate the gas per day from "
                            "the burner power and the boiler's power.",
         "older_rooms": "Rooms (older setup)",
         # 1.4.4 (HA-CARDS-144): every radiator valve on Diagnostics with what it reports and the E32's finding; the words
@@ -526,7 +528,7 @@ TEXT = {
         "weather_idle": "when a room asks for heat, the Hub asks {flow} °C water",
     },
     "nl": {
-        "heating": "Verwarming", "boiler_view": "Ketel", "diagnostics": "Diagnose", "settings_view": "Instellen",
+        "heating": "Verwarming", "boiler_view": "Ketel", "diagnostics": "Diagnose", "settings_view": "Instellingen",
         "room_settings": "Ruimte-instellingen", "now": "Nu", "rooms": "Ruimtes",
         "boiler_messages": "Laatste ketelmeldingen",
         "settings": "Instellingen {room}",
@@ -545,15 +547,15 @@ TEXT = {
         "shadow": "Meekijken: de Hub rekent alleen en stuurt niets naar de ketel; je huidige thermostaat of de "
                   "eigen regeling van de ketel blijft de baas.",
         "active": "De Hub regelt de ketel.",
-        "next": "Volgende stap: doe de keteltest op de pagina Ketel van de Hub en bevestig de overname onder "
-                "Systeem → Installatie. Tot dan stuurt de Hub niets naar de ketel.",
+        "next": "Volgende stap: doe de keteltest en bevestig de overname op de Hub, onder "
+                "Instellingen → Verwarming en ketel → Keteltest en overname. Tot dan stuurt de Hub niets naar de ketel.",
         "how": "De Hub houdt je ruimtes op temperatuur, ook zonder Home Assistant.",
         "overview": "Overzicht",
         "house": "Huis",
         "learning_view": "Leren",
         "per_room": "Per ruimte",
         "care_link": "Comfort en zorg voor de ketel",
-        "settings_heating": "Instellen → Verwarming en ketel", "configure_heating": "Configureren → Verwarming en ketel",
+        "settings_heating": "Instellingen → Verwarming en ketel", "configure_heating": "Configureren → Verwarming en ketel",
         "row_smart_on": "Slim opwarmen aan", "row_smart_off": "Slim opwarmen uit",
         "row_curve_on": "Weerafhankelijke regeling aan", "row_curve_off": "Weerafhankelijke regeling uit",
         "row_style": "Comfortstijl {style}",
@@ -596,7 +598,7 @@ TEXT = {
         "link_input_quiet": "Ruimtewaarden komen aan bij de Hub: geen in de laatste 15 minuten; de laatste om {at}.",
         "link_input_no": "Ruimtewaarden komen aan bij de Hub: nee, niet meer sinds {at}.",
         "link_input_no_plain": "Ruimtewaarden komen aan bij de Hub: nee.",
-        "link_input_unknown": "Ruimtewaarden komen aan bij de Hub: de Hub meldt het niet (oudere firmware).",
+        "link_input_unknown": "Ruimtewaarden komen aan bij de Hub: de Hub meldt het niet (oudere software).",
         "link_refused": "De Hub weigerde de laatste waarde om {at}: {why}.",
         "link_refused_earlier": "De Hub weigerde het laatst een waarde om {at}: {why}.",
         "link_input_fix": "Tot ze aankomen regelt de Hub de ruimtes met zijn eigen sensoren en weekprogramma's. Home "
@@ -607,11 +609,11 @@ TEXT = {
         "send_timeout": "de broker nam de waarde niet op tijd aan",
         "send_unreachable": "Home Assistant bereikte de broker niet",
         "send_waiting": "er wachtten te veel berichten op de broker",
-        "link_firmware": "Firmware: {version}, actueel.",
-        "link_firmware_unread": "Firmware: {version}. De updatelijst kon niet worden gelezen, dus de Hub weet niet of er een nieuwere versie is.",
-        "link_firmware_new": "Firmware: {version}; {latest} staat klaar onder Instellingen → Updates.",
-        "link_firmware_skipped": "Firmware: {version}; je hebt {latest} overgeslagen.",
-        "link_firmware_installing": "Firmware: {latest} wordt nu geïnstalleerd.",
+        "link_firmware": "Software: {version}, actueel.",
+        "link_firmware_unread": "Software: {version}. De updatelijst kon niet worden gelezen, dus de Hub weet niet of er een nieuwere versie is.",
+        "link_firmware_new": "Software: {version}; {latest} staat klaar onder Instellingen → Updates.",
+        "link_firmware_skipped": "Software: {version}; je hebt {latest} overgeslagen.",
+        "link_firmware_installing": "Software: {latest} wordt nu geïnstalleerd.",
         "link_sent": "Home Assistant stuurde de laatste waarde om {at}.",
         "link_error": "Laatste verzendfout om {at}.",
         "link_dropped": "Waarden die wegvielen omdat de broker niet antwoordde: {n}.",
@@ -754,7 +756,7 @@ TEXT = {
         "noticed": "Opgevallen",
         "curve_floor": "De laagste watertemperatuur beslist hier: de weerafhankelijke regeling zou {curve} °C vragen, maar je "
                        "ketel brandt pas rustig door vanaf water van ongeveer {floor} °C, dus de Hub vraagt {floor} °C.",
-        "today": "Vandaag", "home_or_away": "Thuis of weg", "holiday": "Vakantie", "plan": "Plannen",
+        "today": "Vandaag", "home_or_away": "Thuis of afwezig", "holiday": "Vakantie", "plan": "Plannen",
         "when_today": "Vandaag", "when_tomorrow": "Morgen", "when_date": "Op {date}",
         "warm_up_at": "{when} begint {room} om **{start}** met opwarmen, zodat het om **{time}** {target} °C is.",
         "warm_up_estimate": "{when} begint {room} om **{start}** (schatting) met opwarmen, zodat het om **{time}** {target} °C is.",
@@ -2504,8 +2506,9 @@ class RoomDashboard:
         # follow it by themselves (WP15 G10).
         entry = self.hass.config_entries.async_get_entry(self.entry_id)
         # 1.4.11: and the boiler bus the Hub says it has (an OpenTherm boiler's faults card exists from that moment).
+        # 1.4.12: and the manifolds of the Hub's Shelly record (the "Heat now" card draws them: their rooms and parts).
         signature = (self._signature(self._hub), getattr(cache, "profile_sequence", None), _metered(entry, None),
-                     getattr(cache, "link", None))
+                     getattr(cache, "link", None), self._manifolds())
         if signature != self._hub_signature:
             self._hub_signature = signature
             self._schedule_refresh()
@@ -2584,6 +2587,62 @@ class RoomDashboard:
             rooms = {room_id: room for room_id, room in rooms.items() if room_id in hub.rooms}
         return dict(sorted(rooms.items(), key=lambda pair: (
             order.index(pair[0]) if pair[0] in order else len(order), pair[0])))
+
+    def _manifolds(self):
+        """The manifolds the Hub's Shelly record names (at most two), as the Hub's Overview draws them (overview.js
+        manifoldsOf): a floor circuit that is in use and has rooms. [{id, name, rooms, probe, plug}]; [] while the record
+        has not been read yet. ``probe``, ``valve`` and ``plug`` say whether a part is chosen (the entities come from ``_warmth_card``)."""
+        from .floor_circuits import circuits_of, known_record
+        record = known_record(self._heating_hub())
+        found = []
+        for circuit in circuits_of(record) if record is not None else []:
+            if circuit.get("kind") != "floor" or circuit.get("in_use") is False or type(circuit.get("rooms")) is not list:
+                continue
+            probes, pump, manifold = circuit.get("probes"), circuit.get("pump"), circuit.get("manifold")
+            name = circuit.get("name")
+            found.append({
+                "id": circuit["id"], "name": name.strip()[:40] if type(name) is str else "",
+                "rooms": [room for room in circuit["rooms"] if type(room) is str],
+                "probe": type(probes) is dict and type(probes.get("supply")) is str and bool(probes["supply"]),
+                "valve": type(manifold) is dict and type(manifold.get("valve")) is str and bool(manifold["valve"]),
+                "plug": type(pump) is dict and type(pump.get("device")) is int and pump["device"] > 0})
+        return tuple(tuple(sorted((key, tuple(value) if type(value) is list else value) for key, value in item.items()))
+                     for item in found[:2])
+
+    def _warmth_card(self, registry, names, e32_room_entities, essential, fields, hub, entry, e32_rooms):
+        """1.4.12: the Overview's "Heat now" card (frontend/warmth-now-card.js): the Hub's drawing of the boiler, the
+        manifolds and the rooms. Home Assistant knows the boiler (what it does, its power, the water there and back),
+        each room (its Reason sensor, temperature, target, heat demand) and of a manifold the probe's temperature and
+        whether the pump is on. A manifold with a valve gets the Valve open sensor (how far it is open, or that it does
+        not report), for the card's line "valve open … %". None without a room that has its Reason sensor."""
+        from .e32_shelly import VALVE_KEY
+        from .room_overview import WARMTH_CARD_TYPE
+        rooms = [{"id": room_id, "name": names[room_id], "reason": room["reason"],
+                  **{key: room[key] for key in ("temperature", "setpoint", "demand") if room.get(key)}}
+                 for room_id, room in e32_room_entities.items() if room.get("reason")]
+        if not rooms:
+            return None
+
+        def entity(platform, circuit_id, key):
+            return registry.async_get_entity_id(platform, DOMAIN, f"{self.prefix}_e32_circuit_{circuit_id}_{key}")
+
+        manifolds = []
+        for item in (dict(row) for row in self._manifolds()):
+            manifolds.append({"name": item["name"], "rooms": list(item["rooms"]),
+                              "has_probe": item["probe"], "has_valve": item["valve"], "has_pump": item["plug"],
+                              **{key: value for key, value in (
+                                  ("probe", entity("sensor", item["id"], "supply") if item["probe"] else None),
+                                  ("valve", entity("sensor", item["id"], VALVE_KEY) if item["valve"] else None),
+                                  ("pump", entity("binary_sensor", item["id"], "pump") if item["plug"] else None),
+                                  ("problem", entity("sensor", item["id"], "problem") if item["plug"] else None)) if value}})
+        from .v1_ot_fields import boiler_link
+        boiler = {key: value for key, value in (("activity", hub.get("boiler_activity")), ("heating", fields.get("heating_active")),
+                                                ("flow", essential("flow")), ("back", essential("return")),
+                                                ("power", essential("modulation"))) if value}
+        return {"type": WARMTH_CARD_TYPE, "rooms": rooms, "manifolds": manifolds, "boiler": boiler,
+                "link": "OpenTherm" if entry is not None and boiler_link(self.hass, entry) == "opentherm" else "EMS",
+                # Where a tap on the boiler and on a manifold leads: the Boiler tab, and the circuits of the Settings tab.
+                "links": {"boiler": f"/{self.path}/boiler", "manifold": self._settings_link(e32_rooms, "heating/circuits")}}
 
     def _e32_ble(self, entries):
         head = f"{self.prefix}_e32_ble_"
@@ -2827,22 +2886,26 @@ class RoomDashboard:
                 if type(source) is dict and source.get("type") == "ble" and source.get("id") in ble:
                     in_room[source["id"]] = None if source["id"] in in_room else room_id
         names = {room_id: self._room_name(room_id, heating_hub, label) for room_id in e32_room_entities}
+        # 1.4.12: under the house card, across the whole width: the Hub's drawing "Heat now". A section that hid itself while
+        # none of its cards had a value now always shows (this card has no visibility of its own: it says what is missing).
+        warmth = _full(self._warmth_card(registry, names, e32_room_entities, essential, fields, hub, entry, e32_rooms))
+        # 1.4.12: a room the drawing shows needs no block of its own under "Rooms" (the Rooms tab has all it has and more).
+        # The drawing reads Home Assistant alone (the rooms' Reason sensors), so it does not wait for the Hub's software;
+        # only a room without a Reason sensor (an older registry) keeps its tile, and so does every room without the drawing.
+        drawn = {room["id"] for room in warmth["rooms"]} if warmth is not None else set()
+        if warmth is not None:
+            if top is None:
+                top = _span(_section(warmth), 4, cards=None)
+            else:
+                top["cards"].append(warmth)
+                top.pop("visibility", None)
+        # Every room the drawing does not show keeps a block under Rooms: a room without a Reason sensor (an older
+        # integration's registry) its temperature as a tile, the rooms that are on first (rc.5). A room with a Reason
+        # sensor is always in the drawing, so this is never a status card (1.4.12).
         room_cards = []
-        # rc.5 (P18, the owner's sketch): every room under Rooms, also the one the house card shows (the card is its
-        # summary; the status card its line, its chips and the tap to its history); the rooms that are on first.
         for room_id in [*switched_on, *(room_id for room_id in e32_room_entities if room_id not in switched_on)]:
             room = e32_room_entities[room_id]
-            if room.get("reason"):
-                # rc.5 (P18): its chips "Smart warm-up on" (the switch) and at home, away or on holiday (the house mode).
-                # 1.4: the card's "Settings" button opens this room in the settings view.
-                # 1.4.1: its heating type (radiator or floor heating, the room's settings) as the card's icon.
-                emitter = (self._plan_room(heating_hub, room_id) or {}).get("emitter")
-                room_cards.append({"type": ROOM_STATUS_CARD_TYPE, "entity": room["reason"], "name": names[room_id],
-                                   **{key: value for key, value in (("smart", flow.get("apply_learned")),
-                                                                    ("mode", house_mode)) if value},
-                                   **({"emitter": emitter} if emitter in ("radiator", "floor") else {}),
-                                   "room_id": room_id, "settings_path": self.settings_path})
-            else:  # a registry without the Reason sensor (older integration): the temperature at least
+            if room_id not in drawn:
                 room_cards.append(_wide(_tile(room.get("temperature") or room.get("setpoint"), names[room_id],
                                               "mdi:home-thermometer-outline")))
         # Today: when each room that is on warms up next, and what weather compensation asks now.

@@ -31,12 +31,12 @@ const TEXTS = {
   'just now': 'zojuist',
   '{n} min ago': '{n} min geleden',
   '{n} h ago': '{n} uur geleden',
-  'As the house': 'Als het huis',
+  'As the house': 'Zoals het huis',
   'Window contacts': 'Raamcontacten',
   'Door contacts': 'Deurcontacten',
   'Pause after (windows)': 'Pauze na (ramen)',
   'Pause after (doors)': 'Pauze na (deuren)',
-  'As the house ({value})': 'Als het huis ({value})',
+  'As the house ({value})': 'Zoals het huis ({value})',
   'The house value applies; you change it under House.': 'De waarde van het huis geldt; die wijzig je onder Huis.',
   'Own value': 'Eigen waarde',
   'This room uses its own value.': 'Deze ruimte gebruikt een eigen waarde.',
@@ -49,7 +49,7 @@ const TEXTS = {
   'At most {max} radiator valves per room.': 'Hoogstens {max} radiatorkranen per ruimte.',
   'Add a valve': 'Kraan toevoegen',
   'Driven by position': 'Gestuurd op stand',
-  'Persons of this room': 'Personen van deze ruimte',
+  'People in this room': 'Personen van deze ruimte',
   'Empty: the room follows the house.': 'Leeg: de ruimte volgt het huis.',
   'Temperature when this room\'s people are away': 'Temperatuur als de mensen van deze ruimte weg zijn',
   'Who gets them': 'Wie krijgt ze',
@@ -288,7 +288,7 @@ function personsField(ctx) {
   const {kit, t, model} = ctx, m = model.persons, value = copy(o.value), body = kit.h('div', {class: 'rr-group'});
   const api = kit.shell('persons', o, body, false), emit = () => o.onChange?.(copy(value)), unit = model.unit || '°C';
   const range = m.away_range || {minimum: unit === '°F' ? 41 : 5, maximum: unit === '°F' ? 77 : 25};
-  body.append(kit.fields.entity({hass: ctx.hass, key: 'persons:entity_ids', label: t('Persons of this room'), multiple: true, disabled: o.disabled, showIds: false,
+  body.append(kit.fields.entity({hass: ctx.hass, key: 'persons:entity_ids', label: t('People in this room'), multiple: true, disabled: o.disabled, showIds: false,
    choices: (m.choices || []).map(c => c.entity_id), names: names(m.choices), value: value.entity_ids, placeholder: t('Search by name'),
    help: t('Empty: the room follows the house.'), onChange: v => { value.entity_ids = v; emit(); }}).el);
   if (model.features?.room_away !== false) body.append(ownOrHouse(ctx, {key: 'persons:away_temperature', label: t('Temperature when this room\'s people are away'),

@@ -374,7 +374,7 @@ TEXT = {
         "source_dropped": "{room} op de Hub gebruikte {old} als een van zijn temperatuurbronnen; die bron verdwijnt "
                           "met de oude ruimte en {room} houdt zijn andere bronnen.",
         "source_kept": "{room} op de Hub gebruikte {old} als temperatuurbron en de oude ruimte heeft niets om die "
-                       "te vervangen: {room} heeft geen temperatuurbron tot je er een kiest (Instellen → "
+                       "te vervangen: {room} heeft geen temperatuurbron tot je er een kiest (Instellingen → "
                        "Ruimtes op het Emthera-dashboard, of de melding \"Kies een temperatuurbron voor {room}\" onder Reparaties).",
         "setpoint": "{room} op de Hub nam de gewenste temperatuur van {old}; dat wordt {new}.",
         "setpoint_dropped": "{room} op de Hub nam de gewenste temperatuur van {old}; voortaan volgt {room} zijn "

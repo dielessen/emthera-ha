@@ -91,7 +91,7 @@
       "move_failed": "The move did not complete. Nothing of yours was changed or lost. If the previous version's folder is gone, the integration is not running until the move succeeds: try again, or install the previous version again. The log says why."
     },
     "create_entry": {
-      "e32_next_steps": "Next: choose Configure on this integration and then Hub connection. Before that, connect the Hub to your MQTT broker on its web page (System → Settings → Home Assistant → MQTT broker). After connecting, Home Assistant goes straight on to your first room."
+      "e32_next_steps": "Next: choose Configure on this integration and then Hub connection. Before that, connect the Hub to your MQTT broker on its web page (Settings → System → Home Assistant → MQTT broker). After connecting, Home Assistant goes straight on to your first room."
     }
   },
   "options": {
@@ -119,7 +119,7 @@
         "data_description": {
           "presence_entities": "Optional. The people of the house (person entities), or a group, zone (for example zone.home), device tracker or switch that is on while someone is home.",
           "away_delay": "Minutes everyone must be away before the house counts as away, so a short errand does not cool the house. 0: at once.",
-          "away_temperature": "Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; a room below 8 °C always asks for heat). The same setting as \"Temperature when nobody is home\" on the Hub device and on the Hub's Home page."
+          "away_temperature": "Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; a room below 8 °C always asks for heat). The same setting as \"Temperature when nobody is home\" on the Hub device and on the Hub's House page."
         }
       },
       "comfort_settings": {
@@ -231,7 +231,7 @@
         "data_description": {
           "legacy_readback": "Nothing from old records is switched back on. Records that do not fit are still refused.",
           "controller_id": "The Hub ID as shown in the Hub device settings. It must match exactly.",
-          "week_reviewed": "Only when the Hub firmware supports it."
+          "week_reviewed": "Only when the Hub software supports it."
         }
       },
       "installation_source_review": {
@@ -484,7 +484,7 @@
       },
       "e32_devices": {
         "title": "Hub devices",
-        "description": "{saved}The sensors and devices the Hub talks to itself, also without Home Assistant: the same as on the Hub's page System → Devices.\n\n**On EMS:** {bus}",
+        "description": "{saved}The sensors and devices the Hub talks to itself, also without Home Assistant: the same as on the Hub's page Settings → Devices.\n\n**On EMS:** {bus}",
         "menu_options": {
           "ble_sensors": "Bluetooth sensors",
           "shelly_devices": "Shelly devices",
@@ -525,7 +525,7 @@
         },
         "data_description": {
           "address": "The address you use to open the Hub's web page. To use an encrypted connection (https), enter the Hub's https address; Home Assistant then asks you to confirm its fingerprint. A connection you made before stays as it is until you do.",
-          "password": "The password you chose when you first used the Hub (user name admin; you can change it on the Hub under System → Password). Leave empty to keep the stored one.",
+          "password": "The password you chose when you first used the Hub (user name admin; you can change it on the Hub under Settings, System, Password and language). Leave empty to keep the stored one.",
           "mqtt_username": "A user the MQTT broker knows. With the Mosquitto add-on that is a Home Assistant user (Settings → People → Users). Home Assistant does not create one for you.",
           "mqtt_password": "The password of that user. Home Assistant puts it on the Hub and does not keep it.",
           "mqtt_broker": "The address at which the Hub reaches the broker, with :port when it is not 1883. Home Assistant fills it in when it knows it. It is only used with a user name and password."
@@ -668,15 +668,15 @@
             }
           },
           "persons": {
-            "name": "Persons",
+            "name": "People",
             "description": "Optional. Who uses this room. While all of them are away, the room uses its own away temperature (or the house one), also when others are home. Empty: the room follows the house (Settings → House → Presence and away temperature on the Emthera dashboard).",
             "data": {
-              "persons": "Persons of this room",
+              "persons": "People in this room",
               "away_temperature": "Temperature when this room's people are away"
             },
             "data_description": {
               "persons": "Home as soon as one of them is home; away only after all of them have been away for the house's away delay. A person whose place is unknown counts as home. House mode Home keeps every room on its program; Away and Holiday lower every room.",
-              "away_temperature": "Used while all persons of this room are away and someone else is home. Empty: the house away temperature ({house_away}). When everyone is away, every room uses the house away temperature. A room that is already cooler stays cooler."
+              "away_temperature": "Used while all people of this room are away and someone else is home. Empty: the house away temperature ({house_away}). When everyone is away, every room uses the house away temperature. A room that is already cooler stays cooler."
             }
           },
           "valves": {
@@ -694,7 +694,7 @@
             "data_description": {
               "valves": "Their thermostat (climate) entities, at most 4 per room. Valve control stays off until you switch it on below.\n\n{valve_routes}",
               "kept": "Zigbee2MQTT valves stored on the Hub that Home Assistant does not know (any more). They keep working as they are; deselect one to remove it.",
-              "gateway_valves": "The Shelly BLU TRVs of the Hub's BLU Gateway in this room (a valve is added to its gateway under Hub devices → Shelly devices, or on the Hub's page System → Devices). Up to 8 valves per room with these.",
+              "gateway_valves": "The Shelly BLU TRVs of the Hub's BLU Gateway in this room (a valve is added to its gateway under Hub devices → Shelly devices, or on the Hub under Settings → Devices). Up to 8 valves per room with these.",
               "loop_valves": "Which of the chosen valves sit on the floor manifold (Floor loop valve): the Hub opens and closes them itself. The others are radiator valves.",
               "keep_open": "Keep this radiator open as the water's path: the Hub keeps this radiator valve open while no other way for the water is open (until you know the boiler has a bypass). Not for a floor loop valve.",
               "control": "On: these valves follow the room (only while the Hub controls the boiler itself). Off: the valves keep their own settings and nothing is sent to them.",
@@ -824,7 +824,7 @@
       },
       "e32_restore": {
         "title": "Restore settings to this Hub",
-        "description": "Home Assistant backs up the settings of your Hub every day and keeps {count} backup(s): the newest of each of the last 7 days, and the one made right before the last restore. A backup holds the network and time settings, MQTT and the Home Assistant link, the rooms with their week programs, the Bluetooth sensors, the water temperature settings and the boiler model, with the MQTT password and Bluetooth keys encrypted. The Wi-Fi password and the Hub password are never in it.\n\nChoose the backup to put back. The Hub checks it first and shows what changes; nothing changes before you confirm.\n\nReplacing a broken Hub: flash the firmware over USB, connect the new Hub to your network (Wi-Fi setup or Ethernet), then enter its address and password here.",
+        "description": "Home Assistant backs up the settings of your Hub every day and keeps {count} backup(s): the newest of each of the last 7 days, and the one made right before the last restore. A backup holds the network and time settings, MQTT and the Home Assistant link, the rooms with their week programs, the Bluetooth sensors, the water temperature settings and the boiler type, with the MQTT password and Bluetooth keys encrypted. The Wi-Fi password and the Hub password are never in it.\n\nChoose the backup to put back. The Hub checks it first and shows what changes; nothing changes before you confirm.\n\nReplacing a broken Hub: flash the software over USB, connect the new Hub to your network (Wi-Fi setup or Ethernet), then enter its address and password here.",
         "data": {
           "backup": "Backup",
           "address": "Hub web address",
@@ -842,7 +842,7 @@
       },
       "e32_restore_confirm": {
         "title": "Restore these settings?",
-        "description": "Backup of {created}, as the Hub checked it:\n\n{summary}\n\nThe rooms keep the mode of the backup. The takeover of the boiler is not part of a backup: a new or reset Hub sends nothing to the boiler until you confirm the takeover on its page (on a Hub: System → Installation; on the old gateway: the Rooms page). Before the restore Home Assistant also saves a backup of the Hub as it is now.",
+        "description": "Backup of {created}, as the Hub checked it:\n\n{summary}\n\nThe rooms keep the mode of the backup. The takeover of the boiler is not part of a backup: a new or reset Hub sends nothing to the boiler until you confirm the takeover on its page (on a Hub: Settings → Heating and boiler → Boiler test and takeover; on the old gateway: the Rooms page). Before the restore Home Assistant also saves a backup of the Hub as it is now.",
         "data": {
           "confirm": "Restore these settings on this Hub"
         },
@@ -882,7 +882,7 @@
       },
       "comfort_care": {
         "title": "Comfort and boiler care",
-        "description": "{saved}The Hub sets these itself and keeps adjusting them as it learns your house. Change one only if you want it differently. The same settings as on the Hub's Home page.\n\nNow:\n{settings}",
+        "description": "{saved}The Hub sets these itself and keeps adjusting them as it learns your house. Change one only if you want it differently. The same settings as on the Hub under Settings → Heating and boiler → Comfort and boiler care.\n\nNow:\n{settings}",
         "menu_options": {
           "comfort_care_knob": "Change a setting",
           "comfort_care_auto_all": "Back to automatic for all",
@@ -898,7 +898,7 @@
           "knob": "Setting"
         },
         "data_description": {
-          "knob": "The settings of the Hub's Home page, section Comfort and boiler care."
+          "knob": "The settings of the Hub under Settings → Heating and boiler → Comfort and boiler care."
         }
       },
       "comfort_care_auto_value": {
@@ -945,7 +945,7 @@
       },
       "e32_logging": {
         "title": "Hub system log",
-        "description": "Send the Hub's log to a syslog server on your network, for example to look into a problem. The Hub keeps its own log as well (Diagnostics and system log on its web page).",
+        "description": "Send the Hub's log to a syslog server on your network, for example to look into a problem. The Hub keeps its own log as well (Diagnostics → Diagnostics and system log).",
         "data": {
           "syslog_enabled": "Send to a syslog server",
           "server": "Syslog server",
@@ -979,13 +979,12 @@
       },
       "heating_boiler": {
         "title": "Heating and boiler",
-        "description": "{saved}Warm-up, weather and water temperature, the heating circuits, comfort and care for the boiler, and your boiler model.",
+        "description": "{saved}Warm-up, weather and water temperature, the heating circuits, and comfort and care for the boiler.",
         "menu_options": {
           "heating_boiler_limits": "Water temperature limits",
           "heating_circuits": "Heating circuits (pump)",
           "heating_manifolds": "Manifolds (pump)",
           "heating_circuits_manifolds": "Manifolds and heating circuits (pump)",
-          "boiler_model": "Boiler model",
           "back": "← Back",
           "done": "Done",
           "comfort_care": "Comfort and boiler care",
@@ -993,19 +992,9 @@
           "heating_flow": "Smart warm-up and weather compensation"
         }
       },
-      "boiler_model": {
-        "title": "Boiler model",
-        "description": "Choose your boiler, as on the Hub's Boiler page. It names the boiler in Home Assistant and on the Hub and chooses the explanation of its display codes; it does not change how the boiler is controlled.\n\nNow: {current}.{recognised}",
-        "data": {
-          "model": "Boiler model"
-        },
-        "data_description": {
-          "model": "Choosing a model only names your boiler; whether the Hub may control it is shown under Boiler recognition."
-        }
-      },
       "ble_sensors": {
         "title": "Bluetooth sensors",
-        "description": "{saved}The Bluetooth sensors paired with the Hub. Rename or forget them here; collect all changes first and save them together: after saving, the Hub restarts once, about 30 seconds later, to use them. Pairing a new sensor (scan and key) is done on the Hub's page System → Devices, next to the sensor. Which room a sensor measures is set per room under Rooms.\n\n{sensors}\n\n{pending}",
+        "description": "{saved}The Bluetooth sensors paired with the Hub. Rename or forget them here; collect all changes first and save them together: after saving, the Hub restarts once, about 30 seconds later, to use them. Pairing a new sensor (scan and key) is done on the Hub under Settings → Devices, next to the sensor. Which room a sensor measures is set per room under Rooms.\n\n{sensors}\n\n{pending}",
         "menu_options": {
           "ble_rename": "Rename a sensor",
           "ble_forget": "Forget a sensor",
@@ -1048,7 +1037,7 @@
       },
       "shelly_devices": {
         "title": "Shelly devices",
-        "description": "{saved}The Plug of the floor pump, The Pill with its temperature probes and the BLU Gateway of the radiator valves. The Hub talks to them itself over your home network, also without Home Assistant.\n\n{devices}\n\nThe probe roles of The Pill, looking for valves at the gateway, and a device's name, address or password are set on the Hub's page System → Devices.",
+        "description": "{saved}The Plug of the floor pump, The Pill with its temperature probes and the BLU Gateway of the radiator valves. The Hub talks to them itself over your home network, also without Home Assistant.\n\n{devices}\n\nThe probe roles of The Pill, looking for valves at the gateway, and a device's name, address or password are set on the Hub under Settings → Devices.",
         "menu_options": {
           "shelly_add": "Add a device",
           "shelly_valve_add": "Add a valve to a BLU Gateway",
@@ -1071,7 +1060,7 @@
       },
       "shelly_add_device": {
         "title": "What does it do?",
-        "description": "Found at {ip}: Shelly {model}, firmware {version}.",
+        "description": "Found at {ip}: Shelly {model}, software {version}.",
         "data": {
           "kind": "What does it do?",
           "label": "Name",
@@ -1098,7 +1087,7 @@
       },
       "shelly_valve_add": {
         "title": "Add a valve",
-        "description": "Pair the valve with the gateway in the Shelly app first. Then add it here by its number, from 200 to 299. Choose the valve's room under Rooms → the room → Radiator valves.",
+        "description": "Pair the valve with the gateway in the Shelly app first. Then add it here by its number, from 200 to 299. Choose the valve's room under Rooms → the room → Set up this room → Valves.",
         "data": {
           "gateway": "BLU Gateway",
           "valve": "Valve number",
@@ -1112,7 +1101,7 @@
       },
       "shelly_valve_remove": {
         "title": "Remove valves",
-        "description": "The Hub stops reading and driving these valves. A valve in a room stays there until you remove it under Rooms → the room → Radiator valves.\n\nIn a room now:\n{rooms}",
+        "description": "The Hub stops reading and driving these valves. A valve in a room stays there until you remove it under Rooms → the room → Set up this room → Valves.\n\nIn a room now:\n{rooms}",
         "data": {
           "valves": "Valves",
           "confirm": "Remove these valves"
@@ -1234,7 +1223,7 @@
           "holiday_temperature": "Temperature on holiday"
         },
         "data_description": {
-          "holiday_temperature": "The same setting as \"Temperature on holiday\" on the Hub device and on the Hub's Home page."
+          "holiday_temperature": "The same setting as \"Temperature on holiday\" on the Hub device and on the Hub's House page."
         }
       },
       "boiler_settings": {
@@ -1421,7 +1410,7 @@
         "data_description": {
           "on": "Off: no messages about the house.",
           "kinds": "Choose which problems you want to hear about.",
-          "maintenance": "The boiler asking for maintenance, a new version of the Hub firmware or of this integration, the daily backup of the Hub settings that keeps failing, the Hub ready to plan the heating, and the question whether to switch summer mode on or off."
+          "maintenance": "The boiler asking for maintenance, a new version of the Hub software or of this integration, the daily backup of the Hub settings that keeps failing, the Hub ready to plan the heating, and the question whether to switch summer mode on or off."
         }
       },
       "notify_rooms": {
@@ -1473,7 +1462,7 @@
       },
       "controller_pin": {
         "title": "Confirm the encrypted connection",
-        "description": "Home Assistant opened an encrypted connection to {address} without sending anything, and the device showed this key:\n\nFingerprint: {fingerprint}\nNames: {names}\nValid until: {valid_until}\n\nOpen the Hub's own page (Settings → Security) and compare the fingerprint. Only confirm when it is exactly the same. From then on Home Assistant talks to this address only when the device shows this key, and a different key is never accepted silently.\n\nThis is the first connection, so only comparing the fingerprint shows that nobody sits between Home Assistant and the device right now. Plain http connections to this device, for example from a browser, stay as they are.",
+        "description": "Home Assistant opened an encrypted connection to {address} without sending anything, and the device showed this key:\n\nFingerprint: {fingerprint}\nNames: {names}\nValid until: {valid_until}\n\nOpen the Hub's own page (Settings → System → Network) and compare the fingerprint. Only confirm when it is exactly the same. From then on Home Assistant talks to this address only when the device shows this key, and a different key is never accepted silently.\n\nThis is the first connection, so only comparing the fingerprint shows that nobody sits between Home Assistant and the device right now. Plain http connections to this device, for example from a browser, stay as they are.",
         "data": {
           "confirm": "The fingerprint is the same as on the Hub's page"
         },
@@ -1532,7 +1521,7 @@
       "invalid_tpi_travel_or_minimum_times": "With TPI the shortest on time must cover the time to open fully, and the shortest on time plus the rest must fit in the cycle",
       "pump_times_without_pump": "Clear both pump times when no group pump is selected.",
       "invalid_position_range": "Minimum position must be below maximum position.",
-      "group_count": "At most 8 desired groups. This is not proof of firmware capacity.",
+      "group_count": "At most 8 desired groups. This is not proof of software capacity.",
       "actuator_count": "At most 64 valves and other controlled devices in total. Remove some and save again.",
       "room_actuator_limit": "At most 8 desired actuator declarations per room.",
       "duplicate_actuator_or_missing_reference": "Use a different identifier for each actuator, and existing room/group references.",
@@ -1547,29 +1536,29 @@
       "controller_password_required": "Enter the Hub administrator password. A saved password can only be reused for the same address.",
       "controller_auth_failed": "The Hub did not accept this password. Use the password of the Hub web page (user admin).",
       "controller_unreachable": "The Hub cannot be reached. Check its address and network connection.",
-      "controller_update_required": "The firmware on this Hub is too old for this version of the integration. Update the Hub first: on its web page open System → Firmware update and install the latest release, then connect again.",
-      "controller_busy_or_conflict": "The Hub is updating or restarting, or it waits for a restart. Wait until its web page opens normally (restart it there under System → Restart device if it asks for that), then try again.",
-      "controller_broker_setup_required": "The Hub needs its own MQTT login first. On the Hub, open System → Settings → Home Assistant → MQTT broker, tick “Connect to the MQTT broker”, enter the broker address and port and a broker user name and password, save and let the Hub restart. The Hub does not connect to Home Assistant through a broker without a login.",
-      "controller_source_conflict": "This Hub is linked to another Emthera installation, so Home Assistant changed nothing. To link it to this installation instead: on the Hub's page open System → Settings, panel Home Assistant, untick “Home Assistant link”, empty the installation profile under “Installation identity and limits (advanced)” if one is shown, choose Save settings, let the Hub restart and connect again here.",
+      "controller_update_required": "The software on this Hub is too old for this version of the integration. Update the Hub first: on its web page open Settings → System → Software update and install the latest release, then connect again.",
+      "controller_busy_or_conflict": "The Hub is updating or restarting, or it waits for a restart. Wait until its web page opens normally (restart the Hub there under Settings → System → Restart device if it asks for that), then try again.",
+      "controller_broker_setup_required": "The Hub needs its own MQTT login first. On the Hub, open Settings → System → Home Assistant → MQTT broker, tick “Connect to the MQTT broker”, enter the broker address and port and a broker user name and password, save and let the Hub restart. The Hub does not connect to Home Assistant through a broker without a login.",
+      "controller_source_conflict": "This Hub is linked to another Emthera installation, so Home Assistant changed nothing. To link it to this installation instead: on the Hub's page open Settings → System → Home Assistant, under “Link”, untick “Home Assistant link”, empty the installation profile under “Installation identity and limits (advanced)” if one is shown, choose Save settings, let the Hub restart and connect again here.",
       "controller_hub_other_base": "This Hub holds this installation's link, but with another MQTT base (the first part of its MQTT topics), so Home Assistant changed nothing. Put this installation's settings on it: Settings → Installation → Maintenance → Restore settings to this Hub on the Emthera dashboard.",
       "controller_old_rooms_profile_changed": "The room profile of this installation's old Home Assistant rooms no longer fits this Hub, so Home Assistant changed nothing. Move the rooms to the Hub's room plan: Settings → Installation → Maintenance → Remove old Home Assistant rooms on the Emthera dashboard.",
       "controller_built_in_source": "This copy of the Emthera integration was changed: a fixed link for this installation is built into it, so Home Assistant changed nothing. Reinstall the released Emthera integration, then connect again here.",
       "controller_other_hub_old_rooms": "This is another Hub than the one this installation used, and this installation still has old Home Assistant rooms that belong to the previous device, so nothing was changed. With the old device still connected, remove the old rooms first (Settings → Installation → Maintenance → Remove old Home Assistant rooms on the Emthera dashboard), then connect this Hub here.",
       "controller_hub_of_other_entry": "This Hub is already used by another Emthera installation in this Home Assistant, so nothing was changed. Enter the address of this installation's own Hub.",
-      "controller_new_hub_no_backup": "The Hub at this address is another Hub than the one this installation used, and it is not linked to an Emthera installation. Home Assistant has no backup of this installation to put on it, so nothing was changed. Put the old device's settings on it with a backup file on the Hub's page (System → Backup and restore), then connect again here.",
+      "controller_new_hub_no_backup": "The Hub at this address is another Hub than the one this installation used, and it is not linked to an Emthera installation. Home Assistant has no backup of this installation to put on it, so nothing was changed. Put the old device's settings on it with a backup file on the Hub's page (Settings → Installation → Restore a backup), then connect again here.",
       "controller_old_device_off_required": "Switch the old device off first, then tick the box.",
       "controller_settings_too_large": "The configuration exceeds the Hub storage limit. No automatic retry is performed.",
-      "controller_response_invalid": "The Hub returned an unexpected response. Check its firmware and connection.",
-      "controller_response_too_large": "The Hub response exceeds the supported limit. Check its firmware.",
+      "controller_response_invalid": "The Hub returned an unexpected response. Check its software and connection.",
+      "controller_response_too_large": "The Hub response exceeds the supported limit. Check its software.",
       "controller_request_invalid": "The connection request could not be validated. Reopen the form.",
       "controller_readback_invalid": "Home Assistant could not read back the Hub settings. Wait until the Hub web page opens normally, then submit again.",
       "controller_settings_changed": "The Hub settings were changed elsewhere (for example on its web page) while connecting. Submit again to connect with the current settings.",
-      "controller_changed": "Another Hub or other firmware answered at this address while connecting (for example after an update). Check the address, then submit again.",
+      "controller_changed": "Another Hub or other software answered at this address while connecting (for example after an update). Check the address, then submit again.",
       "controller_room_configuration_invalid": "The rooms saved in Home Assistant do not fit this Hub connection. If Settings → Installation → Maintenance on the Emthera dashboard offers Remove old Home Assistant rooms (without the dashboard: Configure → Advanced and diagnostics), do that first; then connect again.",
       "controller_runtime_off_required": "The previous connection is still stopping. Wait a minute and submit again.",
       "controller_boot_unconfirmed": "The Hub did not answer within 3 minutes after its restart. Its new settings are saved. Wait until its web page opens again, then submit again.",
-      "controller_connection_failed": "The connection could not be completed. Check that the Hub is on and its web page opens, wait a minute and submit again. If it keeps failing, the Hub web page shows the reason under System → Diagnostics and system log.",
-      "controller_connection_unconfirmed": "Home Assistant did not hear back from the Hub in time. On the Hub web page, check under System → Settings → Home Assistant → MQTT broker that it uses the same broker as Home Assistant and that its user name and password are accepted; then submit again.",
+      "controller_connection_failed": "The connection could not be completed. Check that the Hub is on and its web page opens, wait a minute and submit again. If it keeps failing, the Hub web page shows the reason under Diagnostics → Diagnostics and system log.",
+      "controller_connection_unconfirmed": "Home Assistant did not hear back from the Hub in time. On the Hub web page, check under Settings → System → Home Assistant → MQTT broker that it uses the same broker as Home Assistant and that its user name and password are accepted; then submit again.",
       "controller_connection_changed": "The Hub connection changed while the room plan was being saved, for example by a restart or connecting it a second time. Wait a minute and submit again.",
       "controller_plan_pending": "An earlier room plan change is not finished yet. Check on the Hub what it has saved before you change anything else.",
       "controller_plan_unconfirmed": "The Hub did not confirm the room plan in time. Wait until the Hub is back after its restart (its web page opens again), then submit again.",
@@ -1620,11 +1609,11 @@
       "e32_flow_limits_floor_warning": "A room has floor heating. Above {floor_maximum} floor heating without a mixing valve can get too hot. Save again to keep this maximum.",
       "e32_flow_limits_above_boiler": "This maximum is above your boiler's own maximum; the boiler does not go higher anyway. Save again to keep it, or lower it.",
       "controller_ha_version_unsupported": "This integration needs Home Assistant 2026.10.0 or newer (tested with 2026.10.2 to 2026.11.0). Update Home Assistant; if yours is newer, check for an integration update. Nothing has been changed.",
-      "controller_mqtt_unconfirmed": "Home Assistant received no message from the Hub over MQTT. On the Hub's page, check System → Settings → Home Assistant → MQTT broker: the same broker as Home Assistant, and a user name and password the broker accepts. Then submit again.",
+      "controller_mqtt_unconfirmed": "Home Assistant received no message from the Hub over MQTT. On the Hub's page, check Settings → System → Home Assistant → MQTT broker: the same broker as Home Assistant, and a user name and password the broker accepts. Then submit again.",
       "legacy_rooms_plan_changed": "The Hub room plan changed since this list was made (on the Hub page or elsewhere). Nothing has been removed. Check the updated list and submit again.",
       "legacy_rooms_plan_failed": "The Hub did not save the updated room plan, so nothing has been removed. Check that the Hub is ready and try again.",
       "legacy_rooms_plan_unreadable": "The Hub room plan could not be read, so nothing has been removed. Check that the Hub is on and connected, then try again.",
-      "controller_room_plan_update_required": "This needs newer Hub firmware. Update the Hub first (Settings → Updates → Emthera Hub Firmware), then try again. Nothing has been changed.",
+      "controller_room_plan_update_required": "This needs newer Hub software. Update the Hub first (Settings → Updates → Emthera Hub Software), then try again. Nothing has been changed.",
       "controller_session_capacity": "The Hub has too many open sign-ins. Sign out on the Hub web page (or sign in there with “End previous web sessions and sign in”) or restart the Hub, then try again.",
       "controller_try_again_later": "Too many sign-in attempts on the Hub. Wait 30 seconds, then try again.",
       "controller_readback_unconfirmed": "The Hub did not send back its current room settings within 90 seconds, so this save is not confirmed. Check that the Hub is online and connected to the MQTT broker, then try again.",
@@ -1637,20 +1626,20 @@
       "e32_valves_rejected": "The Hub refused the radiator valves.",
       "e32_manifold_not_stored": "The Hub could not store a room's manifold, so it saved nothing. Try again.",
       "e32_manifold_no_room": "The Hub has no room for this manifold. Use shorter names, or remove a Shelly device you no longer use.",
-      "e32_valve_is_manifold_valve": "A manifold uses this valve. Change the manifold first (Rooms → its room → Heating type).",
+      "e32_valve_is_manifold_valve": "A manifold uses this valve. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).",
       "e32_manifold_valve_in_room": "A room uses this valve as a radiator valve. Choose another valve or take it out of that room first.",
       "e32_room_leaves": "{leaves} Choose Submit again to save.",
       "entity_ids_confirm": "Tick the box to confirm.",
       "water_meter_unit": "Choose a water flow sensor (L/min, L/h, m³/h) or a water meter reading (m³, L).",
       "water_meter_not_total": "Choose a water meter reading (state class total or total increasing), or a flow sensor in L/min.",
-      "e32_restore_boiler_owned": "The Hub controls the boiler, or a boiler test or boiler setting change is running, so nothing was restored. First give control back on the Hub's page: System → Installation (on the old gateway: the Rooms page), or let it finish. Wait a minute, then try again.",
-      "e32_restore_busy": "The Hub is busy (a firmware update, or it is short of memory). Wait a minute and try again.",
+      "e32_restore_boiler_owned": "The Hub controls the boiler, or a boiler test or boiler setting change is running, so nothing was restored. First give control back on the Hub's page: Settings → Heating and boiler → Boiler test and takeover (on the old gateway: the Rooms page), or let it finish. Wait a minute, then try again.",
+      "e32_restore_busy": "The Hub is busy (a software update, or it is short of memory). Wait a minute and try again.",
       "e32_restore_settings_changed": "The settings on the Hub changed after the check. Choose the backup again so that the Hub checks it once more.",
       "e32_restore_wrong_passphrase": "The Hub could not open the passwords and keys in this backup. Choose another backup.",
-      "e32_restore_newer_backup": "This backup was made by newer Hub firmware. Update this Hub first (the Firmware update entity, or System → Firmware update on its page), then restore.",
+      "e32_restore_newer_backup": "This backup was made by newer Hub software. Update this Hub first (the Software update entity, or Settings → System → Software update on its page), then restore.",
       "e32_restore_save_failed": "The Hub could not save the restored settings and kept its previous settings. Try again; if it keeps failing, restart the Hub.",
       "e32_restore_save_partial": "Saving failed on the Hub and not every previous setting could be put back. Check the settings pages of the Hub, or restore again.",
-      "e32_restore_invalid": "The Hub refused this backup: it does not fit this Hub or its firmware. Choose another backup.",
+      "e32_restore_invalid": "The Hub refused this backup: it does not fit this Hub or its software. Choose another backup.",
       "e32_restore_failed": "The restore could not be completed. Check that the Hub is on and its web page opens, then try again.",
       "e32_restore_other_e32": "This installation still uses an older Home Assistant room profile, which belongs to the previous Hub. Remove the old Home Assistant rooms first (Advanced and diagnostics → Remove old Home Assistant rooms), then restore.",
       "e32_restore_other_installation": "This Hub belongs to another Emthera installation in Home Assistant, so nothing was restored. Enter the address of this installation's Hub, or remove the other installation first.",
@@ -1662,7 +1651,7 @@
       "e32_away_invalid": "Choose a temperature between {away_range}, or leave it empty for the house away temperature.",
       "comfort_away_temperature_invalid": "Choose an away temperature between 5 and 25 °C.",
       "away_temperature_not_saved": "The Hub did not save the away temperature, so nothing was saved. Check that the Hub is online and try again.",
-      "away_temperature_update_required": "This needs newer Hub firmware. Update the Hub first (Settings → Updates → Emthera Hub Firmware), then try again.",
+      "away_temperature_update_required": "This needs newer Hub software. Update the Hub first (Settings → Updates → Emthera Hub Software), then try again.",
       "care_value_invalid": "This value is not possible. Use a value within {range}.",
       "care_knob_invalid": "Choose one of the settings.",
       "care_confirm": "Tick the box to confirm.",
@@ -1679,7 +1668,6 @@
       "e32_settings_unreachable": "The Hub could not be reached. Nothing was saved.",
       "e32_settings_no_free_session": "The Hub has no free web session: close Hub pages you do not use, or wait two minutes, then try again.",
       "e32_time_zone_invalid": "Choose a time zone from the list.",
-      "boiler_model_invalid": "Choose a model from the list.",
       "ble_sensor_invalid": "Choose one of the paired sensors.",
       "ble_name_invalid": "Use a name of 1 to 40 characters without line breaks.",
       "ble_storage_full": "The Hub has no room left to store the sensors. Nothing was saved.",
@@ -1723,7 +1711,7 @@
       "heating_valve_not_open": "The valve is now at {n} %. Open it first (at least 40 %); then the Hub can learn it.",
       "heating_valve_not_open_unknown": "Open the valve first (at least 40 %); then the Hub can learn it.",
       "heating_manifold_above_limit": "The highest temperature in the manifold is at most 50 °C.",
-      "heating_pump_not_switched": "With a Smart manifold in use, the Hub switches the pump. If you do not want that, choose Standard for its rooms.",
+      "heating_pump_not_switched": "With a manifold in use, the Hub switches the pump. If you do not want that, choose Without a smart manifold for its rooms.",
       "heating_circuit_unreadable": "The Hub did not answer, so the heating circuits cannot be shown. Nothing was changed. Try again in a minute.",
       "e32_valve_keep_open_loop": "A floor loop valve cannot be kept open as the water's path: choose it in one of the two lists only.",
       "notification_person_invalid": "Choose one of the people in the list.",
@@ -1742,14 +1730,14 @@
       "shelly_duplicate_device": "This device is already in the list.",
       "shelly_full": "The Hub has no room for this device: it takes at most 6 Shelly devices. Remove a device or use shorter names.",
       "shelly_record_too_large": "The Hub has no room for more Shelly settings. Remove a device or use shorter names.",
-      "manifold_valve_taken": "A manifold uses this valve. Change the manifold first (Rooms → its room → Heating type).",
+      "manifold_valve_taken": "A manifold uses this valve. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).",
       "shelly_label_invalid": "Use a name of at most 32 bytes. Letters with accents count as two.",
       "shelly_password_invalid": "Use a password of up to 64 characters, without accents.",
       "shelly_password_needed": "The device has a password: enter it, so the Hub can talk to it.",
       "shelly_pump_in_use": "A heating circuit uses this plug for its pump. Take the pump out of the circuit first{on_hub}.",
       "shelly_probe_in_use": "A heating circuit uses a probe of this device. Change the circuit first{on_hub}.",
-      "shelly_pump_in_manifold": "A manifold uses this plug for its pump. Change the manifold first (Rooms → its room → Heating type).",
-      "shelly_probe_in_manifold": "A manifold uses this probe. Change the manifold first (Rooms → its room → Heating type).",
+      "shelly_pump_in_manifold": "A manifold uses this plug for its pump. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).",
+      "shelly_probe_in_manifold": "A manifold uses this probe. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).",
       "shelly_valve_invalid": "Use the valve's number, from 200 to 299.",
       "shelly_valve_duplicate": "This valve number is already in the list.",
       "shelly_valve_name_invalid": "Use a valve name of at most 32 bytes (letters with accents count as two), without quotes or backslashes.",
@@ -1759,7 +1747,7 @@
       "controller_pin_mismatch": "The device at this address shows another key than the one you confirmed, so Home Assistant did not send anything to it. If you reset the Hub's key or replaced the Hub, confirm its new identity under Settings → Repairs.",
       "controller_probe_failed": "Home Assistant could not open an encrypted connection to this address. Check the address and that the Hub's encrypted connection (https) is on.",
       "controller_signature_invalid": "The device did not prove that it knows the password, so Home Assistant stopped. Check that the address is the right device.",
-      "controller_sign_in_downgrade": "This device offered the stronger sign-in before and no longer does, so Home Assistant sent no password. If you put an older firmware back, confirm it under Settings → Repairs.",
+      "controller_sign_in_downgrade": "This device offered the stronger sign-in before and no longer does, so Home Assistant sent no password. If you put older software back, confirm it under Settings → Repairs.",
       "confirm_required": "Tick the box to confirm.",
       "controller_changed_during_pairing": "Something changed on the Hub or in this installation during the pairing, so Home Assistant stopped. Submit again to finish the pairing.",
       "mqtt_login_incomplete": "Fill in both the MQTT user name and the password, or leave both empty.",
@@ -1819,7 +1807,7 @@
       "installation_apply_pending": "An earlier profile change is not confirmed. Open Hub connection and apply the saved settings before editing the installation again.",
       "e32_rooms_unavailable": "Connect the Hub first (Hub connection) so Home Assistant can edit its room plan.",
       "e32_unreachable": "The Hub room plan could not be read.",
-      "e32_plan_invalid": "The Hub returned a room plan this version cannot read. Update the Hub firmware and the integration together.",
+      "e32_plan_invalid": "The Hub returned a room plan this version cannot read. Update the Hub software and the integration together.",
       "e32_unconfirmed": "The Hub could not confirm that the room plan was saved. Check the room before trying again.",
       "e32_room_missing": "Room {room} is no longer in the Hub room plan.",
       "e32_room_saved": "{name} is saved in the Hub room plan.",
@@ -1837,26 +1825,25 @@
       "e32_restore_no_backups": "Home Assistant has no Hub backup yet. Make one with the Back up Hub settings now button on the Hub device.",
       "e32_restore_nothing": "Nothing to restore: this Hub already has exactly these settings.",
       "e32_restore_cancelled": "The restore was cancelled; nothing was changed.",
-      "e32_restore_done_online": "Settings restored. The Hub restarted and answers again. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its page System → Installation.\n\nEnter these again on the Hub page:\n{reenter}",
-      "e32_restore_done_waiting": "Settings restored. The Hub is restarting and did not answer yet; Home Assistant reconnects by itself as soon as it is back. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its page System → Installation.\n\nEnter these again on the Hub page:\n{reenter}",
-      "e32_restore_done_restart": "Settings restored. Restart the Hub (System → Restart device on its page) to use all of them. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its page System → Installation.\n\nEnter these again on the Hub page:\n{reenter}",
-      "e32_restore_done": "Settings restored. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its page System → Installation.\n\nEnter these again on the Hub page:\n{reenter}",
+      "e32_restore_done_online": "Settings restored. The Hub restarted and answers again. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its page Settings → Heating and boiler → Boiler test and takeover.\n\nEnter these again on the Hub page:\n{reenter}",
+      "e32_restore_done_waiting": "Settings restored. The Hub is restarting and did not answer yet; Home Assistant reconnects by itself as soon as it is back. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its page Settings → Heating and boiler → Boiler test and takeover.\n\nEnter these again on the Hub page:\n{reenter}",
+      "e32_restore_done_restart": "Settings restored. Restart the Hub (Settings → System → Restart device on its page) to use all of them. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its page Settings → Heating and boiler → Boiler test and takeover.\n\nEnter these again on the Hub page:\n{reenter}",
+      "e32_restore_done": "Settings restored. The rooms keep the mode of the backup; a new or reset Hub controls the boiler only after you confirm the takeover on its page Settings → Heating and boiler → Boiler test and takeover.\n\nEnter these again on the Hub page:\n{reenter}",
       "e32_restore_adopted": "Done: Home Assistant uses this Hub from now on. Nothing was restored; it already had these settings.",
       "care_unreachable": "The Hub could not be reached. Try again later.",
       "care_rejected": "The Hub refused the request.",
       "care_unconfirmed": "The Hub did not answer as expected. Try again later.",
-      "care_update_required": "This Hub firmware shows these settings but cannot change them from Home Assistant. Update the Hub (Firmware update) first.",
+      "care_update_required": "This Hub software shows these settings but cannot change them from Home Assistant. Update the Hub (Software update) first.",
       "care_unchanged": "Nothing changed; the Hub was not written.",
       "care_saved": "Saved on the Hub. The Hub watches a whole day before it adjusts anything again.",
       "e32_settings_unreachable": "The Hub could not be reached. Try again later.",
-      "e32_settings_update_required": "This Hub firmware does not offer this setting. Update the Hub (Firmware update) first.",
-      "e32_settings_password_default": "The Hub still uses its default password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the default password”.",
+      "e32_settings_update_required": "This Hub software does not offer this setting. Update the Hub (Software update) first.",
+      "e32_settings_password_default": "The Hub still uses its factory password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the factory password”.",
       "e32_settings_unchanged": "Nothing changed; the Hub was not written.",
       "e32_settings_unconfirmed": "The Hub could not confirm the new settings. Check them on the Hub's web page.",
       "e32_logging_saved": "The system log settings are saved on the Hub.",
       "e32_time_zone_saved": "The Hub now uses {zone}. It restarts once; the heating continues after about a minute.",
-      "boiler_model_saved": "The Hub now shows {model}. The boiler device in Home Assistant is named after it.",
-      "ble_none": "No Bluetooth sensor is paired with the Hub yet. Pair one on the Hub's page System → Devices first.",
+      "ble_none": "No Bluetooth sensor is paired with the Hub yet. Pair one on the Hub under Settings → Devices first.",
       "ble_changed": "The Bluetooth sensors were changed on the Hub meanwhile. Nothing was saved; open Bluetooth sensors again.",
       "ble_saved": "Saved on the Hub. It restarts in about 30 seconds to use the changes.",
       "ble_saved_restart_later": "Saved on the Hub. It restarts to use the changes as soon as an update or boiler test has finished.",
@@ -1886,7 +1873,7 @@
       "notifications_unchanged": "Nothing changed.",
       "notifications_no_people": "There are no people in Home Assistant yet. Add a person under Settings → People, then choose their phone here.",
       "notifications_no_rooms": "The Hub has not reported any rooms yet. Add rooms under Settings → Rooms on the Emthera dashboard, wait a moment and try again.",
-      "shelly_unsupported": "This Hub's software does not support Shelly devices yet. Update the Hub (Settings → Updates → Emthera Hub Firmware), then try again.",
+      "shelly_unsupported": "This Hub's software does not support Shelly devices yet. Update the Hub (Settings → Updates → Emthera Hub Software), then try again.",
       "shelly_device_added": "{name} added.",
       "shelly_device_removed": "{name} removed.",
       "shelly_valve_added": "{name} added.",
@@ -2061,7 +2048,7 @@
       "room_reason": {
         "name": "Reason",
         "state": {
-          "off": "Off: asks for heat below 8 °C",
+          "off": "Off. It only asks for heat if it gets colder than 8 °C here.",
           "summer": "Summer mode",
           "window_open": "Paused: window or door open",
           "window_pending": "Window or door open, pausing soon",
@@ -2085,7 +2072,7 @@
           "line": {
             "name": "Sentence",
             "state": {
-              "off": "Off: asks for heat below 8 °C",
+              "off": "Off. It only asks for heat if it gets colder than 8 °C here.",
               "off_until": "Off until {until}, then on again",
               "off_until_follow": "Off until {until}, then heating along again",
               "summer": "Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.",
@@ -2336,7 +2323,7 @@
             "name": "Taps counted",
             "state": {
               "water_flow": "From the hot water flow",
-              "needs_e32_update": "With a tank from Hub firmware 1.4.2"
+              "needs_e32_update": "With a tank from Hub software 1.4.2"
             }
           }
         }
@@ -3409,6 +3396,9 @@
       "circuit_floor_delta": {
         "name": "Floor temperature difference"
       },
+      "circuit_floor_valve_open": {
+        "name": "Valve open"
+      },
       "circuit_floor_problem": {
         "name": "Floor circuit problem",
         "state": {
@@ -3448,6 +3438,9 @@
       },
       "circuit_radiators_delta": {
         "name": "Radiator temperature difference"
+      },
+      "circuit_radiators_valve_open": {
+        "name": "Valve open"
       },
       "circuit_radiators_problem": {
         "name": "Radiator circuit problem",
@@ -3886,10 +3879,10 @@
     },
     "update": {
       "e32_firmware": {
-        "name": "Firmware"
+        "name": "Software"
       },
       "radio_firmware": {
-        "name": "Radio firmware"
+        "name": "Radio chip software"
       }
     },
     "button": {
@@ -4107,7 +4100,7 @@
           "title": "Room bindings",
           "description": "Choose a room measurement and its radiator valves. Optional target controls and programs are separate sources. Selecting entities never changes the source device settings or enables actuation. Removing a room also prunes its desired graph actuator declarations; emitter groups and central settings remain.",
           "data": {
-            "room_id": "Permanent firmware room ID",
+            "room_id": "Permanent software room ID",
             "name": "Room name",
             "temperature_entity": "Room temperature sensor",
             "actuator_entities": "Radiator valves (TRVs)",
@@ -4138,7 +4131,7 @@
             "maximum_target_temperature": "Highest permitted room target, including program blocks; not a boiler-water limit.",
             "maximum_age_ms": "Maximum age of a qualified measurement; 120000 ms = 120 seconds. Not a polling interval. A cached HA state or last_reported alone is not proof of a fresh physical measurement.",
             "program_action": "Save bindings, edit local time blocks, or explicitly remove the local program. A Home Assistant Schedule helper is an alternative, not a second program source.",
-            "binding_mode": "Climate TRVs use the existing shadow profile. Graph-only rooms require no TRV and remain an unapplied draft; runtime and transport are blocked pending the firmware contract.",
+            "binding_mode": "Climate TRVs use the existing shadow profile. Graph-only rooms require no TRV and remain an unapplied draft; runtime and transport are blocked pending the software contract.",
             "confirm_binding_mode_change": "Required only when changing modes. Review and explicitly clear or select the TRV bindings. The room ID, limits and week program are retained.",
             "window_entity": "Shadow context only. Default preview expires after 2 minutes; only an explicitly qualified source report profile can renew its own context deadline. Cached or unchanged values alone never count as available.",
             "presence_entity": "Shadow context only. Unknown is not away. Default preview expires after 2 minutes; only an explicitly qualified source report profile can renew its own context deadline.",
@@ -4183,7 +4176,7 @@
             "maximum_target_temperature": "Highest permitted room target, including program blocks; not a boiler-water limit.",
             "maximum_age_ms": "Maximum age of a qualified measurement; 120000 ms = 120 seconds. Not a polling interval. A cached HA state or last_reported alone is not proof of a fresh physical measurement.",
             "program_action": "Save bindings, edit local time blocks, or explicitly remove the local program. A Home Assistant Schedule helper is an alternative, not a second program source.",
-            "binding_mode": "Climate TRVs use the existing shadow profile. Graph-only rooms require no TRV and remain an unapplied draft; runtime and transport are blocked pending the firmware contract.",
+            "binding_mode": "Climate TRVs use the existing shadow profile. Graph-only rooms require no TRV and remain an unapplied draft; runtime and transport are blocked pending the software contract.",
             "confirm_binding_mode_change": "Required only when changing modes. Review and explicitly clear or select the TRV bindings. The room ID, limits and week program are retained.",
             "window_entity": "Shadow context only. Default preview expires after 2 minutes; only an explicitly qualified source report profile can renew its own context deadline. Cached or unchanged values alone never count as available.",
             "presence_entity": "Shadow context only. Unknown is not away. Default preview expires after 2 minutes; only an explicitly qualified source report profile can renew its own context deadline.",
@@ -4519,7 +4512,7 @@
         },
         "graph": {
           "title": "Desired heating graph — not applied",
-          "description": "Draft: {groups} groups, {actuators} actuator declarations. Unassigned groups remain incomplete. No changes persist until Save. No firmware or device execution.",
+          "description": "Draft: {groups} groups, {actuators} actuator declarations. Unassigned groups remain incomplete. No changes persist until Save. No software or device execution.",
           "menu_options": {
             "add_group": "Add emitter group to draft",
             "edit_group": "Edit emitter group in draft",
@@ -4679,7 +4672,7 @@
         "invalid_tpi_travel_or_minimum_times": "TPI on-time must cover travel and minimum on+off times must fit the cycle.",
         "pump_times_without_pump": "Clear both pump times when no group pump is selected.",
         "invalid_position_range": "Minimum position must be below maximum position.",
-        "group_count": "At most 8 desired groups. This is not proof of firmware capacity.",
+        "group_count": "At most 8 desired groups. This is not proof of software capacity.",
         "actuator_count": "At most 64 valves and other controlled devices in total. Remove some and save again.",
         "room_actuator_limit": "At most 8 desired actuator declarations per room.",
         "duplicate_actuator_or_missing_reference": "Use a different identifier for each actuator, and existing room/group references.",
@@ -5075,7 +5068,7 @@
     },
     "tester_text": {
       "options": {
-        "switched_on": "The tester program is on. Start the run in Settings → Installation → Tester program."
+        "switched_on": "The tester program is on. Start the run under Settings → Installation → Tester program on the Emthera dashboard."
       }
     },
     "notification_room_kind": {
@@ -5094,7 +5087,7 @@
         "frost": "A room is below 8 °C",
         "pressure_low": "Water pressure low",
         "maintenance": "Boiler asks for maintenance",
-        "update": "New version of the Hub firmware or of this integration",
+        "update": "New version of the Hub software or of this integration",
         "backup": "Daily backup of the Hub settings keeps failing",
         "plan_ready": "The Hub is ready to plan the heating (asks for your confirmation once)",
         "season": "Season: switch summer mode on or off?"
@@ -5165,14 +5158,14 @@
         "step": {
           "reconfirm_takeover": {
             "title": "Confirm again that the Hub may control the boiler",
-            "description": "The Hub controlled your boiler before its firmware was updated. The takeover rules of the new firmware are not the ones you confirmed, so it does not take control again until you confirm once more that no other thermostat is connected to the boiler. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To hand back control instead, open the Hub page System → Installation."
+            "description": "The Hub controlled your boiler before its software was updated. The takeover rules of the new software are not the ones you confirmed, so it does not take control again until you confirm once more that no other thermostat is connected to the boiler. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub under Settings → Heating and boiler → Boiler test and takeover. To hand back control instead, open the Hub page Settings → Heating and boiler → Boiler test and takeover."
           }
         },
         "error": {
-          "reconfirm_not_released": "This Hub firmware does not allow the Hub to control the boiler. Nothing was changed.",
-          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page System → Installation.",
+          "reconfirm_not_released": "This Hub software does not allow the Hub to control the boiler. Nothing was changed.",
+          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page Settings → Heating and boiler → Boiler test and takeover.",
           "e32_unreachable": "The Hub cannot be reached right now. Try again in a moment.",
-          "e32_password_change_required": "The Hub still uses its default password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the default password”), then confirm here."
+          "e32_password_change_required": "The Hub still uses its factory password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the factory password”), then confirm here."
         },
         "abort": {
           "reconfirm_done": "The Hub no longer waits for a confirmation.",
@@ -5180,7 +5173,7 @@
           "e32_rooms_unavailable": "The rooms cannot be read from the Hub right now. Try again in a moment."
         }
       },
-      "description": "The Hub controlled your boiler before its firmware was updated. The takeover rules of the new firmware are not the ones you confirmed, so it waits for you before it takes over again; two thermostats never control the boiler at once. Until then it only asks for heat when a room is below 8 °C. Choose Fix and confirm that no other thermostat is connected to the boiler, or confirm on the Hub Boiler page → Boiler test and takeover."
+      "description": "The Hub controlled your boiler before its software was updated. The takeover rules of the new software are not the ones you confirmed, so it waits for you before it takes over again; two thermostats never control the boiler at once. Until then it only asks for heat when a room is below 8 °C. Choose Fix and confirm that no other thermostat is connected to the boiler, or confirm on the Hub under Settings → Heating and boiler → Boiler test and takeover."
     },
     "reconfirm_takeover_thermostat": {
       "title": "Confirm again that the Hub may control the boiler",
@@ -5188,14 +5181,14 @@
         "step": {
           "reconfirm_takeover": {
             "title": "Confirm again that the Hub may control the boiler",
-            "description": "The Hub controlled your boiler before its firmware was updated. The takeover rules of the new firmware are not the ones you confirmed, so it does not take control again until you confirm once more that your old thermostat is still disconnected from the boiler. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if the old thermostat is disconnected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To give control back instead, open the Hub page System → Installation and press “Give control back to my thermostat”."
+            "description": "The Hub controlled your boiler before its software was updated. The takeover rules of the new software are not the ones you confirmed, so it does not take control again until you confirm once more that your old thermostat is still disconnected from the boiler. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if the old thermostat is disconnected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub under Settings → Heating and boiler → Boiler test and takeover. To give control back instead, open the Hub page Settings → Heating and boiler → Boiler test and takeover and press “Give control back to my thermostat”."
           }
         },
         "error": {
-          "reconfirm_not_released": "This Hub firmware does not allow the Hub to control the boiler. Nothing was changed.",
-          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page System → Installation.",
+          "reconfirm_not_released": "This Hub software does not allow the Hub to control the boiler. Nothing was changed.",
+          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page Settings → Heating and boiler → Boiler test and takeover.",
           "e32_unreachable": "The Hub cannot be reached right now. Try again in a moment.",
-          "e32_password_change_required": "The Hub still uses its default password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the default password”), then confirm here."
+          "e32_password_change_required": "The Hub still uses its factory password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the factory password”), then confirm here."
         },
         "abort": {
           "reconfirm_done": "The Hub no longer waits for a confirmation.",
@@ -5203,7 +5196,7 @@
           "e32_rooms_unavailable": "The rooms cannot be read from the Hub right now. Try again in a moment."
         }
       },
-      "description": "The Hub controlled your boiler before its firmware was updated. The takeover rules of the new firmware are not the ones you confirmed, so it waits for you before it takes over again; two thermostats never control the boiler at once. Until then it only asks for heat when a room is below 8 °C. Choose Fix and confirm that your old thermostat is still disconnected from the boiler, or confirm on the Hub Boiler page → Boiler test and takeover."
+      "description": "The Hub controlled your boiler before its software was updated. The takeover rules of the new software are not the ones you confirmed, so it waits for you before it takes over again; two thermostats never control the boiler at once. Until then it only asks for heat when a room is below 8 °C. Choose Fix and confirm that your old thermostat is still disconnected from the boiler, or confirm on the Hub under Settings → Heating and boiler → Boiler test and takeover."
     },
     "reconfirm_takeover_boiler": {
       "title": "Another boiler: confirm the takeover again",
@@ -5211,14 +5204,14 @@
         "step": {
           "reconfirm_takeover": {
             "title": "Another boiler: confirm the takeover again",
-            "description": "The Hub hears a different boiler than the one you confirmed the takeover for (another model or version), for example after the boiler or its control board was replaced. It does not control this boiler until you confirm that no other thermostat is connected to it. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To hand back control instead, open the Hub page System → Installation."
+            "description": "The Hub hears a different boiler than the one you confirmed the takeover for (another model or version), for example after the boiler or its control board was replaced. It does not control this boiler until you confirm that no other thermostat is connected to it. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub under Settings → Heating and boiler → Boiler test and takeover. To hand back control instead, open the Hub page Settings → Heating and boiler → Boiler test and takeover."
           }
         },
         "error": {
-          "reconfirm_not_released": "This Hub firmware does not allow the Hub to control the boiler. Nothing was changed.",
-          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page System → Installation.",
+          "reconfirm_not_released": "This Hub software does not allow the Hub to control the boiler. Nothing was changed.",
+          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page Settings → Heating and boiler → Boiler test and takeover.",
           "e32_unreachable": "The Hub cannot be reached right now. Try again in a moment.",
-          "e32_password_change_required": "The Hub still uses its default password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the default password”), then confirm here."
+          "e32_password_change_required": "The Hub still uses its factory password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the factory password”), then confirm here."
         },
         "abort": {
           "reconfirm_done": "The Hub no longer waits for a confirmation.",
@@ -5226,7 +5219,7 @@
           "e32_rooms_unavailable": "The rooms cannot be read from the Hub right now. Try again in a moment."
         }
       },
-      "description": "The Hub controlled your boiler, but after its restart it hears a different boiler (another model or version) than the one you confirmed the takeover for. It does not control this boiler until you confirm again. Until then it only asks for heat when a room is below 8 °C. Check that no other thermostat is connected to the boiler, then choose Fix, or confirm on the Hub Boiler page → Boiler test and takeover."
+      "description": "The Hub controlled your boiler, but after its restart it hears a different boiler (another model or version) than the one you confirmed the takeover for. It does not control this boiler until you confirm again. Until then it only asks for heat when a room is below 8 °C. Check that no other thermostat is connected to the boiler, then choose Fix, or confirm on the Hub under Settings → Heating and boiler → Boiler test and takeover."
     },
     "reconfirm_takeover_route": {
       "title": "The Hub talks to the boiler differently: confirm the takeover again",
@@ -5234,14 +5227,14 @@
         "step": {
           "reconfirm_takeover": {
             "title": "The Hub talks to the boiler differently: confirm the takeover again",
-            "description": "The Hub now talks to your boiler in a different way than when you confirmed the takeover: the boiler reports in another protocol, or this firmware uses another route to ask it for heat. It does not control the boiler this way until you confirm again that no other thermostat is connected. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To hand back control instead, open the Hub page System → Installation."
+            "description": "The Hub now talks to your boiler in a different way than when you confirmed the takeover: the boiler reports in another protocol, or this software uses another route to ask it for heat. It does not control the boiler this way until you confirm again that no other thermostat is connected. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub under Settings → Heating and boiler → Boiler test and takeover. To hand back control instead, open the Hub page Settings → Heating and boiler → Boiler test and takeover."
           }
         },
         "error": {
-          "reconfirm_not_released": "This Hub firmware does not allow the Hub to control the boiler. Nothing was changed.",
-          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page System → Installation.",
+          "reconfirm_not_released": "This Hub software does not allow the Hub to control the boiler. Nothing was changed.",
+          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page Settings → Heating and boiler → Boiler test and takeover.",
           "e32_unreachable": "The Hub cannot be reached right now. Try again in a moment.",
-          "e32_password_change_required": "The Hub still uses its default password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the default password”), then confirm here."
+          "e32_password_change_required": "The Hub still uses its factory password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the factory password”), then confirm here."
         },
         "abort": {
           "reconfirm_done": "The Hub no longer waits for a confirmation.",
@@ -5249,7 +5242,7 @@
           "e32_rooms_unavailable": "The rooms cannot be read from the Hub right now. Try again in a moment."
         }
       },
-      "description": "The Hub controlled your boiler, but it now talks to the boiler in a different way than when you confirmed the takeover. It does not control the boiler this way until you confirm again. Until then it only asks for heat when a room is below 8 °C. Check that no other thermostat is connected to the boiler, then choose Fix, or confirm on the Hub Boiler page → Boiler test and takeover."
+      "description": "The Hub controlled your boiler, but it now talks to the boiler in a different way than when you confirmed the takeover. It does not control the boiler this way until you confirm again. Until then it only asks for heat when a room is below 8 °C. Check that no other thermostat is connected to the boiler, then choose Fix, or confirm on the Hub under Settings → Heating and boiler → Boiler test and takeover."
     },
     "reconfirm_takeover_unchecked": {
       "title": "The Hub could not check the boiler: confirm the takeover again",
@@ -5257,14 +5250,14 @@
         "step": {
           "reconfirm_takeover": {
             "title": "The Hub could not check the boiler: confirm the takeover again",
-            "description": "After its restart the Hub could not check that it is still the same boiler you confirmed the takeover for: the boiler did not tell it its model and version, or the stored confirmation could not be read. It does not control the boiler until you confirm again that no other thermostat is connected. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub Boiler page → Boiler test and takeover. To hand back control instead, open the Hub page System → Installation."
+            "description": "After its restart the Hub could not check that it is still the same boiler you confirmed the takeover for: the boiler did not tell it its model and version, or the stored confirmation could not be read. It does not control the boiler until you confirm again that no other thermostat is connected. Until then the Hub only asks for heat when a room is below 8 °C, and only while no other thermostat is heard on EMS.\n\nConfirm only if no other thermostat is connected: never connect two thermostats to the boiler at the same time. You can also confirm on the Hub under Settings → Heating and boiler → Boiler test and takeover. To hand back control instead, open the Hub page Settings → Heating and boiler → Boiler test and takeover."
           }
         },
         "error": {
-          "reconfirm_not_released": "This Hub firmware does not allow the Hub to control the boiler. Nothing was changed.",
-          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page System → Installation.",
+          "reconfirm_not_released": "This Hub software does not allow the Hub to control the boiler. Nothing was changed.",
+          "reconfirm_unconfirmed": "The Hub did not confirm. Check the Hub page Settings → Heating and boiler → Boiler test and takeover.",
           "e32_unreachable": "The Hub cannot be reached right now. Try again in a moment.",
-          "e32_password_change_required": "The Hub still uses its default password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the default password”), then confirm here."
+          "e32_password_change_required": "The Hub still uses its factory password and accepts no changes. Choose a new Hub password first (Settings → Repairs → “The Hub still uses the factory password”), then confirm here."
         },
         "abort": {
           "reconfirm_done": "The Hub no longer waits for a confirmation.",
@@ -5272,7 +5265,7 @@
           "e32_rooms_unavailable": "The rooms cannot be read from the Hub right now. Try again in a moment."
         }
       },
-      "description": "The Hub controlled your boiler, but after its restart it could not check that it is still the boiler you confirmed the takeover for. It does not control the boiler until you confirm again. Until then it only asks for heat when a room is below 8 °C. Check that no other thermostat is connected to the boiler, then choose Fix, or confirm on the Hub Boiler page → Boiler test and takeover."
+      "description": "The Hub controlled your boiler, but after its restart it could not check that it is still the boiler you confirmed the takeover for. It does not control the boiler until you confirm again. Until then it only asks for heat when a room is below 8 °C. Check that no other thermostat is connected to the boiler, then choose Fix, or confirm on the Hub under Settings → Heating and boiler → Boiler test and takeover."
     },
     "device_own_schedule": {
       "title": "{device} seems to run its own schedule",
@@ -5295,12 +5288,12 @@
       "description": "The boiler reports a water pressure of {pressure} bar. Top up the system at the filling tap to 1.5–2.0 bar (with the system cold). If you have to top up often, look for a leak or have the expansion vessel checked. This message disappears by itself once the pressure is back above 1 bar."
     },
     "e32_default_password": {
-      "title": "The Hub still uses the default password",
+      "title": "The Hub still uses the factory password",
       "fix_flow": {
         "step": {
           "choose_password": {
             "title": "Choose a new Hub password",
-            "description": "{name}: the Hub still uses the default password admin, so anyone on your network could change your heating. Until you choose a new password, the Hub accepts no changes: Home Assistant can still read it and the heating keeps running on its current plan, but changes to rooms, targets and settings and firmware updates wait. Giving control back on the Hub page System → Installation always works.\n\nChoose a new password of 8 to 64 characters. Home Assistant changes it on the Hub and stores it for this connection. Sign in to the Hub web page with it from now on (user name admin).",
+            "description": "{name}: the Hub still uses the factory password admin, so anyone on your network could change your heating. Until you choose a new password, the Hub accepts no changes: Home Assistant can still read it and the heating keeps running on its current plan, but changes to rooms, targets and settings and software updates wait. Giving control back on the Hub page Settings → Heating and boiler → Boiler test and takeover always works.\n\nChoose a new password of 8 to 64 characters. Home Assistant changes it on the Hub and stores it for this connection. Sign in to the Hub web page with it from now on (user name admin).",
             "data": {
               "new_password": "New Hub password",
               "repeat_password": "Repeat the new password"
@@ -5323,10 +5316,10 @@
         },
         "abort": {
           "e32_password_no_connection": "Home Assistant has no stored Hub connection for this entry. Connect the Hub first (Configure → Hub connection).",
-          "e32_password_already_changed": "The Hub no longer uses the default password. Nothing was changed."
+          "e32_password_already_changed": "The Hub no longer uses the factory password. Nothing was changed."
         }
       },
-      "description": "{name}: the Hub still has its starting password. Anyone on your network could change your heating. Until you choose a new one, the Hub accepts no changes. Choose Fix and set a new password."
+      "description": "{name}: the Hub still has its factory password. Anyone on your network could change your heating. Until you choose a new one, the Hub accepts no changes. Choose Fix and set a new password."
     },
     "e32_no_free_session": {
       "title": "The Hub has no free web session",
@@ -5355,18 +5348,18 @@
         "error": {
           "e32_password": "The Hub did not accept the saved password. Enter the current Hub password under Configure → Hub connection, then try again.",
           "e32_unreachable": "The Hub cannot be reached. Check that it is on and connected to your network, then try again.",
-          "broker_login": "The Hub needs its own MQTT login first. On the Hub, open System → Settings → Home Assistant → MQTT broker, tick “Connect to the MQTT broker”, enter the broker address and port and a broker user name and password, save and let the Hub restart. The Hub does not connect to Home Assistant through a broker without a login.",
-          "mqtt_unconfirmed": "The Hub restarted with the Home Assistant settings, but Home Assistant received nothing from it over MQTT within 90 seconds. On the Hub, check System → Settings → Home Assistant → MQTT broker: the same broker as the MQTT integration in Home Assistant, and a user name and password that the broker accepts.",
+          "broker_login": "The Hub needs its own MQTT login first. On the Hub, open Settings → System → Home Assistant → MQTT broker, tick “Connect to the MQTT broker”, enter the broker address and port and a broker user name and password, save and let the Hub restart. The Hub does not connect to Home Assistant through a broker without a login.",
+          "mqtt_unconfirmed": "The Hub restarted with the Home Assistant settings, but Home Assistant received nothing from it over MQTT within 90 seconds. On the Hub, check Settings → System → Home Assistant → MQTT broker: the same broker as the MQTT integration in Home Assistant, and a user name and password that the broker accepts.",
           "e32_busy": "The Hub is updating or restarting. Wait until it is ready and try again.",
           "ha_version_unsupported": "This integration needs Home Assistant 2026.10.0 or newer (tested with 2026.10.2 to 2026.11.0). Update Home Assistant; if yours is newer, check for an integration update. Nothing has been changed.",
           "connection_failed": "The Hub connection could not be confirmed. Open Configure → Hub connection for details, then try again here.",
           "legacy_rooms_plan_changed": "The Hub room plan changed since this list was made (on the Hub page or elsewhere). Nothing has been removed. Check the updated list and submit again.",
           "legacy_rooms_plan_failed": "The Hub did not save the updated room plan, so nothing has been removed. Check that the Hub is ready and try again.",
           "legacy_rooms_plan_unreadable": "The Hub room plan could not be read, so nothing has been removed. Check that the Hub is on and connected, then try again.",
-          "e32_update_required": "This needs newer Hub firmware. Update the Hub first (Settings → Updates → Emthera Hub Firmware), then try again. Nothing has been changed.",
+          "e32_update_required": "This needs newer Hub software. Update the Hub first (Settings → Updates → Emthera Hub Software), then try again. Nothing has been changed.",
           "e32_session_capacity": "The Hub has too many open sign-ins. Sign out on the Hub web page (or sign in there with “End previous web sessions and sign in”) or restart the Hub, then try again.",
           "e32_try_again_later": "Too many sign-in attempts on the Hub. Wait 30 seconds, then try again.",
-          "e32_password_change_required": "The Hub still uses its default password and accepts no changes until you choose a new one. Open Settings → Repairs → “The Hub still uses the default password” to choose it. Nothing was saved."
+          "e32_password_change_required": "The Hub still uses its factory password and accepts no changes until you choose a new one. Open Settings → Repairs → “The Hub still uses the factory password” to choose it. Nothing was saved."
         },
         "abort": {
           "legacy_rooms_none": "There are no old Home Assistant rooms to remove.",
@@ -5398,18 +5391,18 @@
         "error": {
           "e32_password": "The Hub did not accept the saved password. Enter the current Hub password under Configure → Hub connection, then try again.",
           "e32_unreachable": "The Hub cannot be reached. Check that it is on and connected to your network, then try again.",
-          "broker_login": "The Hub needs its own MQTT login first. On the Hub, open System → Settings → Home Assistant → MQTT broker, tick “Connect to the MQTT broker”, enter the broker address and port and a broker user name and password, save and let the Hub restart. The Hub does not connect to Home Assistant through a broker without a login.",
-          "mqtt_unconfirmed": "The Hub restarted with the Home Assistant settings, but Home Assistant received nothing from it over MQTT within 90 seconds. On the Hub, check System → Settings → Home Assistant → MQTT broker: the same broker as the MQTT integration in Home Assistant, and a user name and password that the broker accepts.",
+          "broker_login": "The Hub needs its own MQTT login first. On the Hub, open Settings → System → Home Assistant → MQTT broker, tick “Connect to the MQTT broker”, enter the broker address and port and a broker user name and password, save and let the Hub restart. The Hub does not connect to Home Assistant through a broker without a login.",
+          "mqtt_unconfirmed": "The Hub restarted with the Home Assistant settings, but Home Assistant received nothing from it over MQTT within 90 seconds. On the Hub, check Settings → System → Home Assistant → MQTT broker: the same broker as the MQTT integration in Home Assistant, and a user name and password that the broker accepts.",
           "e32_busy": "The Hub is updating or restarting. Wait until it is ready and try again.",
           "ha_version_unsupported": "This integration needs Home Assistant 2026.10.0 or newer (tested with 2026.10.2 to 2026.11.0). Update Home Assistant; if yours is newer, check for an integration update. Nothing has been changed.",
           "connection_failed": "The Hub connection could not be confirmed. Open Configure → Hub connection for details, then try again here.",
           "legacy_rooms_plan_changed": "The Hub room plan changed since this list was made (on the Hub page or elsewhere). Nothing has been removed. Check the updated list and submit again.",
           "legacy_rooms_plan_failed": "The Hub did not save the updated room plan, so nothing has been removed. Check that the Hub is ready and try again.",
           "legacy_rooms_plan_unreadable": "The Hub room plan could not be read, so nothing has been removed. Check that the Hub is on and connected, then try again.",
-          "e32_update_required": "This needs newer Hub firmware. Update the Hub first (Settings → Updates → Emthera Hub Firmware), then try again. Nothing has been changed.",
+          "e32_update_required": "This needs newer Hub software. Update the Hub first (Settings → Updates → Emthera Hub Software), then try again. Nothing has been changed.",
           "e32_session_capacity": "The Hub has too many open sign-ins. Sign out on the Hub web page (or sign in there with “End previous web sessions and sign in”) or restart the Hub, then try again.",
           "e32_try_again_later": "Too many sign-in attempts on the Hub. Wait 30 seconds, then try again.",
-          "e32_password_change_required": "The Hub still uses its default password and accepts no changes until you choose a new one. Open Settings → Repairs → “The Hub still uses the default password” to choose it. Nothing was saved."
+          "e32_password_change_required": "The Hub still uses its factory password and accepts no changes until you choose a new one. Open Settings → Repairs → “The Hub still uses the factory password” to choose it. Nothing was saved."
         },
         "abort": {
           "legacy_rooms_none": "There are no old Home Assistant rooms to remove.",
@@ -5488,10 +5481,10 @@
         },
         "abort": {
           "e32_rooms_unavailable": "Connect the Hub first (Hub connection) so Home Assistant can edit its room plan.",
-          "e32_time_zone_unknown": "Home Assistant's time zone is not in the Hub's list. Set the Hub's time zone on its Settings page (Time, Advanced).",
+          "e32_time_zone_unknown": "Home Assistant's time zone is not in the Hub's list. Set the Hub's time zone under Settings → System → Network (Time, Advanced).",
           "e32_password_changed": "The Hub no longer accepts the saved password. Home Assistant asks for the new one: Settings → Devices & services → Emthera → Re-authenticate.",
-          "e32_settings_password_default": "The Hub still uses its default password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the default password”.",
-          "e32_settings_update_required": "This Hub firmware does not offer this setting. Update the Hub (Firmware update) first."
+          "e32_settings_password_default": "The Hub still uses its factory password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the factory password”.",
+          "e32_settings_update_required": "This Hub software does not offer this setting. Update the Hub (Software update) first."
         }
       },
       "description": "{name}: the Hub clock uses {e32}, Home Assistant uses {home}. Week programs would switch at the wrong time. Choose Fix to set the Hub to {home}. The Hub restarts once."
@@ -5546,8 +5539,8 @@
           "e32_settings_unconfirmed": "The Hub could not confirm that the settings were saved. Check them on the Hub before trying again.",
           "boiler_setting_refused": "The Hub refused the change.",
           "e32_password_changed": "The Hub no longer accepts the saved password. Home Assistant asks for the new one: Settings → Devices & services → Emthera → Re-authenticate.",
-          "e32_settings_password_default": "The Hub still uses its default password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the default password”.",
-          "e32_settings_update_required": "This Hub firmware does not offer this setting. Update the Hub (Firmware update) first."
+          "e32_settings_password_default": "The Hub still uses its factory password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the factory password”.",
+          "e32_settings_update_required": "This Hub software does not offer this setting. Update the Hub (Software update) first."
         },
         "abort": {
           "e32_rooms_unavailable": "Connect the Hub first (Hub connection) so Home Assistant can edit its room plan."
@@ -5564,15 +5557,15 @@
     },
     "circuit_pump_error": {
       "title": "{circuit}: the pump's Plug reports an error",
-      "description": "The Shelly Plug of the pump answers with an error. Unplug it for 10 seconds; if this message stays, update the Plug's firmware in the Shelly app."
+      "description": "The Shelly Plug of the pump answers with an error. Unplug it for 10 seconds; if this message stays, update the Plug's software in the Shelly app."
     },
     "circuit_pump_wrong_device": {
       "title": "{circuit}: another device answers at the Plug's address",
-      "description": "Another device now answers at the address of the pump's Shelly Plug, so the Hub sends it nothing. Give the Plug a fixed address (DHCP reservation) in your router, or enter its new address on the Hub's page System → Devices."
+      "description": "Another device now answers at the address of the pump's Shelly Plug, so the Hub sends it nothing. Give the Plug a fixed address (DHCP reservation) in your router, or enter its new address on the Hub under Settings → Devices."
     },
     "circuit_pump_password": {
       "title": "{circuit}: the Plug refuses the Hub's password",
-      "description": "The pump's Shelly Plug refuses the password the Hub has for it. Enter the Plug's password again on the Hub's page System → Devices."
+      "description": "The pump's Shelly Plug refuses the password the Hub has for it. Enter the Plug's password again on the Hub under Settings → Devices."
     },
     "circuit_pump_no_power": {
       "title": "{circuit}: the pump takes no power",
@@ -5612,7 +5605,7 @@
     },
     "valve_not_found": {
       "title": "Radiator valve not found at the BLU Gateway in {room}",
-      "description": "The BLU Gateway does not know these valves (any more), or they are not paired with it: {valves}. Pair the valve again in the Shelly app and check that it is listed with its gateway on the Hub's page System → Devices, or remove it from the room."
+      "description": "The BLU Gateway does not know these valves (any more), or they are not paired with it: {valves}. Pair the valve again in the Shelly app and check that it is listed with its gateway on the Hub under Settings → Devices, or remove it from the room."
     },
     "boiler_other_boiler": {
       "title": "A different boiler is connected",
@@ -5620,7 +5613,7 @@
         "step": {
           "confirm_boiler": {
             "title": "Confirm the boiler now connected",
-            "description": "{name}: confirm on the Hub that {boiler} is your boiler now. The Hub then recognises it again, which takes about 10 minutes. It controls an EMS+ boiler only once its model is verified; an EMS Classic boiler the Classic way."
+            "description": "{name}: confirm on the Hub that {boiler} is your boiler now. The Hub then recognises it again, which takes about 10 minutes."
           }
         },
         "error": {
@@ -5632,12 +5625,12 @@
         "abort": {
           "e32_rooms_unavailable": "Connect the Hub first (Hub connection) so Home Assistant can edit its room plan.",
           "e32_password_changed": "The Hub no longer accepts the saved password. Home Assistant asks for the new one: Settings → Devices & services → Emthera → Re-authenticate.",
-          "e32_settings_password_default": "The Hub still uses its default password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the default password”.",
-          "e32_settings_update_required": "This Hub firmware does not offer this setting. Update the Hub (Firmware update) first.",
+          "e32_settings_password_default": "The Hub still uses its factory password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the factory password”.",
+          "e32_settings_update_required": "This Hub software does not offer this setting. Update the Hub (Software update) first.",
           "boiler_confirmed": "This boiler is already confirmed on the Hub. Nothing else to do."
         }
       },
-      "description": "{name}: the Hub found a different boiler on EMS: {boiler}. Until it is confirmed, the Hub does not control an EMS+ boiler; an EMS Classic boiler stays controlled the Classic way. Did you replace the boiler? Choose Fix to confirm it. If not, check the cable between the Hub and the boiler."
+      "description": "{name}: the Hub found a different boiler on EMS: {boiler}. Did you replace the boiler? Choose Fix to confirm it. If not, check the cable between the Hub and the boiler."
     },
     "tester_recording_unavailable": {
       "title": "The Hub cannot make a recording of the EMS messages",
@@ -5645,15 +5638,15 @@
     },
     "learned_not_saved": {
       "title": "The Hub could not save what it learned",
-      "description": "{name}: the Hub could not save what it learned for {missing} of its {of} rooms. The Hub has {free} free places in its settings memory and keeps {reserve} free for its own settings; what it learned needs {needed}. It keeps it in memory until there is room again, but a restart before that loses it. Nothing to do now; if this stays for days, open the Hub's System → Diagnostics and share the diagnostics. This message disappears after the next complete save."
+      "description": "{name}: the Hub could not save what it learned for {missing} of its {of} rooms. The Hub has {free} free places in its settings memory and keeps {reserve} free for its own settings; what it learned needs {needed}. It keeps it in memory until there is room again, but a restart before that loses it. Nothing to do now; if this stays for days, open the Hub's Diagnostics → Diagnostics and system log and share the diagnostics. This message disappears after the next complete save."
     },
     "learned_not_saved_no_counts": {
       "title": "The Hub could not save what it learned",
-      "description": "{name}: the Hub could not save what it learned for {missing} of its {of} rooms. It keeps it in memory until there is room again, but a restart before that loses it. Nothing to do now; if this stays for days, open the Hub's System → Diagnostics and share the diagnostics. This message disappears after the next complete save."
+      "description": "{name}: the Hub could not save what it learned for {missing} of its {of} rooms. It keeps it in memory until there is room again, but a restart before that loses it. Nothing to do now; if this stays for days, open the Hub's Diagnostics → Diagnostics and system log and share the diagnostics. This message disappears after the next complete save."
     },
     "learned_not_saved_part": {
       "title": "The Hub could not save everything it learned",
-      "description": "{name}: the Hub saved what it learned about every room, but not everything it learned about the house and the boiler. It keeps it in memory until there is room again, but a restart before that loses it. Nothing to do now; if this stays for days, open the Hub's System → Diagnostics and share the diagnostics. This message disappears after the next complete save."
+      "description": "{name}: the Hub saved what it learned about every room, but not everything it learned about the house and the boiler. It keeps it in memory until there is room again, but a restart before that loses it. Nothing to do now; if this stays for days, open the Hub's Diagnostics → Diagnostics and system log and share the diagnostics. This message disappears after the next complete save."
     },
     "controller_pin_mismatch": {
       "title": "Confirm the new identity of the Hub",
@@ -5661,7 +5654,7 @@
         "step": {
           "confirm_identity": {
             "title": "Confirm the new identity of the Hub",
-            "description": "{name}: the device at its encrypted address now shows another key than the one you confirmed, so Home Assistant stopped using the connection and sent nothing to it. This happens after you reset the Hub's key or replaced the Hub. If you did not, do not confirm: someone may be between Home Assistant and the Hub.\n\nConfirmed before: {old}\nShown now: {new}\n\nOpen the Hub's own page (Settings → Security) and compare the fingerprint. The heating itself keeps running; only the web connection (settings, backups, updates) waits.",
+            "description": "{name}: the device at its encrypted address now shows another key than the one you confirmed, so Home Assistant stopped using the connection and sent nothing to it. This happens after you reset the Hub's key or replaced the Hub. If you did not, do not confirm: someone may be between Home Assistant and the Hub.\n\nConfirmed before: {old}\nShown now: {new}\n\nOpen the Hub's own page (Settings → System → Network) and compare the fingerprint. The heating itself keeps running; only the web connection (settings, backups, updates) waits.",
             "data": {
               "confirm": "The shown fingerprint is the same as on the Hub's page"
             },
@@ -5687,12 +5680,12 @@
         "step": {
           "confirm_downgrade": {
             "title": "The Hub no longer offers the stronger sign-in",
-            "description": "{name}: this device offered a sign-in that never sends the password and no longer does. Home Assistant sent no password. Only confirm if you put an older firmware back on purpose; otherwise someone on your network may be interfering. After you confirm, Home Assistant signs in the way the device offers now.",
+            "description": "{name}: this device offered a sign-in that never sends the password and no longer does. Home Assistant sent no password. Only confirm if you put older software back on purpose; otherwise someone on your network may be interfering. After you confirm, Home Assistant signs in the way the device offers now.",
             "data": {
-              "confirm": "I put an older firmware back on purpose"
+              "confirm": "I put older software back on purpose"
             },
             "data_description": {
-              "confirm": "I put an older firmware back on purpose"
+              "confirm": "I put older software back on purpose"
             }
           }
         },
@@ -5703,7 +5696,7 @@
           "controller_no_secure_connection": "This installation is no longer linked to this device."
         }
       },
-      "description": "{name}: this device offered a sign-in that never sends the password and no longer does, so Home Assistant sends no password. Choose Fix only if you put an older firmware back on purpose."
+      "description": "{name}: this device offered a sign-in that never sends the password and no longer does, so Home Assistant sends no password. Choose Fix only if you put older software back on purpose."
     }
   },
   "services": {
@@ -5817,7 +5810,7 @@
       "message": "The Hub could not be reached to change the room plan. Nothing was saved."
     },
     "room_plan_invalid": {
-      "message": "The Hub returned a room plan this version cannot read. Update the Hub firmware and the integration together."
+      "message": "The Hub returned a room plan this version cannot read. Update the Hub software and the integration together."
     },
     "room_plan_room_missing": {
       "message": "Room {room} is no longer in the Hub room plan."
@@ -5871,7 +5864,7 @@
       "message": "To go on holiday, set \"Holiday until\" to the day you are back; the house mode then becomes Holiday by itself."
     },
     "house_mode_update_required": {
-      "message": "This needs newer Hub firmware. Update the Hub first (Settings → Updates → Emthera Hub Firmware), then try again."
+      "message": "This needs newer Hub software. Update the Hub first (Settings → Updates → Emthera Hub Software), then try again."
     },
     "valves_unconfirmed": {
       "message": "The Hub did not confirm the radiator valves were saved. Try again in a minute."
@@ -5889,19 +5882,19 @@
       "message": "The Hub refused the saved password. Enter the new one when Home Assistant asks for it (Settings → Devices & services), then try again."
     },
     "e32_backup_update_required": {
-      "message": "The firmware on this Hub cannot make backups yet. Update the Hub first."
+      "message": "The software on this Hub cannot make backups yet. Update the Hub first."
     },
     "e32_backup_busy": {
-      "message": "The Hub is busy with a firmware update. Try again when it has finished."
+      "message": "The Hub is busy with a software update. Try again when it has finished."
     },
     "e32_backup_failed": {
       "message": "The backup of the Hub settings failed. Try again in a minute."
     },
     "e32_password_change_required": {
-      "message": "The Hub still uses its default password and accepts no changes until you choose a new one. Open Settings → Repairs → “The Hub still uses the default password” to choose it. Nothing was saved."
+      "message": "The Hub still uses its factory password and accepts no changes until you choose a new one. Open Settings → Repairs → “The Hub still uses the factory password” to choose it. Nothing was saved."
     },
     "e32_restart_busy": {
-      "message": "The Hub cannot restart now: an update or the check of new firmware is running. Try again later."
+      "message": "The Hub cannot restart now: an update or the check of new software is running. Try again later."
     },
     "e32_restart_failed": {
       "message": "The Hub restart was not confirmed. Check the connection and try again."
@@ -5919,34 +5912,34 @@
       "message": "At most 8 holidays can be planned. Remove one first."
     },
     "firmware_download_failed": {
-      "message": "The firmware could not be downloaded from the update website. Check the internet connection of Home Assistant and try again."
+      "message": "The software could not be downloaded from the update website. Check the internet connection of Home Assistant and try again."
     },
     "firmware_verification_failed": {
-      "message": "The downloaded firmware did not match the update list (checksum, signature or device). Nothing was installed."
+      "message": "The downloaded software did not match the update list (checksum, signature or device). Nothing was installed."
     },
     "firmware_upload_failed": {
-      "message": "The Hub did not take the firmware. Check that its web page opens, then try again."
+      "message": "The Hub did not take the software. Check that its web page opens, then try again."
     },
     "firmware_not_confirmed": {
       "message": "The Hub did not report the new version within 3 minutes. Check its web page; it may still be restarting."
     },
     "radio_release_unknown": {
-      "message": "That radio firmware is no longer on offer. Check for updates again."
+      "message": "That radio chip software is no longer on offer. Check for updates again."
     },
     "radio_download_failed": {
-      "message": "The radio firmware could not be downloaded from the update website. Check the internet connection of Home Assistant and try again."
+      "message": "The radio chip software could not be downloaded from the update website. Check the internet connection of Home Assistant and try again."
     },
     "radio_verification_failed": {
-      "message": "The radio firmware did not pass the checks, so nothing was sent to the Hub."
+      "message": "The radio chip software did not pass the checks, so nothing was sent to the Hub."
     },
     "radio_upload_failed": {
-      "message": "The Hub did not take the radio firmware. Nothing was installed."
+      "message": "The Hub did not take the radio chip software. Nothing was installed."
     },
     "radio_not_confirmed": {
-      "message": "The radio chip did not report the new firmware within 10 minutes. Look at the Hub's web page; it may still be installing."
+      "message": "The radio chip did not report the new software within 10 minutes. Look at the Hub's web page; it may still be installing."
     },
     "radio_hub_update_first": {
-      "message": "The Hub must be updated first: the new radio firmware needs a newer Hub version."
+      "message": "The Hub must be updated first: the new radio chip software needs a newer Hub version."
     },
     "radio_busy": {
       "message": "The Hub is busy with another update. Try again in a few minutes."
@@ -5961,10 +5954,10 @@
       "message": "The Hub did not answer, so nothing was changed. Check that it is on and its web page opens, then try again."
     },
     "e32_answer_unreadable": {
-      "message": "The Hub gave an answer this version cannot read, so nothing was changed. Update the Hub firmware and the integration together."
+      "message": "The Hub gave an answer this version cannot read, so nothing was changed. Update the Hub software and the integration together."
     },
     "e32_update_required": {
-      "message": "The firmware on this Hub is too old for this. Update the Hub first (its Firmware update under Settings → Updates), then try again."
+      "message": "The software on this Hub is too old for this. Update the Hub first (Settings → Updates → Emthera Hub Software), then try again."
     },
     "e32_busy": {
       "message": "The Hub is updating or restarting. Try again once its web page opens normally."
@@ -6000,7 +5993,7 @@
       "message": "The Hub no longer has this room. Nothing was cleared."
     },
     "e32_relearn_update_required": {
-      "message": "This Hub firmware cannot start learning again on request. Update the Hub first (Settings → Updates → Emthera Hub Firmware)."
+      "message": "This Hub software cannot start learning again on request. Update the Hub first (Settings → Updates → Emthera Hub Software)."
     }
   },
   "device": {

@@ -13,14 +13,17 @@ The boiler (0x08) is never named after its product number (rc.3): boilers of
 different models share one product number, and EMS-ESP names a number after one
 of them. The owner's Nefit EcomLine Classic HRC 22, behind a Bosch EasyControl
 Adapter, reports product 206, which the reference calls "Ecomline Excellent".
-The boiler is named after the model the owner chose on the E32 Boiler page
-(``display_model`` in the retained fw/config/boiler_profile, the names of
-public/boilers/catalog-v1.json): "Nefit EcomLine HRC 22"; without a choice it is
-"Boiler" / "Ketel" (1.1.1, the owner's Q1: no bus address or product
-number in a name the owner reads every day; they are the model and model ID).
-This holds for every boiler product number, also one with a single reference
-name: 206 has one too and is still wrong. The device follows a later choice in
-place, whichever of the two retained topics arrives first.
+The boiler is named after the choice the owner made on the Hub (1.4.12,
+boiler_choice.py: the type on EMS, the family on OpenTherm, from the retained
+fw/config/boiler_choice; a Hub without it says the type as ``display_model`` in the
+retained fw/config/boiler_profile): "Nefit Ecomline Classic HRC 22H"; without a
+type or family it is "Boiler" / "Ketel" (1.1.1, the owner's Q1: no bus address or
+product number in a name the owner reads every day; they are the model and model ID),
+never the long name of a row of the Hub. This holds for every boiler product number,
+also one with a single reference name: 206 has one too and is still wrong. The device
+follows a later choice in place, whichever of the retained topics arrives first; when
+the choice becomes empty the name of now comes back. An OpenTherm Hub has no bus list:
+its boiler device is named at once.
 
 The boiler device holds the boiler's values and settings (1.1.1, V12-26): the
 boiler fields, Boiler recognition, the boiler settings and "Changing boiler
@@ -45,6 +48,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_track_time_interval
 
+from .boiler_choice import TOPIC as CHOICE_TOPIC, BoilerChoice
 from .boiler_fields import DISPLAY_MODEL, PROFILE_MAX_BYTES, PROFILE_TOPIC, validate_profile
 from .const import CONF_TOPIC_PREFIX, DOMAIN, identifier_pairs
 
@@ -67,6 +71,11 @@ def products():
     global _PRODUCTS
     if _PRODUCTS is None:
         _PRODUCTS = json.loads((Path(__file__).parent / "ems_products.json").read_text(encoding="utf-8"))
+    return _PRODUCTS
+
+
+def products_if_loaded():
+    """The product reference when it was read already, else None (for a text that may not wait for the disk)."""
     return _PRODUCTS
 
 
@@ -96,12 +105,8 @@ def parse(payload):
     return devices
 
 
-# hass.data state key: the callback that applies a boiler model choice made in Home Assistant.
-MODEL_CHOSEN = "ems_boiler_model_chosen"
-
-
 def profile_model(payload):
-    """The boiler model chosen on the E32 in a retained fw/config/boiler_profile.
+    """The boiler model chosen on the E32 in a retained fw/config/boiler_profile (a Hub without boiler.choice.v1).
 
     The catalog id, or None when none is chosen (or the profile is cleared);
     False for an invalid profile, which is ignored as boiler_fields does.
@@ -117,6 +122,10 @@ def profile_model(payload):
         return False
     model = value.get("display_model")
     return model if type(model) is str and DISPLAY_MODEL.fullmatch(model) else None
+
+
+# hass.data state key: applies the boiler name the choice on the Hub gives to the boiler device (a device made after the message).
+NAME_APPLY = "ems_boiler_name_apply"
 
 
 def boiler_identifier(prefix):
@@ -146,14 +155,21 @@ def ensure_boiler_device(hass, entry, subentry_id=None):
     if existing is not None:
         return existing
     options = {"config_subentry_id": subentry_id} if subentry_id else {}
-    return registry.async_get_or_create(config_entry_id=entry.entry_id, identifiers={boiler_identifier(prefix)},
-                                        translation_key="ems_boiler", via_device_id=hub.id, **options)
+    device = registry.async_get_or_create(config_entry_id=entry.entry_id, identifiers={boiler_identifier(prefix)},
+                                          translation_key="ems_boiler", via_device_id=hub.id, **options)
+    # The Hub's choice may have arrived before this device existed (retained messages come at the start; an OpenTherm Hub has no bus list).
+    apply = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get(NAME_APPLY)
+    if apply is not None:
+        apply()
+        device = registry.async_get_device_by_identifier(boiler_identifier(prefix), entry.entry_id) or device
+    return device
 
 
 def describe(device, model=None, thermostats=1):
     """name, manufacturer and model of a device with a known product.
 
-    model: the boiler model chosen on the E32 (a catalog id); it names the boiler only.
+    model: how the choice on the Hub names the boiler: a catalog id (a type) or {name, manufacturer, model} (boiler_choice.naming);
+    it names the boiler only.
     thermostats: how many thermostats the bus list has (two get their bus address in the name).
     """
     product = device["product_id"]
@@ -164,6 +180,8 @@ def describe(device, model=None, thermostats=1):
     brand = BRANDS.get(device["brand_id"]) if device["brand_id"] is not None else None
     address = f"0x{device['address']:02X}"
     if role == "boiler":
+        if type(model) is dict:
+            return dict(model)
         chosen = reference["boiler_models"].get(model) if type(model) is str else None
         if chosen is not None:
             return {"name": chosen["name"], "manufacturer": chosen["brand"],
@@ -191,7 +209,7 @@ def describe(device, model=None, thermostats=1):
 def sync_devices(hass, entry, devices, subentry_id=None, model=None):
     """Create or update the devices with a known identity; returns their identifiers.
 
-    model: the boiler model chosen on the E32 (profile_model); it names the boiler.
+    model: what the choice on the Hub makes of the boiler's name (describe); it names the boiler.
     """
     prefix = entry.data[CONF_TOPIC_PREFIX]
     registry = dr.async_get(hass)
@@ -300,6 +318,18 @@ async def async_setup_ems_devices(hass, entry):
     await hass.async_add_executor_job(products)  # not in the MQTT callback: that runs in the event loop
     stale = state["ems_stale"] = StaleDevices(hass, entry)
 
+    # What the Hub says of the choice, kept here as the cache of the boiler values keeps it (boiler_choice.BoilerChoice): either of the
+    # messages and the bus list may arrive first. The name is worked out again at each message and acts only when it differs.
+    choice = state["ems_boiler_choice"] = BoilerChoice()
+    unset = object()
+    state["ems_boiler_naming"] = unset
+
+    def naming():
+        from .v1_boiler_fields import boiler_cache
+        cache = boiler_cache(hass, entry.entry_id)
+        choice.feature = getattr(getattr(cache, "choice", None), "feature", None)   # the hello's word, as the cache has it
+        return choice.naming(getattr(cache, "link", None))
+
     @callback
     def received(message):
         devices = parse(message.payload)
@@ -307,32 +337,65 @@ async def async_setup_ems_devices(hass, entry):
             return
         state["ems_devices"] = devices
         state["ems_devices_boot"] = getattr(state.get("heating_hub"), "boots", None)
-        sync_devices(hass, entry, devices, subentry, state.get("ems_boiler_model"))
+        sync_devices(hass, entry, devices, subentry, naming())
         stale.check()
 
     @callback
-    def chosen(model):
-        """A new boiler model choice (catalog id or None): the boiler device follows it in place."""
-        if model is False or model == state.get("ems_boiler_model"):
+    def apply(named):
+        """No bus list (an OpenTherm Hub has none, an EMS Hub sends it later): the device the platforms made is named now."""
+        registry = dr.async_get(hass)
+        device = registry.async_get_device_by_identifier(boiler_identifier(prefix), entry.entry_id)
+        if device is None or state.get("ems_devices") is not None:
             return
-        state["ems_boiler_model"] = model
-        if state.get("ems_devices") is not None:
-            sync_devices(hass, entry, state["ems_devices"], subentry, model)
+        if named:
+            registry.async_update_device(device.id, name=named["name"], manufacturer=named["manufacturer"], model=named["model"])
+        else:
+            registry.async_get_or_create(config_entry_id=entry.entry_id, identifiers={boiler_identifier(prefix)},
+                                         translation_key="ems_boiler", manufacturer=None, model=None)
 
-    # Configure → Heating and boiler → Boiler model (e32_boiler_model) renames at once after its save;
-    # the E32's next boiler profile then says the same.
-    state[MODEL_CHOSEN] = chosen
+    state[NAME_APPLY] = lambda: None if state["ems_boiler_naming"] is unset else apply(state["ems_boiler_naming"])
+
+    @callback
+    def rename(_message=None):
+        """The choice may have changed: the boiler device follows it in place (the name of now when the choice is empty)."""
+        named = naming()
+        if named == state["ems_boiler_naming"]:
+            return
+        state["ems_boiler_naming"] = named
+        if state.get("ems_devices") is not None:
+            sync_devices(hass, entry, state["ems_devices"], subentry, named)
+            return
+        apply(named)
+
+    @callback
+    def choice_received(message):
+        choice.accept(message.payload)
+        rename()
 
     @callback
     def profile_received(message):
-        # Retained like the device list; either may arrive first. The profile is
-        # republished as fields are learned: only a new model choice renames.
-        chosen(profile_model(message.payload))
+        # Retained like the device list. The profile is republished as fields are learned: only a new type renames.
+        model = profile_model(message.payload)
+        if model is not False:
+            choice.accept_profile_type(model)
+            rename()
 
     await mqtt.async_wait_for_mqtt_client(hass)
     entry.async_on_unload(await mqtt.async_subscribe(hass, f"{prefix}/v1/{TOPIC}", received))
     entry.async_on_unload(await mqtt.async_subscribe(hass, f"{prefix}/v1/{PROFILE_TOPIC}", profile_received))
+    entry.async_on_unload(await mqtt.async_subscribe(hass, f"{prefix}/v1/{CHOICE_TOPIC}", choice_received))
     entry.async_on_unload(async_track_time_interval(hass, stale.check, CHECK_INTERVAL))
+
+    # The hello may say the Hub has no boiler.choice.v1 (a Hub that went back to 1.4.10 or 1.4.11 leaves its message behind): the
+    # choice is not believed any more and the name is worked out again, in this session, not only at the next message.
+    @callback
+    def hello_changed():
+        rename()
+
+    runtime = getattr(state.get("v1_connection"), "runtime", None)
+    if hasattr(runtime, "add_listener"):
+        entry.async_on_unload(runtime.add_listener(hello_changed))
+    entry.async_on_unload(async_track_time_interval(hass, hello_changed, CHECK_INTERVAL))  # the way for a link that came later
 
 
 def diagnostics(hass, entry):

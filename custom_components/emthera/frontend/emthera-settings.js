@@ -1,4 +1,4 @@
-/* The settings panel of the OpenThermostat dashboard: the tab "Settings" / "Instellen" (1.4; 1.4.1 phase 2; 1.4.2).
+/* The settings panel of the OpenThermostat dashboard: the tab "Settings" / "Instellingen" (1.4; 1.4.1 phase 2; 1.4.2).
    One web component that knows only `hass` and its route (after #: #overview, #<section>, #<section>/<item>, #room/<id>;
    pushState and popstate); backend settings.py. This core is the only module every Home Assistant page loads; when the
    tab opens it loads the component kit (emthera-settings-kit.js, window.OpenThermostatSettingsKit) and the section
@@ -20,7 +20,7 @@ const WIDE = 960;
 const CONFIGURE = '/config/integrations/integration/emthera';
 const TEXTS = {
  nl: {
-  'Settings': 'Instellen',
+  'Settings': 'Instellingen',
   'Rooms': 'Ruimtes', 'House': 'Huis', 'Heating and boiler': 'Verwarming en ketel', 'Devices': 'Apparaten', 'Notifications': 'Meldingen',
   'Energy and outdoor temperature': 'Energie en buitentemperatuur', 'Installation': 'Installatie',
   'Only an administrator of Home Assistant can change this.': 'Alleen een beheerder van Home Assistant kan dit wijzigen.',
@@ -520,12 +520,11 @@ class OpenThermostatSettings extends HTMLElement {
   el.focus({preventScroll: true});
   try { if (state.sel[0] != null) el.setSelectionRange(...state.sel); } catch (e) { /* not a text field */ }
  }
- _summary(name) {
-  const o = this._overview, by = new Map((o?.sections || []).map(s => [s.name, s]));
-  if (!o) return {lines: [], available: true};
-  const s = by.get(name);
-  if (!s) return null;
-  return {lines: s.available ? s.summary : [this._reasonText(s.reason), ...s.summary].filter(Boolean), available: s.available};
+ _entry(name) {
+  const o = this._overview;
+  if (!o) return {available: true};
+  const s = (o.sections || []).find(x => x.name === name);
+  return s ? {available: s.available} : null;
  }
  _renderList() {
   const nav = this.shadowRoot.querySelector('.list-col');
@@ -548,10 +547,10 @@ class OpenThermostatSettings extends HTMLElement {
   if (this._stale) parts.push(this._reloadNotice('Emthera was updated. Reload the page to use the new version.', 'warning'));
   const list = h('div', {class: 'card list entries'});
   for (const [name, title, icon] of ENTRIES) {
-   const s = this._summary(name);
+   const s = this._entry(name);
    if (!s) continue;
    const drafted = [...this._drafts.keys()].some(k => k.startsWith(name + '/')) || (current === name && this._dirty());
-   list.append(row({label: this.t(title), icon, summary: s.lines, route: routeOf(name), current: current === name,
+   list.append(row({label: this.t(title), icon, route: routeOf(name), current: current === name,
     badge: drafted ? this.t('Not saved') : null, disabled: !s.available, data: {section: name},
     onClick: e => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); this._go(routeOf(name)); }}));
   }
@@ -636,7 +635,6 @@ class OpenThermostatSettings extends HTMLElement {
   if (p.status === 'stale') {
    body.append(this._reloadNotice('Emthera was updated. Reload the page to use the new version.', 'warning'));
   } else if (p.status === 'fallback' || p.status === 'unloaded') {
-   if (info?.summary?.length) body.append(h('div', {class: 'card lines'}, ...info.summary.map(line => h('p', {text: KIT.together(line)}))));
    // Configure only for the E32 connection (the one setting that lives there); anything else: reload.
    if (p.status === 'fallback' && info?.reason === 'connect_e32') body.append(notice(this._reasonText(info.reason), 'info',
     button(this.t('Open Configure'), () => this._navigate(this._overview?.configure_path || CONFIGURE), 'outlined', {'data-configure': ''})));
@@ -710,7 +708,6 @@ background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;
 .row-label{font-size:var(--ot-text-m);font-weight:500;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .row-line{color:var(--ot-muted);font-size:var(--ot-text-s);overflow-wrap:anywhere}.row-value{flex:none;color:var(--ot-muted);white-space:nowrap}
 .row.muted .row-label{color:var(--ot-muted)}.chevron{flex:none;display:flex;color:var(--ot-muted)}
-.entries .row{min-height:72px}.entries .row-line{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .row-label>[data-live]{font-weight:400;color:var(--ot-muted);font-size:var(--ot-text-s)}
 .badge{font-size:12px;font-weight:500;padding:1px 8px;border-radius:10px;background:color-mix(in srgb,var(--ot-warn) 22%,var(--ot-surface));
 color:color-mix(in srgb,var(--ot-warn) 35%,var(--ot-text))}
@@ -723,7 +720,7 @@ border:1px solid color-mix(in srgb,var(--ot-accent) 35%,var(--ot-divider));backg
 .notice.error .notice-icon{color:color-mix(in srgb,var(--ot-error) 75%,var(--ot-text))}
 .notice .btn{margin-top:6px;justify-self:start}.notice-title{font-weight:500}
 .inline-error,.error{color:color-mix(in srgb,var(--ot-error) 80%,var(--ot-text))}.inline-error{display:flex;gap:8px;align-items:center;margin:0 2px var(--ot-s4);font-weight:500}
-.lines{padding:var(--ot-s4);margin-bottom:var(--ot-s4);display:grid;gap:4px}.loading{padding:0}
+.loading{padding:0}
 .savebar{position:sticky;bottom:12px;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:var(--ot-s4);padding:10px 12px 10px 16px;
 background:var(--ot-surface);border:1px solid var(--ot-divider);border-radius:var(--ot-radius);box-shadow:0 4px 24px rgba(0,0,0,.18);animation:ot-up var(--ot-motion)}
 .savebar .status{flex:1 1 180px;font-weight:500}.savebar .actions{display:flex;gap:8px;margin-left:auto}

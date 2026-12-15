@@ -283,8 +283,6 @@ RADIO_IMAGE_MAX = 0x2FE000
 # The E32 system log: syslog forwarding and the kept log levels (diagnostics/LogSettings.h).
 # Not part of a settings backup; refusals are plain text (400 invalid, 503 not confirmed or unavailable).
 LOGGING = "/config/logging"
-# The boiler model shown on the E32 (BoilerDisplay.h): GET/POST {"model": <catalog id>}; refusals are plain text.
-BOILER_DISPLAY = "/config/boiler-display"
 # The owner confirms the boiler now connected after the E32 found another one (E4, BoilerCapabilitiesReport.h):
 # POST {"acknowledge": true}; 409 {"error": "no_other_boiler"} when there is nothing to confirm.
 BOILER_MATCH_ACKNOWLEDGE = "/boiler/match/acknowledge"
@@ -886,12 +884,12 @@ class ControllerClient:
 
     _reads = frozenset(("/auth/session", "/auth/version", "/status/version", "/status", "/updates/status",
                         "/config/device", HEATING_PLAN, HEATING_COMFORT, HEATING_FLOW,
-                        HEATING_TRV, HUB_STATUS, LOGGING, BOILER_DISPLAY, BLUETOOTH, BOILER_SETTINGS, SHARE,
+                        HEATING_TRV, HUB_STATUS, LOGGING, BLUETOOTH, BOILER_SETTINGS, SHARE,
                         SHELLY_CONFIG, SHELLY_STATUS, RADIO_STATUS, RADIO_IMAGE, *TESTER_READS))
     _writes = frozenset(("/auth/login", "/auth/challenge", "/auth/logout", "/auth/password", "/config/device", "/updates/reboot",
                          HEATING_PLAN, HEATING_COMFORT, HEATING_FLOW, HEATING_HANDOVER, HEATING_PLAN_MODE,
                          HEATING_TRV, CONFIG_BACKUP,
-                         LOGGING, BOILER_DISPLAY, BLUETOOTH, *BOILER_SETTINGS_POSTS, SHELLY_CONFIG, SHELLY_CIRCUIT, SHELLY_PROBE,
+                         LOGGING, BLUETOOTH, *BOILER_SETTINGS_POSTS, SHELLY_CONFIG, SHELLY_CIRCUIT, SHELLY_PROBE,
                          SHELLY_SCAN, BLUETOOTH_SCAN,
                          BOILER_MATCH_ACKNOWLEDGE, *RECORDING_POSTS, *OT_RUN_POSTS, *SHARE_POSTS, LEARNED_RESET))
 
@@ -1058,9 +1056,9 @@ class ControllerClient:
                     raise ControllerLinkError(await _ot_run_refusal(response))
                 if path in (RADIO_STATUS, RADIO_IMAGE) and response.status == 404:
                     raise ControllerLinkError("controller_update_required")  # the old gateway, or a Hub before the radio routes
-                if path in (BLUETOOTH, BLUETOOTH_SCAN, BOILER_DISPLAY) and response.status == 404:
+                if path in (BLUETOOTH, BLUETOOTH_SCAN) and response.status == 404:
                     raise ControllerLinkError("controller_update_required")
-                if path in (LOGGING, BOILER_DISPLAY) and response.status in (400, 404, 503):
+                if path == LOGGING and response.status in (400, 404, 503):
                     raise ControllerLinkError({400: "controller_settings_invalid", 404: "controller_update_required",
                                                503: "controller_settings_unconfirmed"}[response.status])
                 if path == LEARNED_RESET and response.status in (404, 405):
@@ -1330,15 +1328,6 @@ class ControllerClient:
         if type(document) is not dict:
             raise ControllerLinkError("controller_request_invalid")
         raw, _, _ = await self._request("POST", LOGGING, document=document)
-        return _decode(raw)
-
-    async def async_boiler_display(self, model=None):
-        """GET the boiler model shown on the E32, or POST a new one; returns {"model": ...} as stored."""
-        if model is None:
-            return await self.async_read(BOILER_DISPLAY)
-        if type(model) is not str or not model:
-            raise ControllerLinkError("controller_request_invalid")
-        raw, _, _ = await self._request("POST", BOILER_DISPLAY, document={"model": model})
         return _decode(raw)
 
     async def async_boiler_match_acknowledge(self):

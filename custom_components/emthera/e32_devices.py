@@ -1,4 +1,4 @@
-"""Configure → E32 devices (1.3, NEXT-RELEASE 1e): what the E32 talks to itself, as on its page System → Devices.
+"""Configure → E32 devices (1.3, NEXT-RELEASE 1e): what the E32 talks to itself, as on its page Settings → Devices.
 
 - **Bluetooth sensors** (``e32_bluetooth.py``): moved here from Advanced and diagnostics, unchanged.
 - **Shelly devices**: the devices the E32 knows (``GET /config/shelly``, their state from ``GET /status/shelly``),
