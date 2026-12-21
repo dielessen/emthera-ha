@@ -1367,7 +1367,7 @@
         "data_description": {
           "presence_entities": "Optioneel. De mensen van het huis (persoonentiteiten), of een groep, zone (bijvoorbeeld zone.home), apparaattracker of schakelaar die aan is als er iemand thuis is.",
           "away_delay": "Minuten dat iedereen weg moet zijn voordat het huis als afwezig telt, zodat een korte boodschap het huis niet laat afkoelen. 0: meteen.",
-          "away_temperature": "Elke ruimte wordt hoogstens zo warm zolang iedereen weg is, in huismodus Afwezig en op vakantie (5–25 °C; een ruimte onder 8 °C vraagt altijd warmte). Dezelfde instelling als \"Temperatuur als niemand thuis is\" op het Hub-apparaat en op de Huis-pagina van de Hub."
+          "away_temperature": "Elke ruimte wordt hoogstens zo warm zolang iedereen weg is, in huismodus Afwezig en op vakantie (5–25 °C; een ruimte onder 8 °C vraagt warmte). Dezelfde instelling als \"Temperatuur als niemand thuis is\" op het Hub-apparaat en op de Huis-pagina van de Hub."
         }
       },
       "comfort_settings": {
@@ -1929,11 +1929,11 @@
           },
           "valves": {
             "name": "Radiatorkranen",
-            "description": "Optioneel. Kies de radiatorkranen van de ruimte; Emthera zoekt zelf uit hoe elke kraan aangestuurd wordt. Zigbee2MQTT-kranen die de Hub kent (Bosch BTH-RA, Sonoff TRVZB, Sonoff TRV Gen2, Tuya TV02) en Shelly BLU TRV's achter de BLU Gateway van de Hub stuurt de Hub zelf aan; die blijven werken zonder Home Assistant. Elke andere kraan gaat via Home Assistant en houdt zijn laatste doel zolang Home Assistant uitvalt.",
+            "description": "Optioneel. Kies de radiatorkranen van de ruimte; Emthera zoekt zelf uit hoe elke kraan aangestuurd wordt. Zigbee2MQTT-kranen die de Hub kent (Bosch BTH-RA, Sonoff TRVZB, Sonoff TRV Gen2, Tuya TV02) en Shelly BLU TRV's stuurt de Hub zelf aan; die blijven werken zonder Home Assistant. Elke andere kraan gaat via Home Assistant en houdt zijn laatste doel zolang Home Assistant uitvalt. Een Shelly-radiatorkraan koppel je op de Hub zelf, onder Instellingen → Apparaten.",
             "data": {
               "valves": "Radiatorkranen",
               "kept": "Bewaarde kranen",
-              "gateway_valves": "Kranen aan de BLU Gateway",
+              "gateway_valves": "Shelly-kranen",
               "loop_valves": "Kranen van vloergroepen",
               "keep_open": "Deze radiator openhouden",
               "control": "Radiatorkranen aansturen",
@@ -1942,7 +1942,7 @@
             "data_description": {
               "valves": "Hun thermostaat-entiteiten (climate), hoogstens 4 per ruimte. Aansturen staat uit tot je het hieronder aanzet.\n\n{valve_routes}",
               "kept": "Zigbee2MQTT-kranen die op de Hub staan maar die Home Assistant (niet meer) kent. Ze blijven werken zoals ze zijn; vink er een uit om hem te verwijderen.",
-              "gateway_valves": "De Shelly BLU TRV's van de BLU Gateway van de Hub in deze ruimte (een kraan voeg je aan zijn gateway toe onder Hub-apparaten → Shelly-apparaten, of op de Hub onder Instellingen → Apparaten). Daarmee tot 8 kranen per ruimte.",
+              "gateway_valves": "De Shelly BLU TRV's in deze ruimte, rechtstreeks aan de Hub gekoppeld of via zijn BLU Gateway. Daarmee tot 8 kranen per ruimte.",
               "loop_valves": "Welke van de gekozen kranen op de vloerverdeler zitten (kraan van een vloergroep): die zet de Hub zelf open en dicht. De andere zijn radiatorkranen.",
               "keep_open": "Deze radiator openhouden als weg voor het water: de Hub houdt deze radiatorkraan open zolang er geen andere weg voor het water open is (tot je weet dat de ketel een bypass heeft). Niet voor een kraan van een vloergroep.",
               "control": "Aan: deze kranen volgen de ruimte (alleen zolang de Hub de ketel zelf aanstuurt). Uit: de kranen houden hun eigen instellingen en er gaat niets naar ze toe.",
@@ -2001,7 +2001,7 @@
       },
       "e32_rooms_saved": {
         "title": "Ruimtes",
-        "description": "{saved}{name} is opgeslagen op de Hub. Voeg nog een ruimte toe of bewerk er een, of sluit dit venster.{program}{valves}\n\n{rooms}",
+        "description": "{saved}{name} is opgeslagen op de Hub. Voeg nog een ruimte toe of bewerk er een, of sluit dit venster.{gone}{program}{valves}\n\n{rooms}",
         "menu_options": {
           "e32_room_add": "Ruimte toevoegen",
           "e32_room_pick": "Ruimte bewerken of verwijderen",
@@ -2011,7 +2011,7 @@
       },
       "e32_rooms_removed": {
         "title": "Ruimtes",
-        "description": "{saved}{name} is verwijderd van de Hub. Voeg nog een ruimte toe of bewerk er een, of sluit dit venster.\n\n{rooms}",
+        "description": "{saved}{name} is verwijderd van de Hub. Voeg nog een ruimte toe of bewerk er een, of sluit dit venster.{gone}\n\n{rooms}",
         "menu_options": {
           "e32_room_add": "Ruimte toevoegen",
           "e32_room_pick": "Ruimte bewerken of verwijderen",
@@ -2090,7 +2090,7 @@
       },
       "e32_restore_confirm": {
         "title": "Deze instellingen terugzetten?",
-        "description": "Back-up van {created}, zoals de Hub hem heeft gecontroleerd:\n\n{summary}\n\nDe ruimtes houden de modus uit de back-up. De overname van de ketel zit niet in een back-up: een nieuwe of gewiste Hub stuurt niets naar de ketel tot je de overname bevestigt op zijn pagina (op een Hub: Instellingen → Verwarming en ketel → Keteltest en overname; bij de oude gateway: de pagina Ruimtes). Vóór het terugzetten bewaart Home Assistant ook een back-up van de Hub zoals hij nu is.",
+        "description": "Back-up van {created}, zoals de Hub hem heeft gecontroleerd:\n\n{summary}\n\nDe ruimtes houden de modus uit de back-up. De overname van de ketel zit niet in een back-up. Na het terugzetten moet elke Hub opnieuw bevestigen dat hij je ketel mag regelen. Tot je dat doet op de pagina van de Hub, vraagt hij je ketel geen warmte. Vóór het terugzetten bewaart Home Assistant ook een back-up van de Hub zoals hij nu is.",
         "data": {
           "confirm": "Deze instellingen op deze Hub terugzetten"
         },
@@ -2466,7 +2466,7 @@
       },
       "house_holiday_temperature": {
         "title": "Temperatuur op vakantie",
-        "description": "Elke ruimte blijft tijdens een vakantie hoogstens zo warm (5–25 °C; een ruimte onder 8 °C vraagt altijd warmte). Tot je hem verandert, is dit de temperatuur als niemand thuis is.",
+        "description": "Elke ruimte blijft tijdens een vakantie hoogstens zo warm (5–25 °C; een ruimte onder 8 °C vraagt warmte). Tot je hem verandert, is dit de temperatuur als niemand thuis is.",
         "data": {
           "holiday_temperature": "Temperatuur op vakantie"
         },
@@ -2564,7 +2564,7 @@
           "circuit": "Verdeler"
         },
         "data_description": {
-          "circuit": "Een verdeler stel je in op de Hub, bij zijn ruimte: {place}."
+          "circuit": "Een verdeler stel je in op de Hub: {place}."
         }
       },
       "heating_circuits_manifolds": {
@@ -2574,12 +2574,12 @@
           "circuit": "Verdeler of circuit"
         },
         "data_description": {
-          "circuit": "Verdelers stel je in op de Hub, bij hun ruimte: {place}. Circuits van vóór de verdelers wijzig je hier."
+          "circuit": "Verdelers stel je in op de Hub: {place}. Circuits van vóór de verdelers wijzig je hier."
         }
       },
       "heating_manifold": {
         "title": "{circuit}",
-        "description": "Ruimtes: {rooms}\nHoogste temperatuur in de verdeler: {highest} °C\nStatus: {state}\n\nDeze verdeler stel je in op de Hub, bij zijn ruimte: {place}. Hier is niets te wijzigen."
+        "description": "Ruimtes: {rooms}\nHoogste temperatuur in de verdeler: {highest} °C\nStatus: {state}\n\nDeze verdeler stel je in op de Hub: {place}. Hier is niets te wijzigen."
       },
       "heating_circuit": {
         "title": "{circuit}: pomp",
@@ -2785,7 +2785,7 @@
       "controller_auth_failed": "De Hub accepteert dit wachtwoord niet. Gebruik het wachtwoord van de webpagina van de Hub (gebruiker admin).",
       "controller_unreachable": "De Hub is niet bereikbaar. Controleer het adres en de netwerkverbinding.",
       "controller_update_required": "De software op deze Hub is te oud voor deze versie van de integratie. Werk de Hub eerst bij: open op zijn webpagina Instellingen → Systeem → Software bijwerken en installeer de nieuwste release; verbind daarna opnieuw.",
-      "controller_busy_or_conflict": "De Hub wordt bijgewerkt of herstart, of wacht op een herstart. Wacht tot zijn webpagina weer normaal opent (herstart hem daar via Instellingen → Systeem → Hub herstarten als hij daarom vraagt) en probeer het opnieuw.",
+      "controller_busy_or_conflict": "De Hub wordt bijgewerkt of herstart, of wacht op een herstart. Wacht tot zijn webpagina weer normaal opent (herstart hem daar met “Hub herstarten” als hij daarom vraagt) en probeer het opnieuw.",
       "controller_broker_setup_required": "De Hub heeft eerst een eigen MQTT-login nodig. Open op de Hub Instellingen → Systeem → Home Assistant → MQTT-broker, vink “Verbinding met de MQTT-broker” aan, vul het adres en de poort van de broker en een gebruikersnaam en wachtwoord voor de broker in, sla op en laat de Hub herstarten. Zonder login maakt de Hub via een broker geen verbinding met Home Assistant.",
       "controller_source_conflict": "Deze Hub is gekoppeld aan een andere Emthera-installatie, dus Home Assistant heeft niets veranderd. Wil je hem in plaats daarvan aan deze installatie koppelen: open op de pagina van de Hub Instellingen → Systeem → Home Assistant, onder “Koppeling”, haal het vinkje weg bij “Koppeling met Home Assistant”, maak het installatieprofiel onder “Installatiekoppeling en regelgrenzen (geavanceerd)” leeg als dat er staat, kies Instellingen opslaan, laat de Hub herstarten en verbind hier opnieuw.",
       "controller_hub_other_base": "Deze Hub heeft de koppeling van deze installatie, maar met een andere MQTT-basis (het eerste deel van zijn MQTT-onderwerpen), dus Home Assistant heeft niets veranderd. Zet de instellingen van deze installatie erop: Instellingen → Installatie → Onderhoud → Instellingen terugzetten op deze Hub op het Emthera-dashboard.",
@@ -2876,7 +2876,12 @@
       "e32_manifold_no_room": "De Hub heeft geen ruimte voor deze verdeler. Gebruik kortere namen, of haal een Shelly-apparaat weg dat je niet meer gebruikt.",
       "e32_valve_is_manifold_valve": "Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (op de Hub: Instellingen → Verwarming en ketel → Verdeler).",
       "e32_manifold_valve_in_room": "Een ruimte gebruikt deze kraan als radiatorkraan. Kies een andere kraan of haal hem eerst uit die ruimte.",
+      "e32_direct_valve_no_loop": "Een kraan die rechtstreeks aan de Hub gekoppeld is, kan in deze versie alleen een radiatorkraan zijn.",
+      "e32_manifold_valve_via_gateway": "De kraan van de verdeler blijft in deze versie via de Shelly-gateway lopen.",
+      "e32_valve_label_invalid": "De naam van de kraan is te lang of bevat een teken dat niet mag.",
+      "e32_keep_open_via_gateway": "Openhouden kan alleen bij een kraan achter een Shelly-gateway. Zet het eerst uit bij deze kraan.",
       "e32_room_leaves": "{leaves} Kies nog een keer Verzenden om op te slaan.",
+      "e32_manifold_would_go": "Intussen is er ergens anders iets aan de verdelers veranderd. Er is niets opgeslagen. Sluit dit venster en open het opnieuw.",
       "entity_ids_confirm": "Vink het vakje aan om te bevestigen.",
       "water_meter_unit": "Kies een waterdebietsensor (L/min, L/h, m³/h) of een watermeterstand (m³, L).",
       "water_meter_not_total": "Kies een watermeterstand (state class total of total increasing), of een debietsensor in L/min.",
@@ -2979,6 +2984,7 @@
       "shelly_full": "De Hub heeft geen ruimte voor dit apparaat: hij neemt hoogstens 6 Shelly-apparaten. Verwijder een apparaat of gebruik kortere namen.",
       "shelly_record_too_large": "De Hub heeft geen ruimte voor meer Shelly-instellingen. Verwijder een apparaat of gebruik kortere namen.",
       "manifold_valve_taken": "Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (op de Hub: Instellingen → Verwarming en ketel → Verdeler).",
+      "manifold_valve_via_gateway": "De kraan van de verdeler blijft in deze versie via de Shelly-gateway lopen.",
       "shelly_label_invalid": "Gebruik een naam van hoogstens 32 bytes. Letters met een accent tellen voor twee.",
       "shelly_password_invalid": "Gebruik een wachtwoord van hoogstens 64 tekens, zonder accenten.",
       "shelly_password_needed": "Het apparaat heeft een wachtwoord: vul het in, zodat de Hub ermee kan praten.",
@@ -3073,10 +3079,10 @@
       "e32_restore_no_backups": "Home Assistant heeft nog geen back-up van de Hub. Maak er een met de knop Nu een back-up van de Hub maken op het Hub-apparaat.",
       "e32_restore_nothing": "Niets terug te zetten: deze Hub heeft precies deze instellingen al.",
       "e32_restore_cancelled": "Het terugzetten is afgebroken; er is niets veranderd.",
-      "e32_restore_done_online": "Instellingen teruggezet. De Hub is opnieuw opgestart en antwoordt weer. De ruimtes houden de modus uit de back-up; een nieuwe of gewiste Hub regelt de ketel pas nadat je de overname bevestigt op zijn pagina Instellingen → Verwarming en ketel → Keteltest en overname.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
-      "e32_restore_done_waiting": "Instellingen teruggezet. De Hub start opnieuw op en antwoordt nog niet; Home Assistant maakt vanzelf weer verbinding zodra hij terug is. De ruimtes houden de modus uit de back-up; een nieuwe of gewiste Hub regelt de ketel pas nadat je de overname bevestigt op zijn pagina Instellingen → Verwarming en ketel → Keteltest en overname.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
-      "e32_restore_done_restart": "Instellingen teruggezet. Start de Hub opnieuw op (Instellingen → Systeem → Hub herstarten op zijn pagina) om ze allemaal te gebruiken. De ruimtes houden de modus uit de back-up; een nieuwe of gewiste Hub regelt de ketel pas nadat je de overname bevestigt op zijn pagina Instellingen → Verwarming en ketel → Keteltest en overname.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
-      "e32_restore_done": "Instellingen teruggezet. De ruimtes houden de modus uit de back-up; een nieuwe of gewiste Hub regelt de ketel pas nadat je de overname bevestigt op zijn pagina Instellingen → Verwarming en ketel → Keteltest en overname.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
+      "e32_restore_done_online": "Instellingen teruggezet. De Hub is opnieuw opgestart en antwoordt weer. De ruimtes houden de modus uit de back-up; elke Hub moet daarna opnieuw bevestigen dat hij je ketel mag regelen. Tot je dat doet op de pagina van de Hub, vraagt hij je ketel geen warmte.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
+      "e32_restore_done_waiting": "Instellingen teruggezet. De Hub start opnieuw op en antwoordt nog niet; Home Assistant maakt vanzelf weer verbinding zodra hij terug is. De ruimtes houden de modus uit de back-up; elke Hub moet daarna opnieuw bevestigen dat hij je ketel mag regelen. Tot je dat doet op de pagina van de Hub, vraagt hij je ketel geen warmte.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
+      "e32_restore_done_restart": "Instellingen teruggezet. Herstart de Hub op de pagina van de Hub. De ruimtes houden de modus uit de back-up; elke Hub moet daarna opnieuw bevestigen dat hij je ketel mag regelen. Tot je dat doet op de pagina van de Hub, vraagt hij je ketel geen warmte.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
+      "e32_restore_done": "Instellingen teruggezet. De ruimtes houden de modus uit de back-up; elke Hub moet daarna opnieuw bevestigen dat hij je ketel mag regelen. Tot je dat doet op de pagina van de Hub, vraagt hij je ketel geen warmte.\n\nVoer dit opnieuw in op de Hub-pagina:\n{reenter}",
       "e32_restore_adopted": "Klaar: Home Assistant gebruikt voortaan deze Hub. Er is niets teruggezet; hij had deze instellingen al.",
       "care_unreachable": "De Hub was niet bereikbaar. Probeer het later opnieuw.",
       "care_rejected": "De Hub weigerde het verzoek.",
@@ -3113,6 +3119,7 @@
       "boiler_setting_unchanged": "Niets veranderd: {setting} is al {value}.",
       "boiler_setting_failed": "Terugzetten niet bevestigd: controleer de ketel. {setting} hoort weer {before} te zijn, maar de ketel bevestigde het niet. Kijk het na op de ketel; Instellingen → Reparaties zegt wat je daarna doet.",
       "heating_circuits_none": "De Hub meldt geen verwarmingscircuit met een pomp. Stel er eerst een in op de pagina {place} van de Hub.",
+      "heating_circuits_none_hub": "De Hub meldt geen verwarmingscircuit met een pomp. Stel er eerst een in op de Hub.",
       "heating_circuit_saved": "Opgeslagen op de Hub.",
       "heating_manifold_shown": "Hier valt niets op te slaan. Wijzig deze verdeler op de Hub: {place}.",
       "tester_unchanged": "Niets veranderd.",
@@ -3486,11 +3493,13 @@
               "heating_off": "uit",
               "request": "Ketelvraag {flow} °C",
               "no_request": "Geen ketelvraag",
+              "lost_heat": "De Hub weet niet meer hoe warm het in huis is. In een andere ruimte is het kouder dan 8 °C, daarom laat hij de ketel op een lage stand stoken.",
+              "lost_none": "De Hub weet niet meer hoe warm het in huis is. Hij vraagt de ketel nu geen warmte, en je huis kan afkoelen.",
               "wants": "{n} ruimtes vragen warmte",
               "wants_one": "1 ruimte vraagt warmte",
               "hot_water": "Warm water",
-              "taps": "{n}× getapt vandaag",
-              "taps_one": "1× getapt vandaag",
+              "taps": "{n} keer getapt vandaag",
+              "taps_one": "1 keer getapt vandaag",
               "taps_none": "vandaag nog niet getapt",
               "running": "loopt nu",
               "gas_today": "Gas van de ketel vandaag",
@@ -3513,7 +3522,6 @@
               "late": "{m} min te laat",
               "on_time": "op tijd",
               "degree_days": "Graaddagen",
-              "target": "doel {t} °C",
               "per_day": "Gemiddeld {value} per dag (afgelopen {n} dagen)",
               "today_since": "Vandaag sinds middernacht",
               "burner": "brander {n} %",
@@ -4547,6 +4555,8 @@
               "asked_sent": "Hub vraagt {flow} °C, gestuurd {sent} °C",
               "would_ask": "Hub zou {flow} °C vragen",
               "no_request": "geen vraag",
+              "lost_heat": "De Hub weet niet meer hoe warm het in huis is. In een andere ruimte is het kouder dan 8 °C, daarom laat hij de ketel op een lage stand stoken.",
+              "lost_none": "De Hub weet niet meer hoe warm het in huis is. Hij vraagt de ketel nu geen warmte, en je huis kan afkoelen.",
               "ceiling": "normaal hoogstens {flow} °C",
               "back": "Water terug",
               "difference": "verschil {n} °C",
@@ -5153,12 +5163,12 @@
   },
   "issues": {
     "reconfirm_takeover": {
-      "title": "Bevestig opnieuw dat de Hub de ketel mag regelen",
+      "title": "Je bevestiging is nodig",
       "fix_flow": {
         "step": {
           "reconfirm_takeover": {
-            "title": "Bevestig opnieuw dat de Hub de ketel mag regelen",
-            "description": "De Hub regelde je ketel voordat zijn software werd bijgewerkt. De overnameregels van de nieuwe software zijn niet de regels die je hebt bevestigd; daarom neemt de nieuwe software de regeling pas weer over als je nog een keer bevestigt dat er geen andere thermostaat op de ketel is aangesloten. Tot dan vraagt de Hub alleen warmte als een ruimte onder 8 °C komt, en alleen zolang er geen andere thermostaat op EMS te horen is.\n\nBevestig alleen als er geen andere thermostaat is aangesloten: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Instellingen → Verwarming en ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Instellingen → Verwarming en ketel → Keteltest en overname."
+            "title": "Je bevestiging is nodig",
+            "description": "{story}"
           }
         },
         "error": {
@@ -5176,12 +5186,12 @@
       "description": "De Hub stuurde je ketel aan vóór de software-update. De overnameregels van de nieuwe software zijn niet de regels die je hebt bevestigd, dus hij wacht nu op jou voordat hij het weer overneemt; zo sturen nooit twee thermostaten tegelijk de ketel. Tot dan vraagt hij alleen warmte als een ruimte onder 8 °C komt. Kies Oplossen en bevestig dat er geen andere thermostaat op de ketel is aangesloten, of bevestig op de Hub bij Instellingen → Verwarming en ketel → Keteltest en overname."
     },
     "reconfirm_takeover_thermostat": {
-      "title": "Bevestig opnieuw dat de Hub de ketel mag regelen",
+      "title": "Je bevestiging is nodig",
       "fix_flow": {
         "step": {
           "reconfirm_takeover": {
-            "title": "Bevestig opnieuw dat de Hub de ketel mag regelen",
-            "description": "De Hub regelde je ketel voordat zijn software werd bijgewerkt. De overnameregels van de nieuwe software zijn niet de regels die je hebt bevestigd; daarom neemt de nieuwe software de regeling pas weer over als je nog een keer bevestigt dat je oude thermostaat nog steeds van de ketel is losgekoppeld. Tot dan vraagt de Hub alleen warmte als een ruimte onder 8 °C komt, en alleen zolang er geen andere thermostaat op EMS te horen is.\n\nBevestig alleen als de oude thermostaat is losgekoppeld: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Instellingen → Verwarming en ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Instellingen → Verwarming en ketel → Keteltest en overname en druk op “Regeling teruggeven aan mijn thermostaat”."
+            "title": "Je bevestiging is nodig",
+            "description": "{story}"
           }
         },
         "error": {
@@ -5199,12 +5209,12 @@
       "description": "De Hub stuurde je ketel aan vóór de software-update. De overnameregels van de nieuwe software zijn niet de regels die je hebt bevestigd, dus hij wacht nu op jou voordat hij het weer overneemt; zo sturen nooit twee thermostaten tegelijk de ketel. Tot dan vraagt hij alleen warmte als een ruimte onder 8 °C komt. Kies Oplossen en bevestig dat je oude thermostaat nog van de ketel is losgekoppeld, of bevestig op de Hub bij Instellingen → Verwarming en ketel → Keteltest en overname."
     },
     "reconfirm_takeover_boiler": {
-      "title": "Andere ketel: bevestig de overname opnieuw",
+      "title": "Je bevestiging is nodig",
       "fix_flow": {
         "step": {
           "reconfirm_takeover": {
-            "title": "Andere ketel: bevestig de overname opnieuw",
-            "description": "De Hub hoort een andere ketel dan de ketel waarvoor je de overname bevestigde (een ander model of een andere versie), bijvoorbeeld nadat de ketel of zijn regelprint is vervangen. Hij regelt deze ketel pas als je bevestigt dat er geen andere thermostaat op is aangesloten. Tot dan vraagt de Hub alleen warmte als een ruimte onder 8 °C komt, en alleen zolang er geen andere thermostaat op EMS te horen is.\n\nBevestig alleen als er geen andere thermostaat is aangesloten: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Instellingen → Verwarming en ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Instellingen → Verwarming en ketel → Keteltest en overname."
+            "title": "Je bevestiging is nodig",
+            "description": "{story}"
           }
         },
         "error": {
@@ -5222,12 +5232,12 @@
       "description": "De Hub stuurde je ketel aan, maar na zijn herstart hoort hij een andere ketel (een ander model of een andere versie) dan de ketel waarvoor je de overname bevestigde. Hij regelt deze ketel pas als je opnieuw bevestigt. Tot dan vraagt hij alleen warmte als een ruimte onder 8 °C komt. Controleer dat er geen andere thermostaat op de ketel is aangesloten en kies Oplossen, of bevestig op de Hub bij Instellingen → Verwarming en ketel → Keteltest en overname."
     },
     "reconfirm_takeover_route": {
-      "title": "De Hub praat anders met de ketel: bevestig de overname opnieuw",
+      "title": "Je bevestiging is nodig",
       "fix_flow": {
         "step": {
           "reconfirm_takeover": {
-            "title": "De Hub praat anders met de ketel: bevestig de overname opnieuw",
-            "description": "De Hub praat nu op een andere manier met je ketel dan toen je de overname bevestigde: de ketel meldt zich in een ander protocol, of deze software vraagt hem op een andere manier om warmte. Hij regelt de ketel zo pas als je opnieuw bevestigt dat er geen andere thermostaat is aangesloten. Tot dan vraagt de Hub alleen warmte als een ruimte onder 8 °C komt, en alleen zolang er geen andere thermostaat op EMS te horen is.\n\nBevestig alleen als er geen andere thermostaat is aangesloten: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Instellingen → Verwarming en ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Instellingen → Verwarming en ketel → Keteltest en overname."
+            "title": "Je bevestiging is nodig",
+            "description": "{story}"
           }
         },
         "error": {
@@ -5245,12 +5255,12 @@
       "description": "De Hub stuurde je ketel aan, maar hij praat nu op een andere manier met de ketel dan toen je de overname bevestigde. Hij regelt de ketel zo pas als je opnieuw bevestigt. Tot dan vraagt hij alleen warmte als een ruimte onder 8 °C komt. Controleer dat er geen andere thermostaat op de ketel is aangesloten en kies Oplossen, of bevestig op de Hub bij Instellingen → Verwarming en ketel → Keteltest en overname."
     },
     "reconfirm_takeover_unchecked": {
-      "title": "De Hub kon de ketel niet controleren: bevestig de overname opnieuw",
+      "title": "Je bevestiging is nodig",
       "fix_flow": {
         "step": {
           "reconfirm_takeover": {
-            "title": "De Hub kon de ketel niet controleren: bevestig de overname opnieuw",
-            "description": "Na zijn herstart kon de Hub niet nagaan of het nog dezelfde ketel is als die waarvoor je de overname bevestigde: de ketel gaf zijn model en versie niet door, of de bewaarde bevestiging was niet te lezen. Hij regelt de ketel pas als je opnieuw bevestigt dat er geen andere thermostaat is aangesloten. Tot dan vraagt de Hub alleen warmte als een ruimte onder 8 °C komt, en alleen zolang er geen andere thermostaat op EMS te horen is.\n\nBevestig alleen als er geen andere thermostaat is aangesloten: sluit nooit twee thermostaten tegelijk op de ketel aan. Je kunt ook bevestigen op de Hub bij Instellingen → Verwarming en ketel → Keteltest en overname. Wil je de regeling in plaats daarvan teruggeven, open dan op de Hub de pagina Instellingen → Verwarming en ketel → Keteltest en overname."
+            "title": "Je bevestiging is nodig",
+            "description": "{story}"
           }
         },
         "error": {
@@ -5444,7 +5454,7 @@
     },
     "valve_offline": {
       "title": "Radiatorkraan meldt zich niet in {room}",
-      "description": "Al meer dan twee uur geen melding in {room}: {valves}. Controleer de batterij en de verbinding van de kraan (Zigbee of de BLU Gateway). De ruimte blijft verwarmen op haar andere temperatuurbronnen; een kraan blijft open- en dichtgaan voor de laatste gewenste temperatuur die hij kreeg."
+      "description": "Al meer dan twee uur geen melding in {room}: {valves}. Controleer de batterij en de verbinding van de kraan. De ruimte blijft verwarmen op haar andere temperatuurbronnen; een kraan blijft open- en dichtgaan voor de laatste gewenste temperatuur die hij kreeg."
     },
     "heating_problem": {
       "title": "Verwarming vraagt aandacht",
@@ -5924,25 +5934,40 @@
       "message": "De Hub meldde de nieuwe versie niet binnen 3 minuten. Kijk op de webpagina; hij kan nog aan het herstarten zijn."
     },
     "radio_release_unknown": {
-      "message": "Die software van de radiochip wordt niet meer aangeboden. Zoek opnieuw naar updates."
+      "message": "Deze software van de radiochip is nu niet klaar om te installeren. Kijk op de Hub bij Software bijwerken."
     },
-    "radio_download_failed": {
-      "message": "De software van de radiochip kon niet van de updatewebsite worden gedownload. Controleer de internetverbinding van Home Assistant en probeer het opnieuw."
+    "radio_busy": {
+      "message": "Er loopt al een installatie of update van de radiochip."
     },
-    "radio_verification_failed": {
-      "message": "De software van de radiochip kwam niet door de controles, dus er is niets naar de Hub gestuurd."
+    "radio_staging": {
+      "message": "De Hub is de radiosoftware nog aan het klaarzetten. Er is niets gewijzigd. Probeer het zo opnieuw."
     },
-    "radio_upload_failed": {
-      "message": "De Hub nam de software van de radiochip niet aan. Er is niets geïnstalleerd."
+    "radio_not_now": {
+      "message": "Er loopt een ketelproef, een instelsessie, een andere update of een herstart. Er is niets gewijzigd; probeer het later opnieuw."
+    },
+    "radio_not_newer": {
+      "message": "De radiochip draait al nieuwere software dan de Hub heeft klaarstaan. Er is niets gewijzigd."
+    },
+    "radio_up_to_date": {
+      "message": "De radiochip draait al de opgeslagen software. Er is niets gewijzigd."
+    },
+    "radio_chip_version_unknown": {
+      "message": "De Hub kan de versie van de radiochip niet lezen, dus hij werkt de radiochip niet bij. Er is niets gewijzigd."
+    },
+    "radio_refused": {
+      "message": "De Hub weigerde het verzoek. Er is niets gestart."
+    },
+    "radio_install_failed": {
+      "message": "De laatste update van de radiochip is niet gelukt. De radiochip draait zijn oude software weer."
+    },
+    "radio_chip_not_running": {
+      "message": "De radiochip draait niet. De Hub probeert hem te herstellen; lukt dat niet, herstel hem dan zelf op de Hub."
     },
     "radio_not_confirmed": {
       "message": "De radiochip meldde de nieuwe software niet binnen 10 minuten. Kijk op de webpagina van de Hub; hij is misschien nog bezig."
     },
     "radio_hub_update_first": {
       "message": "De Hub moet eerst worden bijgewerkt: de nieuwe software van de radiochip heeft een nieuwere versie van de Hub nodig."
-    },
-    "radio_busy": {
-      "message": "De Hub is bezig met een andere update. Probeer het over een paar minuten opnieuw."
     },
     "firmware_release_unknown": {
       "message": "Deze release wordt niet meer aangeboden. Zoek opnieuw naar updates."

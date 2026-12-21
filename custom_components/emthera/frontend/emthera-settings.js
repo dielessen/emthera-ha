@@ -7,8 +7,10 @@
    and the pages that say why a section cannot open: the E32 is not connected (the one way to Configure), a section
    module did not load, or Home Assistant runs a newer OpenThermostat than this page (then no module loads; every
    screen asks you to reload). A section draws its screens with the kit; spec.dirtyText(values, model) may word the
-   save bar's "You changed something." Texts: TEXTS, English key, Dutch values (test/ha-settings-texts.test.cjs). How to
-   build a section: HA-INSTELPANEEL-ONTWERP.nl.md chapter 10 and HA-INSTELPANEEL-FASE2.nl.md chapter 4. */
+   save bar's "You changed something."; spec.unsaved(model) true: the page may be saved as it stands (Save without a
+   change, the bar saying nothing of a change, Undo with nothing to undo). Texts: TEXTS, English key, Dutch values
+   (test/ha-settings-texts.test.cjs). How to build a section: HA-INSTELPANEEL-ONTWERP.nl.md chapter 10 and
+   HA-INSTELPANEEL-FASE2.nl.md chapter 4. */
 // The overview's seven entries: [route, title, icon].
 const ENTRIES = [['rooms', 'Rooms', 'thermostat'], ['house', 'House', 'home'], ['heating', 'Heating and boiler', 'fire'], ['devices', 'Devices', 'devices'],
  ['notifications', 'Notifications', 'bell'], ['energy', 'Energy and outdoor temperature', 'flash'], ['installation', 'Installation', 'wrench']];
@@ -275,6 +277,7 @@ class OpenThermostatSettings extends HTMLElement {
    push = true;
   }
   this._keepDraft();
+  this._said = null;   // what a save said stays until the user moves on
   if (push) { try { history.pushState({openthermostat_settings: true}, '', routeOf(route.section, route.item)); } catch (e) { /* no history here */ } }
   this._route = route;
   this._renderList();
@@ -377,6 +380,8 @@ class OpenThermostatSettings extends HTMLElement {
   page.banner = draft.token !== page.token && this._dirty(page);
  }
  _dirty(p = this._page) { return !!p && p.status === 'ready' && !same(p.values, p.original); }
+ // spec.unsaved(model): what stands is not yet saved though nothing was changed (an old answer of the Hub that only a save replaces).
+ _unsaved(p = this._page) { try { return !!p && p.status === 'ready' && !!p.spec?.unsaved?.(p.model); } catch (e) { return false; } }
  _changed(key) {
   const p = this._page;
   if (!p || p.status !== 'ready') return;
@@ -405,21 +410,28 @@ class OpenThermostatSettings extends HTMLElement {
   this._renderPage(); this._renderList();
  }
  // Save the page's fields; or (act) an action's own values at once, after its question; your unsaved fields stay.
- async _save(act, question) {
+ // 1.4.13 (ronde 8, S2): the Hub refuses a save that would remove a circuit nobody named, with what would go: one question from
+ // that (spec.wouldGo); "Yes" sends the same save again naming them with the refusal's version (``again``, what it adds: never a
+ // second question). The slot of ronde 8 (V2): what a save removed is said after it, where the user is then (``done``, the question's
+ // done, or spec.done for a page's own save), until he moves on (V9: "No" to the question is said the same way, as a plain notice).
+ async _save(act, question, again, done) {
   const p = this._page;
-  if (!p || p.status !== 'ready' || p.saving || !(act || this._dirty()) || !this.admin) return false;
-  if (!act) question = p.spec.confirm?.(clone(p.values), p.model, this._ctx(p));
+  if (!p || p.status !== 'ready' || p.saving || p.reload || !(act || this._dirty() || this._unsaved()) || !this.admin) return false;
+  if (!act && !again) question = p.spec.confirm?.(clone(p.values), p.model, this._ctx(p));
   if (question && !(await KIT.confirm(this.shadowRoot, {...question, lang: this.lang}))) return false;
   if (this._page !== p) return false;
   const draft = act && this._dirty() ? {values: clone(p.values), original: clone(p.original), token: p.token} : null;
-  p.saving = true; p.baseError = null; this._renderBar();
+  p.saving = true; p.baseError = null; this._said = null; this._renderBar();
   try {
-   const values = act || (p.spec.toSave ? p.spec.toSave(clone(p.values), p.model) : clone(p.values));
+   const sent = act || (p.spec.toSave ? p.spec.toSave(clone(p.values), p.model) : clone(p.values)), values = again ? {...sent, ...again} : sent;
+   const before = p.model;
    const result = await this._ws({type: 'emthera/settings/save', section: p.section, item: p.item, token: p.token, values});
    if (this._page !== p) return true;
    this._ready(p, result, draft);
+   const said = done || question?.done || (!act && p.spec.done?.(values, before, (k, v) => this.t(k, v))) || null;
    // spec.saved: a route after the save (a new room's own page).
    const next = p.spec.saved?.(result.model, p.item);
+   if (said?.length) { const to = next ? this._parse(next) : p; this._said = {key: to.section + '/' + (to.item ?? ''), text: said, tone: 'success'}; }
    if (next) { try { history.replaceState(history.state, '', next); } catch (e) {} this._route = this._parse(next); this._renderList(); this._openPage(); this._loadOverview(); return true; }
    p.banner = false; p.saving = false; p.saved = true;
    this._savedTimer = setTimeout(() => { if (this._page === p) { p.saved = false; this._renderBar(); } }, 4000);
@@ -429,7 +441,7 @@ class OpenThermostatSettings extends HTMLElement {
   } catch (err) {
    if (this._page !== p) return false;
    p.saving = false;
-   const {code, data} = errorOf(err);
+   let {code, data} = errorOf(err);
    if (code === 'changed_elsewhere' && data.model && data.token) {
     const mine = {values: clone(p.values), original: clone(p.original), token: p.token};
     this._ready(p, {model: data.model, token: data.token}, mine);
@@ -438,9 +450,30 @@ class OpenThermostatSettings extends HTMLElement {
     this._keepDraft(); this._openPage(); return false;
    } else {
     // A refusal after a part of the save was stored (settings.py): the screen as it is now, your other changes kept.
+    // 1.4.13 (ronde 4, V11): a refusal after the save stored a new item (a new room whose second step failed) names that item: the
+    // page becomes that item's, so the next save changes it and never makes a second one.
+    if (typeof data.item === 'string' && data.item && data.item !== p.item) {
+     p.spec.moved?.(p.item, data.item);   // ronde 8 (S6): what was open on the screen stays open on the stored item
+     p.item = data.item; this._route = {section: p.section, item: data.item};
+     try { history.replaceState(history.state, '', routeOf(p.section, data.item)); } catch (e) { /* no history */ }
+     this._renderList();
+    }
+    if (code === 'saved_reread') { this._openPage(); return false; }   // S6: stored, then not read: read again, never "nothing saved"
     if (data.model && data.token) this._ready(p, {model: data.model, token: data.token}, {values: clone(p.values), original: clone(p.original), token: data.token});
+    const ask = !again && data.would_go && p.spec.wouldGo?.(data.would_go, code, (k, v) => this.t(k, v));
+    if (ask) {
+     this._renderPage();
+     const yes = await KIT.confirm(this.shadowRoot, {...ask, lang: this.lang});
+     if (this._page !== p) return false;
+     // "Yes": the same save (a page's from the screen as it is now: a room stored meanwhile is not stored twice), naming them
+     if (yes) return this._save(act, null, {manifolds_gone: {version: data.would_go.version, ids: data.would_go.manifolds.map(m => m.id)}}, ask.done);
+     // "No": nothing more is saved; what was typed stays; said as a plain notice (the slot, V9), not as an error
+     this._said = {key: p.key, text: [this._error(ask.no)], tone: 'info'};
+     this._renderPage();
+     return false;
+    }
     if (data.field && data.field !== 'base' && p.fields?.[data.field]) p.errors[data.field] = this._error(code, data.placeholders);
-    else { p.baseError = code; p.basePlaceholders = data.placeholders; }
+    else { p.baseError = code; p.basePlaceholders = data.placeholders; p.reload = this._saysReload(code); }
    }
    this._renderPage();
    const first = Object.keys(p.errors)[0];
@@ -448,6 +481,10 @@ class OpenThermostatSettings extends HTMLElement {
    return false;
   }
  }
+ // 1.4.13 (V16): a refusal whose sentence says to reload the page; the page then has the button for it and no Save until read again.
+ _saysReload(code, spec = this._page?.spec) { return String(spec?.errors?.[code] || ERRORS[code] || '').includes('Reload the page'); }
+ // "Reload" beside such a refusal: the page read again from the backend, what was typed on it gone (as a reload of the page).
+ _reread() { const p = this._page; if (!p) return; this._drafts.delete(p.key); this._said = null; this._openPage(); }
  _error(code, placeholders = {}, spec = this._page?.spec) {
   const sentence = spec?.errors?.[code] || ERRORS[code];
   return sentence ? this.t(sentence, placeholders || {}) : this.t('The change was not saved. Try again.');
@@ -656,7 +693,10 @@ class OpenThermostatSettings extends HTMLElement {
    if (p.banner) body.append(h('div', {class: 'notice warning banner', role: 'alert', 'data-banner': 'changed_elsewhere'}, KIT.icon('alert', {cls: 'notice-icon'}),
     h('div', {class: 'notice-body'}, h('p', {class: 'notice-title', text: this.t('Changed elsewhere')}),
      h('p', {text: this.t('These settings were changed elsewhere while you were editing. What you changed is kept and marked; the rest now shows what is saved. Save again to keep your changes.')}))));
-   if (p.baseError) body.append(inlineError(this._error(p.baseError, p.basePlaceholders)));
+   if (p.baseError) body.append(p.reload ? h('div', {class: 'reload-error'}, inlineError(this._error(p.baseError, p.basePlaceholders)),
+    button(this.t('Reload'), () => this._reread(), 'outlined', {'data-reload': ''})) : inlineError(this._error(p.baseError, p.basePlaceholders)));
+   const said = this._said?.key === p.key ? this._said : null;
+   if (said) { const box = notice(said.text[0], said.tone, ...said.text.slice(1).map(x => h('p', {text: x}))); box.dataset.said = ''; body.append(box); }
    p.fields = {};
    const content = spec.render(this._ctx(p));
    // A section that draws its own cards (spec.cards) stands on the page; the others get the one form card of 1.4.
@@ -672,13 +712,15 @@ class OpenThermostatSettings extends HTMLElement {
  _renderBar() {
   const bar = this.shadowRoot.querySelector('.savebar'), p = this._page;
   if (!bar) return;
-  const state = !p || p.status !== 'ready' ? 'idle' : p.saving ? 'saving' : this._dirty() && this.admin ? 'dirty' : p.saved ? 'saved' : 'idle';
+  const changed = this._dirty();
+  const state = !p || p.status !== 'ready' || p.reload ? 'idle' : p.saving ? 'saving' : (changed || this._unsaved()) && this.admin ? 'dirty' : p.saved ? 'saved' : 'idle';
   bar.dataset.state = state;
   // A section may word what is unsaved itself (spec.dirtyText(values, model) -> an English key of its catalogue, or null).
+  // Saveable without a change (spec.unsaved): the bar says nothing of a change and Undo has nothing to undo.
   let own = null;
-  if (state === 'dirty') { try { own = p.spec?.dirtyText?.(clone(p.values), p.model) || null; } catch (e) { own = null; } }
-  bar.querySelector('.status').textContent = {dirty: this.t(own || 'You changed something.'), saving: this.t('Saving…'), saved: this.t('Saved.')}[state] || '';
-  for (const b of bar.querySelectorAll('button')) b.disabled = state !== 'dirty';
+  if (state === 'dirty' && changed) { try { own = p.spec?.dirtyText?.(clone(p.values), p.model) || null; } catch (e) { own = null; } }
+  bar.querySelector('.status').textContent = {dirty: changed ? this.t(own || 'You changed something.') : '', saving: this.t('Saving…'), saved: this.t('Saved.')}[state] || '';
+  for (const b of bar.querySelectorAll('button')) b.disabled = state !== 'dirty' || ('undo' in b.dataset && !changed);
  }
 }
 
@@ -720,6 +762,7 @@ border:1px solid color-mix(in srgb,var(--ot-accent) 35%,var(--ot-divider));backg
 .notice.error .notice-icon{color:color-mix(in srgb,var(--ot-error) 75%,var(--ot-text))}
 .notice .btn{margin-top:6px;justify-self:start}.notice-title{font-weight:500}
 .inline-error,.error{color:color-mix(in srgb,var(--ot-error) 80%,var(--ot-text))}.inline-error{display:flex;gap:8px;align-items:center;margin:0 2px var(--ot-s4);font-weight:500}
+.reload-error{display:grid;justify-items:start;gap:var(--ot-s2);margin:0 2px var(--ot-s4)}.reload-error .inline-error{margin:0}
 .loading{padding:0}
 .savebar{position:sticky;bottom:12px;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:var(--ot-s4);padding:10px 12px 10px 16px;
 background:var(--ot-surface);border:1px solid var(--ot-divider);border-radius:var(--ot-radius);box-shadow:0 4px 24px rgba(0,0,0,.18);animation:ot-up var(--ot-motion)}
@@ -728,7 +771,7 @@ background:var(--ot-surface);border:1px solid var(--ot-divider);border-radius:va
 .savebar[data-state=saved] .actions{display:none}.savebar[data-state=saved] .status{color:color-mix(in srgb,var(--ot-ok) 60%,var(--ot-text))}
 @keyframes ot-up{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
 dialog.confirm{border:0;border-radius:var(--ot-radius);padding:var(--ot-s5);max-width:min(440px,calc(100vw - 32px));background:var(--ot-surface);color:var(--ot-text);box-shadow:0 12px 40px rgba(0,0,0,.3)}
-dialog.confirm::backdrop{background:rgba(0,0,0,.45)}dialog.confirm h3{margin:0 0 8px;font-size:var(--ot-text-l);font-weight:500}
+dialog.confirm::backdrop{background:rgba(0,0,0,.45)}dialog.confirm h3{margin:0 0 8px;font-size:var(--ot-text-l);font-weight:500}dialog.confirm p+p{margin-top:var(--ot-s3)}
 dialog.confirm .actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:var(--ot-s5)}
 .ot-card.form{padding:var(--ot-s4) var(--ot-s4) var(--ot-s1)}.ot-card.form>.ot-card-head{margin-bottom:0}
 .glance{display:grid;gap:var(--ot-s3)}.glance .head{margin-bottom:var(--ot-s1)}

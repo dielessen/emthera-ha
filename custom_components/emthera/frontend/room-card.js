@@ -68,7 +68,7 @@ const TEXT = {
   off_by_user: 'switched off by you', gave_up: 'not responding to the Hub',
   offline: 'not reporting', low_battery: 'battery low', too_large: 'message too large ({kb} KB)', too_large_plain: 'message too large', open_since: 'open since {time}', is_open: 'open', closed: 'closed',
   home: 'home', away: 'away', setting_device: 'setting device · set to {t} °C', setting_plain: 'setting device', pump_on: 'on',
-  pump_off: 'off', no_reading: 'no reading', thermometer: 'Thermometer', bluetooth: 'Bluetooth sensor', gateway: 'Valve {id} on BLU Gateway {n}',
+  pump_off: 'off', no_reading: 'no reading', thermometer: 'Thermometer', bluetooth: 'Bluetooth sensor', gateway: 'Valve {id} on BLU Gateway {n}', direct: 'Radiator valve {n}',
   waiting: 'The Hub is not reporting yet.', failed: 'That did not work: {reason}', failed_plain: 'That did not work. Try again.', missing: 'Entity not available: {entity}',
   unknown: 'The Hub reports something this card does not know yet',
   no_source: 'This room has no working temperature source. Choose a source to use it again, or remove the room if you no longer need it.',
@@ -87,7 +87,7 @@ const TEXT = {
   off_by_user: 'door jou uitgezet', gave_up: 'geeft niet thuis',
   offline: 'meldt zich niet', low_battery: 'batterij bijna leeg', too_large: 'bericht te groot ({kb} KB)', too_large_plain: 'bericht te groot', open_since: 'open sinds {time}', is_open: 'open', closed: 'dicht',
   home: 'thuis', away: 'weg', setting_device: 'instelapparaat · staat op {t} °C', setting_plain: 'instelapparaat', pump_on: 'aan',
-  pump_off: 'uit', no_reading: 'geen meting', thermometer: 'Thermometer', bluetooth: 'Bluetooth-sensor', gateway: 'Kraan {id} aan BLU Gateway {n}',
+  pump_off: 'uit', no_reading: 'geen meting', thermometer: 'Thermometer', bluetooth: 'Bluetooth-sensor', gateway: 'Kraan {id} aan BLU Gateway {n}', direct: 'Radiatorkraan {n}',
   waiting: 'De Hub meldt zich nog niet.', failed: 'Dat lukte niet: {reason}', failed_plain: 'Dat lukte niet. Probeer het opnieuw.', missing: 'Entiteit niet beschikbaar: {entity}',
   unknown: 'De Hub meldt iets wat deze kaart nog niet kent',
   no_source: 'Deze ruimte heeft geen werkende temperatuurbron. Kies een bron om de ruimte weer te gebruiken, of verwijder hem als je hem niet meer nodig hebt.',
@@ -102,7 +102,7 @@ const TYPE = {radiator: 'radiator', floor: 'heating-coil'};
 const PRESETS = ['none', 'comfort', 'eco', 'sleep', 'boost'];
 // The E32's finding on a driven valve (e32_valves.HELD): its words and tone; "ok" says nothing.
 const HELD = {put_back: 'along', own_schedule: 'along', own_sensor: 'along', off_by_user: 'along', gave_up: 'attention'};
-const GATEWAY = /^g([1-9][0-9]?):(2[0-9]{2})$/;
+const GATEWAY = /^g([1-9][0-9]?):(2[0-9]{2})$/, DIRECT = /^b([1-8])$/;
 const ICONS = {
  'fire': 'M17.66 11.2C17.43 10.9 17.15 10.64 16.89 10.38C16.22 9.78 15.46 9.35 14.82 8.72C13.33 7.26 13 4.85 13.95 3C13 3.23 12.17 3.75 11.46 4.32C8.87 6.4 7.85 10.07 9.07 13.22C9.11 13.32 9.15 13.42 9.15 13.55C9.15 13.77 9 13.97 8.8 14.05C8.57 14.15 8.33 14.09 8.14 13.93C8.08 13.88 8.04 13.83 8 13.76C6.87 12.33 6.69 10.28 7.45 8.64C5.78 10 4.87 12.3 5 14.47C5.06 14.97 5.12 15.47 5.29 15.97C5.43 16.57 5.7 17.17 6 17.7C7.08 19.43 8.95 20.67 10.96 20.92C13.1 21.19 15.39 20.8 17.03 19.32C18.86 17.66 19.5 15 18.56 12.72L18.43 12.46C18.22 12 17.66 11.2 17.66 11.2M14.5 17.5C14.22 17.74 13.76 18 13.4 18.1C12.28 18.5 11.16 17.94 10.5 17.28C11.69 17 12.4 16.12 12.61 15.23C12.78 14.43 12.46 13.77 12.33 13C12.21 12.26 12.23 11.63 12.5 10.94C12.69 11.32 12.89 11.7 13.13 12C13.9 13 15.11 13.44 15.37 14.8C15.41 14.94 15.43 15.08 15.43 15.23C15.46 16.05 15.1 16.95 14.5 17.5H14.5Z',
  'fire-circle': 'M14.66 14.18C14.69 14.29 14.7 14.4 14.7 14.5C14.73 15.15 14.44 15.85 13.97 16.28C13.75 16.47 13.39 16.67 13.11 16.75C12.23 17.06 11.35 16.62 10.83 16.11C11.77 15.89 12.32 15.21 12.5 14.5C12.62 13.89 12.37 13.38 12.27 12.78C12.17 12.2 12.19 11.71 12.4 11.18C12.55 11.47 12.71 11.77 12.9 12C13.5 12.78 14.45 13.12 14.66 14.18M22 12C22 17.5 17.5 22 12 22S2 17.5 2 12 6.5 2 12 2 22 6.5 22 12M17.16 12.56L17.06 12.36C16.9 12 16.45 11.38 16.45 11.38C16.27 11.15 16.05 10.94 15.85 10.74C15.32 10.27 14.73 9.94 14.22 9.45C13.05 8.31 12.79 6.44 13.54 5C12.79 5.18 12.14 5.58 11.58 6.03C9.55 7.65 8.75 10.5 9.71 12.95C9.74 13.03 9.77 13.11 9.77 13.21C9.77 13.38 9.65 13.53 9.5 13.6C9.31 13.67 9.13 13.63 9 13.5C8.93 13.46 8.9 13.42 8.87 13.37C8 12.26 7.84 10.66 8.43 9.39C7.12 10.45 6.41 12.24 6.5 13.92C6.56 14.31 6.6 14.7 6.74 15.09C6.85 15.56 7.06 16 7.3 16.44C8.14 17.78 9.61 18.75 11.19 18.94C12.87 19.15 14.67 18.85 15.96 17.7C17.4 16.4 17.9 14.33 17.16 12.56Z',
@@ -885,7 +885,7 @@ class OpenThermostatRoom extends HTMLElement {
   // (All valves driven by temperature: no average opening, the sensor's state is empty but its valves are there.)
   for (const v of valves && valves.state !== 'unavailable' && Array.isArray(va.valves) ? va.valves : []) {
    if (!v || typeof v !== 'object' || typeof v.name !== 'string') continue;
-   const match = GATEWAY.exec(v.name), name = typeof v.label === 'string' && v.label ? v.label : match ? this.t('gateway', {n: match[1], id: match[2]}) : v.name.startsWith('climate.') ? this.name(v.name) : v.name;
+   const match = GATEWAY.exec(v.name), direct = DIRECT.exec(v.name), name = typeof v.label === 'string' && v.label ? v.label : match ? this.t('gateway', {n: match[1], id: match[2]}) : direct ? this.t('direct', {n: direct[1]}) : v.name.startsWith('climate.') ? this.name(v.name) : v.name;
    const position = numeric(v.position ?? v.position_pct), given = numeric(v.set_to_c), level = numeric(v.battery ?? v.battery_pct), parts = [];
    if (v.health === 'offline') parts.push(this.t('offline'));
    else if (position !== null) parts.push(this.t('open_pct', {n: Math.round(position)}));

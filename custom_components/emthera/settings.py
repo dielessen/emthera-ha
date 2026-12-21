@@ -58,36 +58,38 @@ _LOGGER = logging.getLogger(__name__)
 
 # The panel's module, served and loaded with the dashboard cards (week_planner.card_modules); the release script
 # moves the version in the name (tools/dev/prepare_release.py, "frontend URLs").
-URL = "/emthera/emthera-settings-1.4.12.js"
+URL = "/emthera/emthera-settings-1.4.13.js"
 # 1.4.1: the component kit (frontend/emthera-settings-kit.js) and the section modules are no longer loaded on every
 # Home Assistant page: only the core is (URL above, week_planner.card_modules); the core loads the kit and the sections
 # when the Settings tab opens, from the overview's ``modules`` list (modules()).
-KIT_URL = "/emthera/emthera-settings-kit-1.4.12.js"
+KIT_URL = "/emthera/emthera-settings-kit-1.4.13.js"
 CARD_TYPE = "custom:openthermostat-settings"
 # A section package's own module (frontend/emthera-settings-<section>.js, it calls the kit's defineSection), served
 # with the panel and loaded by it on the first visit of the tab: one (URL, file) line per package, the URL versioned as
 # the panel's.
 SECTION_MODULES: tuple[tuple[str, str], ...] = (
     # ("/emthera/emthera-settings-<section>-<HA version>.js", "emthera-settings-<section>.js"),
-    ("/emthera/emthera-settings-rooms-1.4.12.js", "emthera-settings-rooms.js"),
+    ("/emthera/emthera-settings-rooms-1.4.13.js", "emthera-settings-rooms.js"),
     # 1.4.5: Rooms' part the room's fields (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-rooms_fields-1.4.12.js", "emthera-settings-rooms_fields.js"),
-    ("/emthera/emthera-settings-house-1.4.12.js", "emthera-settings-house.js"),
-    ("/emthera/emthera-settings-heating-1.4.12.js", "emthera-settings-heating.js"),
+    ("/emthera/emthera-settings-rooms_fields-1.4.13.js", "emthera-settings-rooms_fields.js"),
+    ("/emthera/emthera-settings-house-1.4.13.js", "emthera-settings-house.js"),
+    ("/emthera/emthera-settings-heating-1.4.13.js", "emthera-settings-heating.js"),
     # 1.4.5: Heating and boiler's part Boiler settings (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-heating_boiler-1.4.12.js", "emthera-settings-heating_boiler.js"),
-    ("/emthera/emthera-settings-devices-1.4.12.js", "emthera-settings-devices.js"),
+    ("/emthera/emthera-settings-heating_boiler-1.4.13.js", "emthera-settings-heating_boiler.js"),
+    # 1.4.13 (MANIFOLD-HA): Heating and boiler's part Manifold, the list and the form of the manifolds (the module budget).
+    ("/emthera/emthera-settings-heating_manifold-1.4.13.js", "emthera-settings-heating_manifold.js"),
+    ("/emthera/emthera-settings-devices-1.4.13.js", "emthera-settings-devices.js"),
     # 1.4.5: Devices' part Shelly devices (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-devices_shelly-1.4.12.js", "emthera-settings-devices_shelly.js"),
-    ("/emthera/emthera-settings-energy-1.4.12.js", "emthera-settings-energy.js"),
-    ("/emthera/emthera-settings-notifications-1.4.12.js", "emthera-settings-notifications.js"),
-    ("/emthera/emthera-settings-installation-1.4.12.js", "emthera-settings-installation.js"),
+    ("/emthera/emthera-settings-devices_shelly-1.4.13.js", "emthera-settings-devices_shelly.js"),
+    ("/emthera/emthera-settings-energy-1.4.13.js", "emthera-settings-energy.js"),
+    ("/emthera/emthera-settings-notifications-1.4.13.js", "emthera-settings-notifications.js"),
+    ("/emthera/emthera-settings-installation-1.4.13.js", "emthera-settings-installation.js"),
     # 1.4.5: Installation's part Maintenance (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-installation_maintenance-1.4.12.js", "emthera-settings-installation_maintenance.js"),
+    ("/emthera/emthera-settings-installation_maintenance-1.4.13.js", "emthera-settings-installation_maintenance.js"),
     # TESTER-P2: the tester run is its own part (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-installation_tester-1.4.12.js", "emthera-settings-installation_tester.js"),
+    ("/emthera/emthera-settings-installation_tester-1.4.13.js", "emthera-settings-installation_tester.js"),
     # TESTER-AUTO-5: the block "Share data with Emthera" is its own part of Installation (the module budget).
-    ("/emthera/emthera-settings-installation_share-1.4.12.js", "emthera-settings-installation_share.js"),
+    ("/emthera/emthera-settings-installation_share-1.4.13.js", "emthera-settings-installation_share.js"),
 )
 VIEW_PATH = "settings"  # the dashboard view: /<dashboard>/settings#<route>
 CONFIGURE_PATH = "/config/integrations/integration/" + DOMAIN
@@ -522,9 +524,19 @@ async def ws_save(hass, connection, msg):
         try:
             saved = await _call(section.save, hass, entry, item, msg["values"])
         except Exception as err:  # noqa: BLE001 - said below, with the screen as it is now when part of it was stored
-            fresh = await _fresh(hass, entry, section, item, current["token"]) if _refusal(err) else None
+            # 1.4.13 (ronde 4, V11; ronde 5, V17): a refusal or failure that names the item it stored (a new room whose second step
+            # failed, also when the Hub could not be reached then) is answered with that item's screen and its name: the panel stays on
+            # what exists, and the next save changes it. The name goes along even when that screen cannot be read now.
+            moved = getattr(err, "item", None) if type(getattr(err, "item", None)) is str and getattr(err, "item") != item else None
+            fresh = await _fresh(hass, entry, section, moved or item, current["token"],
+                                 getattr(err, "reread", False) is True or moved is not None) if _refusal(err) or moved is not None else None
+            if moved is not None:
+                fresh = {**(fresh or {}), "item": moved}
             raise _Refused(err, fresh) from err
-        model = _scrub(saved) if type(saved) is dict else (await read_model(hass, entry, section, item))["model"]
+        try:
+            model = _scrub(saved) if type(saved) is dict else (await read_model(hass, entry, section, item))["model"]
+        except Exception:  # noqa: BLE001 - 1.4.13 (ronde 8, S6): stored, then not read: the panel reads again (never "nothing saved")
+            raise _Refused(SettingsError("saved_reread"), None) from None
     except _Refused as refused:
         _send_refusal(connection, msg, refused.error, refused.fresh)
     except Exception as err:  # noqa: BLE001 - a refusal before the save itself (an unknown section, an unreadable screen)
@@ -549,18 +561,23 @@ def _refusal(err):
     return known is not None and not known.key.endswith(UNREACHABLE_KEYS)
 
 
-async def _fresh(hass, entry, section, item, before):
+async def _fresh(hass, entry, section, item, before, always=False):
     """{"model", "token"} of the screen as it is now, when that is not what the panel was shown (a part of the save was
-    stored before a later step was refused); None when nothing changed or the screen cannot be read now."""
+    stored before a later step was refused); None when nothing changed or the screen cannot be read now. ``always`` (1.4.13,
+    a refusal whose ``reread`` is true: the Hub's manifolds changed meanwhile, and their version is under ``live``, outside
+    the token): the screen as it is now in any case, so the panel lays what was typed over what the Hub has now."""
     try:
         now = await read_model(hass, entry, section, item)
     except Exception:  # noqa: BLE001 - the refusal itself is what the panel shows
         return None
-    return now if now["token"] != before else None
+    return now if always or now["token"] != before else None
 
 
 def _send_refusal(connection, msg, err, fresh):
-    """A save's refusal: its code, field and placeholders, and the fresh model and token when part of it was stored."""
+    """A save's refusal: its code, field and placeholders, and the fresh model and token when part of it was stored. 1.4.13
+    (ronde 8, S2): a refusal of the Hub that asks a question carries its facts (``would_go``)."""
+    if type(getattr(err, "would_go", None)) is dict:
+        fresh = {**(fresh or {}), "would_go": err.would_go}
     if isinstance(err, HomeAssistantError):
         _send_error(connection, msg["id"], _failure(err), fresh)
     elif (known := as_settings_error(err)) is not None:

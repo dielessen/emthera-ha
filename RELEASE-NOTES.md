@@ -1,3 +1,45 @@
+# HA 1.4.13
+<!-- user-release-notes:v2:en -->
+
+This version goes with the Hub software 1.4.13. Update the Hub first. Nothing here was seen in a real Home Assistant with a real Hub: see Limitations.
+
+Needs Home Assistant 2026.10.0 or newer.
+
+## New
+
+- Valves paired to the Hub show the same values as a valve behind the Shelly gateway. You pair on the Hub itself, under Settings, Devices. Emthera tells you so.
+- The list "What the Hub changed by itself" moves from Learning to Diagnostics. It says the same as on the Hub.
+- The line "Comfort and boiler care" under that list is gone. Those settings stay in the Heating and boiler section.
+- Messages about a paired valve are the sentences of the Hub, with "on the Hub" added.
+- Add a manifold. Choose its valve, probe and plug, and set the highest water temperature for your
+  floor. Per room you choose which manifold it is on. The rules are the Hub's own, and so are the sentences.
+- When the last room leaves a manifold, Emthera first asks whether the manifold itself may go too.
+- Messages about your EMS boiler say what is the matter and what it means for your house. They also say what you
+  can do. They are the sentences of the Hub.
+- The home card is the same for every house: there is no longer a box for one room.
+  In Dutch, hot water now says "3 keer getapt vandaag".
+
+## Fixed
+
+- A room says that it is being heated only while the Hub controls the boiler.
+- The message that the Hub waits for your confirmation now says why and what to do. It reads the same on the card and under Repairs.
+- After you restore a backup, the message says that every Hub has to confirm the takeover again.
+  It also says that the Hub asks your boiler for no heat until you do.
+
+## Updating
+
+- Update the Hub's software to 1.4.13 first, then Emthera in the Marketplace, and restart Home Assistant. If the cards
+  look as before, reload the page once.
+- With a Hub on 1.4.12 or older the manifold is only shown, and you set it up on the Hub.
+- A Hub with the first memory layout is not offered the Hub software 1.4.13. Home Assistant does not say why. The board
+  check on the Hub does.
+
+## Limitations
+
+- Tried in tests against a pretended Hub. Not in a real Home Assistant with a real Hub.
+- You pair valves, set the Hub's address on EMS and choose the boiler on the Hub only.
+- Not changed in Home Assistant: the heating control and the learning, which are in the Hub.
+
 # HA 1.4.12 — the same menu as the Hub, and "Heat now"
 <!-- user-release-notes:v2:en -->
 

@@ -88,6 +88,8 @@ FIELD_OF = {"e32_sources_count": "sources", "e32_rejected_sources": "sources", "
             "contact_delay_invalid": "contacts", "e32_valve_room_limit": "radiator_valves",
             "e32_valve_limit": "radiator_valves", "e32_valves_rejected": "radiator_valves",
             "e32_valve_is_manifold_valve": "radiator_valves", "e32_manifold_valve_in_room": "radiator_valves",
+            "e32_direct_valve_no_loop": "radiator_valves", "e32_manifold_valve_via_gateway": "radiator_valves",
+            "e32_valve_label_invalid": "radiator_valves", "e32_keep_open_via_gateway": "radiator_valves",
             "e32_valve_model_missing": "radiator_valves", "notification_invalid": "notifications",
             "notification_kinds_needed": "notifications"}
 LIMIT_KEYS = (("minimum_temperature", "minimum"), ("maximum_temperature", "maximum"))
@@ -591,13 +593,14 @@ def _battery_entity(hass, entity_id):
 
 
 def _valve(hass, ctx, route, lang):
-    from .e32_valves import shown_name
+    from .e32_valves import is_direct, shown_name
     if route.gateway:
         kind, name = "gateway", route.friendly or shown_name(route.name, lang)
     else:
         kind = "kept" if route.entity_id is None else "zigbee2mqtt" if route.direct else "home_assistant"
         name = _name(hass, route.entity_id, route.friendly or route.name)
     return {"entity_id": route.entity_id, "id": route.name, "name": name, "model": route.model, "kind": kind,
+            **({"direct": True} if route.gateway and is_direct(route.name) else {}),
             "choose_model": route.entity_id is not None and ctx.finder.z2m_details(route.entity_id) is not None,
             "driven": _driven(route.model), "role": ("loop" if route.role == "loop" else "radiator") if route.gateway else None,
             "keep_open": bool(route.keep_open), "battery_entity_id": _battery_entity(hass, route.entity_id)}
@@ -607,7 +610,7 @@ async def radiator_valves_model(hass, entry, ctx):
     """The room's radiator valves as the E32 stores them (its order), the valve control (on: the valves follow the
     room), the models a Zigbee2MQTT valve can get (the step e32_room_valve_models, its order and words), the climate
     entities the form's picker offers, the BLU Gateway valves it offers, and the limits."""
-    from .e32_valves import HA_MODEL, MAX_CLASSIC_VALVES_PER_ROOM, MAX_VALVES_PER_ROOM, ZIGBEE_MODELS, shown_name
+    from .e32_valves import HA_MODEL, MAX_CLASSIC_VALVES_PER_ROOM, MAX_VALVES_PER_ROOM, ZIGBEE_MODELS, is_direct, shown_name
     from .options_navigation import async_flow_texts
     lang, registry = language(hass), er.async_get(hass)
     routes = sorted([*ctx.stored, *ctx.gateway_stored], key=lambda r: ctx.position.get(r.name, len(ctx.records)))
@@ -617,7 +620,8 @@ async def radiator_valves_model(hass, entry, ctx):
                         if state.entity_id not in excluded and not _own_entity(registry, state.entity_id)])
     stored = {r.name: r for r in ctx.gateway_stored}
     gateway = [{"id": name, "name": (ctx.gateway_labels.get(name) or {}).get("label")
-                or (stored[name].friendly if name in stored else None) or shown_name(name, lang)}
+                or (stored[name].friendly if name in stored else None) or shown_name(name, lang),
+                **({"direct": True} if is_direct(name) else {})}
                for name in ctx.gateway_options]
     return {"list": [_valve(hass, ctx, route, lang) for route in routes], "control": bool(ctx.control),
             "models": [{"key": key, "name": words.get(key, key)} for key in (HA_MODEL, *ZIGBEE_MODELS)],
@@ -648,6 +652,7 @@ def _floor_notes(hass, hub, room_id):
     manifold is set, the room's manifold read only, and what leaving it does (the Hub's own sentence), from the last
     Shelly record read (no request here)."""
     from . import floor_circuits as floors
+    from . import manifold_form as mf
     record = floors.known_record(hub)
     if not floors.new_place(getattr(hub, "firmware_version", None), record):
         return {}
@@ -656,13 +661,13 @@ def _floor_notes(hass, hub, room_id):
     shown = floors.room_floor(record, room_id, lang) if circuit is not None else None
     notes["floor"] = {"manifold": {"name": shown["name"], "smart": floors.kind(circuit) != "old",
                                    "in_use": circuit.get("in_use") is not False} if shown is not None else None}
-    leaving = floors.leaving(record, room_id, lang) if circuit is not None else ""
+    leaving = mf.own_leaving(hub, record, room_id, lang) if circuit is not None else ""   # V10, V13: a Hub with the rule asks itself
     if leaving:
         notes["leaves"] = leaving
     return notes
 
 
-async def room_state(hass, entry, hub, plan, room):
+async def room_state(hass, entry, hub, plan, room, choice=True):
     """One room's screen (``room`` None: a new room), with the valve context a save needs."""
     editor = RoomEditor(hass, entry, plan)
     unit, d, features = editor._unit(), editor._e32_defaults(room), _features(plan)
@@ -693,6 +698,14 @@ async def room_state(hass, entry, hub, plan, room):
     model["after"] = _after(room)
     status, config, extra = await _valve_record(hass, entry)  # F-2a (S2): this read also brings the Shelly record
     model.update(_floor_notes(hass, hub, room_id))
+    # 1.4.13 (H3): on a Hub with the manifolds' form, "Which manifold?" from the Hub's answer, under live (the Hub's version,
+    # outside the token: the second write of a save reads the Hub again and sends the version it read then).
+    from .manifold_form import read_room_choice
+    # V14: a save checks nothing with it (the second step reads the answer once, after the plan write): no request then
+    choice = await read_room_choice(hass, entry, hub, room_id) if choice else None
+    if choice is not None:
+        model.pop("floor", None)  # the read-only line of 1.4.12 is replaced by the choice
+        model.setdefault("live", {})["manifolds"] = choice
     ctx = valve_context(hass, entry, config, room_id, room, extra) if status == "ok" else None
     features["radiator_valves"] = status != "update_required"
     model["radiator_valves"] = await radiator_valves_model(hass, entry, ctx) if ctx is not None else None
@@ -884,6 +897,17 @@ def _recipients_input(hass, entry, model, values):
     return wanted
 
 
+def _valve_place(hass, hub, err):
+    """Ronde 4 (V13): the room's refusal "a manifold uses this valve" names the place on the dashboard on a Hub with the manifolds'
+    form, the place on that Hub on a Hub without it (e32_valve_is_manifold_valve_hub with {place})."""
+    from .manifold_form import supported
+    if err.key != "e32_valve_is_manifold_valve" or supported(hub):
+        return err
+    from .floor_circuits import hub_place, lang_of
+    return SettingsError(err.key + "_hub", err.field, **{**err.placeholders,
+                                                          "place": hub_place(getattr(hub, "firmware_version", None), lang_of(hass))})
+
+
 async def save_rooms(hass, entry, item, values):
     from .notifications import notification_options, save_notifications
     from .notifications_flow import room_change
@@ -894,15 +918,16 @@ async def save_rooms(hass, entry, item, values):
     room = None if item == NEW else plan_room(plan, item)
     if item != NEW and room is None:
         raise SettingsError("e32_room_missing", room=item)
+    gone = _gone(hub, values)
     if room is not None and values.get("remove") is True:
         try:
-            await remove_room(hass, entry, link, item)  # the same removal as Configure → Rooms
+            await remove_room(hass, entry, link, item, gone)  # the same removal as Configure → Rooms
         except HomeAssistantError as err:
-            raise _failure(err) from None
+            raise _plan_failure(hub, err) from None
         return {"removed": True, "id": item, "name": room.get("name") or item}
     if room is not None and room.get("emitter") == "floor" and values.get("emitter") == "radiator":
         _forget_valve_record(hass, entry)  # F-2a (S2): the save reads the Shelly record again (with the valves, one sign-in)
-    state = await room_state(hass, entry, hub, plan, room)
+    state = await room_state(hass, entry, hub, plan, room, choice=False)
     model = state.model
     if room is None and model["full"]:
         raise SettingsError("e32_room_limit")
@@ -915,21 +940,75 @@ async def save_rooms(hass, entry, item, values):
         parts = room_parts(hass, entry, room, user_input, state.valve_ctx, models)
         if notify is not None:  # checked before anything is written
             room_change(notification_options(entry), item, *notify)
-        saved = await save_room(hass, entry, link, room, plan_values, parts)
+        saved = await save_room(hass, entry, link, room, plan_values, parts, gone)
     except FlowError as err:
         if getattr(err, "saved", None) is not None:  # the room is stored, its valves refused
             _forget_valve_record(hass, entry)
             err.placeholders.setdefault("room", err.saved)  # a new room: the panel opens it, as the form does
-        raise _refusal(err, values, model) from None
+        failed = _valve_place(hass, hub, _refusal(err, values, model))
+        if room is None and getattr(err, "saved", None) is not None:
+            failed.item = err.saved  # ronde 5 (V17): a new room stored, its valves refused: the panel moves to it (never a second room)
+        raise failed from None
     except HomeAssistantError as err:
-        raise _failure(err) from None
+        raise _plan_failure(hub, err) from None
     if parts.valves_changed:
         _forget_valve_record(hass, entry)
     if notify is not None and (changed := room_change(notification_options(entry), saved, *notify)) is not None:
         save_notifications(hass, entry, changed)  # the form's own write: no reload
     if recipients is not _UNCHANGED:
         save_recipients(hass, entry, saved, recipients)
+    await _save_manifold_choice(hass, entry, hub, link, saved, values, user_input, gone)  # last: the room and its parts are stored
     return await read_rooms(hass, entry, saved)
 
 
-register_section("rooms", read_rooms, save_rooms)
+def _gone(hub, values):
+    """Ronde 8 (S1, S2): the manifolds the panel said it removes ({version, ids}), on a Hub with the manifolds' form only
+    (S7: a Hub without it gets nothing new); None when the panel names none."""
+    from . import manifold_form as mf
+    return mf.gone_of(values) if mf.supported(hub) else None
+
+
+def _plan_failure(hub, err):
+    """A failed plan write: the Hub refused it for a circuit (ronde 8: the question's facts, or "changed meanwhile"), else as
+    the room form says it."""
+    from . import manifold_form as mf
+    return (mf.plan_refusal(err, hub) if mf.supported(hub) else None) or _failure(err)
+
+
+async def _save_manifold_choice(hass, entry, hub, link, room_id, values, user_input, gone=None):
+    """H3, the second step of the room's save (decision 1): the room is stored; now "Which manifold?" in one write of the
+    manifolds. Refused or failed: "The room is saved, the floor heating is not." with the sentence of why (the error
+    ``mf_room__<key>``: the panel puts the two together), and the screen read again (the room is stored). Ronde 4: the refusal names
+    the room it stored (``item``), so a new room's panel moves to that room and a second save changes it, never a second room
+    (V11); the request carries the rooms of the Hub's answer as they are, only this room moved (V10). Ronde 8: the place the
+    panel showed (``manifold_from``, X7) and the manifolds it said it removes (``gone``, S1 and S2) go along."""
+    from . import manifold_form as mf
+    from .settings import _failure as panel_failure
+    if "manifold" not in values or not mf.supported(hub) or user_input.get("emitter") != "floor":
+        return
+    target, shown = values["manifold"], values.get("manifold_from")
+    try:
+        if any(type(x) is not str or (x and mf._ID.fullmatch(x) is None) for x in (target, shown or "")):
+            raise mf.refused("invalid_request")
+        await mf.save_room_choice(hass, entry, room_id, target, shown, gone)
+    except SettingsError as err:
+        failed = SettingsError("mf_room__" + err.key, room=room_id, **err.placeholders)
+        if getattr(err, "would_go", None) is not None:
+            failed.would_go = err.would_go  # S2: the room is stored; the question is about its manifolds
+    except HomeAssistantError as err:
+        known = panel_failure(err)
+        failed = SettingsError("mf_room__" + known.key, room=room_id, **known.placeholders)
+    else:
+        return
+    failed.reread, failed.item = True, room_id
+    raise failed from None
+
+
+async def _hub_devices_page(hass, entry, item, values):
+    """E3-1: the page Apparaten of the Hub, where a valve is paired (the link of "Open the Hub"). Given only when the
+    administrator taps the button: the address is not in the screen's model."""
+    from .settings_heating import _boiler_link
+    return {"url": f"{_boiler_link(hass, entry).address.rstrip('/')}/#devices"}
+
+
+register_section("rooms", read_rooms, save_rooms, actions={"hub_devices_page": _hub_devices_page})

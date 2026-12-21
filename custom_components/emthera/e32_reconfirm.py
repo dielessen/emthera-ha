@@ -1,30 +1,19 @@
 """Repairs: "Confirm the takeover again" (beta.23, review S3; reasons since E32 1.4.6).
 
-The E32 controlled the boiler, but its stored confirmation no longer holds, so it
-does not take over again until the owner confirms once more that the E32 may
-control the boiler (``active.reconfirm_required`` in the heating status). Until
-then it keeps only frost protection. This is a fault that needs the owner (the
-house is not heated), so it is a Repair; it clears by itself once confirmed.
-This issue offers that one confirmation (``POST /config/heating/handover``); the
-E32 checks it again (its firmware gate, the plan active) and answers with its
-active-control status. The E32 Heating page (Boiler test and takeover) confirms
-too; handing back stays on the E32 Rooms page (Active control).
+The Hub controlled the boiler, but its stored confirmation no longer holds, so it does not take over again until the owner confirms
+once more that it may control the boiler (``active.reconfirm_required`` in the heating status). Normally the Hub remembers the
+confirmation also after an update (since 1.4.6, FW-TAKEOVER-KEEP); this is the case where it could not. Until the owner confirms, the
+Hub asks the boiler nothing, or holds it low against frost. This is a fault that needs the owner, so it is a Repair; it clears by
+itself once confirmed. The Repair offers that one confirmation (``POST /config/heating/handover`` with ``thermostat_disconnected``
+true); the Hub checks it again (its firmware gate, the plan active) and answers with its active-control status. The Hub's page
+Boiler test and takeover confirms too.
 
-Up to E32 1.4.5 every firmware update asked again. Since 1.4.6 the confirmation
-is kept over an update while the boiler, its protocol and the route are the same
-(FW-TAKEOVER-KEEP), and the E32 says why it asks (``active.reconfirm_reason``):
-``boiler_changed`` -> ``reconfirm_takeover_boiler``, ``route_changed`` ->
-``reconfirm_takeover_route``, ``boiler_not_identified`` and
-``record_unreadable`` -> ``reconfirm_takeover_unchecked``. ``firmware`` (other
-takeover rules, or older firmware asked), no reason (E32 1.4.5 and older) or an
-unknown one keep the update words below.
-
-No existing thermostat is assumed (E32 rc.3): the update words mention an old
-thermostat only when the E32 ever heard another controller ask the boiler for
-heat (``active.thermostat_seen``, kept by the E32), with the translation key
-``reconfirm_takeover_thermostat``; otherwise ``reconfirm_takeover`` says
-"confirm again that the E32 may control the boiler". The reason words never
-assume one.
+R13 P13: every place that says the Hub waits for the confirmation tells one story (``STORY``, ``story_text``): the Hub waits for your
+confirmation and why (``active.reconfirm_reason``: ``firmware`` or no reason, ``boiler_changed``, ``route_changed``,
+``boiler_not_identified`` and ``record_unreadable``), what it means for the house (nothing asked, or low against frost, from
+``request.sent_flow_c`` and ``frost_wanted``), and what you do. The line on the card and the sensor say "open the Hub page"; the dialog
+has its own button and says what the button passes on: no other thermostat is connected (the old one is disconnected, when the Hub
+ever heard one: ``active.thermostat_seen``). The issue keys ``reconfirm_takeover*`` only name the title; their dialog text is ``{story}``.
 """
 from __future__ import annotations
 
@@ -83,6 +72,71 @@ def translation_key(hub):
     return RECONFIRM_THERMOSTAT_KEY if thermostat_seen(hub) else RECONFIRM_ISSUE
 
 
+# R13 P13: one story for every place that says the Hub waits for the new confirmation (the line on the card and the sensor, the Repairs
+# dialog): what is going on and why, what it means for the house, and what you do. Same words, EN and NL, as the Hub's card.
+STORY = {
+    "nl": {
+        "head": "De Hub wacht op je bevestiging.",
+        "update": "De Hub onthoudt normaal ook na een update dat hij je ketel mag regelen. Deze keer lukte dat niet. Daarom moet je het één keer opnieuw bevestigen.",
+        "boiler_changed": "De Hub hoort een andere ketel dan de ketel die je bevestigde. Daarom moet je opnieuw bevestigen dat hij je ketel mag regelen.",
+        "route_changed": "De Hub praat nu anders met je ketel dan toen je bevestigde. Daarom moet je opnieuw bevestigen dat hij je ketel mag regelen.",
+        "unchecked": "De Hub kon niet nagaan of het nog dezelfde ketel is. Daarom moet je opnieuw bevestigen dat hij je ketel mag regelen.",
+        "none": "Tot die tijd vraagt hij de ketel geen warmte, en kan je huis afkoelen.",
+        "frost": "Tot die tijd houdt hij je huis niet op temperatuur. In een ruimte is het kouder dan 8 °C. Daarom laat hij de ketel wel op een lage stand stoken.",
+        "unknown": "Tot die tijd vraagt hij de ketel alleen warmte als een ruimte kouder is dan 8 °C.",
+        "page": "Open de pagina van de Hub en bevestig het.",
+        "page_thermostat": "Kijk of je oude thermostaat nog los is van de ketel. Open daarna de pagina van de Hub en bevestig het.",
+        "below": "Met je bevestiging zeg je dat er geen andere thermostaat op de ketel is aangesloten. Kijk dat eerst na en bevestig het daarna hieronder.",
+        "below_thermostat": "Met je bevestiging zeg je dat je oude thermostaat los is van de ketel. Kijk dat eerst na en bevestig het daarna hieronder.",
+    },
+    "en": {
+        "head": "The Hub is waiting for your confirmation.",
+        "update": "Normally the Hub remembers that it may control your boiler, also after an update. This time it could not. So you have to confirm it once more.",
+        "boiler_changed": "The Hub hears another boiler than the one you confirmed. So you have to confirm again that it may control your boiler.",
+        "route_changed": "The Hub now talks to your boiler differently than when you confirmed. So you have to confirm again that it may control your boiler.",
+        "unchecked": "The Hub could not check whether it is still the same boiler. So you have to confirm again that it may control your boiler.",
+        "none": "Until then it does not ask the boiler for heat, and your house can cool down.",
+        "frost": "Until then it does not keep your house at the wanted temperature. A room is colder than 8 °C. So it does run the boiler on a low setting.",
+        "unknown": "Until then it only asks the boiler for heat when a room is colder than 8 °C.",
+        "page": "Open the Hub page and confirm it.",
+        "page_thermostat": "Check that your old thermostat is still disconnected from the boiler. Then open the Hub page and confirm it.",
+        "below": "By confirming you say that no other thermostat is connected to the boiler. Check that first, then confirm it below.",
+        "below_thermostat": "By confirming you say that your old thermostat is disconnected from the boiler. Check that first, then confirm it below.",
+    },
+}
+STORY_WHY = {"boiler_changed": "boiler_changed", "route_changed": "route_changed", "boiler_not_identified": "unchecked",
+             "record_unreadable": "unchecked"}
+
+
+def story_facts(hub):
+    """{"why": update|boiler_changed|route_changed|unchecked, "effect": none|frost|unknown, "thermostat": bool} of the Hub now.
+
+    The effect for the house: ``request.sent_flow_c`` above 0 is the low setting against frost, 0 or empty on a Hub that says
+    ``frost_wanted`` is nothing asked, and a Hub of 1.4.12 (no ``frost_wanted``) cannot say it: the sentence true in both cases."""
+    status = getattr(hub, "status", None)
+    request = status.get("request") if type(status) is dict else None
+    request = request if type(request) is dict else {}
+    sent = request.get("sent_flow_c")
+    if type(request.get("frost_wanted")) is not bool:
+        effect = "unknown"
+    elif type(sent) in (int, float) and sent > 0:
+        effect = "frost"
+    else:
+        effect = "none"
+    return {"why": STORY_WHY.get(reconfirm_reason(hub), "update"), "effect": effect, "thermostat": thermostat_seen(hub)}
+
+
+def story_text(lang, why, effect, thermostat, do):
+    """The story in words: ``do`` is "page" (the line on the card and sensor) or "below" (the Repairs dialog has its own button)."""
+    words = STORY.get(lang, STORY["en"])
+    parts = (words["head"] + " " + words[why], words[effect], words[do + ("_thermostat" if thermostat else "")])
+    return ("\n\n" if do == "below" else " ").join(parts)  # the dialog gets an empty line between the three parts
+
+
+def story(hub, lang, do):
+    return story_text(lang, do=do, **story_facts(hub))
+
+
 @callback
 def update_reconfirm_issue(hass, entry, hub):
     """Raise the issue while the E32 asks for it, remove it once answered (kept during an outage)."""
@@ -111,6 +165,10 @@ class ReconfirmTakeoverRepairFlow(RepairsFlow):
     def __init__(self, issue, data):
         self._issue, self._data = issue, data
 
+    def _story(self, hub):
+        from .heating_advice import language
+        return {"story": story(hub, language(self.hass), "below")}
+
     async def async_step_init(self, user_input=None):
         # Home Assistant opens a repair with data={"issue_id": ...} as this step's input: never a submitted form.
         return await self.async_step_reconfirm_takeover()
@@ -125,20 +183,21 @@ class ReconfirmTakeoverRepairFlow(RepairsFlow):
             ir.async_delete_issue(self.hass, DOMAIN, self._issue)
             return self.async_abort(reason="reconfirm_done")
         if user_input is None:
-            return self.async_show_form(step_id="reconfirm_takeover")
+            return self.async_show_form(step_id="reconfirm_takeover", description_placeholders=self._story(hub))
         try:
             answer = await async_handover(hub.plan, True)
         except HeatingPlanRejected as err:
             if err.error == "plan_not_active":
                 ir.async_delete_issue(self.hass, DOMAIN, self._issue)
                 return self.async_abort(reason="reconfirm_plan_not_active")
-            return self.async_show_form(step_id="reconfirm_takeover",
+            return self.async_show_form(step_id="reconfirm_takeover", description_placeholders=self._story(hub),
                                         errors={"base": REFUSALS.get(err.error, "e32_unreachable")})
         except ControllerLinkError as err:
             refused = str(err) == "controller_password_change_required"  # Repairs: choose a new E32 password first
-            return self.async_show_form(step_id="reconfirm_takeover",
+            return self.async_show_form(step_id="reconfirm_takeover", description_placeholders=self._story(hub),
                                         errors={"base": "e32_password_change_required" if refused else "e32_unreachable"})
         if type(answer) is not dict or type(answer.get("confirmation")) is not dict or answer.get("reconfirm_required"):
-            return self.async_show_form(step_id="reconfirm_takeover", errors={"base": "reconfirm_unconfirmed"})
+            return self.async_show_form(step_id="reconfirm_takeover", description_placeholders=self._story(hub),
+                                        errors={"base": "reconfirm_unconfirmed"})
         ir.async_delete_issue(self.hass, DOMAIN, self._issue)
         return self.async_create_entry(data={})

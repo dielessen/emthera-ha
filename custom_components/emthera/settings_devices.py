@@ -115,6 +115,30 @@ def _place(hass, entry, record=None):
     return {"place": words["place"], "on_hub": words["on_hub"]}
 
 
+def _manifold_key(hass, entry, key):
+    """(key, placeholders) of a refusal "a manifold uses this part": on a Hub with the manifolds' form the place on the dashboard
+    (the panel's own sentence), on a Hub without it the place on that Hub (``<key>_hub`` with {place}; ronde 4, V13: no text names a
+    place that Hub does not have)."""
+    from .manifold_form import supported
+    hub = _hub(hass, entry)
+    if supported(hub):
+        return key, {}
+    from .floor_circuits import hub_place
+    return key + "_hub", {"place": hub_place(getattr(hub, "firmware_version", None), _lang(hass))}
+
+
+_IN_MANIFOLD = ("manifold_valve_taken", "shelly_pump_in_manifold", "shelly_probe_in_manifold")
+
+
+def _in_manifold(hass, entry, err):
+    """A refusal "a manifold uses this part" as _manifold_key words it for this Hub; any other error as it is."""
+    if isinstance(err, SettingsError) and err.key in _IN_MANIFOLD:
+        key, where = _manifold_key(hass, entry, err.key)
+        if key != err.key:
+            return SettingsError(key, err.field, **{**err.placeholders, **where})
+    return err
+
+
 def _lang(hass):
     from .floor_circuits import lang_of
     return lang_of(hass)
@@ -617,7 +641,8 @@ async def _save_devices(hass, entry, values, item=None):
                     raise SettingsError("shelly_rejected", error="unknown_device")
                 if device["n"] in {c["pump"].get("device") for c in record["circuits"] if type(c.get("pump")) is dict}:
                     if _holder(record, _lang(hass), pump=device["n"]) is not None:  # F-2a (G4): the Hub's sentence for a manifold
-                        raise SettingsError(refusals("in_manifold")["unknown_pump_device"])
+                        key, where = _manifold_key(hass, entry, refusals("in_manifold")["unknown_pump_device"])
+                        raise SettingsError(key, **where)
                     raise SettingsError("shelly_pump_in_use", **_place(hass, entry, record))
                 stored = await async_change(link, removing(device["id"]))
                 if any(d["id"] == device["id"] for d in stored["devices"]):
@@ -639,7 +664,7 @@ async def _save_devices(hass, entry, values, item=None):
                     raise SettingsError("e32_settings_unconfirmed")
                 done = {"done": "valves_removed", "count": len(gone)}
         except (Refused, ControllerLinkError) as err:
-            raise _failure(err, _place(hass, entry, record)) from None
+            raise _in_manifold(hass, entry, _failure(err, _place(hass, entry, record))) from None
     elif action is not None:
         raise SettingsError("shelly_rejected", error="invalid_action")
     else:
@@ -982,12 +1007,13 @@ async def _action_set_pill_roles(hass, entry, item, values):
             held = next((p["c"] for p in device.get("probes") or [] if type(p) is dict and p.get("role") == role), None)
             field = f"role:{held}" if held is not None else "roles"
             if _holder(record, _lang(hass), role=role) is not None:  # F-2a (G4): the Hub's sentence for a manifold
-                raise SettingsError(refusals("in_manifold")["unknown_circuit_probe"], field, role=role, circuit=circuit)
+                key, where = _manifold_key(hass, entry, refusals("in_manifold")["unknown_circuit_probe"])
+                raise SettingsError(key, field, role=role, circuit=circuit, **where)
             raise SettingsError("shelly_probe_in_use", field, role=role, circuit=circuit, **_place(hass, entry, record))
     try:
         stored = await async_change(link, setting_roles(device["id"], roles))
     except (Refused, ControllerLinkError) as err:
-        raise _failure(err, _place(hass, entry, record)) from None
+        raise _in_manifold(hass, entry, _failure(err, _place(hass, entry, record))) from None
     after = next((d for d in stored["devices"] if d["id"] == device["id"]), None)
     kept = {p["c"]: p.get("role") for p in (after or {}).get("probes") or [] if type(p) is dict and type(p.get("c")) is int}
     if after is None or kept != roles:

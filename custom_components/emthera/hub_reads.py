@@ -79,6 +79,7 @@ class HubReads:
         self._seen = False       # the Hub was heard before: a return after silence is a reconnect
         self._boots = getattr(hub, "boots", 0)
         self._control = None
+        self._direct = None      # which valves b1 to b8 stand in which room: a move or a new pairing asks for the names again (ER-4)
         self._tries = {"names": 0, "end": 0}
         self._failed_at = None
         self.reads = 0  # sign-ins made (tests)
@@ -113,6 +114,10 @@ class HubReads:
             if self._control is not None and control != self._control:
                 self._end_wanted, self._tries["end"] = True, 0  # the takeover state moved: its reason may have
             self._control = control
+            direct = self._direct_valves()
+            if self._direct is not None and direct != self._direct:
+                self._names_wanted, self._tries["names"] = True, 0   # the owner's name of a valve is in the Hub's valve record
+            self._direct = direct
         if not fresh or not (self._names_wanted or self._end_wanted):
             return
         plan = hub.plan
@@ -124,6 +129,14 @@ class HubReads:
             return
         self._running = True
         self._task = self.hass.async_create_task(self._read(), "Emthera Hub reads")
+
+    def _direct_valves(self):
+        from .e32_valves import is_direct
+        found = []
+        for room_id, room in (getattr(self.hub, "valves", None) or {}).items():
+            valves = room.get("valves") if type(room) is dict else None
+            found += [(room_id, v["name"]) for v in valves or [] if type(v) is dict and is_direct(v.get("name"))]
+        return tuple(sorted(found))
 
     def _reconnected(self):
         self._names_wanted = self._end_wanted = True
@@ -151,6 +164,12 @@ class HubReads:
                         out["record"] = await client.async_shelly()
                     except ControllerLinkError:
                         pass  # the old words stay until a screen reads the record
+            if names and callable(getattr(client, "async_valves", None)):
+                try:  # 1.4.13: the valve record holds the owner's name of a directly paired valve (``label``); same sign-in
+                    from .e32_valves import decode_config
+                    out["valves"] = decode_config(await client.async_valves())
+                except ControllerLinkError:
+                    pass  # the names stay as they were
             if names or end:
                 try:  # F-2a: the firmware version decides which words the floor sentences use; same sign-in
                     out["version"] = await client.async_read("/status/version")
@@ -176,6 +195,9 @@ class HubReads:
             if type(out.get("names")) is dict:
                 from .e32_devices import remember_names
                 remember_names(self.hub, out["names"])
+                if type(out.get("valves")) is dict:
+                    from .e32_valves import remember_labels
+                    remember_labels(self.hub, out["valves"])
                 if type(out.get("record")) is dict:
                     from .floor_circuits import remember_record
                     remember_record(self.hub, out["record"])

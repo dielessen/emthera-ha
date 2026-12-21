@@ -234,12 +234,14 @@ class PasswordChangeRejected(ControllerLinkError):
 
 
 class HeatingPlanRejected(ControllerLinkError):
-    """The E32 refused a /config/heating write with a named reason (409 = plan_changed)."""
+    """The E32 refused a /config/heating write with a named reason (409 = plan_changed). ``document``: the whole answer of a
+    refusal that asks a question (1.4.13, ronde 8: ``manifold_would_go`` names what would go), else None."""
 
-    def __init__(self, status, error):
+    def __init__(self, status, error, document=None):
         super().__init__(error)
         self.status = status
         self.error = error
+        self.document = document
 
 
 HEATING_PLAN = "/config/heating"
@@ -273,13 +275,19 @@ SHELLY_PROBE = "/config/shelly/probe"
 # paired with it (E32 1.1 P9, 202 with the Shelly status; its "scan" shows the result once the gateway answered).
 # Refusals: 404 unknown_device (no such gateway), 404 unknown_command (firmware before P9), 409 scan_busy.
 SHELLY_SCAN = "/config/shelly/scan"
-SHELLY_PATHS = (SHELLY_CONFIG, SHELLY_CIRCUIT, SHELLY_STATUS, SHELLY_PROBE, SHELLY_SCAN)
+# 1.4.13 (MANIFOLD-HA, the Hub only, feature "manifolds.v1" in GET /config/heating): GET the manifolds of the floor heating as the Hub
+# draws its form (src/control/ManifoldForm.h answer: the version, per manifold what may be chosen and done), POST every change of them in
+# one request with the version read ({"version", "manifolds": [...]}, at most 2,048 bytes, UTF-8). Refusals: 409 manifolds_changed,
+# 503 save_unconfirmed, 400 every other code; a Hub without it answers 404.
+MANIFOLDS = "/config/manifolds"
+SHELLY_PATHS = (SHELLY_CONFIG, SHELLY_CIRCUIT, SHELLY_STATUS, SHELLY_PROBE, SHELLY_SCAN, MANIFOLDS)
 # The Hub's radio chip (S-RADIO-INT, the Hub's firmware only; the old gateway answers 404): GET /status/radio (the chip, the
-# stored container and the update's state), GET /radio/image (what is stored) and POST /radio/image (the container, multipart
-# like /ota; sent by radio_update.py, never through _request).
+# radio software the Hub keeps ready, ``software``) and POST /radio/update (1.4.13: the Hub puts it on the chip; sent by
+# radio_update.py, never through _request).
 RADIO_STATUS = "/status/radio"
-RADIO_IMAGE = "/radio/image"
-RADIO_IMAGE_MAX = 0x2FE000
+RADIO_UPDATE = "/radio/update"
+# 1.4.13: the devices paired straight with the Hub (GET only here: pairing, forgetting and moving are done on the Hub's pages).
+RADIO_DEVICES = "/radio/devices"
 # The E32 system log: syslog forwarding and the kept log levels (diagnostics/LogSettings.h).
 # Not part of a settings backup; refusals are plain text (400 invalid, 503 not confirmed or unavailable).
 LOGGING = "/config/logging"
@@ -383,9 +391,9 @@ class BluetoothRejected(ControllerLinkError):
         self.error = error
 
 
-class RadioImageRejected(ControllerLinkError):
-    """The Hub refused the radio chip's container with a named reason (downgrade, board_mismatch, hub_too_old,
-    protocol_unsupported, busy: 409; size_out_of_range: 413; bad_magic, signature_invalid ...: 422; ...)."""
+class RadioActionRejected(ControllerLinkError):
+    """The Hub refused the radio chip's update with a named reason (staging, not_newer, chip_version_unknown,
+    nothing_to_install, route_running, gate_closed ...: 409; confirmation_required: 400)."""
 
     def __init__(self, status, error):
         super().__init__(error)
@@ -566,16 +574,42 @@ async def _ot_run_refusal(response):
             "busy": "controller_ot_run_busy", "no_run": "controller_ot_no_run"}.get(name, "controller_busy_or_conflict")
 
 
+# The name of a refusal whose body cannot be read, by its status.
+_STATUS_NAMES = {409: "plan_changed", 413: "plan_too_large", 503: "save_unconfirmed", 507: "storage_full"}
+
+
 async def _error_name(response):
     """The E32's {"error":"<name>"}, or a fixed name; never response text verbatim."""
-    fallback = {409: "plan_changed", 413: "plan_too_large", 503: "save_unconfirmed",
-                507: "storage_full"}.get(response.status, "invalid_plan")
+    fallback = _STATUS_NAMES.get(response.status, "invalid_plan")
     try:
         value = json.loads(await response.content.read(512))
     except (ValueError, UnicodeError, RecursionError, aiohttp.ClientError):
         return fallback
     error = value.get("error") if type(value) is dict else None
     return error if type(error) is str and re.fullmatch(r"[a-z0-9_]{1,48}", error) else fallback
+
+
+# 1.4.13 (ronde 8, S2): a refusal that names what would go is read whole (two circuits with their rooms; 1.4.12 read 512 bytes).
+REFUSAL_BYTES = 8192
+QUESTIONS = ("manifold_would_go",)
+
+
+async def _refusal(response):
+    """(the E32's {"error":"<name>"}, the whole answer when that refusal asks a question, else None); read up to REFUSAL_BYTES,
+    else the name by the status, as _error_name. Never response text verbatim: only a parsed JSON object rides along."""
+    body = bytearray()
+    try:
+        async for chunk in response.content.iter_chunked(2048):
+            body.extend(chunk)
+            if len(body) > REFUSAL_BYTES:
+                raise ValueError("too long")
+        value = json.loads(bytes(body))
+    except (ValueError, UnicodeError, RecursionError, aiohttp.ClientError):
+        return _STATUS_NAMES.get(response.status, "invalid_plan"), None
+    error = value.get("error") if type(value) is dict else None
+    if type(error) is not str or re.fullmatch(r"[a-z0-9_]{1,48}", error) is None:
+        return _STATUS_NAMES.get(response.status, "invalid_plan"), None
+    return error, value if error in QUESTIONS else None
 
 
 async def _backup_error(response):
@@ -885,12 +919,12 @@ class ControllerClient:
     _reads = frozenset(("/auth/session", "/auth/version", "/status/version", "/status", "/updates/status",
                         "/config/device", HEATING_PLAN, HEATING_COMFORT, HEATING_FLOW,
                         HEATING_TRV, HUB_STATUS, LOGGING, BLUETOOTH, BOILER_SETTINGS, SHARE,
-                        SHELLY_CONFIG, SHELLY_STATUS, RADIO_STATUS, RADIO_IMAGE, *TESTER_READS))
+                        SHELLY_CONFIG, SHELLY_STATUS, MANIFOLDS, RADIO_STATUS, RADIO_DEVICES, *TESTER_READS))
     _writes = frozenset(("/auth/login", "/auth/challenge", "/auth/logout", "/auth/password", "/config/device", "/updates/reboot",
                          HEATING_PLAN, HEATING_COMFORT, HEATING_FLOW, HEATING_HANDOVER, HEATING_PLAN_MODE,
                          HEATING_TRV, CONFIG_BACKUP,
                          LOGGING, BLUETOOTH, *BOILER_SETTINGS_POSTS, SHELLY_CONFIG, SHELLY_CIRCUIT, SHELLY_PROBE,
-                         SHELLY_SCAN, BLUETOOTH_SCAN,
+                         SHELLY_SCAN, MANIFOLDS, BLUETOOTH_SCAN,
                          BOILER_MATCH_ACKNOWLEDGE, *RECORDING_POSTS, *OT_RUN_POSTS, *SHARE_POSTS, LEARNED_RESET))
 
     def __init__(self, address, *, negotiate=None, pin=None):
@@ -966,7 +1000,7 @@ class ControllerClient:
                 # \uXXXX escapes would make a valid backup with non-ASCII names too large to send.
                 # FLOOR-2A (G12): the Shelly record too, as the Hub's own page sends it, so a name with accents
                 # costs on the wire what it costs in the record (2 bytes, not 6) against the 2,048-byte bound.
-                data = json.dumps(document, ensure_ascii=path not in (CONFIG_BACKUP, SHELLY_CONFIG), allow_nan=False,
+                data = json.dumps(document, ensure_ascii=path not in (CONFIG_BACKUP, SHELLY_CONFIG, MANIFOLDS), allow_nan=False,
                                   separators=(",", ":"))
             except (TypeError, ValueError, RecursionError):
                 raise ControllerLinkError("controller_request_invalid") from None
@@ -1022,6 +1056,8 @@ class ControllerClient:
                     raise ControllerLinkError("controller_auth_failed")
                 if path == HEATING_PLAN_MODE and response.status == 404:
                     raise ControllerLinkError("controller_update_required")  # firmware without the planner
+                if path in (HEATING_PLAN, MANIFOLDS) and method == "POST" and response.status == 400:
+                    raise HeatingPlanRejected(response.status, *await _refusal(response))
                 if path in (HEATING_PLAN, HEATING_COMFORT, HEATING_FLOW, HEATING_HANDOVER, HEATING_PLAN_MODE,
                             HEATING_TRV) and response.status in (400, 409, 413, 503, 507):
                     raise HeatingPlanRejected(response.status, await _error_name(response))
@@ -1054,7 +1090,7 @@ class ControllerClient:
                     raise ControllerLinkError("controller_recording_unavailable")  # no PSRAM for the ring
                 if path in OT_RUN_POSTS and response.status in (404, 409, 503):
                     raise ControllerLinkError(await _ot_run_refusal(response))
-                if path in (RADIO_STATUS, RADIO_IMAGE) and response.status == 404:
+                if path in (RADIO_STATUS, RADIO_DEVICES) and response.status == 404:
                     raise ControllerLinkError("controller_update_required")  # the old gateway, or a Hub before the radio routes
                 if path in (BLUETOOTH, BLUETOOTH_SCAN) and response.status == 404:
                     raise ControllerLinkError("controller_update_required")
@@ -1509,6 +1545,17 @@ class ControllerClient:
         raw, _, _ = await self._request("POST", SHELLY_CONFIG, document=document)
         return _decode(raw)
 
+    async def async_manifolds(self, document=None):
+        """GET the Hub's manifolds (the form's answer), or POST one change of them; returns the Hub's answer (after a POST: the
+        answer as it is after the save, with the new version). A refusal raises HeatingPlanRejected with the Hub's code
+        (manifolds_changed: 409; save_unconfirmed: 503; the others: 400); a Hub without it raises controller_update_required."""
+        if document is None:
+            return await self.async_read(MANIFOLDS)
+        if type(document) is not dict:
+            raise ControllerLinkError("controller_request_invalid")
+        raw, _, _ = await self._request("POST", MANIFOLDS, document=document)
+        return _decode(raw)
+
     async def async_shelly_status(self):
         """GET /status/shelly: the devices, the circuits and each BLU Gateway's valves (E32 1.1)."""
         return await self.async_read(SHELLY_STATUS)
@@ -1622,47 +1669,29 @@ class ControllerClient:
         update's state. Firmware without the route raises controller_update_required."""
         return await self.async_read(RADIO_STATUS)
 
-    async def async_radio_image(self):
-        """GET /radio/image: what the Hub has stored of the radio container (state, container facts)."""
-        return await self.async_read(RADIO_IMAGE)
+    async def async_radio_devices(self):
+        """GET /radio/devices (1.4.13): the devices paired straight with the Hub (name ``b1`` to ``b8``, state, battery).
+        A Hub without the route raises controller_update_required."""
+        return await self.async_read(RADIO_DEVICES)
 
-    async def async_upload_radio_container(self, container, downgrade=False):
-        """One already verified radio container to POST /radio/image (multipart like /ota: the fields ``size`` and, for an
-        explicit rollback, ``downgrade=1``, then the file; a fixed length, paced 2 KiB blocks). The Hub checks it all
-        again; a refusal raises RadioImageRejected(status, name) with the Hub's own name for the reason."""
-        if (self._session is None or self._session.closed or not self._csrf or type(container) is not bytes
-                or not 1024 <= len(container) <= RADIO_IMAGE_MAX):
+    async def async_radio_update(self):
+        """POST /radio/update (1.4.13): the Hub puts the radio software it keeps ready on the radio chip. No body: the Hub
+        decides whether it can (``software.can_install`` of GET /status/radio). Answered 202 ``{"accepted": true}``; a refusal
+        raises RadioActionRejected(status, name) with the Hub's own code (staging, not_newer, gate_closed, ...)."""
+        if self._session is None or self._session.closed or not self._csrf:
             raise ControllerLinkError("controller_request_invalid")
-        boundary = "OTRadio" + secrets.token_hex(12)
-        fields = f'--{boundary}\r\nContent-Disposition: form-data; name="size"\r\n\r\n{len(container)}\r\n'
-        if downgrade:
-            fields += f'--{boundary}\r\nContent-Disposition: form-data; name="downgrade"\r\n\r\n1\r\n'
-        prefix = (fields + f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="radio.bin"\r\n'
-                  'Content-Type: application/octet-stream\r\n\r\n').encode()
-        suffix = f"\r\n--{boundary}--\r\n".encode()
-
-        async def body():
-            yield prefix
-            for start in range(0, len(container), 2048):
-                yield container[start:start + 2048]
-                await asyncio.sleep(0.01)
-            yield suffix
-
-        headers = {"Origin": self.address, "X-OpenThermostat-CSRF": self._csrf,
-                   "Content-Type": f"multipart/form-data; boundary={boundary}",
-                   "Content-Length": str(len(prefix) + len(container) + len(suffix))}
+        headers = {"Origin": self.address, "X-OpenThermostat-CSRF": self._csrf, "Accept": "application/json"}
         try:
-            async with self._session.post(self.address + RADIO_IMAGE, data=body(), headers=headers,
-                    allow_redirects=False, timeout=aiohttp.ClientTimeout(total=600)) as response:
+            async with self._session.post(self.address + RADIO_UPDATE, headers=headers, allow_redirects=False,
+                                          timeout=aiohttp.ClientTimeout(total=30)) as response:
                 if response.status == 403 and await _error_name(response) == "password_change_required":
                     raise ControllerPasswordChangeRequired()
                 if response.status in (401, 403):
                     raise ControllerLinkError("controller_auth_failed")
                 if response.status == 404:
                     raise ControllerLinkError("controller_update_required")
-                if response.status != 200:
-                    name = await _error_name(response)
-                    raise RadioImageRejected(response.status, name if name != "invalid_plan" else "rejected")
+                if response.status not in (200, 202):
+                    raise RadioActionRejected(response.status, await _error_name(response) or "rejected")
         except (aiohttp.ClientError, TimeoutError):
             raise ControllerLinkError("controller_unreachable") from None
 

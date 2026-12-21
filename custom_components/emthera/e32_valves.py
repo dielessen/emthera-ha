@@ -72,6 +72,9 @@ NO_POSITION_MODELS = ("sonoff_trvzb", "sonoff_trv_zbt", "tuya_tv02", "generic")
 CLIMATE_ID = re.compile(r"climate\.[a-z0-9_]+")
 # "g<gateway device number 1-99>:<blutrv component id 200-299>" (TrvConfig.h parseGatewayValveName).
 GATEWAY_NAME = re.compile(r"g([1-9][0-9]?):(2[0-9]{2})")
+# 1.4.13: a Shelly BLU TRV paired straight with the Hub is named "b1" to "b8" (the same model; the name picks the way).
+DIRECT_NAME = re.compile(r"b[1-8]")
+MAX_LABEL = 32  # bytes: the name the owner gave a directly paired valve (``label`` in its line of the record)
 ROLES = ("radiator", "loop")
 MAX_VALVES_PER_ROOM = 8  # E32 1.1; more than MAX_CLASSIC_VALVES_PER_ROOM only through the BLU Gateway
 MAX_CLASSIC_VALVES_PER_ROOM = 4
@@ -83,7 +86,12 @@ MAX_NAME = 64
 HEALTH = ("ok", "low_battery", "offline", "unknown", "message_too_large")
 TOO_LARGE = "message_too_large"
 # A BLU Gateway valve's route problem in its room document (TrvControl.h "link").
-LINKS = ("gateway", "silent", "missing", "unpaired", "unknown")
+# 1.4.13 (directly paired valves): radio (the radio chip cannot do anything now: as "gateway", the way to the valve is down),
+# update (the valve lacks the data of software 1.5.0 and was let go), not_paired, pairing_lost, budget (the day's
+# connections are used up: information only, no problem) and no_answer.
+DIRECT_LINKS = ("radio", "update", "not_paired", "pairing_lost", "budget", "no_answer", "listening_off")
+LINKS = ("gateway", "silent", "missing", "unpaired", "unknown", *DIRECT_LINKS)
+NOTE_LINKS = ("budget",)  # a link that is a note, not a problem
 ENTITY_KEYS = ("valve_position", "valve_battery", "valve_problem", "valve_control")
 # A room with one temperature source is no Repairs item (1.4): the room form's help text says what it means.
 ISSUES = ("valve_offline", "valve_gateway_silent", "valve_not_found")
@@ -123,10 +131,22 @@ def valid_gateway_name(name):
     return type(name) is str and GATEWAY_NAME.fullmatch(name) is not None
 
 
+def is_direct(name):
+    """A valve paired straight with the Hub ("b1" to "b8"), 1.4.13."""
+    return type(name) is str and DIRECT_NAME.fullmatch(name) is not None
+
+
+def valid_label(label):
+    """The owner's name of a directly paired valve: at most 32 bytes, no control character, quote or backslash."""
+    if type(label) is not str or not label.strip() or len(label.encode("utf-8")) > MAX_LABEL:
+        return False
+    return all(ord(c) >= 0x20 and ord(c) != 0x7F and c not in '"\\' for c in label)
+
+
 def valid_valve(name, model):
     if model == HA_MODEL:
         return valid_entity(name)
-    return valid_gateway_name(name) if model == GATEWAY_MODEL else valid_name(name)
+    return valid_gateway_name(name) or is_direct(name) if model == GATEWAY_MODEL else valid_name(name)
 
 
 def valve_record(valve):
@@ -137,15 +157,21 @@ def valve_record(valve):
             record["role"] = "loop"
         if valve.get("keep_open") is True:
             record["keep_open"] = True
+        if is_direct(valve["name"]) and valid_label(valve.get("label")):
+            record["label"] = valve["label"]  # the Hub keeps the owner's name in the line; a write must not wipe it
     return record
 
 
 def _valid_record(valve):
     if type(valve) is not dict or valve.get("model") not in MODELS or not valid_valve(valve.get("name"), valve.get("model")):
         return False
-    role, keep = valve.get("role"), valve.get("keep_open")
+    role, keep, label = valve.get("role"), valve.get("keep_open"), valve.get("label")
     if valve["model"] != GATEWAY_MODEL:
-        return role is None and keep is None
+        return role is None and keep is None and label is None
+    if label is not None and not (is_direct(valve["name"]) and valid_label(label)):
+        return False
+    if is_direct(valve["name"]) and (role == "loop" or keep is True):
+        return False  # 1.4.13: a directly paired valve is a radiator valve only (direct_valve_no_loop, keep_open_via_gateway)
     return role in (None, *ROLES) and keep in (None, True, False) and not (keep is True and role == "loop")
 
 
@@ -219,6 +245,7 @@ class ValveLink:
         if value is None:
             raise unreadable()
         self.config = value
+        remember_labels(self.hub, value)
         return value
 
     async def async_change(self, room_id, control=None, valves=None):
@@ -243,6 +270,7 @@ class ValveLink:
         if answer is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="valves_unconfirmed")
         self.config = answer
+        remember_labels(self.hub, answer)
         return answer
 
 
@@ -256,31 +284,41 @@ class ValveLink:
         async def read(client):
             value = decode_config(await client.async_valves())
             if value is None:
-                return None, None, None  # no valve record: no gateway valves either
+                return None, None, None, []  # no valve record: no gateway valves either
             try:
                 status = await client.async_shelly_status()
             except ControllerLinkError:
                 status = None  # firmware without Shelly, or its status not readable now: no gateway valves
+            direct = []
+            if callable(getattr(client, "async_radio_devices", None)):
+                try:  # 1.4.13: the valves paired straight with the Hub, offered like the gateway's (same sign-in)
+                    direct = direct_valves(await client.async_radio_devices())
+                except ControllerLinkError:
+                    pass  # a Hub without the route, or a radio chip that cannot be asked now: none offered
             record = None
             if status is not None and callable(getattr(client, "async_shelly", None)):
                 try:  # F-2a (S2): the Shelly record the room screens judge a manifold by, read in this same sign-in
                     record = await client.async_shelly()
                 except ControllerLinkError:
                     pass  # a failed read: the screen is what it was without it (the last record read stays)
-            return value, status, record
+            return value, status, record, direct
         try:
-            value, status, record = await self.plan.async_call(read)
+            value, status, record, direct = await self.plan.async_call(read)
         except ControllerLinkError as err:
             raise valve_error(err) from None
         if value is None:
             raise unreadable()
         self.config = value
+        remember_labels(self.hub, value)
         from .e32_devices import remember_names
         remember_names(self.hub, status)
         if type(record) is dict:
             from .floor_circuits import remember_record
             remember_record(self.hub, record)
-        return value, gateway_valves(status, language(self.hass)) if status is not None else None
+        found = gateway_valves(status, language(self.hass)) if status is not None else None
+        if direct:  # 1.4.13: a Hub without a gateway still lists its directly paired valves (more than 4 per room)
+            found = [*(found or []), *[v for v in direct if not any(g["name"] == v["name"] for g in found or [])]]
+        return value, found
 
 
 def gateway_valves(status, lang="en"):
@@ -310,6 +348,35 @@ def gateway_valves(status, lang="en"):
             if type(valve.get("battery")) in (int, float):
                 item["battery"] = valve["battery"]
             found.append(item)
+    return found
+
+
+def remember_labels(hub, config):
+    """1.4.13: keep the owner's name of each directly paired valve (``label`` in its line of the valve record) on the hub,
+    as {"b1": "Bathroom"}: the Hub puts no names on MQTT, so the room card, the batteries list and Repairs read them from
+    here (e32_devices.valve_labels). Listeners run only when something changed."""
+    found = {v["name"]: v["label"] for room in (config or {}).get("rooms") or [] for v in room.get("valves") or []
+             if type(v) is dict and is_direct(v.get("name")) and type(v.get("label")) is str and v["label"]}
+    if found != (getattr(hub, "direct_labels", None) or {}):
+        hub.direct_labels = found
+        hub.notify()
+
+
+def direct_valves(answer):
+    """[{"name": "b1", "label": None, "gateway": None, "health"?, "battery"?}] of the Shelly BLU TRVs paired straight with the
+    Hub in ``GET /radio/devices`` (state ``paired``): shaped like gateway_valves, so the room form offers both alike. The
+    owner's name is the ``label`` in the valve record; a valve in no room has none yet."""
+    devices = answer.get("devices") if type(answer) is dict else None
+    found = []
+    for device in devices if type(devices) is list else []:
+        name = device.get("name") if type(device) is dict else None
+        if (not is_direct(name) or device.get("state") != "paired" or device.get("row") not in (None, GATEWAY_MODEL)
+                or any(v["name"] == name for v in found)):
+            continue
+        item = {"name": name, "label": None, "gateway": None, "health": device.get("health")}
+        if type(device.get("battery")) in (int, float):
+            item["battery"] = device["battery"]
+        found.append(item)
     return found
 
 
@@ -354,21 +421,66 @@ def problems(room):
 
 
 def link_problems(room):
-    """[(valve name, link)] of a room's BLU Gateway valves whose route has a problem (LINKS)."""
-    return [(v["name"], v["link"]) for v in room.get("valves", []) if v.get("link") in LINKS]
+    """[(valve name, link)] of a room's BLU Gateway valves whose route has a problem (LINKS); a note (budget) is none."""
+    return [(v["name"], v["link"]) for v in room.get("valves", []) if v.get("link") in LINKS and v["link"] not in NOTE_LINKS]
+
+
+def link_notes(room):
+    """[(valve name, link)] of a room's valves with a link that is only information (NOTE_LINKS)."""
+    return [(v["name"], v["link"]) for v in room.get("valves", []) if v.get("link") in NOTE_LINKS]
+
+
+def only_direct(room):
+    """True when a room has valves and every one is paired straight with the Hub: none of them reports an opening."""
+    valves = (room or {}).get("valves") or []
+    return bool(valves) and all(type(v) is dict and is_direct(v.get("name")) for v in valves)
 
 
 # A BLU Gateway valve in a sentence: the E32 knows it as g<n>:<id> (the room's own name says where it is).
 GATEWAY_VALVE_TEXT = {"en": "valve {id} on BLU Gateway {n}", "nl": "kraan {id} aan BLU Gateway {n}"}
+# A valve paired straight with the Hub ("b3"), without a name of the owner: the word the Hub's own pages use.
+DIRECT_VALVE_TEXT = {"en": "radiator valve {n}", "nl": "radiatorkraan {n}"}
 # The route's problem in plain words (the Valve problem attributes).
 LINK_TEXT = {
     "en": {"gateway": "the BLU Gateway does not answer", "silent": "the valve has not reported to the gateway",
            "missing": "the gateway does not know this valve", "unpaired": "the valve is not paired with the gateway",
-           "unknown": "the gateway is not among the Hub's Shelly devices"},
+           "unknown": "the gateway is not among the Hub's Shelly devices",
+           **{"radio": "The radio chip of the Hub is not working now, so this valve gets no new temperature. Wait a moment. "
+                       "If it stays like this, look at Software update on the Hub.",
+              "update": "This valve has software that is too old, so it is no longer paired with the Hub. Update the valve with "
+                        "the Shelly app, then pair it again on the Hub.",
+              "not_paired": "This valve is no longer paired with the Hub. Pair it again on the Hub.",
+              "pairing_lost": "This valve is no longer paired with the Hub. Pair it again on the Hub.",
+              "budget": "The Hub has already adjusted this valve many times today and waits until tomorrow, to save the battery. "
+                        "The valve keeps its last temperature. You do not need to do anything.",
+              "no_answer": "The Hub tried twice in a row to send this valve a command and got no answer. Check its battery. If that does not help, the valve may be too far from the Hub.",
+              "listening_off": "The Hub is not listening to Bluetooth now, so it does not hear this valve. Under Settings → System → Network → Advanced on the Hub, set the Bluetooth scan time to 1 or more."}},
     "nl": {"gateway": "de BLU Gateway antwoordt niet", "silent": "de kraan heeft zich niet bij de gateway gemeld",
            "missing": "de gateway kent deze kraan niet", "unpaired": "de kraan is niet gekoppeld aan de gateway",
-           "unknown": "de gateway staat niet bij de Shelly-apparaten van de Hub"},
+           "unknown": "de gateway staat niet bij de Shelly-apparaten van de Hub",
+           **{"radio": "De radiochip van de Hub werkt nu niet, dus deze kraan krijgt geen nieuwe temperatuur. Wacht even. "
+                       "Blijft het zo, kijk dan op de Hub bij Software bijwerken.",
+              "update": "Deze kraan heeft te oude software en is daarom niet meer aan de Hub gekoppeld. Werk de kraan bij met de "
+                        "app van Shelly en koppel hem daarna opnieuw op de Hub.",
+              "not_paired": "Deze kraan is niet meer aan de Hub gekoppeld. Koppel hem opnieuw op de Hub.",
+              "pairing_lost": "Deze kraan is niet meer aan de Hub gekoppeld. Koppel hem opnieuw op de Hub.",
+              "budget": "De Hub heeft deze kraan vandaag al vaak bijgestuurd en wacht tot morgen, om de batterij te sparen. "
+                        "De kraan houdt zijn laatste temperatuur. Je hoeft niets te doen.",
+              "no_answer": "De Hub probeerde twee keer achter elkaar deze kraan een opdracht te sturen en kreeg geen antwoord. Controleer de batterij. Helpt dat niet, dan staat de kraan misschien te ver van de Hub.",
+              "listening_off": "De Hub luistert nu niet naar Bluetooth en hoort deze kraan daarom niet. Zet bij Instellingen → Systeem → Netwerk → Geavanceerd op de Hub de Bluetooth-scantijd op 1 of hoger."}},
 }
+
+
+# ``silent`` of a valve paired straight with the Hub (b1 to b8): the Hub's own sentence, not the gateway's.
+DIRECT_SILENT_TEXT = {"en": "The Hub has not heard this valve for a while. Check its battery. If that does not help, the valve may be too far from the Hub.",
+                      "nl": "De Hub heeft deze kraan al een tijd niet gehoord. Controleer de batterij. Helpt dat niet, dan staat de kraan misschien te ver van de Hub."}
+
+
+def link_sentence(texts, name, link):
+    """The plain words of a valve's route problem; a valve b1 to b8 never speaks of a gateway."""
+    if link == "silent" and is_direct(name):
+        return DIRECT_SILENT_TEXT["nl" if texts is LINK_TEXT["nl"] else "en"]
+    return texts[link]
 
 
 # The Valves open sensor's note for such a valve (1.3: the E32 decides, the valve opens and closes; never "regulates
@@ -399,6 +511,8 @@ def shown_name(name, lang="en", labels=None):
     name, else the E32's standard text), else a BLU Gateway valve as "valve 200 on BLU Gateway 1"."""
     if labels and labels.get(name):
         return labels[name]
+    if is_direct(name):
+        return DIRECT_VALVE_TEXT.get(lang, DIRECT_VALVE_TEXT["en"]).format(n=name[1:])
     match = GATEWAY_NAME.fullmatch(name) if type(name) is str else None
     if match is None:
         return name
@@ -411,6 +525,7 @@ def driven(room):
     shortened = (room or {}).get("trimmed") is True  # 1.4.5: a shortened room may have lost a valve's model
     return [v for v in (room or {}).get("valves", []) if type(v.get("position_pct")) not in (int, float) and (
         v.get("model") in NO_POSITION_MODELS or v.get("model") == HA_MODEL and v.get("health") in ("ok", "low_battery")
+        or v.get("model") == GATEWAY_MODEL and is_direct(v.get("name"))  # 1.4.13: a directly paired valve sends no position
         or shortened and "model" not in v and type(v.get("setpoint_c")) in (int, float))]
 
 
@@ -583,6 +698,34 @@ class ValveEntity(RoomEntity):
     def available(self):
         return self.hub.fresh and self.room is not None and self.valves is not None
 
+    def valve_attributes_all(self):
+        from .e32_devices import valve_labels
+        lang = language(getattr(self, "hass", None))
+        labels = valve_labels(self.hub, lang)
+        attributes = valve_attributes(self.valves or {}, self.room, getattr(self, "hass", None), labels)
+        from .e32_devices import device_labels
+        gateways = device_labels(self.hub, lang)
+        if gateways:  # the Hub's one name of the gateway a valve hangs on, once its status was read
+            for valve in attributes["valves"]:
+                match = GATEWAY_NAME.fullmatch(valve["name"]) if type(valve.get("name")) is str else None
+                if match is not None and gateways.get(int(match.group(1))):
+                    valve["gateway_label"] = gateways[int(match.group(1))]
+        found = driven(self.valves)
+        own = [shown_name(v["name"], lang, labels) for v in found if v.get("model") != HA_MODEL]
+        itself = [shown_name(v["name"], lang, labels) for v in found if v.get("model") == HA_MODEL]
+        if found:  # these valves are not in the average: say why, and what they were given, in words
+            if own:
+                attributes["driven_by_temperature"] = own
+            if itself:
+                attributes["regulates_itself"] = itself
+            attributes["position_note"] = position_note(self.valves, lang)
+            attributes["driven_text"] = driven_text(len(found), lang)
+            given = set_to(self.valves, self.room)
+            if given is not None:
+                attributes["set_to_c"] = given[0]
+                attributes["set_to_text"] = set_to_text(*given, lang)
+        return attributes
+
 
 class ValvePositionSensor(ValveEntity, SensorEntity):
     _attr_native_unit_of_measurement = PERCENTAGE
@@ -615,32 +758,7 @@ class ValvePositionSensor(ValveEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
-        from .e32_devices import valve_labels
-        lang = language(getattr(self, "hass", None))
-        labels = valve_labels(self.hub, lang)
-        attributes = valve_attributes(self.valves or {}, self.room, getattr(self, "hass", None), labels)
-        from .e32_devices import device_labels
-        gateways = device_labels(self.hub, lang)
-        if gateways:  # the Hub's one name of the gateway a valve hangs on, once its status was read
-            for valve in attributes["valves"]:
-                match = GATEWAY_NAME.fullmatch(valve["name"]) if type(valve.get("name")) is str else None
-                if match is not None and gateways.get(int(match.group(1))):
-                    valve["gateway_label"] = gateways[int(match.group(1))]
-        found = driven(self.valves)
-        own = [shown_name(v["name"], lang, labels) for v in found if v.get("model") != HA_MODEL]
-        itself = [shown_name(v["name"], lang, labels) for v in found if v.get("model") == HA_MODEL]
-        if found:  # these valves are not in the average: say why, and what they were given, in words
-            if own:
-                attributes["driven_by_temperature"] = own
-            if itself:
-                attributes["regulates_itself"] = itself
-            attributes["position_note"] = position_note(self.valves, lang)
-            attributes["driven_text"] = driven_text(len(found), lang)
-            given = set_to(self.valves, self.room)
-            if given is not None:
-                attributes["set_to_c"] = given[0]
-                attributes["set_to_text"] = set_to_text(*given, lang)
-        return attributes
+        return self.valve_attributes_all()
 
 
 class ValveBatterySensor(ValveEntity, SensorEntity):
@@ -656,6 +774,12 @@ class ValveBatterySensor(ValveEntity, SensorEntity):
     def native_value(self):
         values = batteries(self.valves or {})
         return min(values) if values else None
+
+    @property
+    def extra_state_attributes(self):
+        # 1.4.13: a room with only directly paired valves has no "Valve position" (nothing to average): the valves'
+        # attributes (the room card, Diagnostics, the batteries list) are read from here then, never from both.
+        return self.valve_attributes_all() if only_direct(self.valves) else None
 
 
 class ValveProblemBinarySensor(ValveEntity, BinarySensorEntity):
@@ -673,8 +797,9 @@ class ValveProblemBinarySensor(ValveEntity, BinarySensorEntity):
     def extra_state_attributes(self):
         found = [{"name": name, "health": health} for name, health in problems(self.valves or {})]
         texts = LINK_TEXT[language(getattr(self, "hass", None))]
-        found += [{"name": name, "link": link, "problem": texts[link]} for name, link in link_problems(self.valves or {})]
-        return {"problems": found}
+        found += [{"name": name, "link": link, "problem": link_sentence(texts, name, link)} for name, link in link_problems(self.valves or {})]
+        notes = [{"name": name, "link": link, "note": link_sentence(texts, name, link)} for name, link in link_notes(self.valves or {})]
+        return {"problems": found, **({"notes": notes} if notes else {})}
 
 
 class ValveControlSwitch(ValveEntity, SwitchEntity):
@@ -748,13 +873,15 @@ def _valve_rooms(hub):
         # valve entities that existed are made again (heating_link.entity_was_there), unavailable until it reports.
         from .heating_link import entity_was_there
         for room_id, room in hub.known_rooms.items():
-            if entity_was_there(hub, f"e32_room_{room_id}_valve_position"):
+            if entity_was_there(hub, f"e32_room_{room_id}_valve_position") or entity_was_there(
+                    hub, f"e32_room_{room_id}_valve_battery"):
                 yield room_id, room
 
 
 def wanted_sensors(hub):
     for room_id, room in _valve_rooms(hub):
-        yield ("valve", room_id, "position"), lambda room=room: ValvePositionSensor(hub, room)
+        if not only_direct(hub.valves.get(room_id)):  # 1.4.13: directly paired valves send no position: nothing to show
+            yield ("valve", room_id, "position"), lambda room=room: ValvePositionSensor(hub, room)
         yield ("valve", room_id, "battery"), lambda room=room: ValveBatterySensor(hub, room)
 
 
@@ -802,7 +929,7 @@ def sync_issues(hass, entry, hub, raised):
         # BLU Gateway valves: a gateway that does not answer (one issue for the house, below), a valve the
         # gateway does not know or that is not paired. A silent valve waits for "offline" (2 hours) above.
         links = link_problems(valves)
-        silent_gateway += [f"{name}: {shown_name(n, lang, labels)}" for n, link in links if link == "gateway"]
+        silent_gateway += [f"{name}: {shown_name(n, lang, labels)}" for n, link in links if link in ("gateway",)]
         lost = [shown_name(n, lang, labels) for n, link in links if link in ("missing", "unpaired", "unknown")]
         if lost:
             wanted[issue_id("valve_not_found", entry, room_id)] = ("valve_not_found", ir.IssueSeverity.WARNING,
@@ -874,6 +1001,24 @@ def remove_stale_entities(hass, entry, hub):
                 break
 
 
+@callback
+def remove_position_of_direct_rooms(hass, entry, hub):
+    """1.4.13: a room whose valves are now all paired straight with the Hub (a valve moved from the gateway) has no
+    "Valve position" any more: its registry entry goes, so nothing of ours stays Unavailable or Unknown. Only while the
+    Hub reports the room's valves."""
+    if not hub.fresh:
+        return
+    gone = {room_id for room_id, doc in hub.valves.items() if only_direct(doc)}
+    if not gone:
+        return
+    head = f"{hub.prefix}_e32_room_"
+    registry = er.async_get(hass)
+    for record in er.async_entries_for_config_entry(registry, entry.entry_id):
+        uid = record.unique_id or ""
+        if record.platform == DOMAIN and uid.startswith(head) and uid.endswith("_valve_position") and uid[len(head):-len("_valve_position")] in gone:
+            registry.async_remove(record.entity_id)
+
+
 def watch(hass, entry):
     """Once per entry: keep the issues and the entities in step with the telemetry."""
     state = hass.data[DOMAIN][entry.entry_id]
@@ -890,6 +1035,7 @@ def watch(hass, entry):
     def changed():
         sync_issues(hass, entry, hub, raised)
         remove_stale_entities(hass, entry, hub)
+        remove_position_of_direct_rooms(hass, entry, hub)
 
     entry.async_on_unload(hub.add_listener(changed))
 

@@ -1249,7 +1249,9 @@ class E32RoomClimate(RoomEntity, ClimateEntity):
             return None
         if room.get("state") == "inactive" or (self._summer() and room.get("demand") is not True):
             return HVACAction.OFF  # in summer the E32 heats a room only against frost
-        return HVACAction.HEATING if room.get("demand") is True else HVACAction.IDLE
+        from .hub_controls import hub_controls_boiler
+        # R13 P11: "heating" only while the Hub really controls the boiler (the Hub page's rule); else the room only asks.
+        return HVACAction.HEATING if room.get("demand") is True and hub_controls_boiler(self.hub.status) else HVACAction.IDLE
 
     @property
     def preset_modes(self):

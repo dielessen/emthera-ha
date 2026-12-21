@@ -8,11 +8,14 @@ const TEXTS = {
   'Driven by temperature; the position cannot be read': 'Gestuurd op temperatuur; de stand is niet uit te lezen',
   'Regulates itself to the target; the position cannot be read': 'Regelt zichzelf naar het doel; de stand is niet uit te lezen',
   'Through Home Assistant': 'Via Home Assistant',
+  'Open the Hub': 'Open de Hub',
   'Valve control': 'Radiatorkranen aansturen',
+  'You pair a Shelly radiator valve on the Hub itself, under Settings → Devices.': 'Een Shelly-radiatorkraan koppel je op de Hub zelf, onder Instellingen → Apparaten.',
   'On: these valves follow the room (only while the Hub controls the boiler itself). Off: the valves keep their own settings and nothing is sent to them.': 'Aan: deze kranen volgen de ruimte (alleen zolang de Hub de ketel zelf aanstuurt). Uit: de kranen houden hun eigen instellingen en er gaat niets naar ze toe.',
   'Kept on the Hub': 'Bewaard op de Hub',
   'On the BLU Gateway': 'Aan de BLU Gateway',
-  'Add from the BLU Gateway': 'Toevoegen van de BLU Gateway',
+  'Add a Shelly valve': 'Een Shelly-kraan toevoegen',
+  'Paired with the Hub': 'Aan de Hub gekoppeld',
   'Choose a valve': 'Kies een kraan',
   'The Hub measures this thermometer itself; choose it as the source, so it also works without Home Assistant.': 'De Hub meet deze thermometer zelf; kies hem als bron, dan werkt het ook zonder Home Assistant.',
   'Use the Hub\'s sensor': 'Sensor van de Hub gebruiken',
@@ -226,7 +229,7 @@ function valvesField(ctx) {
   // What each valve is: the model's own rows, then what was added here (a Home Assistant valve or a BLU Gateway valve).
   const known = new Map((m.list || []).map(v => [valveKey(v), v]));
   for (const c of m.choices || []) if (!known.has(c.entity_id)) known.set(c.entity_id, {entity_id: c.entity_id, name: c.name, kind: 'home_assistant', choose_model: false});
-  for (const g of m.gateway_choices || []) if (!known.has(g.id)) known.set(g.id, {id: g.id, name: g.name, kind: 'gateway'});
+  for (const g of m.gateway_choices || []) if (!known.has(g.id)) known.set(g.id, {id: g.id, name: g.name, kind: 'gateway', direct: !!g.direct});
   let adding = null;
   const emit = () => o.onChange?.(copy(value));
   const draw = focusAdd => {
@@ -235,7 +238,7 @@ function valvesField(ctx) {
     const v = known.get(valveKey(save)) || {name: valveKey(save)}, name = v.name || valveKey(save), status = h('span', {class: 'pick-id'});
     // HA-DEVICES (HC-11): a valve Home Assistant drives that reports no opening regulates itself to the target.
     const selfRegulating = (model.live?.self_regulating || []).some(x => x === v.id || x === v.entity_id || x === v.name);
-    const word = [v.kind === 'kept' ? t('Kept on the Hub') : v.kind === 'gateway' ? t('On the BLU Gateway') : '',
+    const word = [v.kind === 'kept' ? t('Kept on the Hub') : v.kind === 'gateway' ? t(v.direct ? 'Paired with the Hub' : 'On the BLU Gateway') : '',
      selfRegulating ? t('Regulates itself to the target; the position cannot be read') : v.driven ? t(DRIVEN[v.driven] || v.driven) : '']
      .filter(Boolean).join(' · ');
     const select = v.choose_model ? h('select', {class: 'input rr-model', 'aria-label': t('Model of {name}', {name}), disabled: o.disabled, 'data-fk': `radiator_valves:${i}:model`},
@@ -259,7 +262,7 @@ function valvesField(ctx) {
     parts.push(picker.el);
     queueMicrotask(() => picker.focus());
    } else if (!o.disabled && adding === 'gateway') {
-    const select = h('select', {class: 'input', 'aria-label': t('Add from the BLU Gateway'), 'data-fk': 'radiator_valves-gateway'},
+    const select = h('select', {class: 'input', 'aria-label': t('Add a Shelly valve'), 'data-fk': 'radiator_valves-gateway'},
      h('option', {value: '', text: t('Choose a valve')}), ...gateway.map(g => h('option', {value: g.id, text: g.name})));
     select.addEventListener('change', () => { if (!select.value) return; value.list.push({id: select.value, role: null, keep_open: false}); adding = null; draw(true); emit(); });
     parts.push(select);
@@ -267,9 +270,22 @@ function valvesField(ctx) {
    } else if (!o.disabled) {
     const buttons = [];
     if (roomForOwn && (m.choices || []).length) buttons.push(kit.button(t('Add a valve'), () => { adding = 'ha'; draw(); }, 'outlined', {icon: 'plus', 'data-add-valve': ''}));
-    if (roomForGateway && gateway.length) buttons.push(kit.button(t('Add from the BLU Gateway'), () => { adding = 'gateway'; draw(); }, 'text', {icon: 'plus', 'data-add-gateway': ''}));
+    if (roomForGateway && gateway.length) buttons.push(kit.button(t('Add a Shelly valve'), () => { adding = 'gateway'; draw(); }, 'text', {icon: 'plus', 'data-add-gateway': ''}));
     if (!roomForOwn && !roomForGateway) parts.push(h('p', {class: 'help', text: t('At most {max} radiator valves per room.', {max: m.max_with_gateway || m.max || 4})}));
     if (buttons.length) parts.push(h('div', {class: 'rr-buttons'}, ...buttons));
+    if (roomForGateway) {
+     parts.push(h('p', {class: 'help', 'data-pair-on-hub': '', text: t('You pair a Shelly radiator valve on the Hub itself, under Settings → Devices.')}));
+     if (ctx.action && !ctx.readOnly) {   // E3-1: a link, as "Open the Hub" elsewhere in the panel
+      const said = h('div', {class: 'ht-relearn-said', 'data-pair-hub-said': ''});
+      const go = kit.button(t('Open the Hub'), async () => {
+       go.disabled = true; said.replaceChildren();
+       try { const answer = await ctx.action('hub_devices_page', {}); if (answer?.url) window.open(answer.url, '_blank', 'noopener'); }
+       catch (err) { said.replaceChildren(kit.inlineError(err?.text || ctx.errorText?.(err?.code || 'unknown') || '')); }
+       go.disabled = false;
+      }, 'text', {'data-pair-hub-open': ''});
+      parts.push(go, said);
+     }
+    }
    }
    if (value.control !== null && value.control !== undefined) parts.push(kit.fields.toggle({key: 'radiator_valves:control', hass: ctx.hass, label: t('Valve control'),
     value: value.control, disabled: o.disabled, help: t('On: these valves follow the room (only while the Hub controls the boiler itself). Off: the valves keep their own settings and nothing is sent to them.'),

@@ -690,6 +690,7 @@ class HeatingHub:
         # {"g<n>:<id>": (the E32's display text, whether the owner named it)} of the BLU Gateway valves, read from its REST
         # status (it puts no names on MQTT); e32_devices.remember_names keeps it, the room card and Repairs use it.
         self.valve_names = {}
+        self.direct_labels = {}  # {"b1": the owner's name} of the valves paired straight with the Hub (e32_valves.remember_labels)
         # {gateway or device number: (display text, owner's name?)} of every Shelly device, read the same way
         # (hub_reads.py: at start-up and after each reconnect), and why the takeover ended last (Hub only, else None).
         self.device_names = {}

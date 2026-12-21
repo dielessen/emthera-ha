@@ -581,7 +581,9 @@ def remember_names(hub, status):
 
 def valve_labels(hub, lang):
     """{"g<n>:<id>": the valve's one name} the hub remembers (remember_names), the E32's standard text translated."""
-    return {key: standard_name(display, own, lang) for key, (display, own) in (getattr(hub, "valve_names", None) or {}).items()}
+    found = {key: standard_name(display, own, lang) for key, (display, own) in (getattr(hub, "valve_names", None) or {}).items()}
+    found.update(getattr(hub, "direct_labels", None) or {})  # 1.4.13: the owner's name of a valve paired straight with the Hub
+    return found
 
 
 def device_labels(hub, lang):

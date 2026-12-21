@@ -11,6 +11,10 @@ each held long enough that a short hiccup never raises it:
   waits 30 / 60 minutes);
 * in active mode (the E32 controls the boiler): a warning of the E32's active
   control for more than 5 minutes;
+* 1.4.13 (M4): the Hub says why it sends nothing on the EMS wires (``address_in_use``, ``address_no_turn``,
+  ``address_no_answer`` in ``active.warnings``), or that it waits for the owner's confirmation (``address_awaits_takeover``):
+  at once, and then "Check the cable" does not stand beside it. R13: three messages in plain words, whose sentences about the
+  heat follow ``active.should_control`` (see ADDRESS_WORDS);
 * active control is chosen but the E32 waits for the owner to confirm that
   it may control the boiler (for example after a firmware update cleared the
   confirmation), for 10 minutes or more: it gives no heat until then
@@ -70,6 +74,76 @@ ROOM_WITHOUT_MEASUREMENT = ("stale", "lost")
 # Active-control warnings that mean the heating does not work as it should.
 # (boiler_limit_unknown only says the E32 still waits for the boiler's maximum.)
 ACTIVE_WARNINGS = ("foreign_controller", "measurement_lost", "boiler_no_response", "transmit_failed")
+# 1.4.13 (M4): the Hub says why it sends nothing on the EMS wires: another device uses its address (the lock), or the boiler gives
+# it no turn or no answer on its address. Most important first; shown at once, not after five minutes, and then "Check the cable"
+# (boiler_no_response, transmit_failed) never stands beside it. An older Hub never sends them.
+# R10, H2 of R13: ``address_awaits_takeover`` (the Hub should control the boiler, on either address, and waits for the owner's
+# confirmation there) comes last: the three causes go first, and it is itself the question "confirm" (one message, not two).
+ADDRESS_WARNINGS = ("address_in_use", "address_no_turn", "address_no_answer", "address_awaits_takeover")
+# EISEN-EMS-MELDINGEN-GEWONE-TAAL-1413 (R13) A1: for the resident the four words are three messages: the lock; no turn and no
+# answer (one message); the wait for the confirmation. Each says, in this order (T1): its head, what it means for the heat in the
+# house, and the one sentence of Home Assistant's own (T7: it has not the Hub's buttons). The head and the sentences about the heat
+# are the Hub's word for word, in both languages (T7, A3: test_ems_messages_plain_words.py); the short title is the head.
+# The heat follows ``active.should_control`` (H1; fw/state/heating, the block ``active``, read from ``hub.active``): only an
+# explicit false is the column "only watched"; true, or missing (an older Hub, the old gateway), is "should control" (T3).
+ADDRESS_MESSAGE = {"address_in_use": "lock", "address_no_turn": "no_answer", "address_no_answer": "no_answer",
+                   "address_awaits_takeover": "awaits"}
+ADDRESS_WORDS = {
+    "en": {
+        "head": {"lock": "Another device on your boiler uses the same address as the Hub.",
+                 "no_answer": "Your boiler does not answer the Hub.",
+                 "awaits": "The Hub is waiting for your confirmation."},
+        "should": "The Hub is therefore not asking your boiler for heat now, not even if it gets colder than 8 °C in the house. "
+                  "The Hub changes nothing about your hot water.",
+        "watched": "The Hub does not control your boiler, so this changes nothing about the warmth in the house.",
+        # The wait for the confirmation (H2: only while the Hub should control) says why first; its heat begins "Until you do".
+        "awaits_why": "Confirm that the Hub may control your boiler. You also have to do that again when its address has changed.",
+        "awaits_heat": "Until you do that, the Hub does not ask your boiler for heat, not even if it gets colder than 8 °C in "
+                       "the house. The Hub changes nothing about your hot water.",
+        "do": "Open the Hub page; it tells you what you can do.",
+        # P10 3 and 4: what to do, in the words of the Hub's page.
+        "do_lock": "Open the Hub page. Your boiler recognises every device by its address, a kind of house number. Disconnect that other device from "
+                   "your boiler and tap Restart Hub. If that is not possible, tap Choose address and give the Hub another address.",
+        "do_no_answer": "Open the Hub page. If your boiler is off, switch it on. This message then goes away by itself. If the message stays, the "
+                        "address of the Hub may not suit your boiler. Then tap Choose address and choose the standard address again.",
+    },
+    "nl": {
+        "head": {"lock": "Een ander apparaat aan je ketel gebruikt hetzelfde adres als de Hub.",
+                 "no_answer": "Je ketel antwoordt de Hub niet.",
+                 "awaits": "De Hub wacht op je bevestiging."},
+        "should": "De Hub vraagt je ketel daarom nu geen warmte, ook niet als het in huis kouder wordt dan 8 °C. "
+                  "Aan je warm water verandert de Hub niets.",
+        "watched": "De Hub regelt je ketel niet, dus aan de warmte in huis verandert hierdoor niets.",
+        "awaits_why": "Bevestig dat de Hub je ketel mag regelen. Dat moet ook opnieuw als zijn adres is veranderd.",
+        "awaits_heat": "Tot je dat doet, vraagt de Hub je ketel geen warmte, ook niet als het in huis kouder wordt dan 8 °C. "
+                       "Aan je warm water verandert de Hub niets.",
+        "do": "Open de pagina van de Hub; daar staat wat je kunt doen.",
+        "do_lock": "Open de pagina van de Hub. Je ketel herkent elk apparaat aan zijn adres, een soort huisnummer. Haal dat andere apparaat los van je ketel en tik "
+                   "op Hub herstarten. Kan dat niet, tik dan op Adres kiezen en geef de Hub een ander adres.",
+        "do_no_answer": "Open de pagina van de Hub. Staat je ketel uit, zet hem dan aan. Deze melding verdwijnt dan vanzelf. Blijft de melding staan, dan past "
+                        "het adres van de Hub misschien niet bij je ketel. Tik dan op Adres kiezen en kies weer het standaardadres.",
+    },
+}
+
+
+def _address_texts(lang):
+    """{text key: sentence} of the three messages in a language: ``active_<word>`` (should control) and
+    ``active_<word>_watched`` (only watched); the wait for the confirmation has one column."""
+    words, texts = ADDRESS_WORDS[lang], {}
+    for word, message in ADDRESS_MESSAGE.items():
+        head = words["head"][message]
+        if message == "awaits":
+            texts["active_" + word] = " ".join((head, words["awaits_why"], words["awaits_heat"], words["do"]))
+            continue
+        what = words["do_" + message]
+        texts["active_" + word] = " ".join((head, words["should"], what))
+        texts["active_" + word + "_watched"] = " ".join((head, words["watched"], what))
+    return texts
+
+
+def _address_short(lang):
+    """{problem id: short title}: the head of the message (without its full stop, as the other short titles)."""
+    return {"active_" + word: ADDRESS_WORDS[lang]["head"][message].rstrip(".") for word, message in ADDRESS_MESSAGE.items()}
 # 1.4.2 (HC-05): conditions that are advice, not a fault: in ``advice``, never on and never a Repairs item.
 ADVICE = ("room_slow", "short_cycling_persists")
 
@@ -89,21 +163,22 @@ TEXT = {
         "e32_offline": "The Hub has not reported for more than 10 minutes. Check its power and Wi-Fi.",
         "e32_stalled": "The Hub's room values have not come in for more than 15 minutes, so Home Assistant shows "
                        "them as unavailable. Restart the Hub.",
-        "awaiting_confirmation": "The Hub is waiting for you to confirm that it may control the boiler; it is not "
-                                 "heating until you do. Open the Hub page Settings → Heating and boiler → Boiler test and takeover.",
-        "awaiting_confirmation_thermostat": "The Hub is waiting for you to confirm that the old thermostat is "
-                                            "disconnected; it is not heating until you do. Open the Hub page "
-                                            "Settings → Heating and boiler → Boiler test and takeover.",
+        "awaiting_confirmation": "The Hub is not controlling your boiler yet. Open the Hub page and confirm that it may do that.",
+        "awaiting_confirmation_thermostat": "The Hub is not controlling your boiler yet. First disconnect your old thermostat from the boiler. Then open the Hub page and confirm that.",
         "pressure_low": "The water pressure is low ({pressure} bar). Top up the heating system.",
         "pressure_high": "The water pressure is high ({pressure} bar). Have the expansion vessel checked.",
-        "active_foreign_controller": "Another thermostat still sends heat requests to the boiler, so the Hub cannot control it. "
-                                      "Disconnect that thermostat from the boiler.",
-        "active_measurement_lost": "The Hub lost the room measurements and stopped asking for heat. Check the temperature "
-                                   "sensors of your rooms: batteries and distance.",
+        "active_foreign_controller": "The Hub has stopped, because another thermostat also asked your boiler for heat. The Hub is not asking the boiler for anything now. Disconnect that other thermostat from the boiler. Then open the Hub page and confirm again.",
+        # R13 round 3 (P9): what is going on, what it means for the house, what to do. Which sentence about the heat follows the figure the
+        # boiler gets (request.sent_flow_c, 30 or 0 while the Hub holds the boiler); a Hub of 1.4.12 cannot say it, so its sentence is
+        # true in both cases.
+        "active_measurement_lost": "The Hub no longer knows how warm it is in the house. It no longer gets a temperature from the rooms it heats. Your rooms are not being kept at the wanted temperature now. Look at Rooms to see which thermometer sends nothing, and check its battery.",
+        "active_measurement_lost_heat": "The Hub no longer knows how warm it is in the house. It no longer gets a temperature from the rooms it heats. In another room it is colder than 8 °C. So it keeps the boiler on a low setting. Your rooms are not being kept at the wanted temperature now. Look at Rooms to see which thermometer sends nothing, and check its battery.",
+        "active_measurement_lost_none": "The Hub no longer knows how warm it is in the house. It no longer gets a temperature from the rooms it heats. So it is not asking the boiler for heat now, and your house can cool down. Heating carries on by itself when it gets a temperature again. Look at Rooms to see which thermometer sends nothing, and check its battery.",
         "active_boiler_no_response": "The boiler does not respond to the Hub's heat request. Check the cable between the Hub "
                                    "and the boiler, and that the boiler is on.",
         "active_transmit_failed": "The Hub cannot send its heat request to the boiler. Check the cable between the Hub and "
                                  "the boiler.",
+        **_address_texts("en"),  # R13 A1: the three messages of the address
         "room_slow": "{room} asks for heat but has stayed more than {margin} °C below its target for "
                      "{hours} hours. Check that the radiators or floor heating get warm and that the highest water "
                      "temperature (on the boiler and on the Hub under Settings → Heating and boiler → "
@@ -130,21 +205,19 @@ TEXT = {
         "e32_offline": "De Hub meldt zich al meer dan 10 minuten niet. Controleer de stroom en de wifi.",
         "e32_stalled": "De ruimtewaarden van de Hub komen al meer dan 15 minuten niet binnen, dus Home Assistant "
                        "toont ze als niet beschikbaar. Herstart de Hub.",
-        "awaiting_confirmation": "De Hub wacht tot je bevestigt dat hij de ketel mag regelen; tot dan verwarmt hij "
-                                 "niet. Open op de Hub de pagina Instellingen → Verwarming en ketel → Keteltest en overname.",
-        "awaiting_confirmation_thermostat": "De Hub wacht tot je bevestigt dat de oude thermostaat is losgekoppeld; "
-                                            "tot dan verwarmt hij niet. Open op de Hub de pagina "
-                                            "Instellingen → Verwarming en ketel → Keteltest en overname.",
+        "awaiting_confirmation": "De Hub regelt je ketel nog niet. Open de pagina van de Hub en bevestig dat hij het mag doen.",
+        "awaiting_confirmation_thermostat": "De Hub regelt je ketel nog niet. Koppel eerst je oude thermostaat los van de ketel. Open daarna de pagina van de Hub en bevestig dat.",
         "pressure_low": "De waterdruk is laag ({pressure} bar). Vul de cv-installatie bij.",
         "pressure_high": "De waterdruk is hoog ({pressure} bar). Laat het expansievat controleren.",
-        "active_foreign_controller": "Een andere thermostaat stuurt nog warmtevragen naar de ketel, dus de Hub kan hem niet "
-                                      "regelen. Koppel die thermostaat los van de ketel.",
-        "active_measurement_lost": "De Hub heeft geen ruimtemetingen meer en vraagt geen warmte meer. Controleer de "
-                                   "temperatuursensoren van je ruimtes: batterij en afstand.",
+        "active_foreign_controller": "De Hub is gestopt, want een andere thermostaat vroeg je ketel ook om warmte. De Hub vraagt de ketel nu niets. Koppel die andere thermostaat los van de ketel. Open daarna de pagina van de Hub en bevestig opnieuw.",
+        "active_measurement_lost": "De Hub weet niet meer hoe warm het in huis is. Van de ruimtes die hij verwarmt, krijgt hij geen temperatuur meer door. Je ruimtes worden nu niet op de gewenste temperatuur gehouden. Kijk bij Ruimtes welke thermometer niets meer stuurt, en controleer zijn batterij.",
+        "active_measurement_lost_heat": "De Hub weet niet meer hoe warm het in huis is. Van de ruimtes die hij verwarmt, krijgt hij geen temperatuur meer door. In een andere ruimte is het kouder dan 8 °C. Daarom laat hij de ketel op een lage stand stoken. Je ruimtes worden nu niet op de gewenste temperatuur gehouden. Kijk bij Ruimtes welke thermometer niets meer stuurt, en controleer zijn batterij.",
+        "active_measurement_lost_none": "De Hub weet niet meer hoe warm het in huis is. Van de ruimtes die hij verwarmt, krijgt hij geen temperatuur meer door. Daarom vraagt hij de ketel nu geen warmte, en kan je huis afkoelen. Krijgt hij weer een temperatuur door, dan gaat het verwarmen vanzelf verder. Kijk bij Ruimtes welke thermometer niets meer stuurt, en controleer zijn batterij.",
         "active_boiler_no_response": "De ketel reageert niet op de warmtevraag van de Hub. Controleer de kabel tussen de Hub en "
                                    "de ketel, en of de ketel aan staat.",
         "active_transmit_failed": "De Hub kan zijn warmtevraag niet naar de ketel sturen. Controleer de kabel tussen de Hub en "
                                  "de ketel.",
+        **_address_texts("nl"),  # R13 A1: the three messages of the address
         "room_slow": "{room} vraagt warmte, maar blijft al {hours} uur meer dan {margin} °C onder de gewenste "
                      "temperatuur. Kijk of de radiatoren of de vloerverwarming warm worden en of de hoogste "
                      "watertemperatuur (op de ketel en op de Hub onder Instellingen → Verwarming en ketel → "
@@ -181,6 +254,27 @@ def thermostat_seen(hub):
     active = getattr(hub, "active", None)
     active = active if type(active) is dict else _active(hub.status)
     return bool(active) and active.get("thermostat_seen") is True
+
+
+def measurement_lost_values(hub):
+    """R13 round 3 (P9): {"lost": "heat", "sent": 30} while the Hub holds the boiler with a figure, {"lost": "none"} while it asks the
+    boiler nothing (``request.sent_flow_c`` 0 or empty on a Hub of 1.4.13: it has ``request.frost_wanted``), and {} on a Hub of 1.4.12
+    (it cannot say: its sentence is true in both cases)."""
+    status = getattr(hub, "status", None)
+    request = status.get("request") if type(status) is dict else None
+    if type(request) is not dict or type(request.get("frost_wanted")) is not bool:
+        return {}
+    sent = _number(request.get("sent_flow_c")) if request.get("sent_flow_c") is not None else None
+    return {"lost": "heat", "sent": int(sent)} if sent else {"lost": "none"}
+
+
+def only_watched(hub):
+    """R13 T3: the Hub says it should not control the boiler (``active.should_control`` false, H1): its messages of the address
+    then say that nothing changes for the heat. True, missing (older Hub software, the old gateway) or any other value is the
+    careful column: the Hub should control it."""
+    active = getattr(hub, "active", None)
+    active = active if type(active) is dict else _active(hub.status)
+    return bool(active) and active.get("should_control") is False
 
 
 def short_cycling_persists(hub):
@@ -258,10 +352,29 @@ class ProblemTracker:
                 rooms[room_id] = self.rooms.get(room_id, now)
         self.rooms = rooms
         active = _active(status)
-        warnings = active.get("warnings") if active and status.get("mode") == "active" else None
-        current = [w for w in warnings if w in ACTIVE_WARNINGS] if type(warnings) is list else []
+        everything = active.get("warnings") if active else None
+        everything = everything if type(everything) is list else []
+        # The ordinary warnings count only in active mode, after five minutes (as before). 1.4.13 (M4): the cause of the address
+        # counts in every mode, at once (the Hub sends nothing to the boiler under it, in whatever state it waits), and takes the
+        # place of "Check the cable" and of "confirm the takeover" (confirming does not help while nothing can be sent).
+        current = [w for w in everything if w in ACTIVE_WARNINGS] if status.get("mode") == "active" else []
+        # R13 P12 C1: the warning measurement_lost comes as soon as ONE room lost its reading (the Hub still heats the others). The
+        # notice about the whole house is true only while the guard stands in stopped_measurement_lost; one room has its own notice.
+        # No guard state at all (older software): as before.
+        guard_state = active.get("state") if active else None
+        if type(guard_state) is str and guard_state != "stopped_measurement_lost":
+            current = [w for w in current if w != "measurement_lost"]
+        # R13 P12 C2: another thermostat stopped the Hub (takeover_ended, read from /status): the guard then waits in shadow while the
+        # plan is still active (first a minute in stopping, then shadow; should_control is still true in that minute, so not on that). The notice
+        # stays until a new confirmation (the reason goes) or the plan goes to watching only.
+        if (status.get("mode") == "active" and getattr(hub, "takeover_ended", None) == "other_thermostat"
+                and guard_state not in ("active", "stopped_measurement_lost", "arming") and "foreign_controller" not in current):
+            current.append("foreign_controller")
+        cause = next((w for w in ADDRESS_WARNINGS if w in everything), None)
+        if cause:
+            current = [w for w in current if w not in ("boiler_no_response", "transmit_failed")] + [cause]
         self.active = {w: self.active.get(w, now) for w in current}
-        if not awaiting_confirmation(hub) or first_takeover(hub):
+        if cause or not awaiting_confirmation(hub) or first_takeover(hub):
             self.awaiting = None
         elif self.awaiting is None:
             self.awaiting = now
@@ -297,10 +410,19 @@ class ProblemTracker:
         if hub.fresh:
             if self.awaiting is not None and now - self.awaiting >= AWAITING_CONFIRMATION_SECONDS:
                 # The same problem id either way; the words name the old thermostat only when there was one.
-                result.append(("awaiting_confirmation", {"thermostat": True} if thermostat_seen(hub) else {}))
+                values = {"thermostat": True} if thermostat_seen(hub) else {}
+                from .e32_reconfirm import reconfirm_required, story_facts
+                if reconfirm_required(hub):  # P13: after a new confirmation is asked, one story (why, what for the house, what to do)
+                    values["story"] = story_facts(hub)
+                result.append(("awaiting_confirmation", values))
+            watched = only_watched(hub)
             for warning, since in self.active.items():
-                if now - since > ACTIVE_WARNING_SECONDS:
-                    result.append(("active_" + warning, {}))
+                if warning in ADDRESS_WARNINGS or now - since > ACTIVE_WARNING_SECONDS:
+                    # R13 T3: a message of the address in the column "only watched" (the wait for the confirmation has one).
+                    values = {"watched": True} if watched and ADDRESS_MESSAGE.get(warning) in ("lock", "no_answer") else {}
+                    if warning == "measurement_lost":
+                        values.update(measurement_lost_values(hub))
+                    result.append(("active_" + warning, values))
             from .heating_link import label
             for room_id, since in self.rooms.items():
                 if now - since > ROOM_LOST_SECONDS:
@@ -336,9 +458,10 @@ SHORT = {
         "pressure_low": "Water pressure low",
         "pressure_high": "Water pressure high",
         "active_foreign_controller": "Another thermostat is still active",
-        "active_measurement_lost": "Room measurements lost",
+        "active_measurement_lost": "The Hub no longer knows how warm it is in the house",
         "active_boiler_no_response": "Boiler does not respond",
         "active_transmit_failed": "Cannot reach the boiler",
+        **_address_short("en"),  # R13 A1: the short title is the head of the message
         "room_slow": "{room} stays too cold",
         "session_lost": "Home Assistant lost the Hub",
         "short_cycling_persists": "Burner switches on and off too often",
@@ -351,9 +474,10 @@ SHORT = {
         "pressure_low": "Waterdruk te laag",
         "pressure_high": "Waterdruk te hoog",
         "active_foreign_controller": "Andere thermostaat nog actief",
-        "active_measurement_lost": "Ruimtemetingen kwijt",
+        "active_measurement_lost": "De Hub weet niet meer hoe warm het in huis is",
         "active_boiler_no_response": "Ketel reageert niet",
         "active_transmit_failed": "Ketel niet bereikbaar",
+        **_address_short("nl"),  # R13 A1: the short title is the head of the message
         "room_slow": "{room} blijft te koud",
         "session_lost": "Home Assistant is de Hub kwijt",
         "short_cycling_persists": "Brander slaat te vaak aan en uit",
@@ -371,13 +495,22 @@ def render(problems, lang):
     from .heating_advice import fmt
     texts = TEXT.get(lang, TEXT["en"])
     def text_key(key, values):
+        if values.get("lost"):  # R13 round 3 (P9): what the boiler gets while every room that is on lost its reading
+            return key + "_" + values["lost"]
+        if values.get("watched"):  # R13 T3: a message of the address while the Hub only watched the boiler
+            return key + "_watched"
         if values.get("along"):  # HA-AWAY-4C: a room the Hub heats along without a reading
             key += "_along"
         return key + "_thermostat" if values.get("thermostat") else key + "_source" if values.get("source") else key
 
-    return [texts[text_key(key, values)].format(
-        **{name: fmt(value, lang) if name in ("pressure", "margin") else value for name, value in values.items()})
-        for key, values in problems]
+    def one(key, values):
+        if values.get("story"):  # P13: the Hub waits for the new confirmation: one story, the Hub page as the place
+            from .e32_reconfirm import story_text
+            return story_text(lang, do="page", **values["story"])
+        return texts[text_key(key, values)].format(
+            **{name: fmt(value, lang) if name in ("pressure", "margin") else value for name, value in values.items()})
+
+    return [one(key, values) for key, values in problems]
 
 
 def render_short(problems, lang):

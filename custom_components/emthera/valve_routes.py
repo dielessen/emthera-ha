@@ -43,7 +43,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN, identifier_pairs
-from .e32_valves import GATEWAY_MODEL, HA_MODEL, ZIGBEE_MODELS, guess_model, valid_entity, valid_name, valve_record
+from .e32_valves import GATEWAY_MODEL, HA_MODEL, ZIGBEE_MODELS, guess_model, is_direct, valid_entity, valid_name, valve_record
 
 # The entities the installer explicitly keeps "Through Home Assistant" (Advanced), in the entry options.
 CONF_THROUGH_HA = "valves_through_ha"
@@ -59,11 +59,13 @@ ROUTE_TEXT = {
     "en": {"direct": "works without Home Assistant", "ha": "through Home Assistant",
            "kept": "not found in Home Assistant, kept as it was", "none": "No radiator valves yet.",
            "unknown": "model not recognised", "gateway": "Shelly BLU TRV through the BLU Gateway",
-           "loop": "floor loop valve", "keep_open": "kept open as the water's path"},
+           "loop": "floor loop valve", "keep_open": "kept open as the water's path",
+           "paired": "Shelly BLU TRV paired with the Hub"},
     "nl": {"direct": "werkt zonder Home Assistant", "ha": "via Home Assistant",
            "kept": "niet gevonden in Home Assistant, blijft zoals hij was", "none": "Nog geen radiatorkranen.",
            "unknown": "model niet herkend", "gateway": "Shelly BLU TRV via de BLU Gateway",
-           "loop": "kraan van een vloergroep", "keep_open": "blijft open als weg voor het water"},
+           "loop": "kraan van een vloergroep", "keep_open": "blijft open als weg voor het water",
+           "paired": "Shelly BLU TRV gekoppeld aan de Hub"},
 }
 ROUTE_HEADING = {"en": "Radiator valves:", "nl": "Radiatorkranen:"}
 MODEL_NAMES = {"bosch_bth_ra": "Bosch BTH-RA", "sonoff_trvzb": "Sonoff TRVZB", "sonoff_trv_zbt": "Sonoff TRV Gen2",
@@ -91,7 +93,9 @@ class ValveRoute:
         return self.model == GATEWAY_MODEL
 
     def record(self):
-        return valve_record({"name": self.name, "model": self.model, "role": self.role, "keep_open": self.keep_open})
+        # 1.4.13: a directly paired valve keeps the owner's name (``label``) in its line of the record (friendly holds it)
+        return valve_record({"name": self.name, "model": self.model, "role": self.role, "keep_open": self.keep_open,
+                             "label": self.friendly if is_direct(self.name) else None})
 
 
 def gateway_route(name, label=None, role=None, keep_open=False):
@@ -315,7 +319,8 @@ def route_lines(hass, routes, language="en"):
             from .e32_valves import shown_name
             extra = [text["loop"]] if route.role == "loop" else [text["keep_open"]] if route.keep_open else []
             shown = route.friendly or shown_name(route.name, language)
-            lines.append(f"- {shown}: {text['direct']} ({', '.join([text['gateway'], *extra])})")
+            via = text["paired"] if is_direct(route.name) else text["gateway"]
+            lines.append(f"- {shown}: {text['direct']} ({', '.join([via, *extra])})")
             continue
         state = hass.states.get(route.entity_id) if route.entity_id else None
         shown = state.attributes.get("friendly_name") if state is not None else None

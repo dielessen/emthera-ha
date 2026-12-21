@@ -12,6 +12,10 @@ const TEXTS = {
   'Valve control': 'Radiatorkranen aansturen',
   'Use limits between {range} with the minimum not above the maximum, and a temperature without a week program within them.': 'Gebruik grenzen tussen {range} met het minimum niet boven het maximum, en een temperatuur zonder weekprogramma daartussen.',
   'A temperature of the week program is outside the room\'s temperature limits.': 'Een temperatuur van het weekprogramma ligt buiten de temperatuurgrenzen van de ruimte.',
+  'A valve paired straight with the Hub can only be a radiator valve in this version.': 'Een kraan die rechtstreeks aan de Hub gekoppeld is, kan in deze versie alleen een radiatorkraan zijn.',
+  'The valve of the manifold stays on the Shelly gateway in this version.': 'De kraan van de verdeler blijft in deze versie via de Shelly-gateway lopen.',
+  'The name of the valve is too long or has a character that is not allowed.': 'De naam van de kraan is te lang of bevat een teken dat niet mag.',
+  'Keeping open only works for a valve behind a Shelly gateway. Switch it off for this valve first.': 'Openhouden kan alleen bij een kraan achter een Shelly-gateway. Zet het eerst uit bij deze kraan.',
   'A floor loop valve cannot be kept open as the water\'s path: choose it in one of the two lists only.': 'Een kraan van een vloergroep kan niet open blijven als weg voor het water: kies hem in maar één van de twee lijsten.',
   'This needs newer Hub software. Update the Hub first (Settings → Updates → Emthera Hub Software), then try again. Nothing has been changed.': 'Hiervoor is nieuwere Hub-software nodig. Werk de Hub eerst bij (Instellingen → Updates → Emthera Hub Software) en probeer het opnieuw. Er is niets gewijzigd.',
   'Something in the form was not valid. Try again.': 'Iets in het formulier klopte niet. Probeer het opnieuw.',
@@ -42,8 +46,15 @@ const TEXTS = {
   'Smart': 'Slim',
   'in use': 'in gebruik',
   'not yet mounted': 'nog niet gemonteerd',
-  'A Smart manifold (valve, probe and plug) is set on the Hub, at the room: {place}.': 'Een verdeler op Slim (kraan, sonde en plug) stel je op de Hub in, bij de ruimte: {place}.',
-  'Rooms → the room → Set up this room → Name and type': 'Ruimtes → de ruimte → Ruimte instellen → Naam en soort',
+  'Update the Hub to choose the manifold here.': 'Werk de Hub bij om hier de verdeler te kiezen.',
+  'Which manifold?': 'Welke verdeler?',
+  'Without a smart manifold': 'Zonder slimme verdeler',
+  'Also on this manifold: {rooms}': 'Ook op deze verdeler: {rooms}',
+  'Set up the manifold': 'Verdeler instellen',
+  'Manifold': 'Verdeler',
+  'Manifold {n}': 'Verdeler {n}',
+  'When you save, this room leaves {what}.': 'Bij het opslaan gaat deze ruimte van {what} af.',
+  'The manifolds could not be loaded. Reload the page.': 'De verdelers konden niet worden geladen. Laad de pagina opnieuw.',
   'Temperature sources': 'Temperatuurbronnen',
   'The first one with a fresh value is used; the others are backups. With one source: if it fails, the room stops asking for heat after 30 minutes. A second source, for example a Bluetooth sensor, covers that.': 'De eerste met een actuele waarde wordt gebruikt; de andere zijn reserve. Met één bron: valt die weg, dan vraagt de ruimte na 30 minuten geen warmte meer. Een tweede bron, bijvoorbeeld een Bluetooth-sensor, vangt dat op.',
   'Search by name': 'Zoek op naam',
@@ -89,7 +100,8 @@ const TEXTS = {
   'No window or door contacts': 'Geen raam- of deurcontacten',
   'Remove room': 'Ruimte verwijderen',
   'Remove {name}?': '{name} verwijderen?',
-  'The Hub forgets the room with its week program and reset times, and Home Assistant removes its devices. This cannot be undone.': 'De Hub vergeet de ruimte met haar weekprogramma en terugzetmomenten, en Home Assistant verwijdert haar apparaten. Dit kan niet ongedaan worden gemaakt.',
+  'The Hub forgets this room and its week program. The room also disappears in Home Assistant. This cannot be undone.': 'De Hub vergeet deze ruimte en haar weekprogramma. Ook in Home Assistant verdwijnt de ruimte. Dit kan niet ongedaan worden gemaakt.',
+  '\'{name}\' is removed.': '\'{name}\' is verwijderd.',
   'Give the room a name of up to 40 letters (fewer with accents or emoji).': 'Geef de ruimte een naam van hoogstens 40 tekens (minder met accenten of emoji).',
   '{source} cannot be used here. Choose a thermostat or a temperature sensor; for the setting device a thermostat, radiator valve or number.': '{source} kan hier niet gebruikt worden. Kies een thermostaat of temperatuursensor; als instelapparaat een thermostaat, radiatorkraan of getal.',
   '{source} cannot be used: its name in Home Assistant is longer than 80 characters.': '{source} kan niet gebruikt worden: de naam in Home Assistant is langer dan 80 tekens.',
@@ -184,7 +196,8 @@ const TEXTS = {
   'The Hub did not accept the radiator valves.': 'De Hub heeft de radiatorkranen niet aangenomen.',
   'The Hub could not store a room\'s manifold, so it saved nothing. Try again.': 'De Hub kon de verdeler van een ruimte niet opslaan en heeft daarom niets opgeslagen. Probeer het opnieuw.',
   'The Hub has no room for this manifold. Use shorter names, or remove a Shelly device you no longer use.': 'De Hub heeft geen ruimte voor deze verdeler. Gebruik kortere namen, of haal een Shelly-apparaat weg dat je niet meer gebruikt.',
-  'A manifold uses this valve. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (op de Hub: Instellingen → Verwarming en ketel → Verdeler).',
+  'A manifold uses this valve. Change the manifold first (Settings → Heating and boiler → Manifold on the dashboard).': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (Instellingen → Verwarming en ketel → Verdeler op het dashboard).',
+  'A manifold uses this valve. Change the manifold first (on the Hub: {place}).': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (op de Hub: {place}).',
   'A room uses this valve as a radiator valve. Choose another valve or take it out of that room first.': 'Een ruimte gebruikt deze kraan als radiatorkraan. Kies een andere kraan of haal hem eerst uit die ruimte.',
   'Choose a temperature between {away_range}, or leave it empty for the house away temperature.': 'Kies een temperatuur tussen {away_range}, of laat het veld leeg voor de afwezigheidstemperatuur van het huis.',
   'Choose a person, group, zone or switch that exists.': 'Kies een bestaande persoon, groep, zone of schakelaar.',
@@ -236,8 +249,14 @@ const ERRORS = {
  e32_valves_rejected: 'The Hub did not accept the radiator valves.',
  e32_manifold_not_stored: 'The Hub could not store a room\'s manifold, so it saved nothing. Try again.',
  e32_manifold_no_room: 'The Hub has no room for this manifold. Use shorter names, or remove a Shelly device you no longer use.',
- e32_valve_is_manifold_valve: 'A manifold uses this valve. Change the manifold first (on the Hub: Settings → Heating and boiler → Manifold).',
+ e32_valve_is_manifold_valve: 'A manifold uses this valve. Change the manifold first (Settings → Heating and boiler → Manifold on the dashboard).',
+ // ronde 4 (V13): a Hub without the manifolds' form: the place on that Hub
+ e32_valve_is_manifold_valve_hub: 'A manifold uses this valve. Change the manifold first (on the Hub: {place}).',
  e32_manifold_valve_in_room: 'A room uses this valve as a radiator valve. Choose another valve or take it out of that room first.',
+ e32_direct_valve_no_loop: 'A valve paired straight with the Hub can only be a radiator valve in this version.',
+ e32_manifold_valve_via_gateway: 'The valve of the manifold stays on the Shelly gateway in this version.',
+ e32_valve_label_invalid: 'The name of the valve is too long or has a character that is not allowed.',
+ e32_keep_open_via_gateway: 'Keeping open only works for a valve behind a Shelly gateway. Switch it off for this valve first.',
  e32_away_invalid: 'Choose a temperature between {away_range}, or leave it empty for the house away temperature.',
  presence_entity_invalid: 'Choose a person, group, zone or switch that exists.',
  notification_kinds_needed: 'Choose at least one message, or switch notifications off.',
@@ -401,6 +420,78 @@ function summaries(ctx) {
  out.learning = t('Learn again after a change to the radiators or the floor heating');
  return out;
 }
+// A manifold's name as the Hub says it (floor.js nameOf): its own, else "Manifold", "Manifold 2" by its place in the list.
+const manifoldName = (t, c, i) => (typeof c?.name === 'string' && c.name.trim() ? c.name : i > 0 ? t('Manifold {n}', {n: i + 1}) : t('Manifold'));
+// Ronde 7 (W3), ronde 8 (Z2 to Z5): the manifold of which this is the last room ({c, i}), or null (another room stays on it, the room is
+// on none, or the Hub gave no answer about its manifolds: then nothing is promised).
+const manifoldPart = () => window.OpenThermostatSettingsParts?.heating_manifold;
+function lastOn(m) {
+ const choice = m.live?.manifolds;
+ if (!manifoldPart() || !choice || choice.unreadable || !Array.isArray(choice.list)) return null;
+ const i = choice.list.findIndex(c => (c?.rooms || []).includes(m.id)), c = choice.list[i];
+ return !c || c.rooms.length > 1 ? null : {c, i};
+}
+// The Hub's sentence before the last room leaves its manifold (the manifolds' part puts it together: the pump, V13), or ''.
+const lastRoomWords = (t, m) => { const last = lastOn(m); return last ? manifoldPart().lastRoom(t, last.c, last.i) : ''; };
+// V16 (7): above Save, when this room is the last one on its manifold.
+const lastRoomSaveWords = (t, m) => { const last = lastOn(m); return last ? manifoldPart().lastRoomSave(t, last.c, last.i) : ''; };
+// V13: the Hub's sentence before a room that is not the last one leaves manifold 'Beneden' (the name between quotes, Z5).
+const leaveWords = (t, c, i) => t('When you save, this room leaves {what}.', {what: manifoldPart().what(t, c, i)});
+// The room's manifold from the Hub's answer ({c, i}), or null.
+const onManifold = m => { const list = m.live?.manifolds?.list || [], i = list.findIndex(c => (c?.rooms || []).includes(m.id)); return i < 0 ? null : {c: list[i], i}; };
+// The slot of ronde 8 (V2): after a save that named that manifold, the message that it is removed, with the full sentence of its plug.
+const goneWords = (t, m) => { const last = lastOn(m); return last ? [manifoldPart().gone(t, last.c, last.i)] : null; };
+// V16 (9): after removing a room that took its manifold along: first that the room is removed, then the manifold.
+// (manifold-refusals.json room_remove: confirm, its question being the window's title; done)
+const roomGoneWords = (t, m) => { const words = goneWords(t, m); return words ? [t('\'{name}\' is removed.', {name: m.name}), ...words] : null; };
+// S1, X7 (ronde 8): the manifold is written with the place the screen showed (``manifold_from``, '' none); a manifold the screen said is
+// then removed is named with the version the screen read (``manifolds_gone``). Never more: a room touched without a choice writes nothing (S4).
+function withManifolds(out, m, v) {
+ const choice = m.live?.manifolds, last = lastOn(m);
+ if (!choice || choice.unreadable) return out;
+ if ('manifold' in out) out.manifold_from = choice.current || '';
+ if (last && ((m.emitter === 'floor' && v.emitter !== 'floor') || ('manifold' in out && out.manifold !== last.c.id))) out.manifolds_gone = {version: choice.version, ids: [last.c.id]};
+ return out;
+}
+// S6 (ronde 8): a new room that was stored keeps the sections that were open on its screen.
+function carryFolds(from, to) {
+ const memory = window.OpenThermostatSettingsKit?.memory, was = memory?.('room-folds:' + from).get() || opened.get(from) || (from === NEW ? {general: true, temperature: true} : null);
+ if (!was || !to || from === to) return;
+ opened.set(to, {...was}); memory?.('room-folds:' + to).set({...was});
+}
+// V14: a yellow line that says what a save leaves or removes is the permission: once a change makes it appear, it comes into view whole,
+// above the bar "You have changed something" (the bar's height as its scroll-margin), without moving the focus from the choice.
+const intoView = el => requestAnimationFrame(() => requestAnimationFrame(() => {
+ if (!el?.isConnected) return;
+ const bar = el.getRootNode().querySelector?.('.savebar:not([data-state="idle"])');
+ el.style.scrollMarginBottom = (bar ? bar.offsetHeight + 24 : 16) + 'px';
+ el.scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+}));
+// H3: "Which manifold?" (the Hub's floor.js block): "Without a smart manifold" and the manifolds, the other rooms of the chosen one, the way
+// to the manifolds, and before the save what leaving one does (the Hub removes a manifold whose last room leaves; this only says it first).
+function whichManifold(ctx, choice) {
+ const {kit, t, values: v, model: m} = ctx, {h} = kit;
+ if (choice.unreadable) return [kit.notice(t('The manifolds could not be loaded. Reload the page.'), 'warning')];
+ const name = (c, i) => manifoldName(t, c, i);
+ const list = choice.list || [], also = h('p', {class: 'help', 'data-floor-also': ''}), leaving = h('div', {'data-floor-leaving': ''});
+ const paint = (target, changed) => {
+  const chosen = list.find(c => c.id === target), rest = (chosen?.rooms || []).filter(r => r !== m.id).map(r => chosen.room_names?.[r] || r);
+  also.textContent = rest.length ? t('Also on this manifold: {rooms}', {rooms: rest.join(', ')}) : ''; also.hidden = !rest.length;
+  const i = list.findIndex(c => c.id === choice.current), now = list[i], gone = now && now.rooms.length <= 1 && now.rooms.includes(m.id);
+  // Z2 (ronde 8): the last room leaving says the Hub's sentence of the removal and what the pump of this manifold does (V13)
+  // V13: a room that is not the last one: the Hub's sentence, the name between quotes
+  const words = now && target !== now.id ? (gone && lastRoomSaveWords(t, m)) || leaveWords(t, now, i) : '';
+  leaving.replaceChildren(...(words ? [kit.notice(words, 'warning')] : []));
+  if (changed && words) intoView(leaving.firstChild);
+ };
+ // S5 (ronde 8): a choice the Hub no longer has (the screen read again after a refusal) shows where the Hub has the room
+ if (v.manifold && !list.some(c => c.id === v.manifold)) v.manifold = choice.current || '';
+ const field = ctx.field('select', 'manifold', {label: t('Which manifold?'), options: [{value: '', label: t('Without a smart manifold')}, ...list.map((c, i) => ({value: c.id, label: name(c, i)}))],
+  onChange: target => paint(target, true)});
+ paint(v.manifold ?? choice.current);
+ const setup = h('a', {class: 'help', href: '#heating/manifold', 'data-floor-setup': '', on: {click: e => { e.preventDefault(); ctx.navigate('#heating/manifold'); }}, text: t('Set up the manifold')});
+ return [field, also, setup, leaving];
+}
 function roomPage(ctx) {
  const {kit, t, model: m, values: v, lang} = ctx, {h} = kit, isNew = ctx.item === NEW, unit = m.unit || '°C';
  if (isNew && m.full) return h('div', {}, kit.notice(t('The Hub holds at most {max} rooms. Remove a room first.', {max: m.max_rooms}), 'warning'));
@@ -421,17 +512,24 @@ function roomPage(ctx) {
  const fixed = h('div', {class: 'rr-fixed', 'data-fixed': ''}), inGeneral = h('div', {class: 'rr-slot'}), inTemperature = h('div', {class: 'rr-slot'});
  const placeFixed = () => { const follow = v.state === 'follow'; fixed.replaceChildren(...fixedBlock(ctx, follow)); (follow ? inGeneral : inTemperature).append(fixed); };
  const hint = h('div', {class: 'rr-hint', 'data-hint': ''});
- // F-2a (G9, G10): on a Hub with the room form, under Heating type: where the room's manifold is set (read only), and what
- // leaving it does, before the save (the Hub's own sentence).
+ // F-2a (G9, G10): under Heating type, what leaving a manifold does, before the save (the Hub's own sentence). 1.4.13 (H3): on a Hub with
+ // the manifolds' form, "Which manifold?" from the Hub's answer (live.manifolds); a Hub without it: its manifold read only, or one line.
  const floorNote = h('div', {class: 'rr-floor', 'data-floor': ''});
- const drawFloor = () => {
-  const kids = [], f = m.floor;
-  if (f && v.emitter === 'floor') {
+ const drawFloor = changed => {
+  const kids = [], f = m.floor, choice = m.live?.manifolds;
+  if (choice && v.emitter === 'floor') kids.push(...whichManifold(ctx, choice));
+  else if (f && v.emitter === 'floor') {
    kids.push(f.manifold ? h('p', {class: 'help', 'data-floor-manifold': ''}, t('Manifold {name}: {facts}', {name: f.manifold.name,
      facts: [f.manifold.smart ? t('Smart') : '', f.manifold.in_use ? t('in use') : t('not yet mounted')].filter(Boolean).join(', ')}))
-    : h('p', {class: 'help', 'data-floor-place': ''}, t('A Smart manifold (valve, probe and plug) is set on the Hub, at the room: {place}.', {place: t('Rooms → the room → Set up this room → Name and type')})));
-  } else if (f && m.emitter === 'floor' && m.leaves) kids.push(h('div', {'data-leaves': ''}, kit.notice(m.leaves, 'warning')));
+    : h('p', {class: 'help', 'data-floor-update': ''}, t('Update the Hub to choose the manifold here.')));
+  }
+  // Z2 (ronde 8): on a Hub with the manifolds' form the last room says the Hub's sentence of the removal; else the Hub's sentence of before
+  const on = choice && !choice.unreadable && manifoldPart() ? onManifold(m) : null;
+  const leaves = (choice && lastRoomSaveWords(t, m)) || (on ? leaveWords(t, on.c, on.i) : m.leaves);
+  const line = (f || choice) && m.emitter === 'floor' && v.emitter !== 'floor' && leaves ? kit.notice(leaves, 'warning') : null;
+  if (line) kids.push(h('div', {'data-leaves': ''}, line));
   floorNote.replaceChildren(...kids);
+  if (changed === true && line) intoView(line);
  };
  drawFloor();
  const drawHint = () => hint.replaceChildren(...(valveHint(m, v) ? [kit.notice(t('With On, this valve regulates on its own sensor and often closes before the room is warm; consider valve control with a separate thermometer instead.'), 'info')] : []));
@@ -440,7 +538,7 @@ function roomPage(ctx) {
    more: t('The name you see in Home Assistant and on the Hub. Up to 40 letters (fewer with accents or emoji); renaming keeps the room and its history.')}),
   ctx.field('segmented', 'state', {label: t('Heating'), options: states, onChange: s => { until.hidden = s !== 'inactive'; placeFixed(); drawHint(); }}),
   until, inGeneral,
-  ctx.field('segmented', 'emitter', {label: t('Heating type'), options: Object.entries(EMITTERS).map(([value, [label, icon]]) => ({value, label: t(label), icon})), onChange: drawFloor,
+  ctx.field('segmented', 'emitter', {label: t('Heating type'), options: Object.entries(EMITTERS).map(([value, [label, icon]]) => ({value, label: t(label), icon})), onChange: () => drawFloor(true),
    more: t('Radiators or floor heating. Floor heating warms up slowly and needs cooler water, so each type gets its own water temperature.')}),
   floorNote)];
  // 2. Temperature
@@ -474,10 +572,10 @@ function roomPage(ctx) {
  // 10. Learning (1.4.4): Learn again, only on firmware that offers it (the plan's feature relearn), for an administrator.
  if (!isNew && !ctx.readOnly && m.features?.relearn) parts.push(fold('learning', relearnBlock(ctx)));
  // 9. Remove room, at the bottom, after the question.
- if (!isNew && !ctx.readOnly) parts.push(h('div', {class: 'rr-remove'}, kit.button(t('Remove room'), () => ctx.act({remove: true}, {
+ if (!isNew && !ctx.readOnly) parts.push(h('div', {class: 'rr-remove'}, kit.button(t('Remove room'), () => ctx.act(lastOn(m) ? {remove: true, manifolds_gone: {version: m.live.manifolds.version, ids: [lastOn(m).c.id]}} : {remove: true}, {
   title: t('Remove {name}?', {name: m.name}),
-  text: t('The Hub forgets the room with its week program and reset times, and Home Assistant removes its devices. This cannot be undone.'),
-  confirm: t('Remove room'), danger: true}), 'danger', {icon: 'close', 'data-remove-room': ''})));
+  text: [t('The Hub forgets this room and its week program. The room also disappears in Home Assistant. This cannot be undone.'), lastRoomWords(t, m)].filter(Boolean),
+  confirm: t('Remove room'), danger: true, done: roomGoneWords(t, m)}), 'danger', {icon: 'close', 'data-remove-room': ''})));
  // The status line: what the room does now (the only line that moves).
  const status = h('div', {class: 'rr-status', 'data-live': ''});
  status._live = hass => {
@@ -650,7 +748,16 @@ function valuesOf(model) {
  if (model.notifications) v.notifications = {on: !!model.notifications.on, kinds: [...(model.notifications.kinds || [])],
   ...('recipients' in model.notifications ? {recipients: model.notifications.recipients == null ? null : [...model.notifications.recipients]} : {})};
  if (model.limits && model.limits.minimum != null) { v.minimum_temperature = model.limits.minimum; v.maximum_temperature = model.limits.maximum; }
+ // H3: the manifold the room is on ('' none), from the Hub's answer (live: its version is the Hub's, outside the token)
+ if (model.live?.manifolds && !model.live.manifolds.unreadable) v.manifold = model.live.manifolds.current || '';
  return v;
+}
+// Only what differs from the room as shown (a new room: everything), each top key whole.
+function changed(values, model) {
+ // A new room: what its screen shows; its windows, valves, persons and notifications come once it exists.
+ if (model.id === '') return Object.fromEntries(Object.entries(values).filter(([k]) => !['contacts', 'radiator_valves', 'persons', 'notifications'].includes(k)));
+ const shown = valuesOf(model);
+ return Object.fromEntries(Object.entries(values).filter(([k, x]) => !same(x, shown[k])));
 }
 
 // A temperature source on a phone: its name and reading beside the remove button, "Use first" on a row of its own.
@@ -664,7 +771,7 @@ const STYLE = `.rr-toolbar{display:flex;align-items:center;justify-content:space
 .rr-fixed{display:grid}.rr-fixed>.field{padding:var(--ot-s3) 0;margin:0;border:0}.rr-source{margin:-8px 0 0;padding-bottom:var(--ot-s3)}
 .rr-advice{display:grid;justify-items:start;gap:4px;padding-bottom:var(--ot-s3)}.rr-reach{font-weight:500}
 .rr-relearn{display:grid;justify-items:start;gap:var(--ot-s2);max-width:560px}.rr-relearn-said:empty{display:none}.rr-program-note{display:grid;justify-items:start;gap:4px}
-.rr-hint .notice{margin:0 0 var(--ot-s3)}.rr-recipients{margin:0}
+.rr-hint .notice{margin:0 0 var(--ot-s3)}.rr-recipients{margin:0}.rr-floor [data-floor-setup]{display:inline-flex;align-items:center;min-height:44px}
 .rr-setting{margin:-8px 0 0;padding-bottom:var(--ot-s3)}.rr-why{padding:var(--ot-s3) 0 0}
 .rr-week{padding:var(--ot-s3) 0}.rr-full,.rr-own{margin-top:var(--ot-s3)}.rr-remove{margin-top:var(--ot-s5);display:flex;justify-content:flex-start}
 .rr-nav{display:grid;gap:var(--ot-s2)}.rr-nav .title{margin-bottom:var(--ot-s1)}.rr-nav .btn{justify-self:start;margin-top:var(--ot-s1)}
@@ -684,8 +791,10 @@ function register() {
  window.removeEventListener('openthermostat-settings-part', register);
  ({sourcesField, contactsField, valveSave, valveKey, valvesField, personsField, notificationsField} = parts[0]);
  const texts = {nl: Object.assign({}, TEXTS.nl, ...parts.map(part => part.texts.nl))};
- const errors = Object.assign({}, ERRORS, ...parts.map(part => part.errors));
- for (const part of parts) part.useErrors?.(errors);
+ const own = Object.assign({}, ERRORS, ...parts.map(part => part.errors));
+ for (const part of parts) part.useErrors?.(own);
+ // H3: the room's save writes the manifolds after the room (mf_room__<key>): the sentence of the manifolds' part (Heating and boiler).
+ const errors = new Proxy(own, {get: (o, code) => (code in o ? o[code] : typeof code === 'string' ? window.OpenThermostatSettingsParts?.heating_manifold?.roomError(code) ?? undefined : undefined)});
  (window.OpenThermostatSettingsSections ||= []).push(['rooms', {
  title: (model, item) => (item === NEW ? 'New room' : 'Rooms'),
  texts,
@@ -693,16 +802,17 @@ function register() {
  cards: true,
  skeleton: 'cards',
  values: valuesOf,
- // Only what differs from the room as shown (a new room: everything), each top key whole.
- toSave: (values, model) => {
-  // A new room: what its screen shows; its windows, valves, persons and notifications come once it exists.
-  if (model.id === '') return Object.fromEntries(Object.entries(values).filter(([k]) => !['contacts', 'radiator_valves', 'persons', 'notifications'].includes(k)));
-  const shown = valuesOf(model);
-  return Object.fromEntries(Object.entries(values).filter(([k, x]) => !same(x, shown[k])));
- },
+ // Only what differs from the room as shown, with the place of its manifold and the manifold the screen said is removed.
+ toSave: (values, model) => withManifolds(changed(values, model), model, values),
+ // ronde 8 (S2): the Hub would remove a manifold nobody named: its one question (the manifolds' part); S6: open sections move along
+ wouldGo: (...a) => manifoldPart()?.wouldGo(...a),
+ // the slot (V2): a save that named the manifold the screen said is removed says afterwards that it is, and what its plug does now
+ done: (values, model, t) => (values.manifolds_gone ? goneWords(t, model) : null),
+ moved: carryFolds,
  // After adding: the page of the new room; after removing: the list. Either way that room's planner starts afresh (P11).
  saved: (model, item) => {
   if (model.removed || item === NEW) forgetPlanners(model.id);
+  if (item === NEW) carryFolds(NEW, model.id);
   return model.removed ? '#rooms' : item === NEW && model.id ? '#rooms/' + encodeURIComponent(model.id) : null;
  },
  // A value changed elsewhere too, in the words of this section.

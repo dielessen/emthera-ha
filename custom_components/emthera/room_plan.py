@@ -183,7 +183,9 @@ def plan_error(err):
             return HomeAssistantError(translation_domain=DOMAIN, translation_key="room_plan_storage_full")
         if err.error == "save_unconfirmed":
             return HomeAssistantError(translation_domain=DOMAIN, translation_key="room_plan_unconfirmed")
-        return coded_error(HomeAssistantError, "room_plan_rejected", err.error)
+        refused = coded_error(HomeAssistantError, "room_plan_rejected", err.error)
+        refused.would_go = getattr(err, "document", None)  # 1.4.13 (ronde 8, S2): what the Hub would remove; the screens ask from it
+        return refused
     if str(err) == "controller_password_change_required":  # factory password: Repairs changes it
         return HomeAssistantError(translation_domain=DOMAIN, translation_key="e32_password_change_required")
     if str(err) in SIGN_IN_ERRORS:  # all E32 web sessions in use, or too many sign-in attempts

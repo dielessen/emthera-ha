@@ -2,7 +2,8 @@
 
    One wide card under the house card (dashboard.py, room_overview.WARMTH_CARD_TYPE): the boiler (what it does, its power,
    EMS or OpenTherm), the water to the heating and back, the manifolds with what they report, and the rooms under FLOOR and
-   RADIATORS with their short state, temperature and target. A line is lit when a room asks for heat and the boiler burns
+   RADIATORS with their short state, temperature and target. K2 (1.4.13): a room with floor heating on no manifold (the config's
+   room "floor": true, from the plan) hangs under FLOOR HEATING, as on the Hub; a room without a kind as before. A line is lit when a room asks for heat and the boiler burns
    for heating, never for hot water: the rule of the Hub, because the drawing is the Hub's own function.
 
    ONE drawing, ONE source: the function that draws is data/html/warmth-drawing.js of the Hub, copied in below by
@@ -19,7 +20,7 @@
 // BEGIN GENERATED WARMTH DRAWING: scripts/generate_warmth_card.py from data/html/warmth-drawing.js (never edit by hand; --check fails on drift)
 // "Heat now", the drawing of the Overview, as one pure function: WarmthDrawing.draw(model, env) gives the HTML, WarmthDrawing.css its rules. It reads no page and no global; a script copies this file into the Home Assistant integration.
 // model: {view: 'both'|'wide'|'phone', link: 'EMS'|'OpenTherm', boiler: {known, burning, heating, hot, power, flow, back, heard}, manifolds: [{name, rooms: [id], lines: [{text, warn}]}] (0 to 2),
-//   rooms: [{id, name, say, full, temp, goal, demand}] (words and numbers as the page says them; a room in no manifold hangs under RADIATORS), links: {boiler, manifold: [href, page], room: id => [href, page]} (optional)}
+//   rooms: [{id, name, say, full, temp, goal, demand, floor}] (words and numbers as the page says them; a room in no manifold hangs under FLOOR HEATING when its kind is floor heating (floor: true), else under RADIATORS), links: {boiler, manifold: [href, page], room: id => [href, page]} (optional)}
 // env: {t: English words -> words, locale}. A line is lit when the room asks (demand) and the boiler burns for heating (boiler.heating), never for hot water. Colours it needs, as CSS variables:
 //   --ot-text --ot-muted --ot-faint --ot-surface --ot-border --ot-field --ot-ov-glow --d-heat --d-info --d-ok --d-warn --ot-fs-note
 (function (root) {
@@ -55,7 +56,8 @@ function draw(model, env) {
   const lit = r => boiler.heating && r.demand, any = rooms.some(lit), burning = boiler.burning;
   // each manifold has its own block, its own lines and its own rooms (a room hangs on one manifold)
   const taken = new Set(), groups = (Array.isArray(m.manifolds) ? m.manifolds : []).map(mf => { const rs = rooms.filter(r => mf.rooms.includes(r.id) && !taken.has(r.id)); rs.forEach(r => taken.add(r.id)); return {m: mf, rs: rs, lines: Array.isArray(mf.lines) ? mf.lines : []}; }).filter(g => g.rs.length);
-  const fl = groups.flatMap(g => g.rs), rad = rooms.filter(r => !taken.has(r.id));
+  const fl = groups.flatMap(g => g.rs), loose = rooms.filter(r => !taken.has(r.id)), ff = loose.filter(r => r.floor === true), rad = loose.filter(r => r.floor !== true), flat = ff.concat(rad);
+  const headings = [uiText("FLOOR HEATING"), uiText("RADIATORS")];   // the rooms on no manifold: floor heating first, then radiators; a heading only when it has rooms
   const roomNode = (r, x, y, w, h, ph) => {
     const goal = r.goal || '', cw = ph ? 8.2 : 8.4, room = Math.max(6, Math.floor((w - (ph ? 14 : 18) - 16 - goal.length * (ph ? 7.6 : 7.7) - 20) / cw)), temp = typeof r.temp === 'number' ? r.temp : null, [href, page] = hrefs.room(r.id);   // the state never runs into "target": at least a hand of space between them
     return node(href, page, r.name + ', ' + r.full + (temp !== null ? ', ' + fx(temp) + ' °C' : '') + (goal ? ', ' + goal : ''), lit(r),
@@ -81,33 +83,36 @@ function draw(model, env) {
   const wide = () => {
     const P = 66, T = 24, ch = 58, gap = P - ch, hc = ch / 2; let yy = T;
     groups.forEach(g => { const n = nodeH(g), rb = g.rs.length * P - gap, gh = Math.max(n, rb); g.nTop = yy + (gh - n) / 2; g.rTop = yy + (gh - rb) / 2; g.c = yy + gh / 2; yy += gh + gap; });
-    const floorEnd = groups.length ? yy - gap : 0, radLab = fl.length ? floorEnd + 22 : 14, radTop = fl.length ? radLab + 8 : T, fc = (g, i) => g.rTop + P * i + hc;
-    const rc = i => radTop + P * i + hc, centres = groups.flatMap(g => g.rs.map((r, i) => fc(g, i))).concat(rad.map((r, i) => rc(i))), mid = (Math.min(...centres) + Math.max(...centres)) / 2;
-    const by = Math.max(12, mid - 66), sY = by + 42, rY = by + 100, ym = rad.length ? (rc(0) + rc(rad.length - 1)) / 2 : 0;
-    const bottom = Math.max(by + 140, (rad.length ? radTop + P * (rad.length - 1) + ch : floorEnd) + 10);
+    const floorEnd = groups.length ? yy - gap : 0, fc = (g, i) => g.rTop + P * i + hc, ft = [], labs = []; let end = floorEnd;
+    flat.forEach((r, i) => { if (i === 0 || i === ff.length) { const first = i === 0 && !groups.length, lab = first ? 14 : end + 22; labs.push([headings[i < ff.length ? 0 : 1], lab]); ft.push(first ? T : lab + 8); } else ft.push(ft[i - 1] + P); end = ft[i] + ch; });
+    const rc = i => ft[i] + hc, centres = groups.flatMap(g => g.rs.map((r, i) => fc(g, i))).concat(flat.map((r, i) => rc(i))), mid = (Math.min(...centres) + Math.max(...centres)) / 2;
+    const by = Math.max(12, mid - 66), sY = by + 42, rY = by + 100, ym = flat.length ? (rc(0) + rc(flat.length - 1)) / 2 : 0;
+    const bottom = Math.max(by + 140, end + 10);
     const wp = [['M230 ' + sY + 'H380', any], ['M380 ' + rY + 'H230', any, 'ret']];
     groups.forEach(g => { wp.push(['M380 ' + sY + 'V' + g.c + 'H470', g.rs.some(lit)], ['M680 ' + g.c + 'H735', g.rs.some(lit)]); g.rs.forEach((r, i) => wp.push(['M735 ' + g.c + 'V' + fc(g, i) + 'H790', lit(r)])); });
-    if (rad.length) { wp.push(['M380 ' + sY + 'V' + ym + 'H730', rad.some(lit)], ['M730 ' + rc(0) + 'V' + rc(rad.length - 1), false]); rad.forEach((r, i) => wp.push(['M730 ' + rc(i) + 'H790', false], ['M730 ' + ym + 'V' + rc(i) + 'H790', lit(r)])); }
+    if (flat.length) { wp.push(['M380 ' + sY + 'V' + ym + 'H730', flat.some(lit)], ['M730 ' + rc(0) + 'V' + rc(flat.length - 1), false]); flat.forEach((r, i) => wp.push(['M730 ' + rc(i) + 'H790', false], ['M730 ' + ym + 'V' + rc(i) + 'H790', lit(r)])); }
     const wn = (flow !== null ? pillText(246, sY - 39, 128, fill(uiText("supply {t} °C"), {t: fx(flow, 0)}), 26) : '') + (back !== null ? pillText(238, rY + 10, 118, fill(uiText("return {t} °C"), {t: fx(back, 0)}), 26) : '') + boilerNode(30, by, 200, 132) + groups.map(g => manifoldNode(g, 470, g.nTop, 210)).join('') +
-      (fl.length ? '<text class="tl" x="790" y="14">' + esc(uiText("FLOOR")) + '</text>' : '') + (rad.length ? '<text class="tl" x="790" y="' + radLab + '">' + esc(uiText("RADIATORS")) + '</text>' : '') +
-      groups.map(g => g.rs.map((r, i) => roomNode(r, 790, g.rTop + P * i, 280, ch)).join('')).join('') + rad.map((r, i) => roomNode(r, 790, radTop + P * i, 280, ch)).join('');
+      (fl.length ? '<text class="tl" x="790" y="14">' + esc(uiText("FLOOR")) + '</text>' : '') + labs.map(l => '<text class="tl" x="790" y="' + l[1] + '">' + esc(l[0]) + '</text>').join('') +
+      groups.map(g => g.rs.map((r, i) => roomNode(r, 790, g.rTop + P * i, 280, ch)).join('')).join('') + flat.map((r, i) => roomNode(r, 790, ft[i], 280, ch)).join('');
     return finish(wp, wn, 1100, bottom);
   };
   // phone: the water's labels stand beside their pipes (the trunk is lower, so they have room); a second manifold is reached by a rail on the left
   const phone = () => {
     const Q = 58, qh = 54, tr = 144, single = groups.length === 1; let py = tr + 20;
     groups.forEach(g => { g.pTop = py; g.pRooms = py + nodeH(g, 1) + (single ? 28 : 16); py = g.pRooms + Q * (g.rs.length - 1) + qh + 16; });
-    const lastEnd = groups.length ? py - 16 : 0, rLab = groups.length ? lastEnd + 26 : tr + 18, rq = groups.length ? rLab + 4 : tr + 32, rqc = i => rq + Q * i + qh / 2;
+    const lastEnd = groups.length ? py - 16 : 0, fq = [], plabs = []; let pend = lastEnd;
+    flat.forEach((r, i) => { if (i === 0 || i === ff.length) { const lab = i === 0 && !groups.length ? tr + 18 : pend + 26; plabs.push([headings[i < ff.length ? 0 : 1], lab]); fq.push(i === 0 && !groups.length ? tr + 32 : lab + 4); } else fq.push(fq[i - 1] + Q); pend = fq[i] + qh; });
+    const rqc = i => fq[i] + qh / 2;
     const pp = [['M130 84V' + tr, any], ['M304 ' + tr + 'V84', any, 'ret']];
     groups.forEach((g, k) => {
       pp.push([k ? 'M130 ' + tr + 'H10V' + (g.pTop + nodeH(g, 1) / 2) + 'H20' : 'M130 ' + tr + 'V' + g.pTop, g.rs.some(lit)]);
       g.rs.forEach((r, i) => pp.push(['M44 ' + (g.pTop + nodeH(g, 1)) + 'V' + (g.pRooms + Q * i + qh / 2) + 'H56', lit(r)]));
     });
-    if (rad.length) { pp.push(['M130 ' + tr + 'H346V' + rqc(rad.length - 1), false]); rad.forEach((r, i) => pp.push(['M346 ' + rqc(i) + 'H336', false], ['M130 ' + tr + 'H346V' + rqc(i) + 'H336', lit(r)])); }
-    const pH = (rad.length ? rq + Q * (rad.length - 1) + qh : lastEnd) + 8;
+    if (flat.length) { pp.push(['M130 ' + tr + 'H346V' + rqc(flat.length - 1), false]); flat.forEach((r, i) => pp.push(['M346 ' + rqc(i) + 'H336', false], ['M130 ' + tr + 'H346V' + rqc(i) + 'H336', lit(r)])); }
+    const pH = (flat.length ? pend : lastEnd) + 8;
     const pn = (flow !== null ? pillText(142, 90, 136, fill(uiText("supply {t} °C"), {t: fx(flow, 0)}), 24) : '') + (back !== null ? pillText(160, 116, 136, fill(uiText("return {t} °C"), {t: fx(back, 0)}), 24) : '') + boilerNode(50, 6, 260, 78, 1) + groups.map(g => manifoldNode(g, 20, g.pTop, 226, 1)).join('') +
-      (single ? '<text class="tl" x="56" y="' + (groups[0].pRooms - 10) + '">' + esc(uiText("FLOOR")) + '</text>' : '') + (rad.length ? '<text class="tl" x="56" y="' + rLab + '">' + esc(uiText("RADIATORS")) + '</text>' : '') +
-      groups.map(g => g.rs.map((r, i) => roomNode(r, 56, g.pRooms + Q * i, 280, qh, 1)).join('')).join('') + rad.map((r, i) => roomNode(r, 56, rq + Q * i, 280, qh, 1)).join('');
+      (single ? '<text class="tl" x="56" y="' + (groups[0].pRooms - 10) + '">' + esc(uiText("FLOOR")) + '</text>' : '') + plabs.map(l => '<text class="tl" x="56" y="' + l[1] + '">' + esc(l[0]) + '</text>').join('') +
+      groups.map(g => g.rs.map((r, i) => roomNode(r, 56, g.pRooms + Q * i, 280, qh, 1)).join('')).join('') + flat.map((r, i) => roomNode(r, 56, fq[i], 280, qh, 1)).join('');
     return finish(pp, pn, 360, pH);
   };
   return '<div class="ov-hh"><h2>' + esc(uiText("Heat now")) + '</h2></div>' +
@@ -131,6 +136,7 @@ const DUTCH = {
   "Burning for hot water": "Brandt voor warm water",
   "Door open": "Deur open",
   "FLOOR": "VLOER",
+  "FLOOR HEATING": "VLOERVERWARMING",
   "Heat now": "Warmte nu",
   "Heating": "Verwarmen",
   "Heats along": "Verwarmt mee",
@@ -222,7 +228,7 @@ class OpenThermostatWarmth extends HTMLElement {
     name: typeof m.name === 'string' ? m.name.trim().slice(0, 40) : '', rooms: m.rooms.filter(id => typeof id === 'string'),
     has_probe: m.has_probe === true, probe: entityId(m.probe), valve: entityId(m.valve), has_pump: m.has_pump === true, pump: entityId(m.pump), problem: entityId(m.problem)})),
    rooms: rooms.map(r => ({id: r.id, name: typeof r.name === 'string' ? r.name : r.id, reason: entityId(r.reason), temperature: entityId(r.temperature),
-    setpoint: entityId(r.setpoint), demand: entityId(r.demand)}))};
+    setpoint: entityId(r.setpoint), demand: entityId(r.demand), floor: r.floor === true}))};
   this._key = null;
   if (this._hass) this.render();
  }
@@ -302,7 +308,7 @@ class OpenThermostatWarmth extends HTMLElement {
   if (key === 'off') goal = null;
   const say = this.short(reason);
   return {id: r.id, name: r.name, say: say, full: say, temp: temp, goal: goal !== null ? this.w("target {t}°", {t: this.one(goal)}) : '',
-   demand: known(reason) && !NO_DEMAND.has(key) && this.st(r.demand)?.state === 'on'};
+   demand: known(reason) && !NO_DEMAND.has(key) && this.st(r.demand)?.state === 'on', floor: r.floor};
  }
  // What the Hub says of the parts chosen on a manifold (overview.js manifoldLines).
  lines(m) {

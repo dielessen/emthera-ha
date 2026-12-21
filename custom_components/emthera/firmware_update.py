@@ -75,9 +75,9 @@ RETRY_DELAYS = (60, 300, 900)
 _NUMBER = r"(0|[1-9]\d{0,8})"
 TAG = re.compile(rf"v{_NUMBER}\.{_NUMBER}\.{_NUMBER}-(?:e32v2|hub)(?:-(alpha|beta|rc)\.{_NUMBER})?")
 # The real size of the OTA slot of each product: the gateway's smaller slot is 3,670,016 bytes (it was 0x3C0000 until
-# 1.4.6), the Hub's slots (layout v2) are 3,932,160 bytes.
-# From 1.4.10 the Hub's real slot is the one it reports (app_slot_bytes), at most 0x5A0000 (5,898,240): "hub" here is that
-# ceiling, the bound of a Hub that reports nothing is update_catalog.size_bound.
+# 1.4.6); the Hub's slots are 5,898,240 bytes (0x5A0000, layout v2), 3,932,160 only on a board of the first table until its
+# reflash. From 1.4.10 the Hub's real slot is the one it reports (app_slot_bytes), at most 0x5A0000: "hub" here is that
+# ceiling; the bound of a Hub that reports a slot, 0 or nothing is update_catalog.size_bound.
 MAX_IMAGE = {"e32v2": 0x380000, "hub": 0x5A0000}
 
 

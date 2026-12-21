@@ -1,10 +1,10 @@
 {
  "about": "The consent text of the tester program: ONE source, English and Dutch. `version` goes into every report (consent.text_version). Change a word of the text and the version goes up by one (a test pins the hash of each version). `recording_opentherm` is the second form of the paragraph `recording`, for a Hub on an OpenTherm boiler: its log holds boiler values only and has no tick. PROPOSAL: it has not been read by someone who knows the privacy law yet.",
- "version": 3,
- "hash": {"1": "f85fd7164d4277742649c6d8723d58106b2543e5dda514ddb7e857a680320723", "2": "a0ad2eea18bf07a5f45a91ff0de5b92ee6f5f971f7c483e0bf756fbf895c0481", "3": "077e21351242ea6449648c65048d09f8d438b874ef468b91309781665e1fe376"},
+ "version": 4,
+ "hash": {"1": "f85fd7164d4277742649c6d8723d58106b2543e5dda514ddb7e857a680320723", "2": "a0ad2eea18bf07a5f45a91ff0de5b92ee6f5f971f7c483e0bf756fbf895c0481", "3": "077e21351242ea6449648c65048d09f8d438b874ef468b91309781665e1fe376", "4": "661751467fe605ac5a869187fc28dc658131a9dd29da7898e1c5a9aac056218b"},
  "en": {
   "title": "Help the list of supported boilers grow",
-  "intro": "You take part once. This run leaves us everything we need for your boiler, so we never have to ask you again.",
+  "intro": "You take part once. This measurement gives us what we need for your boiler.",
   "paragraphs": [
    {"id": "shared", "title": "What you share", "text": "What the Hub read from your boiler: which boiler it is, which messages it sends and what is in them (temperatures of the boiler, pressure, status, settings). What you tell us about the boiler's display. One photo of the boiler's type plate (you may cover the serial number)."},
    {"id": "recording", "title": "The recording (your own choice)", "text": "A recording of 30 minutes of the boiler cable. It also holds the room temperatures and the clock of your thermostat. You decide on this with a tick of its own."},
@@ -22,7 +22,7 @@
  },
  "nl": {
   "title": "Help de lijst met ondersteunde ketels groeien",
-  "intro": "Je doet één keer mee. Deze run levert ons alles wat we voor jouw ketel nodig hebben, zodat we je nooit meer iets hoeven te vragen.",
+  "intro": "Je doet één keer mee. Deze meting geeft ons wat we voor jouw ketel nodig hebben.",
   "paragraphs": [
    {"id": "shared", "title": "Wat je deelt", "text": "Wat de Hub van je ketel heeft gelezen: welke ketel het is, welke berichten hij stuurt en wat daarin staat (temperaturen van de ketel, druk, status, instellingen). Wat je ons vertelt over het display van de ketel. Eén foto van het typeplaatje van je ketel (het serienummer mag je afdekken)."},
    {"id": "recording", "title": "De opname (jouw eigen keuze)", "text": "Een opname van 30 minuten van de ketelkabel. Daarin staan ook de kamertemperaturen en de klok van je thermostaat. Daarover beslis je met een eigen vinkje."},

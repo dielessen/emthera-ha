@@ -274,7 +274,7 @@ then asks you for it once (Settings → Devices & services).
 The Hub menu reads **Overview, Rooms, Boiler, Learning, Diagnostics** and **Settings**
 (on a phone **Learning** and **Diagnostics** are under **More**). Settings
 has six lines: **Rooms**, **House**, **Heating and boiler**, **Devices** (your Bluetooth sensors and Shelly devices), **Installation** and
-**System** (Password and language, Network, Home Assistant, Software update, Make a backup, About, Restart device and, once you are signed in, **Sign out**).
+**System** (Password and language, Network, Home Assistant, Software update, Make a backup, About, Restart Hub and, once you are signed in, **Sign out**).
 In Dutch: Overzicht, Ruimtes, Ketel, Leren, Diagnose and Instellingen (Meer on a phone; Sign out is Afmelden). The language follows your browser;
 change it in **Password and language**.
 
@@ -332,6 +332,19 @@ Leave the other settings as they are for now. MQTT follows in section 8.
 6. After about 10 minutes, **Your boiler** names the boiler the Hub
    recognised on the bus
    ([boiler recognition](USER-GUIDE-REFERENCE.md#boiler-recognition)).
+
+**One device per address.** On the EMS wires every device has its own address, and
+the Hub uses one of them. A device that uses the same address as the Hub, for
+example an EMS-ESP or the tool of a fitter, makes the Hub stop sending to the
+boiler. The Hub then says *Another device on your boiler uses the same address as the Hub* and has a
+**Restart Hub** button. Disconnect that device from the boiler, or give the Hub
+another address under **Settings → Installation → Run the installation again**
+(*Address of the Hub on EMS*, only on a Hub with an EMS boiler; you can only change
+it while the Hub does not control the boiler, or while another device uses the address of the Hub, when the Hub sends nothing anyway), then restart the Hub. On a new address the Hub controls the boiler only after you confirm the takeover there
+again. A change of connection keeps the saved address. If you go back to older software, it uses the old address again, so a
+device that sits on that address can stop the Hub again; after a later update the Hub starts on the saved address again.
+*For the installer:* if you go back to the old address while the Hub is locked on the new one, the takeover of the old address
+applies again at once, and the boiler may still hold a heat request from the new address.
 
 Not every boiler reports every value; water pressure, for example, is missing
 on many models. The Hub never makes up a value that the boiler does not
@@ -805,7 +818,7 @@ On the dashboard's **Settings** tab (without the dashboard: the same items under
   plan up to 8 holidays ahead,
   each with a start and an end (back home, at most a year ahead). A holiday
   starts and ends by itself. During it every room stays at most **Temperature
-  on holiday** (5–25 °C; until you set one it is the away temperature; a room below 8 °C always asks for heat), the rooms warm up before the end, and afterwards the
+  on holiday** (5–25 °C; until you set one it is the away temperature; a room below 8 °C asks for heat), the rooms warm up before the end, and afterwards the
   house mode is as before. While a holiday runs, removing it from **Planned
   holidays** ends it at once (Configure without the dashboard: **House → Stop
   holiday**; on the Hub in the **Holidays** block). A holiday
@@ -1509,8 +1522,8 @@ Use this on a new or reset Hub, or to undo a change.
 
 A restore never changes the Wi-Fi network or the web page port. The rooms keep
 the mode of the backup (active control stays active), but the takeover is not
-part of a backup: a new or reset Hub does not control the boiler until you
-confirm the takeover in the installation again. It is refused while a boiler test
+part of a backup: after a restore, every Hub has to confirm the takeover in the
+installation again, and until you do that it does not ask the boiler for heat. It is refused while a boiler test
 runs.
 
 Home Assistant's own backup (Settings → System → Backups) covers the

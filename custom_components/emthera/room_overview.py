@@ -52,16 +52,17 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import callback
 
 from .heating_link import RoomEntity, number
+from .hub_controls import hub_controls_boiler
 
 # The room status card's module (served and loaded with the week planner's, week_planner.card_modules).
-CARD_URL = "/emthera/room-status-card-1.4.12.js"
+CARD_URL = "/emthera/room-status-card-1.4.13.js"
 # The Overview's house card (E32 rc.5, frontend/house-card.js): what the boiler does now, today in figures, the day
 # so far and, in a house with one room switched on, that room. The seventh card module, versioned like the others.
-HOUSE_CARD_URL = "/emthera/house-card-1.4.12.js"
+HOUSE_CARD_URL = "/emthera/house-card-1.4.13.js"
 HOUSE_CARD_TYPE = "custom:openthermostat-house"
 # 1.4.12: the Overview's "Heat now" card under the house card (frontend/warmth-now-card.js): the Hub's drawing of the boiler,
 # the manifolds and the rooms. Its drawing is a copy of data/html/warmth-drawing.js (scripts/generate_warmth_card.py).
-WARMTH_CARD_URL = "/emthera/warmth-now-card-1.4.12.js"
+WARMTH_CARD_URL = "/emthera/warmth-now-card-1.4.13.js"
 WARMTH_CARD_TYPE = "custom:openthermostat-warmth"
 # Yesterday's headline figures on the Learning view, large as on the house card (the same module, house-card.js).
 YESTERDAY_CARD_TYPE = "custom:openthermostat-yesterday"
@@ -94,20 +95,20 @@ PRESENCE = ["room_home", "room_away", "house_home", "house_away"]
 # The Boiler view's "Now" card (E32 rc.5, frontend/boiler-now-card.js): what the boiler does now in a band of its
 # colour with its display code in words, the water to the heating and back, the burner power and its starts as large
 # figures. The eighth card module, versioned like the others.
-BOILER_NOW_CARD_URL = "/emthera/boiler-now-card-1.4.12.js"
+BOILER_NOW_CARD_URL = "/emthera/boiler-now-card-1.4.13.js"
 BOILER_NOW_CARD_TYPE = "custom:openthermostat-boiler-now"
 # BOILER-HISTORY-1: the Boiler view's "Recent boiler messages" card (frontend/boiler-history-card.js): the last faults,
 # lockouts and maintenance messages of the boiler (unknown codes apart), kept by boiler_history.py. The fourteenth card
 # module.
-BOILER_HISTORY_CARD_URL = "/emthera/boiler-history-card-1.4.12.js"
+BOILER_HISTORY_CARD_URL = "/emthera/boiler-history-card-1.4.13.js"
 BOILER_HISTORY_CARD_TYPE = "custom:openthermostat-boiler-history"
 # 1.4.1 (CONTRACT-1.4.1 §9): the house banner at the top of every dashboard view (frontend/emthera-house-banner.js):
 # empty unless the house is in summer mode, then the summer sentence and "Switch summer mode off". The ninth card module.
-HOUSE_BANNER_URL = "/emthera/emthera-house-banner-1.4.12.js"
+HOUSE_BANNER_URL = "/emthera/emthera-house-banner-1.4.13.js"
 HOUSE_BANNER_TYPE = "custom:openthermostat-house-banner"
 # 1.4.3 (CONTRACT-1.4.3 §2): the Rooms view's room card (frontend/room-card.js): one card per room with its temperature
 # and target, its presets and state, today's program, the last 24 hours and its devices. The tenth card module.
-ROOM_CARD_URL = "/emthera/room-card-1.4.12.js"
+ROOM_CARD_URL = "/emthera/room-card-1.4.13.js"
 ROOM_V2_CARD_TYPE = "custom:openthermostat-room"  # (week_planner.ROOM_CARD_TYPE is the older room editor)
 # The room card's today bar: at most this many entries (the first is the level in force at midnight).
 TODAY_MAX = 8
@@ -227,10 +228,12 @@ def room_reason(room, status=None, contact=None, warmup=None, rise=None, plan_ro
                           else "no_measurement_along")
         return reason("no_measurement")
     demand = room.get("demand") is True
-    active = status.get("mode") == "active"
+    # R13 P11: the Hub's own rule (hub_controls.py), not only the mode: "heating" only while the Hub really controls the boiler.
+    active = hub_controls_boiler(status)
+    in_active_mode = status.get("mode") == "active"
     if demand and _dict(status.get("burner")).get("activity") in HOT_WATER:
         return reason("hot_water")
-    if demand and active and _dict(status.get("request")).get("reason") == "minimum_off":
+    if demand and in_active_mode and _dict(status.get("request")).get("reason") == "minimum_off":
         return reason("boiler_pause")
     if room.get("setpoint_source") == "warmup" and mode in (None, "program") and isinstance(rise, datetime):
         return reason("warm_up", "warm_up_for", time=rise)

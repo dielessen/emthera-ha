@@ -3,7 +3,9 @@
    temperature limits), #heating/circuits, #heating/care (Comfort and boiler care: a compact list, each setting its own
    small screen inside the page) and #heating/boiler (Boiler settings: allow, change,
    watch, put back, Advanced, stop; every change an action of settings/action, CONTRACT-1.4.1 §3; since 1.4.5 in its own
-   module emthera-settings-heating_boiler.js). Backend
+   module emthera-settings-heating_boiler.js). 1.4.13 (MANIFOLD-HA): on a Hub with the manifolds' form the row "Manifold" replaces
+   "Heating circuits"; its screens #heating/manifold and #heating/manifold/<id> are the part emthera-settings-heating_manifold.js
+   (the old #heating/circuits stays for a Hub without it, as in 1.4.12, with one line that the Hub must be updated first). Backend
    settings_heating.py; each model names its screen. The words are Configure's and the E32 pages'
    (test/ha-settings-texts.test.cjs); the boiler settings are worded by their key, so the viewer's language applies.
    Design: HA-INSTELPANEEL-FASE2.nl.md, 3.3 and chapter 4. */
@@ -28,11 +30,12 @@ const TEXTS = {
   'Heating circuits': 'Verwarmingscircuits',
   'Manifold': 'Verdeler',
   'Manifold {n}': 'Verdeler {n}',
+  'Manifold 2': 'Verdeler 2',
+  'New manifold': 'Nieuwe verdeler',
   'Rooms: {rooms}': 'Ruimtes: {rooms}',
   'Highest temperature in the manifold: {n} °C': 'Hoogste temperatuur in de verdeler: {n} °C',
   'In use': 'In gebruik',
   'Not yet mounted': 'Nog niet gemonteerd',
-  'You change this manifold on the Hub: {place}.': 'Je wijzigt deze verdeler op de Hub: {place}.',
   'The Hub learns the valve': 'De Hub leert de kraan kennen',
   'The Hub closes the valve when the floor\'s pump is off and the boiler heats for something else, and once a day it runs a short test of 7 minutes. What limits the water to your floor stays as it is.': 'De Hub zet de kraan dicht als de pomp van de vloer uit is en de ketel voor iets anders stookt, en doet één keer per dag een korte proef van 7 minuten. Wat het water naar je vloer begrenst, blijft zoals het is.',
   'The Hub switches off the valve\'s own regulation and keeps it open at its position now. If the valve regulated by itself until now, that changes.': 'De Hub zet de eigen regeling van de kraan uit en houdt hem open op de stand van nu. Regelde de kraan tot nu toe zelf, dan verandert dat.',
@@ -61,7 +64,6 @@ const TEXTS = {
   'The valve\'s open position is too little for the floor. Switch it off, open the valve and switch it on again.': 'De open stand van de kraan is te weinig voor de vloer. Zet het uit, zet de kraan open en zet het weer aan.',
   'The valve does not open. The floor may stay cold. Check that the valve is within reach and that its battery is full.': 'De kraan gaat niet open. De vloer kan koud blijven. Kijk of de kraan bereikbaar is en of de batterij vol is.',
   'The valve stays at its open position; its own regulation is off.': 'De kraan blijft op zijn open stand staan; zijn eigen regeling staat uit.',
-  'Rooms → the room → Set up this room → Name and type': 'Ruimtes → de ruimte → Ruimte instellen → Naam en soort',
   'Comfort and boiler care': 'Comfort en zorg voor de ketel',
   'Automatic': 'Automatisch',
   '1 setting set by you': '1 instelling door jou ingesteld',
@@ -105,11 +107,14 @@ const TEXTS = {
   'The Hub switches the pump itself while it controls the boiler.': 'De Hub zet de pomp zelf aan en uit zolang hij de ketel regelt.',
   'On: the Hub switches the pump on and off itself, but only while it controls the boiler. Off: it only shows what it would do.': 'Aan: de Hub zet de pomp zelf aan en uit, maar alleen zolang hij de ketel regelt. Uit: hij laat alleen zien wat hij zou doen.',
   'Highest water temperature to the floor': 'Hoogste watertemperatuur naar de vloer',
+  'Highest water temperature to the radiators': 'Hoogste watertemperatuur naar de radiatoren',
+  'When the water to the radiators stays 5 °C above this for 2 minutes, the Hub switches the pump off: the mixing valve lets too hot water through.': 'Blijft het water naar de radiatoren 2 minuten lang 5 °C boven deze waarde, dan zet de Hub de pomp uit: de mengkraan laat te heet water door.',
   '50 °C is usual for a floor.': '50 °C is gebruikelijk voor een vloer.',
   'When the water to the floor stays 5 °C above this for 2 minutes, the Hub switches the pump off: the mixing valve lets too hot water through. 50 °C is usual for a floor.': 'Blijft het water naar de vloer 2 minuten lang 5 °C boven deze waarde, dan zet de Hub de pomp uit: de mengkraan laat te heet water door. 50 °C is gebruikelijk voor een vloer.',
   'Run on at most (minutes)': 'Hoogstens nalopen (minuten)',
   '30 minutes is usual; needs both water probes.': '30 minuten is gebruikelijk; daarvoor zijn beide watersondes nodig.',
   'After the heat the pump keeps running while the water to the floor is still at least 2 °C warmer than the water back, so the floor takes up the remaining heat. It stops sooner once that difference is gone or a room is warm enough; this is the longest it runs on. 30 minutes is usual. Needs both water probes.': 'Na de warmte loopt de pomp door zolang het water naar de vloer nog minstens 2 °C warmer is dan het water terug, zodat de vloer de restwarmte opneemt. Hij stopt eerder zodra dat verschil weg is of een ruimte warm genoeg is; dit is het langst dat hij naloopt. 30 minuten is gebruikelijk. Daarvoor zijn beide watersondes nodig.',
+  'After the heat the pump keeps running while the water to the radiators is still at least 2 °C warmer than the water back, so the radiators take up the remaining heat. It stops sooner once that difference is gone or a room is warm enough; this is the longest it runs on. 30 minutes is usual. Needs both water probes.': 'Na de warmte loopt de pomp door zolang het water naar de radiatoren nog minstens 2 °C warmer is dan het water terug, zodat de radiatoren de restwarmte opnemen. Hij stopt eerder zodra dat verschil weg is of een ruimte warm genoeg is; dit is het langst dat hij naloopt. 30 minuten is gebruikelijk. Daarvoor zijn beide watersondes nodig.',
   'Now: {value}': 'Nu: {value}',
   'Your value': 'Jouw waarde',
   'Value': 'Waarde',
@@ -148,6 +153,7 @@ const TEXTS = {
   'The Hub did not store the change. Try again in a minute.': 'De Hub heeft de wijziging niet opgeslagen. Probeer het over een minuut opnieuw.',
   'The highest temperature in the manifold is at most 50 °C.': 'De hoogste temperatuur in de verdeler is hoogstens 50 °C.',
   'With a manifold in use, the Hub switches the pump. If you do not want that, choose Without a smart manifold for its rooms.': 'Bij een verdeler die in gebruik is, schakelt de Hub de pomp. Wil je dat niet, kies dan Zonder slimme verdeler voor zijn ruimtes.',
+  'Update the Hub to set up the manifold here.': 'Werk de Hub bij om de verdeler hier in te stellen.',
   'The Hub did not answer, so the heating circuits cannot be shown. Nothing was changed. Try again in a minute.': 'De Hub gaf geen antwoord, dus de verwarmingscircuits kunnen niet worden getoond. Er is niets gewijzigd. Probeer het over een minuut opnieuw.',
   'Enter a whole number within the limits.': 'Vul een heel getal binnen de grenzen in.',
   'This value is not possible. Use a value within {range}.': 'Deze waarde kan niet. Gebruik een waarde binnen {range}.',
@@ -255,6 +261,11 @@ const KNOBS = {
  learned_accept_pct: ['Accepted warm-up time with the learned water temperature', 'More allows a slower warm-up at a lower, more economical water temperature.'],
  night_saving_min_pct: ['Smallest night saving worth advising', 'Below this saving the advice keeps your program\'s own night setback.']};
 const CIRCUITS = {floor: 'Floor circuit', radiators: 'Radiator circuit'};
+// The title of a manifold's form: its own name, else the Hub's word by its place (the panel's catalogue has "Manifold 2").
+const manifoldTitle = model => {
+ const live = model?.live || {}, it = live.manifold, i = it ? (live.manifolds || []).findIndex(x => x.id === it.id) : -1;
+ return it?.name || (i > 0 ? 'Manifold 2' : 'Manifold');   // at most two manifolds (ManifoldForm.h)
+};
 // F-2a: a manifold of the Hub's room form is shown under its own name, else the Hub's word (a second one numbered).
 const circuitName = (t, c) => c.slim ? (c.name || (c.n > 1 ? t('Manifold {n}', {n: c.n}) : t('Manifold'))) : t(CIRCUITS[c.kind] || 'Floor circuit');
 const NOW = {standard: 'Lowest water temperature now: {value} (standard).', own: 'Lowest water temperature now: {value} (set by you).',
@@ -305,7 +316,8 @@ function values(m) {
  const pick = keys => Object.fromEntries(keys.filter(k => k in m).map(k => [k, m[k]]));
  if (m.screen === 'flow') return pick(['smart_warm_up', 'comfort_style', 'weather_compensation', 'hard_frost_water_temperature']);
  if (m.screen === 'limits') return pick(['minimum_flow_automatic', 'minimum_flow_temperature', 'maximum_flow_temperature']);
- if (m.screen === 'circuits') return pick(Object.keys(m).filter(k => k.includes(':')));
+ if (m.screen === 'circuits' || m.screen === 'manifolds') return pick(Object.keys(m).filter(k => k.includes(':')));
+ if (m.screen === 'manifold') return manifoldPart.formValues(m);
  // Care (1.4.2): an automatic knob's value is the self-tuning's, under live (outside the token); it starts your own.
  if (m.screen === 'care') return {...pick(Object.keys(m).filter(k => k.includes(':'))), ...Object.fromEntries(Object.entries(m.live || {})
   .filter(([k]) => k.startsWith('value:') && !(k in m)))};
@@ -349,7 +361,10 @@ function list(ctx) {
   } else if (typeof l.minimum === 'number') limits = span(lang, l.minimum, l.maximum, m.unit);
  }
  rows.push(ctx.row({label: t('Water temperature limits'), icon: 'limits', summary: [limits], route: '#heating/limits', data: {item: 'limits'}}));
- if (m.circuits?.length) rows.push(ctx.row({label: t('Heating circuits'), icon: 'floor', route: '#heating/circuits', data: {item: 'circuits'},
+ // 1.4.13 (H1): on a Hub with the manifolds' form the row "Manifold" is always there; else "Heating circuits" as in 1.4.12.
+ if (Array.isArray(m.manifolds)) rows.push(ctx.row({label: t('Manifold'), icon: 'floor', route: '#heating/manifold', data: {item: 'manifold'},
+  summary: [m.manifolds.map(c => c.name || (c.n > 1 ? t('Manifold {n}', {n: c.n}) : t('Manifold'))).join(' · ')]}));
+ else if (m.circuits?.length) rows.push(ctx.row({label: t('Heating circuits'), icon: 'floor', route: '#heating/circuits', data: {item: 'circuits'},
   summary: [m.circuits.map(c => circuitName(t, c)).join(' · ')]}));
  if (m.care_offered) rows.push(ctx.row({label: t('Comfort and boiler care'), icon: 'thermostat', route: '#heating/care', data: {item: 'care'},
   summary: m.care ? [!m.care.yours ? t('Automatic') : m.care.yours === 1 ? t('1 setting set by you') : t('{n} settings set by you', {n: m.care.yours})] : []}));
@@ -467,33 +482,42 @@ function learnLine(ctx, key, p) {
 // The one switch of the valve's learning (the Hub's own page has the same, where the manifold is changed), what it does, the line
 // shown before switching on, and what the Hub says now.
 function learnBlock(ctx, c) {
- const {kit, t, model: m} = ctx, key = `${c.id}:valve_learn`;
+ const {kit, t, model: m} = ctx, key = c.key || `${c.id}:valve_learn`;
+ // 1.4.13 (the manifold's form, few words on first view): what it does and the line before switching on behind one tap.
+ if (c.fold) return kit.h('div', {class: 'fields', 'data-learn': ''},
+  ctx.field('toggle', key, {label: t('The Hub learns the valve'), more: [t("The Hub closes the valve when the floor's pump is off and the boiler heats for something else, and once a day it runs a short test of 7 minutes. What limits the water to your floor stays as it is."),
+   ctx.values[key] === true ? '' : t("The Hub switches off the valve's own regulation and keeps it open at its position now. If the valve regulated by itself until now, that changes.")].filter(Boolean).join(' ')}),
+  ...(c.lines || []).map(([line, p]) => kit.h('p', {class: 'ht-fact', 'data-learn-line': line}, learnLine(ctx, line, p))));
  const before = kit.h('p', {class: 'ht-fact', 'data-fact': 'learn-before'}, t('The Hub switches off the valve\'s own regulation and keeps it open at its position now. If the valve regulated by itself until now, that changes.'));
  before.hidden = ctx.values[key] === true;
  return kit.h('div', {class: 'fields', 'data-learn': ''},
   ctx.field('toggle', key, {label: t('The Hub learns the valve'), onChange: on => { before.hidden = on === true; }}),
   kit.h('p', {class: 'ht-fact', 'data-fact': 'learn-about'}, t('The Hub closes the valve when the floor\'s pump is off and the boiler heats for something else, and once a day it runs a short test of 7 minutes. What limits the water to your floor stays as it is.')),
   before,
-  ...(m.live?.[`learn:${c.id}`] || []).map(([line, p]) => kit.h('p', {class: 'ht-fact', 'data-learn-line': line}, learnLine(ctx, line, p))));
+  ...(c.lines || m.live?.[`learn:${c.id}`] || []).map(([line, p]) => kit.h('p', {class: 'ht-fact', 'data-learn-line': line}, learnLine(ctx, line, p))));
 }
 function circuits(ctx) {
  const {kit, t, model: m} = ctx;
- return kit.h('div', {}, ...m.circuits.map(c => c.slim ? kit.card({title: circuitName(t, c), icon: 'floor', cls: 'form', data: {circuit: c.id, manifold: ''}},
+ // H6: a Hub without the manifolds' form shows this screen as in 1.4.12, with one line that the Hub must be updated first.
+ const update = m.update_hub ? kit.h('p', {class: 'help', 'data-update-hub': ''}, t('Update the Hub to set up the manifold here.')) : null;
+ return kit.h('div', {}, update, ...m.circuits.map(c => c.slim ? kit.card({title: circuitName(t, c), icon: 'floor', cls: 'form', data: {circuit: c.id, manifold: ''}},
   kit.h('div', {class: 'fields'},
    // G3: a manifold of the Hub's room form is set on the Hub, at its room; here it is shown, never changed.
    c.rooms?.length ? kit.h('p', {class: 'ht-fact', 'data-fact': 'rooms'}, t('Rooms: {rooms}', {rooms: c.rooms.map(r => r.name).join(', ')})) : null,
    kit.h('p', {class: 'ht-fact', 'data-fact': 'highest'}, t('Highest temperature in the manifold: {n} °C', {n: c.highest})),
    kit.h('p', {class: 'ht-fact', 'data-fact': 'state'}, c.in_use ? t('In use') : t('Not yet mounted')),
-   kit.h('p', {class: 'ht-fact', 'data-fact': 'place'}, t('You change this manifold on the Hub: {place}.', {place: t('Rooms → the room → Set up this room → Name and type')})),
    `${c.id}:valve_learn` in m ? learnBlock(ctx, c) : null))
   : kit.card({title: circuitName(t, c), icon: c.kind === 'radiators' ? 'radiator' : 'floor', cls: 'form',
   data: {circuit: c.id}}, kit.h('div', {class: 'fields'},
   ctx.field('toggle', `control:${c.id}`, {label: t('Pump control by the Hub'), help: t('The Hub switches the pump itself while it controls the boiler.'),
    more: t('On: the Hub switches the pump on and off itself, but only while it controls the boiler. Off: it only shows what it would do.')}),
-  ctx.field('stepper', `max_supply_c:${c.id}`, {label: t('Highest water temperature to the floor'), unit: '°C', step: 1, min: 30, max: 70, help: kit.together(t('50 °C is usual for a floor.')),
+  ctx.field('stepper', `max_supply_c:${c.id}`, c.kind === 'radiators'
+   ? {label: t('Highest water temperature to the radiators'), unit: '°C', step: 1, min: 30, max: 70,
+    more: t('When the water to the radiators stays 5 °C above this for 2 minutes, the Hub switches the pump off: the mixing valve lets too hot water through.')}
+   : {label: t('Highest water temperature to the floor'), unit: '°C', step: 1, min: 30, max: 70, help: kit.together(t('50 °C is usual for a floor.')),
    more: t('When the water to the floor stays 5 °C above this for 2 minutes, the Hub switches the pump off: the mixing valve lets too hot water through. 50 °C is usual for a floor.')}),
   ctx.field('stepper', `run_on_max_minutes:${c.id}`, {label: t('Run on at most (minutes)'), step: 1, min: 0, max: 120, help: t('30 minutes is usual; needs both water probes.'),
-   more: t('After the heat the pump keeps running while the water to the floor is still at least 2 °C warmer than the water back, so the floor takes up the remaining heat. It stops sooner once that difference is gone or a room is warm enough; this is the longest it runs on. 30 minutes is usual. Needs both water probes.')})))));
+   more: t(c.kind === 'radiators' ? 'After the heat the pump keeps running while the water to the radiators is still at least 2 °C warmer than the water back, so the radiators take up the remaining heat. It stops sooner once that difference is gone or a room is warm enough; this is the longest it runs on. 30 minutes is usual. Needs both water probes.' : 'After the heat the pump keeps running while the water to the floor is still at least 2 °C warmer than the water back, so the floor takes up the remaining heat. It stops sooner once that difference is gone or a room is warm enough; this is the longest it runs on. 30 minutes is usual. Needs both water probes.')})))));
 }
 
 /* ---- Comfort and boiler care: a compact list; each setting its own small screen inside the page ---- */
@@ -570,30 +594,53 @@ function care(ctx) {
  return h('div', {class: 'ht-care'}, listView, subView);
 }
 
-const SCREENS = {flow, limits, circuits, care};
+// A radiator group with its own pump on the manifolds' list (decision 7): its three fields of 1.4.12, as on #heating/circuits; `note`:
+// what the manifolds' part says above them (V17: an empty group).
+function radiatorCard(ctx, r, note) {
+ const {kit, t} = ctx;
+ return kit.card({title: r.name || t('Radiator circuit'), icon: 'radiator', cls: 'form', summary: (r.rooms || []).join(', ') || null, data: {circuit: r.id}}, note || null, kit.h('div', {class: 'fields'},
+  ctx.field('toggle', `control:${r.id}`, {label: t('Pump control by the Hub'), help: t('The Hub switches the pump itself while it controls the boiler.'),
+   more: t('On: the Hub switches the pump on and off itself, but only while it controls the boiler. Off: it only shows what it would do.')}),
+  ctx.field('stepper', `max_supply_c:${r.id}`, {label: t('Highest water temperature to the floor'), unit: '°C', step: 1, min: 30, max: 70, help: kit.together(t('50 °C is usual for a floor.'))}),
+  ctx.field('stepper', `run_on_max_minutes:${r.id}`, {label: t('Run on at most (minutes)'), step: 1, min: 0, max: 120, help: t('30 minutes is usual; needs both water probes.')})));
+}
+// 1.4.13: the manifolds' screens are the part's; they get the section's learn block and radiator card.
+const manifoldScreen = draw => ctx => draw({...ctx, learnBlock: c => learnBlock(ctx, c), radiatorCard: (r, note) => radiatorCard(ctx, r, note)});
+const SCREENS = {flow, limits, circuits, care, manifolds: ctx => manifoldScreen(manifoldPart.manifoldList)(ctx), manifold: ctx => manifoldScreen(manifoldPart.manifoldForm)(ctx)};
 // 1.4.5 (HA-PANEL-145, the module budget): Boiler settings is its own module (emthera-settings-heating_boiler.js), loaded
 // with this one; this section registers once its part is here, with the part's texts and errors, so no screen draws
 // before it can. A part that does not load leaves the section unloaded, as a section module that does not load.
-const PARTS = ['heating_boiler'];
-let boilerSettings = null, registered = false;
+const PARTS = ['heating_boiler', 'heating_manifold'];
+let boilerSettings = null, manifoldPart = null, registered = false, sayNow = key => key;
 function register() {
  const parts = PARTS.map(name => window.OpenThermostatSettingsParts?.[name]);
  if (registered || parts.some(part => !part)) return;
  registered = true;
  window.removeEventListener('openthermostat-settings-part', register);
  ({boilerSettings} = parts[0]);
+ manifoldPart = parts[1];
  const texts = {nl: Object.assign({}, TEXTS.nl, ...parts.map(part => part.texts.nl))};
  const errors = Object.assign({}, ERRORS, ...parts.map(part => part.errors));
  for (const part of parts) part.useErrors?.(errors);
  (window.OpenThermostatSettingsSections ||= []).push(['heating', {
- title: (model, item) => (item === 'boiler' && model?.preview !== false ? 'Boiler settings (preview)' : TITLES[item] || 'Heating and boiler'),
+ // ronde 4 (V13): the old address #heating/circuits on a Hub with the manifolds' form shows the manifolds under their own title
+ title: (model, item) => (item === 'boiler' && model?.preview !== false ? 'Boiler settings (preview)' : item === 'manifold' || model?.screen === 'manifolds' ? 'Manifold'
+  : item === 'manifold/new' ? 'New manifold' : String(item).startsWith('manifold/') ? manifoldTitle(model) : TITLES[item] || 'Heating and boiler'),
+ // A manifold's form goes back to the list of the manifolds.
+ parent: item => (String(item).startsWith('manifold/') ? {route: '#heating/manifold', label: 'Manifold'} : null),
+ // After a new manifold or a removal: the list of the manifolds.
+ saved: (model, item) => (item === 'manifold/new' || (String(item).startsWith('manifold/') && model?.removed) ? '#heating/manifold' : null),
  // F-2a: the introduction of the pump circuits is about the pump switch of an old circuit; a screen of manifolds only does not carry it.
- subtitle: (model, item) => (item === 'circuits' && model?.circuits?.length && model.circuits.every(c => c.slim) ? null : SUBTITLES[item] || null),
+ subtitle: (model, item) => (model?.screen === 'manifolds' || (item === 'circuits' && model?.circuits?.length && model.circuits.every(c => c.slim)) ? null : SUBTITLES[item] || null),
  texts,
  errors,
  cards: true,
  values,
- toSave: (v, m) => (m.screen === 'limits' && warnings(v, m).length ? {...v, confirmed: true} : v),
+ toSave: (v, m) => (m.screen === 'manifold' ? manifoldPart.formRequest(v, m, sayNow) : m.screen === 'limits' && warnings(v, m).length ? {...v, confirmed: true} : v),
+ // V14: an old circuit's earlier answer stands until its form is saved: Save without a change (the bar says nothing of a change).
+ unsaved: m => m.screen === 'manifold' && !!manifoldPart.oldNotice(m),
+ // ronde 8 (S2): the Hub would remove a manifold nobody named: its one question
+ wouldGo: (...a) => manifoldPart.wouldGo(...a),
  confirm: (v, m, ctx) => {
   const found = m.screen === 'limits' ? warnings(v, m) : [];
   return found.length ? {title: ctx.t('Keep this highest water temperature?'), text: found.map(([key, values]) => ctx.t(key, values)).join(' '),
@@ -601,7 +648,8 @@ function register() {
  },
  // The style of this section goes first; Boiler settings draws itself (its dialogs hang on this element, not on what it redraws).
  render: ctx => {
-  const {h} = ctx.kit, screen = ctx.model.screen || 'list', root = h('div', {class: 'ot-heating', 'data-screen': screen}, h('style', {text: CSS}));
+  const {h} = ctx.kit, screen = ctx.model.screen || 'list', root = h('div', {class: 'ot-heating', 'data-screen': screen}, h('style', {text: CSS + manifoldPart.css}));
+  sayNow = ctx.t;
   root.append(screen === 'boiler' ? boilerSettings(ctx, root) : (SCREENS[screen] || list)(ctx));
   return root;
  }

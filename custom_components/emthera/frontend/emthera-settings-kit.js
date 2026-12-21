@@ -561,13 +561,13 @@ function entityPicker(o) {
  return api;
 }
 
-// Resolves true for the action.
+// Resolves true for the action. ``text``: one sentence, or a list of paragraphs (1.4.13: the Hub's question about a removal).
 function confirmDialog(root, {title, text, confirm, cancel, danger, lang = 'en'}) {
  return new Promise(resolve => {
   const t = k => translate(lang, k);
   const dialog = h('dialog', {class: 'confirm', 'aria-labelledby': 'ot-confirm-title', 'aria-describedby': 'ot-confirm-text'});
   const done = answer => { dialog.close(); dialog.remove(); resolve(answer); };
-  dialog.append(h('h3', {id: 'ot-confirm-title', text: title}), text ? h('p', {id: 'ot-confirm-text', text}) : '',
+  dialog.append(h('h3', {id: 'ot-confirm-title', text: title}), ...[].concat(text || []).map((x, i) => h('p', i ? {text: x} : {id: 'ot-confirm-text', text: x})),
    h('div', {class: 'actions'}, button(cancel || t('Cancel'), () => done(false), 'text', {'data-cancel': ''}),
     button(confirm, () => done(true), danger ? 'filled danger' : 'filled', {'data-confirm': ''})));
   dialog.addEventListener('cancel', e => { e.preventDefault(); done(false); });

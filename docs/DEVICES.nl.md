@@ -48,6 +48,68 @@ Zigbee2MQTT op dezelfde MQTT-broker, ook als Home Assistant weg is. Kies voor el
 Een bericht dat de Hub niet kan lezen (te groot, afgebroken, geen apparaatstatus) valt nooit weg: de pagina
 **Diagnose → Diagnose en systeemlog** van de Hub en het tabblad **Diagnose** in Home Assistant zeggen "Berichten die de Hub niet kon lezen sinds hij startte: 3, laatste: zigbee2mqtt/…, te groot (7,1 KB)". Zet die regel in je melding.
 
+## Een Shelly-radiatorkraan rechtstreeks met de Hub koppelen
+
+De Hub kan een Shelly-radiatorkraan zelf koppelen, zonder Shelly-gateway en zonder de app van Shelly. Je koppelt hooguit acht kranen zo.
+
+**Wat je nodig hebt**
+
+- Een Shelly BLU TRV, een Shelly-radiatorkraan met Bluetooth.
+- Software 1.5.0 of nieuwer op de kraan. Dat staat ook op het eerste scherm: "De kraan heeft software 1.5.0 of nieuwer nodig. Werk hem eerst bij met de app van Shelly." Is de kraan ouder, dan zegt de Hub: "Deze kraan heeft te oude software. Werk hem bij met de app van Shelly (nodig: 1.5.0 of nieuwer) en zoek daarna opnieuw."
+- Een ruimte in de Hub. Staat er nog geen, voeg die dan eerst toe op de pagina **Ruimtes**.
+
+**Koppelen**
+
+1. Open **Instellingen → Apparaten** en tik op **Apparaat toevoegen**. Kies **Radiatorkraan**.
+2. Leg de kraan naast de Hub. Tik op **Zoeken**.
+3. Kies je kraan. Zie je meer kranen? Dat zijn andere Shelly-kranen in huis. Die van jou ligt naast de Hub en staat bovenaan.
+4. Druk één keer kort op de knop van de kraan. Tik daarna op **Koppelen**. De kraan staat na de druk 30 seconden klaar om te koppelen.
+5. Vraagt de kraan om een code? Vul die in. Je vindt hem in de handleiding van de kraan.
+6. Geef de kraan een naam en een ruimte en tik op **Opslaan**.
+
+Je kraan staat nu in de lijst van **Apparaten**, en in zijn ruimte. De Hub zet het aansturen van de kranen in die ruimte zelf aan. Stuurt de Hub de kranen aan, dan staat er: "Opgeslagen. De Hub stuurt de kranen in (de ruimte) nu aan." Anders staat er: "Opgeslagen. De Hub stuurt de kranen pas aan als hij ook de ketel aanstuurt. Dat doet hij nu niet." Hingen er in die ruimte al kranen die de Hub bewust niet aanstuurde, dan stuurt hij die vanaf nu ook aan. Uitzetten kan op de pagina van de ruimte.
+
+**Als het niet lukt**
+
+- "Geen kraan gevonden." Leg de kraan naast de Hub, controleer of er een batterij in zit en zoek opnieuw.
+- "Koppelen is niet gelukt." Druk één keer op de knop van de kraan en probeer het opnieuw.
+- Lukt het twee keer niet, dan staat er: "Zet de kraan terug naar de fabrieksinstelling: houd de knop 30 seconden ingedrukt. De kraan vergeet dan al zijn instellingen."
+- "Deze kraan vraagt om een code die de Hub niet kan gebruiken." Zo'n kraan kun je wel via een Shelly-gateway gebruiken: voeg de gateway toe bij **Shelly-apparaat**.
+- "Je hebt al 8 kranen rechtstreeks met de Hub gekoppeld. Meer kan niet." Dit staat er al voor het zoeken. Verwijder eerst een kraan in de lijst.
+
+**Een kraan die eerst achter een Shelly-gateway hing**
+
+Na het koppelen vraagt de Hub: "Had je deze kraan al in gebruik via de Shelly-gateway? Kies dan welke kraan het was." De ruimte en de instellingen gaan mee en de oude kraan gaat uit zijn ruimte. De oude kraan staat dan nog wel bij de gateway. Open **Apparaten**, tik op de gateway en haal de oude kraan daar weg met de knop ×. Doe je dat niet, dan staat de kraan twee keer in de lijst.
+
+**Wat de toestand van een kraan betekent**
+
+Elke kraan in de lijst van **Apparaten** heeft een toestand; is die niet goed, dan staat hij er kort bij. Tik op de kraan voor de uitleg.
+
+| Toestand | Wat het betekent | Wat je doet |
+| --- | --- | --- |
+| Wacht op de radiochip | De radiochip van de Hub werkt nu niet, dus de kraan krijgt geen nieuwe temperatuur. | Wacht even. Blijft het zo, tik op **Naar Software bijwerken**. |
+| Nieuwe software nodig | De kraan heeft te oude software en is niet meer aan de Hub gekoppeld. | Werk de kraan bij met de app van Shelly en koppel hem daarna opnieuw. |
+| Opnieuw koppelen nodig | De kraan is niet meer aan de Hub gekoppeld. | Tik op **Opnieuw koppelen**. |
+| Wacht tot morgen | De Hub heeft de kraan vandaag al vaak bijgestuurd en spaart de batterij. De kraan houdt zijn laatste temperatuur. | Niets. |
+| Antwoordt niet | De Hub probeerde twee keer achter elkaar deze kraan een opdracht te sturen en kreeg geen antwoord. | Controleer de batterij. Helpt dat niet, dan staat de kraan misschien te ver van de Hub. |
+| Nu niet gehoord | De Hub luistert nu niet naar Bluetooth en hoort deze kraan daarom niet. | Zet bij **Instellingen → Systeem → Netwerk → Geavanceerd** de Bluetooth-scantijd op 1 of hoger. Of tik op **Naar Netwerk**. |
+| Al ... niet gehoord | De Hub heeft de kraan al een tijd niet gehoord. | Controleer de batterij. Helpt dat niet, dan staat de kraan misschien te ver van de Hub. |
+
+**Nieuwe software voor de radiochip**
+
+De software voor de radiochip reist mee in de software van de Hub. Je hoeft er niets apart voor te downloaden. Na een update van de Hub zet de Hub de nieuwe radiosoftware zelf klaar. Staat er op **Software bijwerken**, bij **Radiochip**, "Er staat nieuwe software klaar voor de radiochip", tik dan op **Radiochip bijwerken**. Onder **Details** zie je welke software de radiochip nu draait. Terwijl de radiochip wordt bijgewerkt, luistert hij niet mee en krijgen kranen die rechtstreeks met de Hub gekoppeld zijn geen nieuwe opdrachten. Ze houden hun laatste temperatuur en de verwarming gaat door.
+
+**Opnieuw koppelen en een kraan verwijderen**
+
+Tik in de lijst op de kraan. Daar staan **Opnieuw koppelen** en **Kraan verwijderen**. Bij opnieuw koppelen kies je dezelfde kraan weer; hij houdt zijn naam en zijn ruimte. Bij verwijderen haalt de Hub de kraan uit zijn ruimte weg. Wil je hem weer gebruiken, dan koppel je hem opnieuw. Een kraan die de Hub vergeten is, staat nog in de lijst met de toestand die erbij hoort.
+
+**Wat niet kan**
+
+- Een kraan die rechtstreeks met de Hub gekoppeld is, kan in deze versie alleen een radiatorkraan zijn.
+- Openhouden werkt alleen bij een kraan achter een Shelly-gateway. Staat het aan voor de oude kraan, dan weigert de Hub het verplaatsen. Zet dan op de pagina **Ruimtes**, in die ruimte, "Deze radiator openhouden als weg voor het water" uit.
+- De kraan van de verdeler blijft aan zijn gateway.
+- De Hub weet niet hoe ver deze kraan openstaat. Hij geeft de kraan alleen een temperatuur.
+
 ## De apparatentabel
 
 De tabel wordt gemaakt uit de testverzameling (`test/fixtures/devices/`) door `tools/dev/device_matrix.py`, dus hij
@@ -87,3 +149,7 @@ zegt precies wat de tests bevatten.
 | Nefit TopLine AquaPower+ HRC 25/CW6 | EMS Classic, rechtstreeks op de bus (product 115, versie 3.6), met een boiler (voorraadvat) | Bevestigd met een echte opname | De berichten 0x18 en 0x34 van de ketel, warm water met een voorraadvat (test_dhw_episodes). | Alleen de regels 0x18 en 0x34 van de ketel uit de opname staan hier. |
 
 <!-- END device matrix -->
+
+### Eén apparaat per adres op de EMS-draden
+
+Op de EMS-draden heeft elk apparaat een eigen adres en de Hub gebruikt er één. Een apparaat met hetzelfde adres als de Hub, bijvoorbeeld een EMS-ESP of het gereedschap van een monteur, laat de Hub niets meer naar de ketel sturen. De Hub zegt dan *Een ander apparaat gebruikt het adres van de Hub* en heeft een knop **Hub herstarten**. Haal dat apparaat los van de ketel, of geef de Hub een ander adres bij **Instellingen → Installatie → Installatie doorlopen** (*Adres van de Hub op EMS*, alleen op een Hub met een EMS-ketel en alleen zolang de Hub de ketel niet regelt, of zolang een ander apparaat het adres van de Hub gebruikt: dan stuurt de Hub toch niets), en herstart de Hub. Op een nieuw adres regelt de Hub de ketel pas nadat je de overname daar opnieuw bevestigt. Een andere verbinding houdt het bewaarde adres. Ga je terug naar oudere software, dan geldt weer het oude adres: een apparaat op dat adres kan de Hub dan weer stilzetten; na een nieuwe update start de Hub weer op het bewaarde adres. *Voor de installateur:* ga je onder het slot van het nieuwe adres terug naar het oude, dan geldt de overname van het oude adres meteen weer, en kan de ketel nog een warmtevraag van het nieuwe adres vasthouden.

@@ -26,7 +26,7 @@ const TEXT = {title: 'The boiler now', no_data: 'No values are coming from the b
  code_bare: 'Display code {display_code}', code_fault: '{severity} · display code {display_code}', link: 'connection with the boiler: {state}', link_good: 'good',
  link_none: 'none', dhw: 'hot water: {state}', yes: 'yes', no: 'no', flow: 'Water to heating', asked: 'Hub asks {flow} °C',
  asked_sent: 'Hub asks {flow} °C, sent {sent} °C',
- would_ask: 'Hub would ask {flow} °C', no_request: 'no request', ceiling: 'normally at most {flow} °C', back: 'Water back',
+ would_ask: 'Hub would ask {flow} °C', no_request: 'no request', lost_heat: 'The Hub no longer knows how warm it is in the house. In another room it is colder than 8 °C, so it keeps the boiler on a low setting.', lost_none: 'The Hub no longer knows how warm it is in the house. It is not asking the boiler for heat now, and your house can cool down.', ceiling: 'normally at most {flow} °C', back: 'Water back',
  difference: 'difference {n} °C', power: 'Burner power', power_off: 'burner off', power_low: 'low fire, calm', power_mid: 'medium fire',
  power_full: 'full fire', power_above: 'hot water can go above 100 %', starts: 'Starts in the last hour', calm: 'calm', often: 'switching on and off too often', today: 'today {n}',
  no_e32: 'No data from the Hub', resting: 'Resting'};
@@ -415,7 +415,9 @@ class OpenThermostatBoilerNow extends HTMLElement {
   const flow = this.value(c.flow), back = this.value(c.return);
   const flowWhole = flow === null ? null : Math.round(flow), backWhole = back === null ? null : Math.round(back);
   if (c.flow) list.push(this.figure('flow', c.flow, this.t('flow'), flowWhole === null ? null : this.number(flowWhole), this.unit(c.flow),
-   [whole(this.asked()), whole(this.ceiling(), true)]));
+   // R13 P11 (6): the sentence of "the Hub no longer knows how warm it is" is a sentence, not a figure with a unit: its spaces stay spaces,
+   // or a phone breaks it in the middle of a word.
+   [this.lostWords() ? this.asked() : whole(this.asked()), whole(this.ceiling(), true)]));
   if (c.return) {
    // The difference of the two numbers as they are shown (41 and 34: 7), never one the eye cannot check.
    const difference = flowWhole !== null && backWhole !== null ? this.inUnit(this.t('difference', {n: this.number(flowWhole - backWhole)}), c.return) : null;
@@ -451,6 +453,10 @@ class OpenThermostatBoilerNow extends HTMLElement {
  // the Hub would ask is the integration's one value (would_c of the flow source sensor, config `ceiling`:
  // e32_flow.would_now, the curve card's too), never the request itself; without it nothing is said. A Hub that does not
  // report what is sent: the trial run and a takeover not confirmed send nothing and say the request as before.
+ lostWords() {
+  const a = this.st(this._config.request)?.attributes || {};
+  return 'sent_flow_c' in a && a.control === 'stopped_measurement_lost' && numeric(a.sent_flow_c) !== null;
+ }
  asked() {
   const st = this.st(this._config.request), flow = known(st) ? numeric(st.state) : null;
   if (flow === null) return null;
@@ -461,6 +467,9 @@ class OpenThermostatBoilerNow extends HTMLElement {
    const source = this.st(this._config.ceiling), would = source && source.state !== 'unavailable' ? numeric(source.attributes?.would_c) : null;
    return would === null ? null : this.inUnit(this.t('would_ask', {flow: this.number(shown(would))}), this._config.request);
   }
+  // R13 round 3 (P9): every room that is on lost its reading and the Hub still holds the boiler: say what it means, not a figure.
+  if (reported && a.control === 'stopped_measurement_lost' && celsius !== null)
+   return celsius > 0 ? this.inUnit(this.t('lost_heat', {flow: this.number(shown(celsius))}), this._config.request) : this.t('lost_none');
   if (reported ? celsius <= 0 : flow <= 0) return driving ? this.t('no_request') : null;
   const sent = celsius === null || celsius <= 0 ? null : shown(celsius);
   // Something is sent without a request of the rooms (frost while a confirmation is awaited): what is sent, as asked.

@@ -49,6 +49,68 @@ A message the Hub cannot read (too large, cut off, not a device state) is never 
 **Diagnostics → Diagnostics and system log** and Home Assistant's **Diagnostics** tab (Connection with the Hub) say
 "Messages the Hub could not read since it started: 3, last: zigbee2mqtt/…, too large (7.1 KB)". Put that line in your report.
 
+## Pairing a Shelly radiator valve straight with the Hub
+
+The Hub can pair a Shelly radiator valve itself, without a Shelly gateway and without the Shelly app. You can pair up to eight valves this way.
+
+**What you need**
+
+- A Shelly BLU TRV, a Shelly radiator valve with Bluetooth.
+- Software 1.5.0 or newer on the valve. The first screen says so too: "The valve needs software 1.5.0 or newer. Update it with the Shelly app first." If the valve is older, the Hub says: "This valve has software that is too old. Update it with the Shelly app (1.5.0 or newer is needed), then search again."
+- A room in the Hub. If there is none yet, add one first on the **Rooms** page.
+
+**Pairing**
+
+1. Open **Settings → Devices** and tap **Add a device**. Choose **Radiator valve**.
+2. Put the valve next to the Hub. Tap **Search**.
+3. Choose your valve. Do you see more valves? Those are other Shelly valves in your home. Yours is next to the Hub and on top.
+4. Press the button on the valve once, briefly. Then tap **Pair**. The valve is ready to pair for 30 seconds after you press.
+5. Does the valve ask for a code? Enter it. You find it in the valve's manual.
+6. Give the valve a name and a room, and tap **Save**.
+
+Your valve is now in the list of **Devices**, and in its room. The Hub switches on driving the valves in that room by itself. If the Hub drives the valves, it says: "Saved. The Hub now drives the valves in (the room)." Otherwise it says: "Saved. The Hub drives the valves only when it also drives the boiler. It does not do that now." If there were valves in that room that the Hub did not drive on purpose, it drives those from now on too. You can switch it off on the page of the room.
+
+**If it does not work**
+
+- "No valve found." Put the valve next to the Hub, check that it has a battery and search again.
+- "Pairing did not work." Press the button on the valve once and try again.
+- If it fails twice, the screen says: "Put the valve back to its factory settings: hold its button for 30 seconds. The valve then forgets all its settings."
+- "This valve asks for a code that the Hub cannot use." You can use such a valve through a Shelly gateway: add the gateway under **Shelly device**.
+- "You have already paired 8 valves straight with the Hub. You cannot pair more." This is said before the search. Remove a valve in the list first.
+
+**A valve that used to hang behind a Shelly gateway**
+
+After pairing, the Hub asks: "Did you already use this valve through the Shelly gateway? Then choose which valve it was." The room and the settings move along and the old valve leaves its room. The old valve is then still listed with the gateway. Open **Devices**, tap the gateway and remove the old valve there with the × button. If you do not, the valve is in the list twice.
+
+**What the state of a valve means**
+
+Every valve in the list of **Devices** has a state; if it is not good, it shows briefly in the list. Tap the valve for the explanation.
+
+| State | What it means | What you do |
+| --- | --- | --- |
+| Waiting for the radio chip | The radio chip of the Hub is not working now, so the valve gets no new temperature. | Wait a moment. If it stays like this, tap **To Software update**. |
+| Needs new software | The valve has software that is too old and is no longer paired with the Hub. | Update the valve with the Shelly app, then pair it again. |
+| Pairing needed again | The valve is no longer paired with the Hub. | Tap **Pair again**. |
+| Wait until tomorrow | The Hub has already adjusted this valve many times today and saves the battery. The valve keeps its last temperature. | Nothing. |
+| Not answering | The Hub tried twice in a row to send this valve a command and got no answer. | Check its battery. If that does not help, the valve may be too far from the Hub. |
+| Not heard now | The Hub is not listening to Bluetooth now, so it does not hear this valve. | Under **Settings → System → Network → Advanced**, set the Bluetooth scan time to 1 or more. Or tap **To Network**. |
+| Not heard for (a time) | The Hub has not heard this valve for a while. | Check its battery. If that does not help, the valve may be too far from the Hub. |
+
+**New software for the radio chip**
+
+The software for the radio chip travels along inside the software of the Hub. You do not have to download anything separately. After an update of the Hub, the Hub gets the new radio software ready by itself. If **Software update**, under **Radio chip**, says "New software is ready for the radio chip", tap **Update radio chip**. Under **Details** you see which software the radio chip runs now. While the radio chip is being updated, it does not listen and valves paired straight with the Hub get no new commands. They keep their last temperature and the heating carries on.
+
+**Pairing again and removing a valve**
+
+Tap the valve in the list. There you find **Pair again** and **Remove valve**. When you pair again you choose the same valve; it keeps its name and its room. When you remove it, the Hub takes the valve out of its room. To use it again, pair it again. A valve the Hub has forgotten stays in the list with the state that belongs to it.
+
+**What does not work**
+
+- A valve paired straight with the Hub can only be a radiator valve in this version.
+- Keeping open only works for a valve behind a Shelly gateway. If it is on for the old valve, the Hub refuses the move. On the **Rooms** page, in that room, switch off "Keep this radiator open as the water's path".
+- The valve of the manifold stays on its gateway.
+- The Hub does not know how far this valve is open. It only gives the valve a temperature.
+
 ## The device matrix
 
 The table is generated from the test collection (`test/fixtures/devices/`) by `tools/dev/device_matrix.py`, so it

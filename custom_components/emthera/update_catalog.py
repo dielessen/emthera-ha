@@ -50,7 +50,7 @@ BASE_URL = f"https://{HOST}/v1/"
 REHEARSAL_BASE_URL = f"https://{HOST}/v1-test/"      # the practice folder (plan D.5); only a rehearsal client uses it
 USER_AGENT = "emthera-ha-updater"                      # fixed: no version, no name, no address
 FETCH_TIMEOUT = 30                                     # seconds per request (the plan's C.1)
-FILE_TIMEOUT = 300                                     # seconds for a firmware file (3.5 MB over a slow line)
+FILE_TIMEOUT = 300                                     # seconds for a firmware file (up to 5,898,240 bytes: at least 19.7 kB/s)
 RETRY_AFTER = 10                                       # seconds before the one retry of a torn pair (spec 5.3)
 SIG_MAX_BYTES = 96                                     # a signature line is exactly 95
 NOTES_MAX_BYTES = 16384                                # spec 3.4
@@ -103,8 +103,10 @@ SLOT_BYTES = {"e32v2": 3670016,  # the gateway's smaller OTA slot (0x380000)
               "hub": 3932160}    # the Hub's OTA slots (0x3C0000, layout v2)
 SLOT_MAX = max(SLOT_BYTES.values())   # the bound before the product is known
 # 1.4.10 (G7): a Hub that reports the size of its next update slot (app_slot_bytes in /status/version) is offered a
-# release up to the smaller of this ceiling and that slot. A Hub that reports none (1.4.9 and older), or a report that
-# is not a positive whole number (0 is what the Hub says when it has no slot), keeps 3,932,160. The gateway never has it.
+# release up to the smaller of this ceiling and that slot. 1.4.13 (EISEN-GRENS-OMHOOG-1413 G2): 0 is what the Hub says
+# when it has no slot; then nothing is offered or sent, as the Hub itself does (UpdateCatalog.h hubBound). A Hub that
+# reports none (1.4.9 and older), or a report that is not a whole number of at least 0, keeps 3,932,160 (what a Hub on
+# 1.4.9 reads). The gateway never has it.
 HUB_SIZE_CEILING = 5898240
 
 
@@ -113,7 +115,7 @@ def size_bound(product, device=None):
     hi = SIZE_BOUNDS[product][1]
     if product == "hub" and isinstance(device, dict):
         slot = device.get("app_slot_bytes")
-        if type(slot) is int and slot > 0:
+        if type(slot) is int and slot >= 0:
             return min(HUB_SIZE_CEILING, slot)
     return hi
 RANK = {"alpha": 0, "beta": 1, "rc": 2, None: 3}
@@ -593,7 +595,7 @@ def parse_trailer(data, slot_bytes=None):
     n = len(data)
     if n < TRAILER_BYTES + IMAGE_MIN:
         return None, "trailer_truncated"
-    if n > (slot_bytes or SLOT_MAX):
+    if n > (SLOT_MAX if slot_bytes is None else slot_bytes):   # a bound of 0 (a Hub without a slot) takes nothing
         return None, "size_out_of_range"
     t = bytes(data[-TRAILER_BYTES:])
     if t[:8] != TRAILER_MAGIC:
@@ -892,37 +894,6 @@ class CatalogClient:
         if reason != "none":
             raise CatalogError(reason)
         if check_against_release(info, release) != "none":
-            raise CatalogError("file_list_mismatch")
-        return data, info
-
-    async def async_fetch_container(self, session, release, *, hub_version, link_protocol, board=None):
-        """The radio container of ``release`` (a hub-radio release of a CatalogCheck), verified in full before anything is
-        sent to the Hub: its size and SHA-256 from the list, then the container's own checks in the Hub's order
-        (radio_container.verify_container: structure, the Hub's policy, the signature, the parts), then the binding to the
-        list entry (build id, version, target, link protocol range, lowest Hub version). Returns (bytes, info). Raises
-        CatalogError with the stable name of the first failed check."""
-        from . import radio_container as rc
-        size = release["size"]
-        lo, hi = SIZE_BOUNDS["hub-radio"]
-        if not is_int(size) or not lo <= size <= hi:
-            raise CatalogError("size_out_of_range")
-        data = await self._get(session, release["file"], size, FILE_TIMEOUT)
-        if len(data) != size:
-            raise CatalogError("size_mismatch")
-        if hashlib.sha256(data).hexdigest() != release["sha256"]:
-            raise CatalogError("hash_mismatch")
-        try:
-            info = rc.verify_container(data, self._key_table(), board=board or BOARDS["hub-radio"],
-                                       link_protocol=link_protocol, hub_version=hub_version)
-        except rc.RadioContainerError as err:
-            raise CatalogError(err.reason) from None
-        lp = release.get("link_protocol") or {}
-        bound = (release.get("build_id") == info["build_id"] and release.get("target") == info["target"]
-                 and release.get("board") == info["board"] and (lp.get("min"), lp.get("max")) == info["protocol"]
-                 and release.get("min_hub") == "%d.%d.%d" % info["hub_min"]
-                 and parse_version(release.get("version")) is not None
-                 and parse_version(release["version"])[:3] == tuple(info["version"]))
-        if not bound:
             raise CatalogError("file_list_mismatch")
         return data, info
 

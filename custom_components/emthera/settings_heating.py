@@ -14,7 +14,11 @@ The screens (the panel's item; ``#heating/<item>``):
   Configure's step e32_flow_limits. A warning (floor heating above 50 °C, above the boiler's own maximum) is a
   question in the panel; the save after it says ``confirmed``.
 - ``circuits``: per heating circuit with a pump, Pump control by the E32, the highest water temperature to the floor
-  and the run-on at most (``e32_shelly.pump_changes``, ``ShellyLink.async_pump_settings``).
+  and the run-on at most (``e32_shelly.pump_changes``, ``ShellyLink.async_pump_settings``). 1.4.13: only on a Hub without
+  the feature ``manifolds.v1`` (and the old gateway), as in 1.4.12, with one line that the Hub must be updated first.
+- ``manifold``, ``manifold/<id>``, ``manifold/new`` (1.4.13, MANIFOLD-HA, on a Hub with ``manifolds.v1``): the row
+  "Manifold" replaces "Heating circuits"; the list of the manifolds and the form of one, drawn from the Hub's answer and
+  saved as one request with the Hub's version (manifold_form.py).
 - ``care``: Comfort and boiler care, every knob automatic or your value in one save (``e32_care.changes_for``), and
   the two actions "Back to automatic for all" and "Back to start values" (``{"action": "auto_all" | "reset"}``).
   Read from the E32 on every opening (its self-tuning moves the values), as Configure does.
@@ -146,20 +150,34 @@ def _list(hass, entry):
                   "maximum": flow_shown(high, unit) if type(high) is int else None}
     link = _flow_link(hass, entry)
     settings = getattr(link, "settings", None)
+    from .manifold_form import supported
     circuits = [_card(hub, circuit_id, circuit) for circuit_id, circuit in (getattr(hub, "circuits", None) or {}).items()
                 if CIRCUIT_ID.fullmatch(str(circuit_id)) and pump_of(circuit) is not None]
-    return {"unit": unit, "limits": limits,
+    # 1.4.13 (H1): on a Hub with the manifolds' feature the row "Manifold" is always there (also without one); it replaces
+    # "Heating circuits". Its line: the manifolds' names from the last record read (no Hub read here).
+    manifolds = _manifold_names(hub) if supported(hub) else None
+    return {"unit": unit, "limits": limits, **({"manifolds": manifolds} if manifolds is not None else {}),
             "flow_offered": link is not None and not link.unsupported,
             "flow": _options(settings) if type(settings) is dict else None,
             "care_offered": care_offered(hass, entry),
             "care": {"yours": len(settings["tuning_manual"])} if type(settings) is dict and "tuning_manual" in settings else None,
-            "circuits": circuits,
+            "circuits": circuits if manifolds is None else [],
             "boiler_choice": _boiler_choice(hass, entry),
             "boiler_settings": boiler_settings_offered(hass, entry),
             # 1.4.4: Learn again: house (e32_learned.py), only on firmware that offers it.
             "relearn": _relearn(hub),
             "live": {"minimum_now": _minimum_now(hub, unit) if limits and limits["automatic"] else None,
                      "boiler_settings": _boiler_now(hass, entry)}}
+
+
+def _manifold_names(hub):
+    """The manifolds of the last record read, for the row's line: [{id, name (its own, or None: the panel says the Hub's word
+    by its place, n)}], the floor circuits in the record's order (an old floor circuit is a manifold on this Hub too, H8);
+    [] before a record was read."""
+    from .floor_circuits import circuits_of, known_record, named
+    record = known_record(hub)
+    floors_ = [c for c in (circuits_of(record) if record is not None else []) if c.get("kind") == "floor"]
+    return [{"id": c["id"], "name": c["name"].strip() if named(c) else None, "n": i + 1} for i, c in enumerate(floors_)]
 
 
 def _relearn(hub):
@@ -335,9 +353,19 @@ async def _read_circuits(hass, entry):
         for key, value in settings.items():
             model[f"{key}:{circuit['id']}"] = value
     model["circuits"] = cards
+    if _hub_without_manifolds(hub):
+        model["update_hub"] = True  # H6: one line, the Hub must be updated before the manifold can be set here
     if live:
         model["live"] = live
     return model
+
+
+def _hub_without_manifolds(hub):
+    """A Hub (not the old gateway, which keeps its own words) whose software has no manifolds' form yet: known only once Home
+    Assistant read its plan (ronde 4, V13: never "update the Hub" before that)."""
+    from .manifold_form import supported
+    plan = getattr(getattr(hub, "plan", None), "plan", None)
+    return "-hub" in str(getattr(hub, "firmware_version", None) or "") and type(plan) is dict and not supported(hub)
 
 
 def record_circuits_of(record):
@@ -830,6 +858,34 @@ READ = {"flow": _read_flow, "limits": _read_limits, "circuits": _read_circuits, 
 SAVE = {"flow": _save_flow, "limits": _save_limits, "circuits": _save_circuits, "care": _save_care}
 
 
+async def _read_manifold(hass, entry, item):
+    from . import manifold_form as mf
+    _plan_link(hass, entry)
+    if item == "manifold":
+        return await mf.read_list(hass, entry)
+    return await mf.read_form(hass, entry, item.split("/", 1)[1])
+
+
+async def _save_manifold(hass, entry, item, values):
+    from . import manifold_form as mf
+    _plan_link(hass, entry)
+    if item == "manifold" and "request" not in values:
+        await mf.save_list(hass, entry, values)
+        return None
+    answer = await mf.save_form(hass, entry, values)
+    gone = item.split("/", 1)[1] if "/" in item else None
+    if gone not in (None, mf.NEW) and not any(type(m) is dict and m.get("id") == gone for m in answer.get("manifolds") or []):
+        # removed (Remove manifold, or its last room left): the panel goes to the list; this screen is not read again
+        return {"screen": "manifold", "removed": True, "id": gone, "live": {}}
+    return None
+
+
+def _manifold_item(item):
+    """``manifold``, ``manifold/new`` or ``manifold/<id>`` (an id as the Hub makes them: floor, floor2)."""
+    from .manifold_form import _ID
+    return type(item) is str and (item == "manifold" or (item.startswith("manifold/") and _ID.fullmatch(item[9:]) is not None))
+
+
 async def read_heating(hass, entry, item=None):
     if item == "model":
         item = None  # 1.4.12: the address of the screen "Boiler model", which is gone, comes out at the list ("Your boiler")
@@ -838,12 +894,25 @@ async def read_heating(hass, entry, item=None):
         from .ems_devices import products
         await hass.async_add_executor_job(products)  # the list of types names the boiler: read once, off the loop
         return _list(hass, entry)
+    if item == "circuits" and _manifolds_here(hass, entry):
+        item = "manifold"  # 1.4.13: the old address of the circuits opens the manifolds on a Hub with their form
+    if _manifold_item(item):
+        return {**await _read_manifold(hass, entry, item), "screen": "manifolds" if item == "manifold" else "manifold"}
     if item not in READ:
         raise SettingsError("unknown_section")
     return {**await READ[item](hass, entry), "screen": item}  # the panel's module draws the screen its model names
 
 
+def _manifolds_here(hass, entry):
+    from .manifold_form import supported
+    return supported(_hub(hass, entry))
+
+
 async def save_heating(hass, entry, item, values):
+    if item == "circuits" and _manifolds_here(hass, entry):
+        item = "manifold"
+    if _manifold_item(item):
+        return await _save_manifold(hass, entry, item, values)  # None: the core reads the screen again
     if item not in SAVE:
         raise SettingsError("unknown_section")  # the list itself saves nothing
     await SAVE[item](hass, entry, values)

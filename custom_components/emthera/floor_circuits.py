@@ -20,6 +20,12 @@ import re
 F1_MEMBERS = ("name", "in_use")
 # The last firmware of the old gateway with the page Home → Heating settings (the place F-1 removed).
 OLD_PLACE_UNTIL = (1, 4, 6)
+# 1.4.13 (ronde 4, V13; ronde 5, V17): the Hub's software that sets a manifold at Settings → Heating and boiler → Manifold (1.4.12, its
+# menu equal to Home Assistant's); a Hub 1.4.9 to 1.4.11 sets it at the room, under Heating type (WORDS "room_place", as its pages and
+# Home Assistant 1.4.11 said it: the tags hub-v1.4.9 to hub-v1.4.11); for a Hub from before 1.4.9 Home Assistant knows no place and
+# names none (WORDS "no_place"). No text names a place that Hub does not have.
+AT_MANIFOLD_FROM = (1, 4, 12)
+AT_ROOM_FROM = (1, 4, 9)
 _VERSION = re.compile(r"v(\d+)\.(\d+)\.(\d+)-(e32v2|hub)(?:-.*)?")
 # G7: ONE table of the Hub's refusal codes a user of Home Assistant can meet: code -> {where it is met: the error key of the
 # Hub's own sentence}. "plan": a room's save (the room form, Configure and the panel); "valves": a room's radiator valves;
@@ -33,6 +39,11 @@ REFUSALS = {
     "record_too_large": {"plan": "e32_manifold_no_room", "devices": "shelly_record_too_large"},
     "valve_is_manifold_valve": {"valves": "e32_valve_is_manifold_valve"},
     "manifold_valve_in_room": {"valves": "e32_manifold_valve_in_room"},
+    # 1.4.13 (a Shelly BLU TRV paired straight with the Hub): never a floor loop valve, never a manifold's valve.
+    "direct_valve_no_loop": {"valves": "e32_direct_valve_no_loop"},
+    "manifold_valve_via_gateway": {"valves": "e32_manifold_valve_via_gateway", "devices": "manifold_valve_via_gateway"},
+    "keep_open_via_gateway": {"valves": "e32_keep_open_via_gateway"},
+    "invalid_valve_label": {"valves": "e32_valve_label_invalid"},
     "unknown_manifold_valve": {"valves": "e32_valve_is_manifold_valve", "devices": "manifold_valve_taken"},
     "unknown_pump_device": {"devices": "shelly_pump_in_use", "in_manifold": "shelly_pump_in_manifold"},
     "unknown_circuit_probe": {"devices": "shelly_probe_in_use", "in_manifold": "shelly_probe_in_manifold"},
@@ -83,7 +94,8 @@ def is_hard(record, circuit_id):
 
 
 def new_place(version, record=None):
-    """True when the floor is set at the room on the Hub (Rooms → the room → Set up this room → Name and type), False on the old gateway
+    """True when the floor is set on the Hub's own place (1.4.13, H7: Settings → Heating and boiler → Manifold, the same place in
+    Home Assistant's panel; the place "at the room" of before 1.4.12 is gone), False on the old gateway
     up to 1.4.6 (Home → Heating settings). A version above 1.4.6 decides; else the record does (G13: a
     record of before keeps today's words)."""
     found = _VERSION.fullmatch(version) if type(version) is str else None
@@ -93,34 +105,31 @@ def new_place(version, record=None):
     return hub_record(record)
 
 
-# The Hub's own words (floor.js, shelly.js; the Dutch from ui-messages*.js), word for word: test_floor_2a.py checks each.
+# The Hub's own words (floor.js, shelly.js; the Dutch from ui-messages*.js), word for word: test_floor_2a.py checks each. "leaves",
+# "leaves_removed": the words of a Hub of 1.4.12 (a newer Hub asks itself, ronde 8), with "verwijderd" (the slot, V10, Z2).
 WORDS = {
-    "en": {"manifold": "Manifold", "manifold_n": "Manifold {n}", "place": "Rooms → the room → Set up this room → Name and type",
+    "en": {"manifold": "Manifold", "manifold_n": "Manifold {n}", "place": "Settings → Heating and boiler → Manifold",
+           "room_place": "Rooms → the room → Heating type", "no_place": "the Hub's own pages",
            "not_mounted": "not yet mounted", "in_use": "in use", "smart": "Smart",
            "leaves": "When you save, this room leaves manifold {name}.",
            "leaves_removed": "When you save, this room leaves manifold {name}, and the manifold is removed: no other "
                              "room uses it.",
-           "plug_off": "The Hub no longer switches the pump's plug. The plug is off within half an hour and stays off "
-                       "until you switch it on yourself or until it has been without power. Take it out from between, "
-                       "or connect the pump to its own pump switch again.",
-           "plug_on": "The Hub no longer switches the pump's plug. The plug switches the pump on within half an hour "
-                      "and leaves it on. Take it out from between, or connect the pump to its own pump switch again.",
+           "plug_off": "The pump of this manifold goes off within half an hour, and then the floor stays cold. If you want the floor to be warm, take away the smart plug between the pump and the socket. If the pump had its own pump switch, connect the pump to it again.",
+           "plug_on": "The Hub no longer controls the pump of this manifold: that pump goes on within half an hour and stays on. You do not need to do anything.",
            "manifold_line": "Manifold {name}: {facts}",
-           "set_at": "A Smart manifold (valve, probe and plug) is set on the Hub, at the room: {place}.",
+           "set_at": "A Smart manifold (valve, probe and plug) is set on the Hub: {place}.",
            "in_manifold": "In manifold {name}", "valve_of": "Valve of manifold {name}",
            "pump_of": "Switches the pump of manifold {name}."},
-    "nl": {"manifold": "Verdeler", "manifold_n": "Verdeler {n}", "place": "Ruimtes → de ruimte → Ruimte instellen → Naam en soort",
+    "nl": {"manifold": "Verdeler", "manifold_n": "Verdeler {n}", "place": "Instellingen → Verwarming en ketel → Verdeler",
+           "room_place": "Ruimtes → de ruimte → Verwarmingstype", "no_place": "de eigen pagina's van de Hub",
            "not_mounted": "nog niet gemonteerd", "in_use": "in gebruik", "smart": "Slim",
            "leaves": "Bij het opslaan gaat deze ruimte van verdeler {name} af.",
            "leaves_removed": "Bij het opslaan gaat deze ruimte van verdeler {name} af, en de verdeler wordt "
-                             "weggehaald: geen andere ruimte gebruikt hem.",
-           "plug_off": "De Hub schakelt de plug van de pomp niet meer. De plug is binnen een half uur uit en blijft uit "
-                       "tot je hem zelf aanzet of tot hij zonder stroom is geweest. Haal hem ertussenuit, of sluit de "
-                       "pomp weer aan op zijn eigen pompschakelaar.",
-           "plug_on": "De Hub schakelt de plug van de pomp niet meer. De plug zet de pomp binnen een half uur aan en "
-                      "laat hem aan. Haal hem ertussenuit, of sluit de pomp weer aan op zijn eigen pompschakelaar.",
+                             "verwijderd: geen andere ruimte gebruikt hem.",
+           "plug_off": "De pomp van deze verdeler gaat binnen een half uur uit, en dan blijft de vloer koud. Wil je dat de vloer warm wordt, haal dan de slimme plug tussen de pomp en het stopcontact weg. Had de pomp een eigen pompschakelaar, sluit de pomp daar dan weer op aan.",
+           "plug_on": "De Hub regelt de pomp van deze verdeler niet meer: die pomp gaat binnen een half uur aan en blijft aan. Je hoeft niets te doen.",
            "manifold_line": "Verdeler {name}: {facts}",
-           "set_at": "Een verdeler op Slim (kraan, sonde en plug) stel je op de Hub in, bij de ruimte: {place}.",
+           "set_at": "Een verdeler op Slim (kraan, sonde en plug) stel je op de Hub in: {place}.",
            "in_manifold": "In verdeler {name}", "valve_of": "Kraan van verdeler {name}",
            "pump_of": "Schakelt de pomp van verdeler {name}."},
 }
@@ -237,13 +246,13 @@ def room_floor(record, room_id, lang):
             "state": state_word(circuit, lang)}
 
 
-def room_line(record, room_id, lang):
+def room_line(record, room_id, lang, version=None):
     """G10 as one sentence (the panel's line under Heating type, same words): the room's manifold read only, else where
-    a Smart manifold is set."""
+    a Smart manifold is set (the place that Hub has, ``version``)."""
     words = WORDS[lang]
     shown = room_floor(record, room_id, lang)
     if shown is None:
-        return words["set_at"].format(place=words["place"])
+        return words["set_at"].format(place=hub_place(version, lang))
     smart = kind(room_manifold(record, room_id)) != "old"
     return words["manifold_line"].format(name=shown["name"], facts=", ".join(
         ([shown["kind"]] if smart else []) + [shown["state"]]))
@@ -269,9 +278,20 @@ def telemetry_kind(circuit):
     return "slim" if circuit.get("kind") == "floor" and circuit.get("limited_by") == "hub" else "old"
 
 
+def hub_place(version, lang):
+    """Where a manifold is set on a Hub of this ``version``: Settings → Heating and boiler → Manifold from 1.4.12 (and when the version
+    is not known), Rooms → the room → Heating type from 1.4.9 to 1.4.11, and no place before 1.4.9 (Home Assistant does not know it):
+    ronde 4 (V13), ronde 5 (V17)."""
+    found = _VERSION.fullmatch(version) if type(version) is str else None
+    if found is None:
+        return WORDS[lang]["place"]
+    number = tuple(int(x) for x in found.groups()[:3])
+    return WORDS[lang]["place" if number >= AT_MANIFOLD_FROM else "room_place" if number >= AT_ROOM_FROM else "no_place"]
+
+
 def place(version, record, lang, old):
-    """Where the floor is set on the Hub, in its words; ``old`` (the words of before) on the old gateway."""
-    return WORDS[lang]["place"] if new_place(version, record) else old
+    """Where the floor is set on the Hub, in its words (the place that Hub has); ``old`` (the words of before) on the old gateway."""
+    return hub_place(version, lang) if new_place(version, record) else old
 
 
 # What the pointer said before F-2a (the old gateway's pages), per language: the place, and the Home page's card.
@@ -311,7 +331,14 @@ def place_words(hass, entry, record=None):
     lang = lang_of(hass)
     hub = heating_hub(hass, entry)
     if new_place(getattr(hub, "firmware_version", None), record if record is not None else known_record(hub)):
-        here = WORDS[lang]["place"]
+        here = hub_place(getattr(hub, "firmware_version", None), lang)
         return {"place": here, "home_place": ("the Hub: " if lang == "en" else "de Hub: ") + here,
                 **old_circuit_words(lang, True)}
     return {"place": OLD_WORDS[lang][0], "home_place": OLD_WORDS[lang][1], **old_circuit_words(lang, False)}
+
+
+def circuits_none(words):
+    """The reason of Configure's abort "no heating circuit with a pump" for these ``place_words``: its sentence names the Hub's page
+    ("on the Hub's page {place}"), so a Hub whose place Home Assistant does not know (before 1.4.9, ronde 5: V17) gets the same
+    sentence without a page."""
+    return "heating_circuits_none_hub" if words.get("place") in {w["no_place"] for w in WORDS.values()} else "heating_circuits_none"

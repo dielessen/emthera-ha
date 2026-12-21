@@ -63,7 +63,7 @@ const TEXTS = {
   'The tester program is on.': 'Het testerprogramma staat aan.',
   'The tester program is off. Its run and its files are removed from Home Assistant.': 'Het testerprogramma staat uit. De testronde en zijn bestanden zijn uit Home Assistant verwijderd.',
   'The run could not be read just now. Check that the Hub is on, then open this page again.': 'De testronde kon nu niet gelezen worden. Controleer of de Hub aan staat en open deze pagina dan opnieuw.',
-  'Yes, I take part': 'Ja, ik doe mee', 'No, never mind': 'Nee, laat maar',
+  'Yes, I take part': 'Ja, ik doe mee', 'No, do not take part': 'Nee, niet meedoen',
   'Before you start': 'Voor je begint',
   'Seen: {seen} of {total}': 'Gezien: {seen} van {total}',
   'What helps now': 'Wat nu helpt',
@@ -405,7 +405,7 @@ const build = ({ERRORS: errors, notice, actions, bar, upload, errorText}) => {
   if (!local.consent) content.push(h('p', {class: 'help it-why', 'data-part': 'why', text: t('Tick that you understand and take part first.')}));
   return {intro: ot ? t('It takes about half an hour. Read what you agree to first.') : t('It takes about half an hour. Read what you agree to first. Then you choose whether the recording is part of it.'), content,
    main: kit.button(t('Yes, I take part'), () => go(ctx, 2), 'filled', {'data-action': 'agree', disabled: ctx.readOnly || !local.consent || local.working}),
-   quiet: [kit.button(t('No, never mind'), () => ctx.act({tester_enabled: false}), 'text', {'data-action': 'no', disabled: ctx.readOnly})]};
+   quiet: [kit.button(t('No, do not take part'), () => ctx.act({tester_enabled: false}), 'text', {'data-action': 'no', disabled: ctx.readOnly})]};
  }
  function step2(ctx, run) {
   const {kit, t} = ctx, {h} = kit, started = run.state !== 'intro';

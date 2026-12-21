@@ -591,8 +591,9 @@ the coolest water that warms in time, and the free heat. **A fact the Hub has
 not learned yet says what it still needs** ("2 more warm-ups"), never a
 number. The card also shows when Smart warm-up starts, seven dots for the last
 mornings (green: warm on time, from 20 minutes early up to and including 10 minutes late), how far the room model is, and the advice.
-Further down: the water temperature chart, **Yesterday**, and **What it
-changed by itself**. With a plan, **Today's plan** shows what the Hub plans,
+Further down: the water temperature chart and **Yesterday**. What the Hub
+changed in its own settings is under **Diagnostics**, in **What the Hub changed
+by itself**. With a plan, **Today's plan** shows what the Hub plans,
 why, when the room should be warm, and how the last morning went ("This
 morning: 6 minutes early."). On the Hub:
 **Learning → The Hub knows your house**, and on that same page the panel **The
@@ -691,7 +692,7 @@ shows them with each update).
 3. The takeover stays: about two minutes after its restart the Hub controls the
    boiler again, without a question. Only when the boiler or the way the Hub
    talks to it changed does a repair appear (**Settings → System → Repairs**,
-   for example **Confirm again that the Hub may control the boiler**). It says
+   for example **Your confirmation is needed**). It says
    why: choose **Fix** and confirm.
 
 **You see:** the new version on the **Software** entity, and no repair.
@@ -1046,7 +1047,7 @@ doing. This is what you see.
 - **The first night.** The rooms follow their week program. In the morning
   the Hub starts heating early so the room is warm at your program time; in the
   first days that start is an estimate, so a room can be warm a little early or
-  late. A room below 8 °C always asks for heat.
+  late. A room below 8 °C asks for heat.
 - **The next morning.** On the **Learning** tab each room says how the morning
   went ("Yesterday warm at 06:34 (4 min late)") and **The Hub knows your
   house** shows a percentage that rises by itself. A tile that says what it
@@ -1249,13 +1250,13 @@ the cause is gone. Still stuck? See [troubleshooting](INSTALL.md#17-troubleshoot
 | --- | --- | --- |
 | No measurement in a room | The room has had no temperature for 30 minutes. It no longer asks for heat itself and heats along while the boiler heats for a room that does measure. When no room measures at all, the Hub asks the boiler for no heat. | Check the sensor's battery and distance. Give at least one room, preferably the living room, a thermometer the Hub reads itself. |
 | The Hub is not reporting | Home Assistant has not heard the Hub for 10 minutes. | Check the Hub's power and Wi-Fi. |
-| The Hub sends no values | The Hub is online but sends no room and boiler values. | Restart: **Settings → System → Restart device**. |
+| The Hub sends no values | The Hub is online but sends no room and boiler values. | Restart: **Settings → System → Restart Hub**. |
 | Home Assistant lost the Hub | Rooms get no new targets from Home Assistant. | Choose **Configure → Hub connection** again. |
-| Confirm again that the Hub may control the boiler | The Hub controlled your boiler, but something it was confirmed for changed (another boiler, another way to talk to it, a boiler it could not check, or software with new takeover rules). Since 1.4.6 an ordinary update keeps the takeover. It waits for you and only asks for heat for a room below 8 °C. | Choose **Fix** and confirm, or confirm the takeover again in the installation. |
+| Your confirmation is needed | The Hub controlled your boiler, but something it was confirmed for changed (another boiler, another way to talk to it, a boiler it could not check, or software with new takeover rules). Since 1.4.6 an ordinary update keeps the takeover. It waits for you and only asks for heat for a room below 8 °C. | Choose **Fix** and confirm, or confirm the takeover again in the installation. |
 | Waiting for your confirmation | The Hub waits until you confirm it may control the boiler. | Confirm the takeover in the installation: **Settings → Heating and boiler → Boiler test and takeover** has the button **Go to the takeover**. |
 | Another thermostat is still active | Another thermostat still asks the boiler for heat. | Disconnect it from the boiler, then confirm the takeover again. |
 | Boiler does not respond / Cannot reach the boiler | The Hub cannot get its request to the boiler. | Check the boiler cable, and that the boiler is on. |
-| Room measurements lost | The Hub lost the room temperatures and stopped heating. | Check the room sensors: batteries and distance. |
+| The Hub no longer knows how warm it is in the house | No temperature comes in any more from the rooms the Hub heats. If a room that is off is colder than 8 °C, the Hub keeps the boiler on a low setting and your rooms are not kept at the temperature you want. Otherwise it asks the boiler for no heat, and your house can cool down. When a temperature comes in again, heating continues by itself. | Look under Rooms for which thermometer sends nothing any more, and check its battery. |
 | A room stays too cold | It has been too cold for 3 hours, despite heating. | Check the radiators get warm. Raise the highest water temperature. |
 | Boiler water pressure low | The heating has too little water. | Top up to 1.5–2.0 bar, with the system cold. |
 | Burner switches on and off too often | The Hub already lengthened the rest; it did not help. | Have your installer check the boiler's settings. |

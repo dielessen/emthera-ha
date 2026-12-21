@@ -56,7 +56,7 @@ TEXT = {
     "en": {
         "h_m": "{h} h {m} min", "h": "{h} h", "m": "{m} min", "at_least": "at least {d}", "per_c": "{d} per °C",
         "gain": "{v} °C warmer water per °C too cold", "automatic": "(automatic)", "yours": "(set by you)",
-        "standard": "(standard value)", "your_rooms": "A typical room",
+        "standard": "(standard value)",
         "knob.min_off_s": "Burner rest between starts", "knob.min_on_s": "Burner run time",
         "knob.heat_start_c": "Start heating when the room is this much below its target",
         "knob.heat_stop_c": "Stop heating when the room is this much above its target",
@@ -65,23 +65,33 @@ TEXT = {
         "knob.curve_correction_pct": "Room correction on weather compensation",
         "knob.learned_accept_pct": "Accepted warm-up time with the learned water temperature",
         "knob.night_saving_min_pct": "Smallest night saving worth advising",
-        "why.many_starts": "The burner now rests at least {to} before it starts again, because it started {figure} times yesterday. Fewer starts are gentler on the boiler.",
-        "why.cold_during_rest": "The burner rest is now {to}, because {subject} cooled {figure} °C below its target while the burner rested. Comfort comes first.",
-        "why.short_burns": "Each burner run now lasts at least {to}, because {figure} runs yesterday were very short. Longer runs are gentler on the boiler.",
-        "why.boiler_cycling": "The boiler switches on and off by itself ({figure} times yesterday); longer pauses would only delay heat, so this is now {to} again.",
-        "why.overshoot": "{subject} got {figure} °C warmer than its target; the Hub now stops heating a little earlier.",
-        "why.overshoot_gain": "{subject} still got {figure} °C warmer than its target; the Hub now heats a little more gently.",
-        "why.settled": "{room} hardly gets too warm any more ({figure} °C); the Hub stops heating a little later again, so the burner starts less often.",
-        "why.hovering": "Heating now starts when a room is {to} below its target, because it started {figure} times yesterday for small dips. Fewer starts are gentler on the boiler.",
-        "why.few_starts": "Heating now starts sooner again, at {to} below the target: with only {figure} starts yesterday there is room for more comfort.",
-        "why.room_response_up": "{room} warms about 1 °C in {figure}; the Hub now reacts a little more strongly to a cold room.",
-        "why.room_response_down": "{room} warms about 1 °C in {figure}; the Hub now reacts a little more gently to a cold room.",
-        "why.learned_warmup": "{room} warms about 1 °C in {figure}; the Hub starts from that until it has learned this room's warm-up.",
-        "would": "Would change: {text}",
+        "why.many_starts": "The Hub asked for heat {figure} times in a day. The burner now rests at least {to} before it starts again.",
+        "why.cold_during_rest": "{subject} was {figure} °C too cold while the burner rested. The rest is now shorter, {to}.",
+        "why.short_burns": "The burner ran too briefly {figure} times in a day. Each run now lasts at least {to}.",
+        "why.boiler_cycling": "The boiler switches itself on and off, {figure} times in a day. A longer rest does not help, so the Hub shortens it to {to}.",
+        "why.boiler_cycling_run": "The boiler stopped by itself {figure} times in a day, while the Hub asked for heat. The Hub therefore shortens the shortest run to {to}.",
+        "why.overshoot": "{subject} got {figure} °C too warm. The Hub now stops heating a little earlier.",
+        "why.overshoot_gain": "{subject} still got {figure} °C too warm. The Hub now heats a little more gently.",
+        "why.settled": "{subject} hardly gets too warm any more ({figure} °C). The Hub stops heating a little later again.",
+        "why.hovering": "The Hub asked for heat {figure} times in a day for a small dip. It now only starts at {to} below the target.",
+        "why.few_starts": "The Hub asked for heat only {figure} times in a day. It now starts sooner again, at {to} below the target.",
+        "why.room_response_up": "{subject} warms up more slowly than the Hub thought. It now reacts a little more strongly to a cold room.",
+        "why.room_response_down": "{subject} warms up faster than the Hub thought. It now reacts a little more gently to a cold room.",
+        "why.room_response_up_many": "On average your rooms warm up more slowly than the Hub thought. The Hub now reacts a little more strongly to a cold room.",
+        "why.room_response_down_many": "On average your rooms warm up faster than the Hub thought. The Hub now reacts a little more gently to a cold room.",
+        "why.learned_warmup_floor": "The Hub now allows {to} per degree for a new floor-heated room.",
+        "why.learned_warmup_radiator": "The Hub now allows {to} per degree for a new room with radiators.",
+        "why.learned_warmup_was": " It was {was}.",
         "state.waiting": "After a restart or a change the Hub first watches a whole day before it adjusts anything.",
         "state.collecting": "Yesterday there was too little heating to learn from; the settings stay as they are.",
         "state.shadow": "Your current thermostat or the boiler's own control is still in charge, so the Hub only shows what it would change.",
         "state.active": "The Hub adjusts its settings itself, at most one small step a day.",
+        # 1.4.13: the list of what the Hub changed by itself has its own sentences (V2-d); the ones above stay for Learning.
+        "changes_none": "The Hub has not changed anything yet.",
+        "changes_note.waiting": "After a restart or a change the Hub first watches a whole day. Only then does it adjust anything.",
+        "changes_note.collecting": "There was too little heating yesterday to learn from. The settings stay as they are.",
+        "changes_note.shadow": "The Hub is only watching for now. It is not changing anything at the moment.",
+        "changes_note.active": "The Hub adjusts its settings itself, in small steps.",
         "state.none": "Nothing changed yet: the start values still fit, or there is not enough to go on.",
         "learned": "Learned", "learning": "Learning: {n} of {m} warm-ups seen",
         "learning_seen": "Learning: {n} warm-ups seen; it still needs warm-ups on other days or at another water temperature",
@@ -196,7 +206,7 @@ TEXT = {
         "house_none": "Nothing yet: this appears after the first heating days.",
         "unavailable": "The Hub has not reported what it learned yet.",
         # rc7: the sentences review (R1, R3). {subject}: the room as the subject of a sentence.
-        "your_rooms_subject": "a typical room",
+        "your_rooms_subject": "a room",
         # 1.1.1 stage B (SL-B2): the room's model in shadow, in the E32 House page's words.
         "model.collecting": "The Hub is collecting readings for a model of {room}.",
         "model.checking": "The Hub is checking its predictions for {room} ({n} of {m} days good).",
@@ -219,21 +229,7 @@ TEXT = {
         "burner_one": "Yesterday the burner started once for heating; the burn lasted {d}.",
         "burner_starts_one": "Yesterday the burner started once for heating.",
         "burner_none": "Yesterday the burner did not start for heating.",
-        "why.few_starts_one": "Heating now starts sooner again, at {to} below the target: with only 1 start yesterday there is room for more comfort.",
-        "would_set": "Would set “{knob}” to {to}, because {because}.",
-        "because.many_starts": "the burner started {figure} times yesterday",
-        "because.cold_during_rest": "{subject} cooled {figure} °C below its target while the burner rested",
-        "because.short_burns": "{figure} burner runs yesterday were very short",
-        "because.boiler_cycling": "the boiler switches on and off by itself ({figure} times yesterday)",
-        "because.overshoot": "{subject} got {figure} °C warmer than its target",
-        "because.overshoot_gain": "{subject} still got {figure} °C warmer than its target",
-        "because.settled": "{room} hardly gets too warm any more ({figure} °C)",
-        "because.hovering": "the burner started {figure} times yesterday for small dips",
-        "because.few_starts": "there were only {figure} starts yesterday",
-        "because.few_starts_one": "there was only 1 start yesterday",
-        "because.room_response_up": "{room} warms about 1 °C in {figure}",
-        "because.room_response_down": "{room} warms about 1 °C in {figure}",
-        "because.learned_warmup": "{room} warms about 1 °C in {figure}",
+        "why.few_starts_one": "The Hub asked for heat only once in a day. It now starts sooner again, at {to} below the target.",
         "learned_warms": "warms about 1 °C in {d} with water of {flow} °C",
         "curve_slope": "The water gets about {s} °C warmer for every degree colder outside.",
         # 1.4.3 (LEARN-TAB): a room's facts (room_facts): what a fact not learned yet still needs, never a number,
@@ -251,7 +247,7 @@ TEXT = {
     "nl": {
         "h_m": "{h} u {m} min", "h": "{h} u", "m": "{m} min", "at_least": "minstens {d}", "per_c": "{d} per °C",
         "gain": "{v} °C warmer water per °C te koud", "automatic": "(automatisch)", "yours": "(door jou ingesteld)",
-        "standard": "(standaardwaarde)", "your_rooms": "Een gemiddelde ruimte",
+        "standard": "(standaardwaarde)",
         "knob.min_off_s": "Rust van de brander tussen starts", "knob.min_on_s": "Brandtijd",
         "knob.heat_start_c": "Begin met verwarmen als de ruimte zoveel onder de gewenste temperatuur is",
         "knob.heat_stop_c": "Stop met verwarmen als de ruimte zoveel boven de gewenste temperatuur is",
@@ -260,23 +256,33 @@ TEXT = {
         "knob.curve_correction_pct": "Ruimtecorrectie op de weerafhankelijke regeling",
         "knob.learned_accept_pct": "Toegestane opwarmtijd met de geleerde watertemperatuur",
         "knob.night_saving_min_pct": "Kleinste nachtbesparing die een advies waard is",
-        "why.many_starts": "De brander rust nu minstens {to} voordat hij weer start, omdat hij gisteren {figure} keer startte. Minder starts zijn beter voor de ketel.",
-        "why.cold_during_rest": "De rust van de brander is nu {to}, omdat {subject} {figure} °C onder de gewenste temperatuur afkoelde terwijl de brander rustte. Comfort gaat voor.",
-        "why.short_burns": "Elke keer branden duurt nu minstens {to}, omdat {figure} keer branden gisteren heel kort was. Langer branden is beter voor de ketel.",
-        "why.boiler_cycling": "De ketel schakelt zelf aan en uit ({figure} keer gisteren); langere pauzes zouden de warmte alleen vertragen, dus dit is nu weer {to}.",
-        "why.overshoot": "{subject} werd {figure} °C warmer dan gewenst; de Hub stopt nu iets eerder met verwarmen.",
-        "why.overshoot_gain": "{subject} werd nog steeds {figure} °C warmer dan gewenst; de Hub verwarmt nu iets rustiger.",
-        "why.settled": "{room} wordt bijna niet meer te warm ({figure} °C); de Hub stopt weer iets later met verwarmen, zodat de brander minder vaak start.",
-        "why.hovering": "Het verwarmen start nu als een ruimte {to} onder de gewenste temperatuur is, omdat het gisteren {figure} keer startte voor kleine dalingen. Minder starts zijn beter voor de ketel.",
-        "why.few_starts": "Het verwarmen start nu weer eerder, bij {to} onder de gewenste temperatuur: met maar {figure} starts gisteren is er ruimte voor meer comfort.",
-        "why.room_response_up": "{room} warmt ongeveer 1 °C op in {figure}; de Hub reageert nu iets sterker op een koude ruimte.",
-        "why.room_response_down": "{room} warmt ongeveer 1 °C op in {figure}; de Hub reageert nu iets rustiger op een koude ruimte.",
-        "why.learned_warmup": "{room} warmt ongeveer 1 °C op in {figure}; daar begint de Hub mee tot hij de opwarming van deze ruimte heeft geleerd.",
-        "would": "Zou aanpassen: {text}",
+        "why.many_starts": "De Hub vroeg {figure} keer op één dag om warmte. De brander rust nu minstens {to} voordat hij weer start.",
+        "why.cold_during_rest": "{subject} was {figure} °C te koud terwijl de brander rustte. De rust is nu korter, {to}.",
+        "why.short_burns": "De brander brandde op één dag {figure} keer te kort. Elke keer branden duurt nu minstens {to}.",
+        "why.boiler_cycling": "De ketel schakelt zelf aan en uit, {figure} keer op één dag. Een langere rusttijd helpt niet, dus de Hub verkort hem naar {to}.",
+        "why.boiler_cycling_run": "De ketel stopte op één dag {figure} keer zelf, terwijl de Hub warmte vroeg. De Hub verkort daarom de kortste brandtijd naar {to}.",
+        "why.overshoot": "{subject} werd {figure} °C te warm. De Hub stopt nu iets eerder met verwarmen.",
+        "why.overshoot_gain": "{subject} werd nog steeds {figure} °C te warm. De Hub verwarmt nu iets rustiger.",
+        "why.settled": "{subject} wordt bijna niet meer te warm ({figure} °C). De Hub stopt weer iets later met verwarmen.",
+        "why.hovering": "De Hub vroeg {figure} keer op één dag om warmte voor een kleine daling. Hij begint nu pas bij {to} onder de gewenste temperatuur.",
+        "why.few_starts": "De Hub vroeg maar {figure} keer op één dag om warmte. Hij begint nu weer eerder, bij {to} onder de gewenste temperatuur.",
+        "why.room_response_up": "{subject} warmt langzamer op dan de Hub dacht. Hij reageert nu iets sterker op een koude ruimte.",
+        "why.room_response_down": "{subject} warmt sneller op dan de Hub dacht. Hij reageert nu iets rustiger op een koude ruimte.",
+        "why.room_response_up_many": "Je ruimtes warmen gemiddeld langzamer op dan de Hub dacht. Hij reageert nu iets sterker op een koude ruimte.",
+        "why.room_response_down_many": "Je ruimtes warmen gemiddeld sneller op dan de Hub dacht. Hij reageert nu iets rustiger op een koude ruimte.",
+        "why.learned_warmup_floor": "De Hub rekent nu {to} per graad voor een nieuwe ruimte met vloerverwarming.",
+        "why.learned_warmup_radiator": "De Hub rekent nu {to} per graad voor een nieuwe ruimte met radiatoren.",
+        "why.learned_warmup_was": " Dat was {was}.",
         "state.waiting": "Na een herstart of een wijziging kijkt de Hub eerst een hele dag voordat hij iets aanpast.",
         "state.collecting": "Gisteren werd er te weinig verwarmd om van te leren; de instellingen blijven zoals ze zijn.",
         "state.shadow": "Je huidige thermostaat of de eigen regeling van de ketel is nog de baas, dus de Hub laat alleen zien wat hij zou aanpassen.",
         "state.active": "De Hub past zijn instellingen zelf aan, hooguit één kleine stap per dag.",
+        # 1.4.13: the list of what the Hub changed by itself has its own sentences (V2-d); the ones above stay for Learning.
+        "changes_none": "De Hub heeft nog niets veranderd.",
+        "changes_note.waiting": "Na een herstart of wijziging kijkt de Hub eerst een hele dag. Pas daarna past hij iets aan.",
+        "changes_note.collecting": "Gisteren is er te weinig verwarmd om van te leren. De instellingen blijven zoals ze zijn.",
+        "changes_note.shadow": "De Hub kijkt nu alleen mee. Hij past op dit moment niets aan.",
+        "changes_note.active": "De Hub past zijn instellingen zelf aan, in kleine stappen.",
         "state.none": "Nog niets aangepast: de beginwaarden passen nog, of er is nog te weinig om op af te gaan.",
         "learned": "Geleerd", "learning": "Aan het leren: {n} van {m} keer opwarmen gezien",
         "learning_seen": "Aan het leren: {n} keer opwarmen gezien; nog nodig: opwarmen op andere dagen of bij een andere watertemperatuur",
@@ -389,7 +395,7 @@ TEXT = {
         "house_none": "Nog niets: dit verschijnt na de eerste dagen met verwarming.",
         "unavailable": "De Hub heeft nog niet gemeld wat hij geleerd heeft.",
         # rc7: the sentences review (R1, R3).
-        "your_rooms_subject": "een gemiddelde ruimte",
+        "your_rooms_subject": "een ruimte",
         # 1.1.1 stage B (SL-B2): the room's model in shadow, in the E32 House page's words.
         "model.collecting": "De Hub verzamelt metingen voor een model van {room}.",
         "model.checking": "De Hub controleert zijn voorspellingen voor {room} ({n} van {m} dagen goed).",
@@ -412,21 +418,7 @@ TEXT = {
         "burner_one": "Gisteren startte de brander 1 keer voor verwarmen; hij brandde {d}.",
         "burner_starts_one": "Gisteren startte de brander 1 keer voor verwarmen.",
         "burner_none": "Gisteren startte de brander niet voor verwarmen.",
-        "why.few_starts_one": "Het verwarmen start nu weer eerder, bij {to} onder de gewenste temperatuur: met maar 1 start gisteren is er ruimte voor meer comfort.",
-        "would_set": "Zou ‘{knob}’ op {to} zetten, omdat {because}.",
-        "because.many_starts": "de brander gisteren {figure} keer startte",
-        "because.cold_during_rest": "{subject} {figure} °C onder de gewenste temperatuur afkoelde terwijl de brander rustte",
-        "because.short_burns": "{figure} keer branden gisteren heel kort was",
-        "because.boiler_cycling": "de ketel zelf aan en uit schakelt ({figure} keer gisteren)",
-        "because.overshoot": "{subject} {figure} °C warmer werd dan gewenst",
-        "because.overshoot_gain": "{subject} nog steeds {figure} °C warmer werd dan gewenst",
-        "because.settled": "{room} bijna niet meer te warm wordt ({figure} °C)",
-        "because.hovering": "het verwarmen gisteren {figure} keer startte voor kleine dalingen",
-        "because.few_starts": "er gisteren maar {figure} starts waren",
-        "because.few_starts_one": "er gisteren maar 1 start was",
-        "because.room_response_up": "{room} ongeveer 1 °C opwarmt in {figure}",
-        "because.room_response_down": "{room} ongeveer 1 °C opwarmt in {figure}",
-        "because.learned_warmup": "{room} ongeveer 1 °C opwarmt in {figure}",
+        "why.few_starts_one": "De Hub vroeg maar 1 keer op één dag om warmte. Hij begint nu weer eerder, bij {to} onder de gewenste temperatuur.",
         "learned_warms": "warmt ongeveer 1 °C op in {d} met water van {flow} °C",
         "curve_slope": "Het water wordt ongeveer {s} °C warmer voor elke graad kouder buiten.",
         "wait.warmups": "nog {n} opwarmingen", "wait.warmup": "nog 1 opwarming",
@@ -491,34 +483,43 @@ def knob_value(key, value, lang):
     return number(value, lang, 0) + " %"
 
 
-def change_text(change, names, lang, proposal=False):
+def change_text(change, names, lang):
     """One change ([knob, from, to, reason, figure, room]) in words, or None when it is not understood.
 
-    proposal: a change the trial run only proposes (``tuning.would``): "Would set “Burner rest between starts” to
-    10 min, because the burner started 25 times yesterday.", never the "now rests" of a change made. The
-    sentence starts with a capital.
+    1.4.13: the sentences are the ones of test/fixtures/self-changes-sentences.json, which the Hub's page says too (L8).
+    First what the Hub saw, then what it does now. Without a room the sentence says "A room". A proposal of the trial run
+    is no change the Hub made (V2-c): it has no sentence here. The sentence starts with a capital.
     """
     if type(change) is not list or len(change) != 6:
         return None
     key, old, new, reason, figure, room = change
-    if key not in KNOB or not all(_ok(v) for v in (old, new, figure)) or type(reason) is not str or type(room) is not str:
+    if type(reason) is not str:
+        return None
+    # A warm-up start value that was not known before has no old value (null): the sentence then says only the new one.
+    if reason == "learned_warmup" and old is None:
+        old = new
+    if key not in KNOB or not all(_ok(v) for v in (old, new, figure)) or type(room) is not str:
         return None
     t = TEXT[lang]
     if reason == "room_response":
-        reason = "room_response_up" if new > old else "room_response_down"
-    if reason == "few_starts" and figure == 1:  # "with only 1 start", not "1 starts"
+        reason = ("room_response_up" if new > old else "room_response_down") + ("" if room else "_many")
+    elif reason == "learned_warmup":  # which setting moved says floor heating or radiators
+        reason = "learned_warmup_floor" if key == "floor_lead_min_per_c" else "learned_warmup_radiator"
+    elif reason == "few_starts" and figure == 1:  # "only 1 time", not "1 times"
         reason = "few_starts_one"
-    template = t.get(("because." if proposal else "why.") + reason)
+    elif reason == "boiler_cycling" and key == "min_on_s":  # the shortest run, not the rest
+        reason = "boiler_cycling_run"
+    template = t.get("why." + reason)
     if template is None:
         return None
-    shown = (duration(figure, lang) if reason.startswith("room_response") or reason == "learned_warmup"
-             else str(figure) if float(figure).is_integer() else number(figure, lang, 2))
-    name = names.get(room, room) if room else t["your_rooms"]
-    subject = name if room else t.get("your_rooms_subject", name)
-    values = {"to": knob_value(key, new, lang), "figure": shown, "room": name, "subject": subject}
-    text = template.format(**values)
-    if proposal:
-        text = t["would_set"].format(knob=t["knob." + key], to=values["to"], because=text)
+    # A time in a sentence is the plain value ("5 min", "2 u 30 min"), without the words of the setting.
+    plain = key in ("min_off_s", "min_on_s") or reason.startswith("learned_warmup")
+    to = duration(new / 60 if key in ("min_off_s", "min_on_s") else new, lang) if plain else knob_value(key, new, lang)
+    shown = str(figure) if float(figure).is_integer() else number(figure, lang, 2)
+    subject = names.get(room, room) if room else t["your_rooms_subject"]
+    text = template.format(to=to, figure=shown, subject=subject)
+    if reason.startswith("learned_warmup") and old != new:  # "... Dat was 2 u 5 min." (only when it differs)
+        text += t["why.learned_warmup_was"].format(was=duration(old, lang))
     return text[:1].upper() + text[1:]
 
 
@@ -1525,14 +1526,22 @@ class LearnedOverviewSensor(RestoreEntity, SensorEntity):
         t, names = TEXT[lang], self._names()
         clock = self._clock or (local_clock(self.hass) if getattr(self, "hass", None) is not None else (lambda utc: time.strftime("%H:%M", time.gmtime(utc))))
         changes = []
-        # The trial run's proposals first, without a time ("Would set ..."): never the dashboard's "Latest change".
-        for proposal in tuning.get("would") or []:
-            text = change_text(proposal, names, lang, proposal=True)
-            if text:
-                changes.append({"time": None, "text": text})
+        # 1.4.13 (L6): the Hub steps a start value for new rooms almost every day, so the same sentence came every day.
+        # Per setting (floor heating, radiators) only the newest line is listed. (V2-c: a proposal of the trial run is
+        # nothing the Hub changed by itself, so ``tuning.would`` is not read.)
+        warmup_seen = set()
+
+        def repeats(change):
+            if change[3] != "learned_warmup" or type(change[0]) is not str:
+                return False
+            if change[0] in warmup_seen:
+                return True
+            warmup_seen.add(change[0])
+            return False
+
         for change in self.log:
             text = change_text(change[1:], names, lang)
-            if text:
+            if text and not repeats(change[1:]):
                 changes.append({"time": datetime.fromtimestamp(change[0], timezone.utc).isoformat(timespec="seconds"), "text": text})
         newest, more = newest_evaluation(self.log, tuning)
         latest = [text for text in (change_text(change[1:], names, lang) for change in newest) if text]
@@ -1564,7 +1573,8 @@ class LearnedOverviewSensor(RestoreEntity, SensorEntity):
         from .insight import insight_lines  # E32 rc.5: yesterday against the house's own usual days
         attributes = {"explanation": t.get("state." + str(tuning.get("state")), "") if tuning else t["unavailable"],
                       "rooms": rooms, "house": house_overview(self.hub.summary, lang, self._flow_options()),
-                      "changes": changes or [{"time": None, "text": t["state.none"]}],
+                      "changes": changes or [{"time": None, "text": t["changes_none"]}],
+                      "changes_note": t.get("changes_note." + str(tuning.get("state")), ""),
                       "latest_changes": latest, "latest_more": more,
                       "settings": settings(tuning.get("values"), manual, lang),
                       "insights": insight_lines(self.hub.summary, names, lang),

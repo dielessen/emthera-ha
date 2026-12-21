@@ -752,10 +752,10 @@ _WARNINGS = {
     # E32 before rc.2: the rooms always came back in the trial run.
     "plan_mode_shadow": ("The rooms are restored in watching only.", "De ruimtes worden teruggezet in meekijken."),
     # rc.2: an active plan stays active; the takeover is confirmed on the E32 itself.
-    "plan_takeover_confirm": ("The rooms keep control by the Hub from the backup. A new or reset Hub sends nothing to the boiler "
-                              "until you confirm the takeover.",
-                              "De ruimtes houden de regeling door de Hub uit de back-up. Een nieuwe of gewiste Hub stuurt "
-                              "niets naar de ketel tot je de overname bevestigt."),
+    "plan_takeover_confirm": ("The rooms keep control by the Hub from the backup. After the restore, every Hub has to confirm again "
+                              "that it may control your boiler. Until you do that, it does not ask your boiler for heat.",
+                              "De ruimtes houden de regeling door de Hub uit de back-up. Na het terugzetten moet elke Hub opnieuw "
+                              "bevestigen dat hij je ketel mag regelen. Tot je dat doet, vraagt hij je ketel geen warmte."),
     # A backup made on the other board of the product (the gateway or the new board): the status light is not taken over.
     "from_other_board": ("This backup was made on a different device ({v}). The status light stays as this device has it.",
                          "Deze back-up is gemaakt op een ander apparaat ({v}). Het statuslampje blijft zoals dit apparaat het heeft."),
@@ -869,6 +869,11 @@ def summary_text(summary, language):
     if summary["changes"]:
         lines.append(_text(_WORDS, "changes", language))
         for change in summary["changes"]:
+            if (change["section"], change["field"]) == ("shelly", "manifolds_removed") and type(change.get("from")) is list:
+                # 1.4.13 (ronde 8, X6): each circuit the restore removes, in the Hub's sentence
+                from .manifold_form import removed_lines
+                lines += ["- " + line for line in removed_lines(change["from"], ("en", "nl")[_language(language)])]
+                continue
             section = _text(_SECTIONS, change["section"], language)
             name = _text(_FIELDS, change["field"], language)
             label = name if name == section else f"{section} · {name}"

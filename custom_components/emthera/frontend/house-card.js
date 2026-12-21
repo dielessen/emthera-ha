@@ -4,8 +4,7 @@
    what the boiler does now, its words in white ("Heating · water 41 °C" in orange, hot water in blue, "Boiler
    resting" in grey; "Attention: …" in red while there is a problem, a tap leads to Repairs and "All reasons" lists
    them) with the house mode as a chip on it; under it today's figures, large, between thin lines, two by two on a
-   phone and in one row on a wide card: the one room that is switched on (when the house has exactly one) with its
-   target, hot water, gas today with its last 7 days beside it and the average day under it, and burner starts
+   phone and in one row on a wide card: hot water, gas today with its last 7 days beside it and the average day under it, and burner starts
    today (heating too while the band shows a problem, which then cannot say it); then the day so far, a strip from
    midnight to now (heating, hot water, keeping warm; with a hot water tank charging the tank instead of keeping warm,
    1.4.2) with the hours and "now" under it. The layout, sizes and
@@ -28,7 +27,7 @@
    for heating and the degree-days. It reads states only.
 
    The words are the integration's translations (strings.json entity.sensor.heat_request.state_attributes.card,
-   the Yesterday figures' own short labels there too, and the room's sentence entity.sensor.room_reason as on the room status card), so every
+   the Yesterday figures' own short labels there too), so every
    viewer reads them in their own Home Assistant language; English is only the last resort. The band wears Home
    Assistant's theme colours (deep orange, blue, grey, the error colour) darkened until white words on it read at
    4.5:1 at least, in the light and the dark theme; the day strip and the gas line wear the same hues, a little
@@ -46,13 +45,13 @@ const CARD = 'heat_request.state_attributes.card.state.';
 const failedSentence = e => { const m = String(e?.message || '').trim(); return /\s/.test(m) && /[.!?]$/.test(m) ? m : ''; };
 const TEXT = {title: 'Your house', heating: 'Heating', status_heating: 'Heating · water {flow} °C', status_heating_plain: 'Heating',
  heating_on: 'on · water {flow} °C', heating_on_plain: 'on', heating_off: 'off', request: 'Boiler request {flow} °C',
- no_request: 'No boiler request', wants: '{n} rooms want heat', wants_one: '1 room wants heat', hot_water: 'Hot water',
+ no_request: 'No boiler request', lost_heat: 'The Hub no longer knows how warm it is in the house. In another room it is colder than 8 °C, so it keeps the boiler on a low setting.', lost_none: 'The Hub no longer knows how warm it is in the house. It is not asking the boiler for heat now, and your house can cool down.', wants: '{n} rooms want heat', wants_one: '1 room wants heat', hot_water: 'Hot water',
  taps: '{n} taps today', taps_one: '1 tap today', taps_none: 'no taps yet today', running: 'running now', gas_today: 'Gas from the boiler today',
  other_today: 'Other gas use today: {value} (for example a gas fire or hob)',
  week: 'Last 7 days: {values}', starts_today: 'Burner starts today', idle: 'Boiler resting', attention: 'Attention: {reason}',
  all_reasons: 'All reasons', mode: 'House mode: {mode}', today: 'Today', legend_heating: 'Heating', legend_hot_water: 'Hot water',
  legend_keep_warm: 'Keeping warm', legend_charging: 'Charging the tank', waiting: 'The Hub is not reporting.', now: 'now', warm: '{room} was warm', early: '{m} min early',
- late: '{m} min late', on_time: 'on time', degree_days: 'Degree-days', target: 'target {t} °C', per_day: 'On average {value} a day (last {n} days)',
+ late: '{m} min late', on_time: 'on time', degree_days: 'Degree-days', per_day: 'On average {value} a day (last {n} days)',
  today_since: 'Today since midnight', burner: 'burner {n} %', code: 'code {display_code}', water: 'water {t} °C',
  last_hour: '{n} in the last hour', would_ask: 'Hub would ask {flow} °C', no_wish: 'The Hub would not ask for heat',
  tap_open: 'Hot water: tap open', keeping_warm: 'Keeping hot water warm', gas_estimate: 'Gas from the boiler today (estimate)',
@@ -95,20 +94,6 @@ const legendFor = (tank, kinds) => LEGEND.filter(([kind]) => kind === 'heat' || 
  || (kind === 'keep' ? !tank : tank || kinds.has('charge')));
 const ACTIVITY_EN = {idle: 'Idle', heating: 'Heating', tapping: 'Tapping', keep_warm: 'Keeping warm', charging: 'Charging the tank',
  hot_water: 'Hot water'};
-// The room, as the room status card shows it (room-status-card.js): the tone and icon of each reason.
-const ROOM_TONE = {warm_up: 'heat', heating: 'heat', wants_heat: 'heat', boost: 'heat', away_return: 'heat', window_open: 'warn',
- window_pending: 'warn', no_measurement: 'error', hot_water: 'info', boiler_pause: 'info', temporary: 'info', holiday: 'away', away: 'away',
- room_away: 'away', house_away: 'away', warm_enough: 'ok', off: 'off'};
-// Sentences that only repeat the figure above them ("Heating: 20.4 → 21 °C"): the reason's short word instead.
-const RESTATED = new Set(['heating', 'wants_heat', 'warm_enough']);
-// Sentences with a target of their own (room_overview.LINES with "target"): no "target X °C" in front of them, which
-// would say a figure twice, or two different ones during a warm-up.
-const OWN_TARGET = new Set(['warm_up', 'holiday', 'away', 'room_away', 'house_away', 'temporary', 'temporary_until']);
-// E32 1.0.1: the kind of contact that pauses the room (room_overview.opening), its glyph and English last resorts.
-const OPENING = {window: {icon: 'mdi:window-open-variant', words: {open: 'Window open', pending: 'Window open, pausing soon'}},
- door: {icon: 'mdi:door-open', words: {open: 'Door open', pending: 'Door open, pausing soon'}}};
-const PRESENCE = {room_home: 'mdi:account-check', room_away: 'mdi:account-off-outline', house_home: 'mdi:home-account',
- house_away: 'mdi:home-export-outline'};
 // Material Design Icons (v7.4.47, Apache 2.0), inline: the test environment has no ha-icon and neither needs one.
 const ICON_PATHS = {
  'fire': 'M17.66 11.2C17.43 10.9 17.15 10.64 16.89 10.38C16.22 9.78 15.46 9.35 14.82 8.72C13.33 7.26 13 4.85 13.95 3C13 3.23 12.17 3.75 11.46 4.32C8.87 6.4 7.85 10.07 9.07 13.22C9.11 13.32 9.15 13.42 9.15 13.55C9.15 13.77 9 13.97 8.8 14.05C8.57 14.15 8.33 14.09 8.14 13.93C8.08 13.88 8.04 13.83 8 13.76C6.87 12.33 6.69 10.28 7.45 8.64C5.78 10 4.87 12.3 5 14.47C5.06 14.97 5.12 15.47 5.29 15.97C5.43 16.57 5.7 17.17 6 17.7C7.08 19.43 8.95 20.67 10.96 20.92C13.1 21.19 15.39 20.8 17.03 19.32C18.86 17.66 19.5 15 18.56 12.72L18.43 12.46C18.22 12 17.66 11.2 17.66 11.2M14.5 17.5C14.22 17.74 13.76 18 13.4 18.1C12.28 18.5 11.16 17.94 10.5 17.28C11.69 17 12.4 16.12 12.61 15.23C12.78 14.43 12.46 13.77 12.33 13C12.21 12.26 12.23 11.63 12.5 10.94C12.69 11.32 12.89 11.7 13.13 12C13.9 13 15.11 13.44 15.37 14.8C15.41 14.94 15.43 15.08 15.43 15.23C15.46 16.05 15.1 16.95 14.5 17.5H14.5Z',
@@ -195,7 +180,7 @@ font-size:var(--ot-text-m);font-weight:500;cursor:pointer;color:var(--ot-link);t
 .hint-act:hover:not(:disabled){background:color-mix(in srgb,var(--ot-accent) 10%,transparent)}.hint-act:disabled{cursor:default;opacity:.6}
 .hint-act:focus-visible{outline:2px solid var(--ot-accent);outline-offset:-2px}
 .hint-error{flex:1 1 100%;font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:var(--ot-attention-ink)}
-.room,.house{cursor:pointer}.room .label .ic{--ic:16px}.room .label .on{color:var(--ok)}.room .label .warn{color:var(--warn)}
+.house{cursor:pointer}
 .running{display:flex;align-items:center;gap:6px}.running::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mark-water);flex:none}
 .trend{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 10px}.trend .value{flex:none}
 .spark{display:block;flex:1 1 56px;min-width:56px;max-width:84px;height:auto;overflow:visible;margin-bottom:2px}
@@ -468,10 +453,9 @@ class OpenThermostatHouse extends OpenThermostatCard {
   if (!config || !(id(config.request) || id(config.activity)))
    throw new Error('This card needs the "Boiler request (Hub)" or "Boiler activity" sensor of Emthera (request: sensor.…, activity: sensor.…); the Emthera dashboard adds it for you.');
   const gas = (Array.isArray(config.gas) ? config.gas : [config.gas]).filter(id);
-  const rooms = (Array.isArray(config.rooms) ? config.rooms : []).filter(room => room && id(room.entity)).slice(0, 1);
   this._config = {request: id(config.request), activity: id(config.activity), heating: id(config.heating), flow: id(config.flow),
    hot_water: id(config.hot_water), taps: id(config.taps), gas, starts: id(config.starts), mode: id(config.mode),
-   problem: id(config.problem), rooms, modulation: id(config.modulation), code: id(config.code), dhw: id(config.dhw),
+   problem: id(config.problem), modulation: id(config.modulation), code: id(config.code), dhw: id(config.dhw),
    starts_hour: id(config.starts_hour), source: id(config.source)};
   this._key = null; this.reset();
   if (this._hass) { this.track(); this.refresh(); this.render(); }
@@ -510,7 +494,7 @@ class OpenThermostatHouse extends OpenThermostatCard {
  getGridOptions() { return {columns: 12, min_columns: 12}; }
  entities() {
   const c = this._config;
-  return [c.request, c.activity, c.heating, c.flow, c.hot_water, c.taps, ...c.gas, c.starts, c.mode, c.problem, c.rooms[0]?.entity,
+  return [c.request, c.activity, c.heating, c.flow, c.hot_water, c.taps, ...c.gas, c.starts, c.mode, c.problem,
    c.modulation, c.code, c.dhw, c.starts_hour].filter(Boolean);
  }
  degrees(value) { return this.number(Math.round(value)); }
@@ -666,6 +650,10 @@ class OpenThermostatHouse extends OpenThermostatCard {
   // stays grey and says what the E32 would ask.
   // INFO-3: decided from what is sent (asking): what the boiler is sent as the request, else what the Hub would ask.
   const ask = this.asking(), asked = (key, v) => this.inUnit(this.t(key, {flow: this.degrees(v)}), c.request);
+  // R13 round 3 (P9): every room that is on lost its reading and the Hub still holds the boiler: say what it means, not a figure.
+  if (ask && ask.asks !== null && this.st(c.request)?.attributes?.control === 'stopped_measurement_lost')
+   return ask.asks > 0 ? {tone: 'heat', icon: ICON.heat, line: asked('lost_heat', ask.asks), fromRequest: true}
+    : {tone: 'rest', icon: ICON.rest, line: this.t('lost_none'), fromRequest: true};
   if (ask && ask.asks > 0) return {tone: 'heat', icon: ICON.heat, line: asked('request', ask.asks), fromRequest: true};
   if (ask && ask.asks === null && ask.would !== null) return {tone: 'rest', icon: ICON.rest, line: asked('would_ask', ask.would), fromRequest: true};
   if (ask) return {tone: 'rest', icon: ICON.rest, line: this.t(ask.asks === 0 ? 'no_request' : 'no_wish'), fromRequest: true};
@@ -693,12 +681,12 @@ class OpenThermostatHouse extends OpenThermostatCard {
   parts.forEach(([key, words], i) => box.append(...(i ? [' · '] : []), make('span', {['data-' + key]: ''}, words)));
   return box;
  }
- // The line under it: the rooms that want heat (not the room shown in the card) and the boiler request.
- wanting(status, inlined) {
+ // The line under it: the rooms that want heat and the boiler request.
+ wanting(status) {
   const request = this.st(this._config.request);
   if (!known(request)) return '';
   const rooms = (Array.isArray(request.attributes?.rooms) ? request.attributes.rooms : [])
-   .filter(room => room && room.demand === true && (inlined === undefined || room.id !== inlined));
+   .filter(room => room && room.demand === true);
   const ask = this.asking(), out = [];
   if (rooms.length) out.push(rooms.length === 1 ? this.t('wants_one') : this.t('wants', {n: this.number(rooms.length)}));
   // INFO-3: what is sent as the request, else what the Hub would ask (asking), never the request itself while nothing is sent
@@ -714,9 +702,8 @@ class OpenThermostatHouse extends OpenThermostatCard {
   theme(this, hass);
   const card = make('ha-card', darkOf(hass) ? {class: 'dark'} : {}), wrap = make('div', {class: 'wrap', role: 'group', 'aria-label': this.t('title')});
   card.append(wrap);
-  const room = config.rooms[0] && this.st(config.rooms[0].entity) ? config.rooms[0] : null;
-  const roomState = room ? this.st(room.entity) : null, status = this.status();
-  wrap.append(this.statusStrip(status, room ? roomState.attributes?.room_id : undefined));
+  const status = this.status();
+  wrap.append(this.statusStrip(status));
   if (status.reasons?.length) {
    // Every reason, behind "All reasons" (kept open over a redraw).
    const details = make('details', {class: 'reasons'}), list = make('ul'), summary = make('summary', {'data-focus': 'reasons'}, this.t('all_reasons'));
@@ -732,7 +719,7 @@ class OpenThermostatHouse extends OpenThermostatCard {
   if (house) wrap.append(house);
   const hint = this.seasonHint();
   if (hint) wrap.append(hint);
-  const figures = this.figures(room, roomState, status);
+  const figures = this.figures(status);
   if (figures) wrap.append(figures);
   const strip = this.dayStrip();
   if (strip) wrap.append(strip);
@@ -740,12 +727,12 @@ class OpenThermostatHouse extends OpenThermostatCard {
   if (focused) root.querySelector(`[data-focus="${focused}"]`)?.focus({preventScroll: true});
   this.fitTicks();
  }
- statusStrip(status, inlined) {
+ statusStrip(status) {
   const config = this._config;
   const box = make('div', {class: 'status tone-' + status.tone, 'data-status': status.tone});
   const main = make('div', {class: 'main'}), words = make('div', {class: 'words'});
   words.append(make('p', {class: 'line'}, status.line));
-  const sub = this.wanting(status, inlined);
+  const sub = this.wanting(status);
   if (sub) words.append(make('p', {class: 'sub'}, sub));
   main.append(icon(status.icon), words);
   box.append(main);
@@ -766,9 +753,8 @@ class OpenThermostatHouse extends OpenThermostatCard {
   }
   return box;
  }
- figures(room, roomState, status) {
+ figures(status) {
   const config = this._config, list = [];
-  if (room) list.push(this.roomFigure(room, roomState));
   // The band says what the boiler does, heating or not; only a problem takes its place, and then this figure says it.
   if (status.problem && [config.activity, config.heating, config.request].some(id => this.st(id))) {
    const on = this.heatingOn(), flow = this.flow();
@@ -875,49 +861,6 @@ class OpenThermostatHouse extends OpenThermostatCard {
   box.append(button);
   if (this._hint.error) box.append(make('p', {class: 'hint-error', role: 'alert', 'data-error': ''}, this._hint.error));
   return box;
- }
- roomFigure(room, st) {
-  const hass = this._hass, a = st.attributes || {}, tone = ROOM_TONE[st.state];
-  const box = make('div', {class: 'figure room', 'data-figure': 'room', role: 'button', tabindex: '0', 'data-focus': 'room'});
-  const label = make('p', {class: 'label'});
-  label.append(make('span', {}, room.name || a.friendly_name || room.entity));
-  if (PRESENCE[a.presence]) {
-   const text = this.word('room_reason.state_attributes.presence.state.' + a.presence) || a.presence;
-   label.append(icon(PRESENCE[a.presence], {role: 'img', 'aria-label': text, title: text, class: a.presence.endsWith('_home') ? 'on' : null,
-    'data-presence': a.presence}));
-  }
-  if (a.window === 'open' || a.window === 'pending') {
-   // E32 1.0.1 names the kind (the Reason sensor's opening): a door's own glyph and words ("Door open, pausing soon");
-   // E32 1.0.0 does not tell them apart: "Window or door open".
-   const contact = typeof a.values?.contact === 'string' && a.values.contact ? a.values.contact + ': ' : '';
-   const kind = OPENING[a.opening], key = kind ? a.opening + '_' + a.window : '';
-   const text = contact + (kind ? this.word('room_reason.state_attributes.card.state.' + key) || kind.words[a.window]
-    : this.word('room_reason.state_attributes.window.state.' + a.window) || a.window);
-   label.append(icon(kind ? kind.icon : 'mdi:window-open-variant', {role: 'img', 'aria-label': text, title: text, class: 'warn',
-    'data-window': a.window, ...(kind ? {'data-opening': a.opening} : {})}));
-  }
-  box.append(label);
-  // As the sketch: the temperature large, under it its target and why it heats or not, in the room card's words.
-  const now = numeric(a.temperature), target = numeric(a.setpoint);
-  const num = tone && now !== null ? now.toLocaleString(locale(hass), {minimumFractionDigits: 1, maximumFractionDigits: 1}) : null;
-  box.append(valueOf(num === null ? null : num + NBSP + '°C', num));
-  const why = [this.roomSentence(st)];
-  if (tone && st.state !== 'off' && target !== null && !OWN_TARGET.has(a.line)) why.unshift(this.t('target', {t: target.toLocaleString(locale(hass), {maximumFractionDigits: 1})}));
-  box.append(make('p', {class: 'note why', 'data-reason': st.state}, why.join(' · ')));
-  box.addEventListener('click', () => this.moreInfo(room.entity));
-  box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.moreInfo(room.entity); } });
-  return box;
- }
- // The room status card's sentence (strings.json room_reason line), its values formatted for this viewer.
- roomSentence(st) {
-  const a = st.attributes || {}, v = a.values && typeof a.values === 'object' ? a.values : {}, hass = this._hass;
-  if (RESTATED.has(st.state) || !ROOM_TONE[st.state]) return this.stateText(st);
-  const at = iso => clockMoment(hass, iso);
-  const deg = (value, fixed) => finite(value) ? value.toLocaleString(locale(hass), {minimumFractionDigits: fixed ? 1 : 0, maximumFractionDigits: 1}) : '–';
-  const values = {contact: typeof v.contact === 'string' ? v.contact : '', since: at(v.since), time: at(v.time), until: at(v.until),
-   temperature: deg(v.temperature, true), target: deg(v.target)};
-  const line = typeof a.line === 'string' ? this.word('room_reason.state_attributes.line.state.' + a.line, values) : '';
-  return together(line || this.stateText(st));
  }
  gasFigure(ids) {
   const unit = this.st(ids[0])?.attributes?.unit_of_measurement;

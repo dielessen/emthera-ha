@@ -106,7 +106,7 @@ devices, Dashboard and name, Advanced and diagnostics).
 | Software updates | Hub: Settings → System → Software update; by hand (file from emthera.nl/firmware): Settings → Installation → Update by hand | The software update entity. A new integration version: Settings → Updates (Marketplace) |
 | The installation checks, and repeating one | Hub: Settings → Installation → Run the installation again | — |
 | Backup and restore of the settings | Hub: Settings → System → Make a backup; Settings → Installation → Restore a backup | Daily and automatic; restore under Settings → Installation → Restore settings to this Hub (a backup Home Assistant keeps, or a file) |
-| Restart | Hub: Settings → System → Restart device | Same |
+| Restart | Hub: Settings → System → Restart Hub | Same |
 | Sign out of the Hub page | Hub: Settings → System → Sign out (once you are signed in) | Same |
 | Logs, diagnostics console and syslog | Hub: Diagnostics → Diagnostics and system log | Same; sending the log to a syslog server also under Settings → Installation → Hub system log |
 | Shorter entity IDs (optional) | — | Settings → Installation → Tidy entity IDs |
@@ -392,8 +392,8 @@ are these:
 | Dashboard and name | The name of the installation and whether it shows the dashboard (1.2.0: on the main menu) |
 | Advanced and diagnostics | The Hub system log and time zone, the tester program, restoring a backup, tidying entity IDs, checks |
 
-The Repairs dialogs (for example **Confirm again that the Hub may control the
-boiler**) use Configure's own steps whatever the menu shows.
+The Repairs dialogs (for example **Your confirmation is
+needed**) use Configure's own steps whatever the menu shows.
 
 ## The dashboard in Home Assistant
 
@@ -658,17 +658,14 @@ mode: the heating stays off until you switch this off; hot water stays on and a 
      bars, and the rest of yesterday. A figure the Hub did not measure shows
      "—" and is hidden on the dashboard; the figures stay after a restart of
      Home Assistant or of the Hub (1.4.1).
-  6. **What it changed by itself**: every change with its date ("9 Nov · …"),
-     all of them when one day changed several settings, and a link to
-     **Settings → Heating and boiler → Comfort and boiler care**.
-  7. **Worth checking**: advice that is no fault, one line each (a room that
+  6. **Worth checking**: advice that is no fault, one line each (a room that
      stays too cold while it asks for heat, a burner that keeps switching on
      and off after the self-tuning had its chance). It is hidden while there is
      nothing.
-  8. **Who controls the boiler**: the burner as information and the check
+  7. **Who controls the boiler**: the burner as information and the check
      before the Hub takes over; only in the trial run or while the takeover
      waits for your confirmation.
-  9. The quiet row: **Settings → Heating and boiler** and one line, for example
+  8. The quiet row: **Settings → Heating and boiler** and one line, for example
      "Smart warm-up on · Weather compensation on · Comfort style Balanced".
 
   Every part shows only once it has something to say. On a phone the sections stand
@@ -1013,10 +1010,10 @@ explained at the room's temperature sources). This is the complete list.
 | Room measurements paused: the clock of Home Assistant jumped | Home Assistant's clock ran backwards or jumped | By itself, once new measurements arrive |
 | Heating needs attention | One of the heating problems of the **Heating problem** sensor ([Daily summary and warnings](#daily-summary-and-warnings)) | By itself |
 | Boiler water pressure low | The boiler reports a low water pressure | By itself, above 1 bar |
-| Confirm again that the Hub may control the boiler | The Hub controlled the boiler, but software with new takeover rules asks again; it waits for you and only asks for heat for a room below 8 °C. An ordinary update keeps the takeover (software of 1.4.5 or older asked after every update) | Fix, or confirm the takeover again in the installation |
-| Another boiler: confirm the takeover again | The Hub hears a different boiler (another model or version) than the one the takeover was confirmed for (software 1.4.6) | Fix, or confirm the takeover again in the installation |
-| The Hub talks to the boiler differently: confirm the takeover again | The boiler reports in another protocol, or the software uses another route to ask it for heat (software 1.4.6) | Fix, or confirm the takeover again in the installation |
-| The Hub could not check the boiler: confirm the takeover again | After a restart the Hub could not check that it is still the same boiler: the boiler did not tell its model and version within 15 minutes, or the stored confirmation could not be read (software 1.4.6) | Fix, or confirm the takeover again in the installation |
+| Your confirmation is needed | The Hub controlled the boiler, but software with new takeover rules asks again; it waits for you and only asks for heat for a room below 8 °C. An ordinary update keeps the takeover (software of 1.4.5 or older asked after every update) | Fix, or confirm the takeover again in the installation |
+| Your confirmation is needed | The Hub hears a different boiler (another model or version) than the one the takeover was confirmed for (software 1.4.6) | Fix, or confirm the takeover again in the installation |
+| Your confirmation is needed | The boiler reports in another protocol, or the software uses another route to ask it for heat (software 1.4.6) | Fix, or confirm the takeover again in the installation |
+| Your confirmation is needed | After a restart the Hub could not check that it is still the same boiler: the boiler did not tell its model and version within 15 minutes, or the stored confirmation could not be read (software 1.4.6) | Fix, or confirm the takeover again in the installation |
 | Check the boiler: a setting could not be put back | The Hub changed a boiler setting and could not confirm putting it back | Fix |
 | A different boiler is connected | The Hub found another boiler on the bus | Fix |
 | The Hub could not save what it learned / The Hub could not save everything it learned | The Hub's saves have left rooms or parts out for a day; a restart before the next save loses them | After the next complete save |
@@ -1139,7 +1136,7 @@ Nothing is overwritten silently.
 ### Temporary changes, open windows and away
 
 These work on top of the room plan and never change it. They only change a
-room's **target**: the water temperature limits, the boiler's own limit and the rule that a room below 8 °C always asks for heat stay as they are. During the trial run they are computed and shown, like
+room's **target**: the water temperature limits, the boiler's own limit and the rule that a room below 8 °C asks for heat stay as they are. During the trial run they are computed and shown, like
 everything else.
 
 - **A manual change** (the temperature control on the Hub overview page, or the
@@ -1200,7 +1197,7 @@ everything else.
 
   The away temperature is **Temperature when nobody is home** (15 °C by
   default): on the Hub device, on the Hub **Settings → House** page and in **Settings → House →
-  Presence and away temperature**, all three the same setting. A room below 8 °C always asks for heat. On holiday the **Temperature on holiday** counts instead (see the
+  Presence and away temperature**, all three the same setting. A room below 8 °C asks for heat. On holiday the **Temperature on holiday** counts instead (see the
   [holiday planner](#holiday-planner)).
 
 In Home Assistant each Hub room has a thermostat: current temperature,
@@ -1310,7 +1307,7 @@ house away temperature in rule 2.
 - **At home** ignores who is home. No room cools down, also when everyone is
   out (for guests or a babysitter).
 - An open window still pauses the room. That always comes first.
-- A room below 8 °C always asks for heat.
+- A room below 8 °C asks for heat.
 - A person counts as away only after the away delay (15 minutes by
   default). Someone whose place is not known counts as home: in doubt, the
   room stays warm.
@@ -1366,7 +1363,7 @@ the Hub page then do not show the field, and every room uses the house value.
 Plan holidays ahead, up to 8, each with a start and an end (back home). A
 holiday starts and ends by itself. During it every room stays at most the
 **Temperature on holiday** (5–25 °C); until you set one, that is the away
-temperature (**Temperature when nobody is home**). A room below 8 °C always asks for heat. The Hub warms the rooms up before the end, so the house is warm when
+temperature (**Temperature when nobody is home**). A room below 8 °C asks for heat. The Hub warms the rooms up before the end, so the house is warm when
 you are back, and afterwards the house mode is what it was before the holiday.
 
 **In Home Assistant:** **Settings → House → House mode and holiday**. The
@@ -1419,7 +1416,7 @@ planned; one that was running continues while its end is ahead.
 What it does:
 
 - No room gets more than its frost limit: week programs, reset times, manual
-  changes, Smart warm-up, Away and Holiday do not apply. A room that is off stays off. A room below 8 °C asks for heat as always.
+  changes, Smart warm-up, Away and Holiday do not apply. A room that is off stays off. A room below 8 °C still asks for heat.
 - Hot water is untouched: the boiler makes it as always.
 - Every Monday at 12:00 the Hub opens the valves it drives by position (the
   floor loops behind the BLU Gateway) fully and runs its circuit pumps for one
@@ -2279,7 +2276,7 @@ The room's learned details say it in words, for example "In the afternoon this
 room warms up by itself, about 0.4 °C per hour (sun, cooking or people)" and,
 when it changes a start, "Smart warm-up now starts 20 min later for it, so it
 does not heat what comes for free." The Hub's **Learning** page always shows them,
-under **What it changed by itself**. Home Assistant shows them, per room
+with the room. Home Assistant shows them, per room
 as the fourth fact of the room's card on the **Learning** tab, when the Hub's report
 for that room has room for them.
 
@@ -3500,8 +3497,8 @@ replacement Hub learns that again within days.
 - **What a restore never does.** It does not change the Wi-Fi network or the
   port of the web page, it switches from Wi-Fi to Ethernet only while an
   Ethernet cable is connected and never from Ethernet to Wi-Fi, and it
-  does not restore the takeover confirmation: the rooms keep the mode of the backup, but a new or reset Hub does not control
-  the boiler until you confirm the takeover in the installation. A restore is refused while the Hub
+  does not restore the takeover confirmation: the rooms keep the mode of the backup, but after a restore every Hub has to confirm
+  the takeover in the installation again, and until you do that it does not ask the boiler for heat. A restore is refused while the Hub
   controls the boiler or a boiler test is running.
 
 ### Automatic backups in Home Assistant
@@ -3596,6 +3593,11 @@ lowest free stacks take the Hub a little longer to gather, so they are read when
 you open the fold and when you press **Read storage and stacks again** (this also
 works while the log is paused); in between the line says when they were read.
 
+The last part of the **Diagnostics** tab is **What the Hub changed by itself**, closed
+until you open it. Each line has its date, then one sentence about what the Hub saw
+and what it now does differently. Of the warm-up time for a new room only the newest
+line is shown. While the Hub only watches, it lists nothing it merely proposed.
+
 The **diagnostics console** on the same page answers a fixed list of
 read-only commands. Type `help` for the list:
 
@@ -3617,7 +3619,7 @@ read-only commands. Type `help` for the list:
 The console never changes a setting and cannot run anything else. Two
 actions sit below it, each with a confirmation: **End idle web sessions** signs out
 the browsers and Home Assistant sessions that have not been used for 2
-minutes (yours stays), and **Restart device**. Neither runs during a boiler
+minutes (yours stays), and **Restart Hub**. Neither runs during a boiler
 test, a boiler settings write or a software update.
 
 The same data is available to scripts with a signed-in session:

@@ -27,7 +27,7 @@ const TEXTS = {
   'Away after': 'Afwezig na',
   'Minutes everyone must be away before the house counts as away, so a short errand does not cool the house. 0: at once.': 'Minuten dat iedereen weg moet zijn voordat het huis als afwezig telt, zodat een korte boodschap het huis niet laat afkoelen. 0: meteen.',
   'Temperature when nobody is home': 'Temperatuur als niemand thuis is',
-  'Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; a room below 8 °C always asks for heat).': 'Elke ruimte wordt hoogstens zo warm zolang iedereen weg is, in huismodus Afwezig en op vakantie (5–25 °C; een ruimte onder 8 °C vraagt altijd warmte).',
+  'Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; a room below 8 °C asks for heat).': 'Elke ruimte wordt hoogstens zo warm zolang iedereen weg is, in huismodus Afwezig en op vakantie (5–25 °C; een ruimte onder 8 °C vraagt warmte).',
   'Comfort without a week program': 'Comfort zonder weekprogramma',
   'Comfort for a room without a week program. With a week program, Comfort is its warmest temperature.': 'Comfort van een ruimte zonder weekprogramma. Met een weekprogramma is Comfort de warmste temperatuur daarvan.',
   'Night without a week program': 'Nacht zonder weekprogramma',
@@ -56,7 +56,7 @@ const TEXTS = {
   'Ends (back home)': 'Eindigt (weer thuis)',
   'At most 8 holidays can be planned.': 'Er kunnen hoogstens 8 vakanties gepland worden.',
   'Temperature on holiday': 'Temperatuur op vakantie',
-  'Every room stays at most this warm during a holiday (5–25 °C; a room below 8 °C always asks for heat). Until you change it, it is the temperature when nobody is home.': 'Elke ruimte blijft tijdens een vakantie hoogstens zo warm (5–25 °C; een ruimte onder 8 °C vraagt altijd warmte). Tot je hem verandert, is dit de temperatuur als niemand thuis is.',
+  'Every room stays at most this warm during a holiday (5–25 °C; a room below 8 °C asks for heat). Until you change it, it is the temperature when nobody is home.': 'Elke ruimte blijft tijdens een vakantie hoogstens zo warm (5–25 °C; een ruimte onder 8 °C vraagt warmte). Tot je hem verandert, is dit de temperatuur als niemand thuis is.',
   'Search by name': 'Zoek op naam',
   'Choose a person, group, zone or switch that exists.': 'Kies een bestaande persoon, groep, zone of schakelaar.',
   'Enter a whole number within the limits.': 'Vul een heel getal binnen de grenzen in.',
@@ -217,7 +217,7 @@ function presence(ctx) {
    help: t('Minutes everyone must be away before the house counts as away, so a short errand does not cool the house. 0: at once.')}),
   ctx.model.has_away ? ctx.field('stepper', 'away_temperature', {label: t('Temperature when nobody is home'), unit: unitOf(ctx.model), step: 0.5, min: 5, max: 25,
    help: t('Every room stays at most this warm while everyone is away.'),
-   more: t('Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; a room below 8 °C always asks for heat).')}) : null);
+   more: t('Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; a room below 8 °C asks for heat).')}) : null);
 }
 
 function defaults(ctx) {
@@ -255,7 +255,7 @@ function mode(ctx) {
    more: t('On holiday every room stays at most the temperature on holiday and the house is warm again when you are back; then the house mode is as before. Holidays that overlap become one.')}));
   parts.push(ctx.field('stepper', 'holiday_temperature', {label: t('Temperature on holiday'), unit: unitOf(m), step: 0.5, min: 5, max: 25,
    help: t('Every room stays at most this warm during a holiday.'),
-   more: t('Every room stays at most this warm during a holiday (5–25 °C; a room below 8 °C always asks for heat). Until you change it, it is the temperature when nobody is home.')}));
+   more: t('Every room stays at most this warm during a holiday (5–25 °C; a room below 8 °C asks for heat). Until you change it, it is the temperature when nobody is home.')}));
  }
  return h('div', {class: 'fields'}, ...parts);
 }

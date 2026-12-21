@@ -329,6 +329,9 @@ TEXT = {
         "e32_back": "The Hub is reachable again and sends its values to Home Assistant.",
         "frost": "A room has cooled below 8 °C, so the Hub asks the boiler for heat. Check for an open window "
                  "and that the heating works.",
+        # R13 A4: the request for 8 °C stands, but the boiler is sent nothing (the lock, no answer, waiting for the confirmation).
+        "frost_unsent": "A room has cooled below 8 °C, and the Hub is not asking your boiler for heat now. Open the Hub "
+                        "page; it tells you what you can do.",
         "maintenance": "Your boiler asks for maintenance ({display_code}). Make an appointment with your installer.",
         "maintenance_ot": "Your boiler asks for maintenance. Make an appointment with your installer.",
         "update": "A new version of the Hub software is available ({version}). Install it from Settings > Updates "
@@ -383,6 +386,8 @@ TEXT = {
         "e32_back": "De Hub is weer bereikbaar en stuurt zijn waarden weer naar Home Assistant.",
         "frost": "Een ruimte is afgekoeld tot onder 8 °C, dus de Hub vraagt de ketel om warmte. Kijk of er "
                  "een raam openstaat en of de verwarming werkt.",
+        "frost_unsent": "Een ruimte is afgekoeld tot onder 8 °C, en de Hub vraagt je ketel nu geen warmte. Open de pagina "
+                        "van de Hub; daar staat wat je kunt doen.",
         "maintenance": "Je ketel vraagt om onderhoud ({display_code}). Maak een afspraak met je installateur.",
         "maintenance_ot": "Je ketel vraagt om onderhoud. Maak een afspraak met je installateur.",
         "update": "Er is een nieuwe versie van de Hub-software ({version}). Installeer hem via Instellingen > "
@@ -407,7 +412,7 @@ LEVEL = {"en": {"pct": "is at {battery} %", "low": "is low"},
 PERSISTENT_TITLE = "Emthera: {title}"
 # The kinds whose cause can change inside one open episode: their notification in Home Assistant follows the words of
 # the cause as it is now (E2E-FAULT-1; the Hub heard without values, then not heard, or the reverse).
-CURRENT_WORDS = ("e32_offline:",)
+CURRENT_WORDS = ("e32_offline:", "frost:")
 
 
 # -- the settings ------------------------------------------------------------------------------------------------
@@ -615,6 +620,24 @@ def frost_protection(hub):
             and (_number(command.get("flow_c"), 1, 90) or 0) > 0)
 
 
+def frost_state(hub):
+    """R13 round 3 (A4): None while no message about 8 °C is due, else its values: ``{"unsent": True}`` when the Hub asks the boiler
+    nothing now, else ``{}``.
+
+    A Hub of 1.4.13 says it itself (``request.frost_wanted``, always there, true or false): it decides, in every state of the guard
+    (the lock, no answer, waiting for the confirmation, plain heating). The sentence of A4 only when the member is true and the boiler
+    is sent nothing (``request.sent_flow_c`` empty or 0). A Hub without the member (1.4.12) is as it was: the reasons of the active
+    command (``frost_protection``) and always the sentence of 1.4.12."""
+    status = getattr(hub, "status", None)
+    request = status.get("request") if type(status) is dict else None
+    if type(request) is dict and type(request.get("frost_wanted")) is bool:
+        if not request["frost_wanted"]:
+            return None
+        sent = request.get("sent_flow_c")  # a Hub of 1.4.13 always has the member
+        return {"unsent": True} if sent is None or (type(sent) in (int, float) and sent == 0) else {}
+    return {} if frost_protection(hub) else None
+
+
 def boiler_fault(state):
     """{code, meaning, advice} while the display code sensor's state is a fault (display_codes.FAULTS), else None."""
     from .display_codes import FAULTS
@@ -806,10 +829,11 @@ class NotificationRules:
             found.update(self._rooms(hub, now))
             if "batteries" not in self.stale:
                 found.update(self._batteries(hub, batteries or (), now, limit, wall, found))
-            if frost_protection(hub):
-                self.holding["frost:"] = {}
-            if self._held("frost:", frost_protection(hub), now, FROST_SECONDS):
-                found["frost:"] = {}
+            frost = frost_state(hub)  # holding and found carry the same value (a start must not change the words)
+            if frost is not None:
+                self.holding["frost:"] = dict(frost)
+            if self._held("frost:", frost is not None, now, FROST_SECONDS):
+                found["frost:"] = dict(frost)
             if plan_ready(hub):  # once per readiness: the episode ends when the E32 plans, or checks again
                 found["plan_ready:"] = self.holding["plan_ready:"] = {
                     "plan_room": (hub.heating_plan or {}).get("room") or ""}
@@ -1170,6 +1194,8 @@ def message(key, values, lang, names):
         fields["display_code"] = values.get("oem_code") or ""
         text = ("boiler_fault_ot_code" if fields["display_code"] else "boiler_fault_ot") if kind == "boiler_fault"             else "maintenance_ot"
         title = kind if kind == "boiler_fault" else "maintenance_ot"
+    if kind == "frost" and values.get("unsent"):
+        text = "frost_unsent"  # R13 A4
     body = TEXT[lang][text].format(**fields)
     if kind == "boiler_fault":
         body = body if body.endswith((".", "!", "?")) else body.rstrip(":").rstrip() + "."
@@ -1584,7 +1610,7 @@ class Notifier:
         for key in CURRENT_WORDS:
             values = found.get(key) or {}
             if (key not in self.rules.open or key not in self.shown or key in self._restore or key in sent
-                    or values.get("problem") is None):
+                    or (values.get("problem") is None and key != "frost:") or key not in found):
                 continue
             notice = self._notice(key, values, lang, names)
             if notice != self.shown[key]:

@@ -950,8 +950,8 @@ class CircuitOptionsSteps:
         pumps = [c for c in record_circuits(record) if pump_control(record, c["id"]) is not None
                  and floors.kind(c) != "not_mounted"]
         if not pumps:
-            return self.async_abort(reason="heating_circuits_none",
-                                    description_placeholders=floors.place_words(self.hass, self.config_entry, record))
+            words = floors.place_words(self.hass, self.config_entry, record)
+            return self.async_abort(reason=floors.circuits_none(words), description_placeholders=words)
         self._circuit_record = record
         if user_input is not None and user_input.get("circuit") in {c["id"] for c in pumps}:
             self._circuit_id = user_input["circuit"]
@@ -991,7 +991,8 @@ class CircuitOptionsSteps:
         return circuit, {"circuit": floors.labels(record_circuits(record), lang)[circuit["id"]],
                          "rooms": floors.room_names(circuit, getattr(hub, "rooms", None) or {}),
                          "highest": str(settings.get("max_supply_c", MAX_SUPPLY_C[2])),
-                         "state": floors.state_word(circuit, lang), "place": floors.WORDS[lang]["place"], "error": ""}
+                         "state": floors.state_word(circuit, lang), "place": floors.hub_place(getattr(hub, "firmware_version", None), lang),
+                         "error": ""}
 
     async def async_step_heating_circuit(self, user_input=None):
         """One circuit's pump: "Pump control by the E32" (on: the E32 switches the pump while it controls the boiler),
@@ -999,8 +1000,8 @@ class CircuitOptionsSteps:
         record, circuit_id = getattr(self, "_circuit_record", None), getattr(self, "_circuit_id", None)
         current = pump_settings(record, circuit_id) if record is not None else None
         if current is None:
-            return self.async_abort(reason="heating_circuits_none",
-                                    description_placeholders=floors.place_words(self.hass, self.config_entry, record))
+            words = floors.place_words(self.hass, self.config_entry, record)
+            return self.async_abort(reason=floors.circuits_none(words), description_placeholders=words)
         circuit = next(c for c in record_circuits(record) if c["id"] == circuit_id)
         if floors.kind(circuit) == "slim":
             return await self.async_step_heating_manifold(None)
