@@ -21,6 +21,9 @@ How the gas is counted (attribute ``method``):
   some boilers report up to 140 % while they heat hot water (a Nefit TopLine:
   23.9 kW heating, 33.4 kW hot water); 0 to 250 % counts (1.4.2, review R142 F1).
 
+An OpenTherm boiler (1.4.14, burner_load.py) says 0 % on its lowest flame. Once the Hub has sent that lowest flame, the
+burner's load takes the place of the modulation in both methods, also at 0 %; until then everything counts as above.
+
 On a boiler without a storage tank hot water is split once more, into tapping
 and keeping warm (two more sensors, "Gas for tapping hot water" and "Gas for
 keeping hot water warm"; hot water stays the total: unsorted episodes and the
@@ -63,6 +66,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.storage import Store
 
+from .burner_load import CHANGED_PCT, is_rough, least_of, load_pct
 from .const import DOMAIN
 from .energy_input import (CONF_BOILER_KW, CONF_GAS_METER, CONF_WATER_METER, ENERGY_UNITS, VOLUME_UNITS, BOILER_KW_LIMITS,
                            energy_options, kwh_per_m3, water_reading)
@@ -77,6 +81,8 @@ METER_JUMP_M3 = 2.0
 METER_JUMP_M3_PER_HOUR = 10.0
 DEFAULT_BOILER_KW = 22.0  # the E32's own default (FlowLearner::Params::nominalKw)
 DAYS_KEPT = 15
+# One write waits at a time: Home Assistant moves a waiting write to the newest request, so asking again at every tick
+# would put it off for as long as something is counted (GitHub #3: a day came back from an older copy).
 SAVE_DELAY_SECONDS = 300
 WRITE_SECONDS = 60
 KINDS = ("heating", "hot_water")
@@ -166,18 +172,50 @@ def boiler_flame(client):
     return None if flame is None else bool(flame)
 
 
-def burner_sample(client):
+def boiler_code_fault(client):
+    """Whether the display code the boiler reports now is a fault on this boiler (display_codes.FAULTS)."""
+    from .boiler_fields import INDEX_BY_NAME, printable_text, text_value
+    from .display_codes import describe
+    cache, now = client.boiler_fields, client.clock()
+    for code_name, cause_name in (("display_code", "service_number"), ("plus_display_code", "plus_cause_code")):
+        code = cache.reading(INDEX_BY_NAME[code_name], now)
+        if not code or not code["usable"] or code["raw"] is None or not printable_text(INDEX_BY_NAME[code_name], code["raw"]):
+            continue
+        cause = cache.reading(INDEX_BY_NAME[cause_name], now)
+        said = describe(text_value(INDEX_BY_NAME[code_name], code["raw"]),
+                        cause["raw"] if cause and cause["usable"] else None, cache.display_model)
+        if said and said["fault"]:
+            return True
+    return False
+
+
+def burner_sample(client, least=None):
     """(modulation %, hot water, flame at 0 %) for the counting, or None while the boiler fields are unknown.
+
+    least (heating_link.burner_least): the lowest flame of an OpenTherm boiler; then the first value is the burner's load
+    (burner_load.load_pct) and there is no unknown power at 0 %. None: as before 1.4.14.
 
     G8: when the boiler gives a flame signal it decides whether the burner burns, not "modulation above 0": a flame
     at a reported 0 % burns at FLAME_FLOOR_PCT (the third value says so); no flame means no burning whatever the
-    modulation says. Without a flame signal the modulation decides, as before."""
+    modulation says. Without a flame signal the modulation decides, as before, except for a boiler that says it does
+    nothing: a fault code with heating and hot water both off burns nothing, whatever the modulation it keeps reporting
+    (EISEN-KETEL-IN-STORING-1414 B1)."""
+    if least is not None:
+        from .heating_advice import _either
+        hot_water = _either(client, ("dhw_active", "plus_dhw_valve"), 0, 1)
+        modulation = _either(client, ("reported_burner_modulation", "plus_burner_modulation"), 0, MODULATION_MAX)
+        load = load_pct(boiler_flame(client), modulation, least.pct)
+        return None if load is None or hot_water is None else (load, bool(hot_water), False)
     sample = boiler_sample(client)
     if sample is None:
         return None
     flame = boiler_flame(client)
     modulation, hot_water = sample
     if flame is None:
+        from .heating_advice import _either
+        if (not hot_water and _either(client, ("heating_active", "plus_heating_active"), 0, 1) is False
+                and boiler_code_fault(client)):
+            return 0, hot_water, False
         return modulation, hot_water, False
     if not flame:
         return 0, hot_water, False
@@ -286,6 +324,9 @@ def valid_data(value):
     shares = {kind: _float(split.get(kind)) for kind in KINDS} if type(split) is dict else {}
     if shares and all(v is not None and v >= 0 for v in shares.values()) and sum(shares.values()) > 0:
         result["last_split"] = shares
+    kept = value.get("burner_least")  # 1.4.14: only there once the Hub sent it
+    if type(kept) is dict and (least := least_of(kept.get("pct"), kept.get("source"))) is not None:
+        result["burner_least"] = least._asdict()
     held = value.get("held")  # WP15: gas that waits for an unseen stretch to end
     if type(held) is dict and all(_float(held.get(key)) is not None and _float(held[key]) >= 0 for key in ("m3", "kwh", "at")):
         result["held"] = {key: float(held[key]) for key in ("m3", "kwh", "at")}
@@ -308,7 +349,7 @@ def valid_data(value):
                 clean[field] = item is True
             elif (number := _float(item)) is not None and number >= 0:
                 clean[field] = type(default)(number)
-        for count in ("taps", "keep_warm_rounds", "charges"):
+        for count in ("taps", "keep_warm_rounds", "charges", "burner_least"):
             if type(day.get(count)) is int and day[count] >= 0:
                 clean[count] = day[count]
         nights = day.get("nights")
@@ -336,6 +377,7 @@ class EnergyUse:
         self._previous = None  # (time, modulation %, hot water, kW) of the last usable sample
         self._written = None
         self._dirty = False
+        self._save_waits = False  # a write was asked for and Home Assistant has not made it yet
         self._episode = None  # the open hot-water episode: [burner kWh, burner seconds]
         self._closed = []  # closed episodes waiting for the E32's count: (closed at, kWh, seconds)
         self._credits = []  # (time, kind): E32 counts that arrived before Home Assistant saw the episode close
@@ -397,6 +439,40 @@ class EnergyUse:
         header = self.hub.learned_header if self.hub is not None and self.hub.fresh else None
         return boiler_power(self.options, header)
 
+    # -- the lowest flame of an OpenTherm boiler (1.4.14) --------------------------
+
+    @property
+    def least(self):
+        from .heating_link import burner_least
+        return burner_least(self.hub)
+
+    def _keep_least(self):
+        """The store follows what the Hub sent last (heating_link.HeatingHub.least_kept); nothing for an EMS Hub."""
+        from .heating_link import forget_burner_least
+        if self.hub is None:
+            return
+        forget_burner_least(self.hub)
+        kept = getattr(self.hub, "least_kept", None)
+        if (kept._asdict() if kept is not None else None) == self.data.get("burner_least"):
+            return
+        if kept is not None:
+            self.data["burner_least"] = kept._asdict()
+        else:
+            self.data.pop("burner_least", None)
+        self._dirty = True
+
+    def _note_way(self, day):
+        """Which lowest flame this day's estimate counted with (``burner_least``; no key: modulation x power). 0: a day
+        with two ways. The weekly summary compares two weeks only when they were counted the same way."""
+        least, way = self.least, day.get("burner_least")
+        if least is None:
+            if way is not None:
+                day["burner_least"] = 0
+        elif way is None:
+            day["burner_least"] = 0 if day["estimate"] else least.pct
+        elif way and abs(way - least.pct) >= CHANGED_PCT:
+            day["burner_least"] = 0
+
     # -- counting ----------------------------------------------------------------
 
     def _add_gas(self, kind, m3, kwh, method, now):
@@ -422,6 +498,8 @@ class EnergyUse:
     def _flush_pending(self, now):
         """Count what waits for the meter as an estimate (a broken meter, or no meter any more)."""
         calorific = kwh_per_m3(self.options)
+        if any(self.data["pending"].values()):
+            self._note_way(self.day(now))
         for kind in KINDS:
             kwh = self.data["pending"][kind]
             self._add_gas(kind, kwh / calorific, kwh, "estimate", now)
@@ -477,6 +555,7 @@ class EnergyUse:
             self.data["pending"][kind] += kwh
             self._dirty = True
         else:
+            self._note_way(day)
             self._add_gas(kind, kwh / kwh_per_m3(self.options), kwh, "estimate", now)
 
     def _observe(self, now, previous, sample):
@@ -730,7 +809,8 @@ class EnergyUse:
     @callback
     def tick(self, _now=None):
         now = self.clock()
-        sample = burner_sample(getattr(self.connection, "client", None))
+        self._keep_least()
+        sample = burner_sample(getattr(self.connection, "client", None), self.least)
         self._integrate(now, sample)
         self._follow_meter(now)
         self._release_held(now)
@@ -746,9 +826,16 @@ class EnergyUse:
             self._create_sensors()  # the tapping and keep-warm sensors once the E32 sorts its hot water
         if self._dirty:
             self._dirty = False
-            self.store.async_delay_save(lambda: self.data, SAVE_DELAY_SECONDS)
+            if not self._save_waits:
+                self._save_waits = True
+                self.store.async_delay_save(self._data_to_write, SAVE_DELAY_SECONDS)
             if self._written is None or now - self._written >= WRITE_SECONDS:
                 self._write(now)
+
+    def _data_to_write(self):
+        """The data Home Assistant writes, at the moment it writes."""
+        self._save_waits = False
+        return self.data
 
     def _write(self, now):
         self._written = now
@@ -810,6 +897,10 @@ class EnergyUse:
                   "last_7_days_kwh": _round(sum(day[f"{kind}_kwh"] for day in days), 2),
                   "share_last_7_days": _round(100 * mine / boiler, 0) if boiler > 0 else None,
                   "burner_hours_last_7_days": _round(sum(day[f"{kind}_s"] for day in days) / 3600, 1)}
+        if (least := self.least) is not None:  # 1.4.14: an OpenTherm boiler, what the count goes by and how sure it is
+            rough = method == "estimate" and is_rough(least)
+            result.update(burner_least_pct=least.pct, burner_least_source=least.source, burner_least_rough=rough,
+                          rough=result["rough"] or rough, kwh_per_m3=kwh_per_m3(self.options))
         if kind in KINDS:  # G4: the gas meter's rise that was no boiler gas (a hob, a gas fire); not without a meter
             other = current["other_m3"] * (kwh_per_m3(self.options) if in_kwh else 1)
             result["other_today"] = _round(other, 3 if not in_kwh else 2) if method == "gas_meter" else None
@@ -843,7 +934,9 @@ class EnergyUse:
                       for field, value in day.items() if field != "nights"}
                 for key, day in sorted(self.data["days"].items())}
         kw, known = self.power()
-        return {"created": self.data["created"], "method": self.method, "unit": self.unit,
+        least = self.least
+        return {**({"burner_least": least._asdict()} if least is not None else {}),
+                "created": self.data["created"], "method": self.method, "unit": self.unit,
                 "totals": {kind: _round(value, 3) for kind, value in self.data["totals"].items()},
                 "pending_kwh": {kind: _round(value, 3) for kind, value in self.data["pending"].items()},
                 "held_m3": _round(self.data["held"]["m3"], 3) if self.data["held"] else 0,
@@ -858,6 +951,9 @@ class EnergyUse:
         stored = valid_data(await self.store.async_load())
         if stored is not None:
             self.data = stored
+        kept = self.data.get("burner_least")
+        if kept is not None and self.hub is not None and getattr(self.hub, "least_kept", None) is None:
+            self.hub.least_kept = least_of(kept["pct"], kept["source"])  # a message that came first wins
         self._burn_before_start = self.data.get("last_burn")
         if self.data["created"]:
             self._create_sensors()

@@ -26,10 +26,12 @@ const TEXT = {title: 'The boiler now', no_data: 'No values are coming from the b
  code_bare: 'Display code {display_code}', code_fault: '{severity} · display code {display_code}', link: 'connection with the boiler: {state}', link_good: 'good',
  link_none: 'none', dhw: 'hot water: {state}', yes: 'yes', no: 'no', flow: 'Water to heating', asked: 'Hub asks {flow} °C',
  asked_sent: 'Hub asks {flow} °C, sent {sent} °C',
- would_ask: 'Hub would ask {flow} °C', no_request: 'no request', lost_heat: 'The Hub no longer knows how warm it is in the house. In another room it is colder than 8 °C, so it keeps the boiler on a low setting.', lost_none: 'The Hub no longer knows how warm it is in the house. It is not asking the boiler for heat now, and your house can cool down.', ceiling: 'normally at most {flow} °C', back: 'Water back',
+ would_ask: 'Hub would ask {flow} °C', no_request: 'no request', lost_heat: 'The Hub no longer knows how warm it is in the house. In another room it is colder than 8 °C, so it keeps the boiler on a low setting.', lost_none: 'The Hub no longer knows how warm it is in the house. It is not asking the boiler for heat now, and your house can cool down.', ceiling: 'normally at most {flow} °C', back: 'Water back', own_sensor: 'your own sensor',
+ swapped: 'Supply and return seem to be swapped.', swapped_screen: 'Supply and return',
  difference: 'difference {n} °C', power: 'Burner power', power_off: 'burner off', power_low: 'low fire, calm', power_mid: 'medium fire',
- power_full: 'full fire', power_above: 'hot water can go above 100 %', starts: 'Starts in the last hour', calm: 'calm', often: 'switching on and off too often', today: 'today {n}',
- no_e32: 'No data from the Hub', resting: 'Resting'};
+ power_full: 'full fire', power_above: 'hot water can go above 100 %', starts: 'Burner starts last hour (with hot water)', calm: 'calm', often: 'switching on and off too often', today: 'today {n}',
+ no_e32: 'No data from the Hub', resting: 'Resting',
+ fault_no_heat: 'Your boiler has a fault and is not heating your home now.', no_answer: 'The boiler does not answer the Hub.'};
 const DASH = '—';  // a figure not known yet: the same in every language
 const NBSP = ' ';  // a no-break space between a figure and its unit
 // What the boiler does (boiler_activity, heating_link.BOILER_ACTIVITIES): the band's tone and icon, as on the house card.
@@ -60,7 +62,7 @@ const ICON_PATHS = {
 // 1.4.1: the design tokens of CONTRACT-1.4.1 §8 on the host (the kit, the cards and the planner share names and values).
 const STYLE = `:host{display:block;
 --ot-space:8px;--ot-radius:12px;--ot-radius-s:8px;--ot-touch:44px;--ot-motion:150ms ease;
---ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:13px;--ot-line-s:18px;
+--ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:14px;--ot-line-s:20px;
 --ot-bg:var(--card-background-color);--ot-fg:var(--primary-text-color);--ot-fg-2:var(--secondary-text-color);
 --ot-line:var(--divider-color);--ot-accent:var(--primary-color);--ot-on-accent:var(--text-primary-color, #fff);
 --ot-heat-ink:#a1500f;--ot-heat-fill:#fbe9db;--ot-along-ink:#886100;--ot-along-fill:#f8efcf;--ot-water-ink:#1f5fa8;--ot-water-fill:#dde9f8;
@@ -88,28 +90,30 @@ p{margin:0}
 .main{display:flex;align-items:center;gap:10px;flex:1 1 0;min-width:min(100%,200px)}
 .main>.ic{--ic:22px;color:#fff}.words{flex:1 1 auto;min-width:0}
 .line{font-size:16px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
-.sub{margin-top:2px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
-.advice{margin-top:4px;font-size:13px;line-height:1.4;overflow-wrap:anywhere;text-wrap:pretty}
-.meta{flex:1 1 100%;margin-left:32px;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.sub{margin-top:2px;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.advice{margin-top:4px;font-size:14px;line-height:1.4;overflow-wrap:anywhere;text-wrap:pretty}
+.meta{flex:1 1 100%;margin-left:32px;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
 .figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:hidden}
 .figure{display:grid;grid-row:span 3;grid-template-rows:subgrid;min-width:0;padding:14px 16px 12px;
 box-shadow:1px 0 0 var(--oth-line),0 1px 0 var(--oth-line);cursor:pointer}
 .p2{grid-column:span 2}
-.label{font-size:12px;line-height:16px;color:var(--oth-muted);overflow-wrap:anywhere}
+.label{font-size:14px;line-height:16px;color:var(--oth-muted);overflow-wrap:anywhere}
 .value{margin-top:4px;font-size:18px;line-height:1.25;overflow-wrap:anywhere}
 .value .num{font-size:30px;font-weight:700;line-height:1.1;letter-spacing:-.01em}
 .value .unit{font-weight:400;color:var(--oth-muted)}
 .value.unknown{font-size:30px;line-height:1.1;color:var(--oth-muted)}
-.note{margin-top:4px;font-size:12px;line-height:16px;color:var(--oth-muted);overflow-wrap:anywhere}
+.note{margin-top:4px;font-size:14px;line-height:16px;color:var(--oth-muted);overflow-wrap:anywhere}
 .dial{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:4px}.dial .value{margin-top:0}
 .arc{display:block;flex:none;width:56px;height:34px;overflow:visible}
 .arc path{fill:none;stroke-width:7;stroke-linecap:round}.arc .track{stroke:var(--oth-track)}.arc .level{stroke:var(--fire)}
+.swapped{margin:0;padding:10px 18px 2px;font-size:14px;line-height:1.4;border-top:1px solid var(--divider-color)}
+.swapped a{display:inline-flex;align-items:center;min-height:44px;color:var(--primary-color,#03a9f4)}
 [data-focus]:focus{outline:none}[data-focus]:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:-3px}
 @container now (max-width:360px){.status{padding:12px}.figure{padding:12px 12px 10px}.arc{width:44px;height:27px}.dial{column-gap:8px}}
 @container now (min-width:720px){.status{padding:14px 22px}.line{font-size:18px}
-.meta{flex:0 1 auto;margin-left:auto;font-size:13px;text-align:right}
+.meta{flex:0 1 auto;margin-left:auto;font-size:14px;text-align:right}
 .figures{grid-template-columns:repeat(var(--n,4),minmax(0,1fr))}.p2{grid-column:auto}
-.figure{padding:18px 22px 16px}.label{font-size:13px}.value .num,.value.unknown{font-size:34px}.note{margin-top:6px;font-size:13px;line-height:18px}
+.figure{padding:18px 22px 16px}.label{font-size:14px}.value .num,.value.unknown{font-size:34px}.note{margin-top:6px;font-size:14px;line-height:18px}
 .arc{width:64px;height:38px}}
 @container now (min-width:720px) and (max-width:899px){.figure{padding:16px 16px 14px}.arc{width:48px;height:29px}.dial{column-gap:8px}}`;
 
@@ -191,7 +195,7 @@ class OpenThermostatBoilerNow extends HTMLElement {
   const c = {activity: id(config?.activity), heating: id(config?.heating), hot_water: id(config?.hot_water), code: id(config?.code),
    flow: id(config?.flow), return: id(config?.return), modulation: id(config?.modulation), starts: id(config?.starts),
    starts_today: id(config?.starts_today), cycling: id(config?.cycling), request: id(config?.request), ceiling: id(config?.ceiling),
-   fault: faultConfig(config?.fault)};
+   fault: faultConfig(config?.fault), water_path: config?.water_path};
   if (!['activity', 'heating', 'hot_water', 'code', 'flow', 'return', 'modulation', 'starts', 'fault'].some(key => c[key]))
    throw new Error('This card needs a boiler sensor of Emthera (activity, heating, hot_water, code, flow, return, modulation, starts or fault: sensor.…); the Emthera dashboard adds it for you.');
   // A new config (the card editor sets it again while the card is on the page): an answer still on its way for the
@@ -227,7 +231,7 @@ class OpenThermostatBoilerNow extends HTMLElement {
  getCardSize() { return 4; }
  getGridOptions() { return {columns: 'full'}; }  // the whole section, also one across two columns
  entities() {
-  const {fault, ...rest} = this._config;
+  const {fault, water_path, ...rest} = this._config;
   return [...Object.values(rest).filter(Boolean), ...(fault ? [...fault.flags.map(f => f.entity), fault.code].filter(Boolean) : [])];
  }
  st(id) { return id ? this._hass?.states?.[id] || null : null; }
@@ -303,14 +307,22 @@ class OpenThermostatBoilerNow extends HTMLElement {
   const on = f.flags.filter(flag => this.st(flag.entity)?.state === 'on');
   if (!on.length) return null;
   const code = f.code ? this.value(f.code) : null;
-  return {names: on.filter(flag => !flag.main).map(flag => flag.name), code: code !== null && code > 0 ? Math.round(code) : null};
+  return {names: on.filter(flag => !flag.main).map(flag => flag.name), code: code !== null && code > 0 ? Math.round(code) : null,
+   main: on.some(flag => flag.main)};
  }
+ // The Hub asks the boiler for heat (the request sensor says so only while it regulates) and the boiler's "heating" is off now.
+ notHeating() {
+  return this.st(this._config.request)?.attributes?.asks_boiler === true && this.st(this._config.heating)?.state === 'off';
+ }
+ boilerSilent() { return this.st(this._config.request)?.attributes?.boiler_silent === true; }
  // The band: a fault of the boiler first, then what the boiler does (the activity, else the boiler's own bits).
  status(code) {
   const c = this._config;
   const fault = this.fault();
-  if (fault) return {tone: 'error', icon: ICON.error, line: c.fault.line, fault: true, ot: fault};
-  if (code && FAULTS.has(code.severity) && code.meaning) return {tone: 'error', icon: ICON.error, line: code.meaning, fault: true};
+  if (fault) return {tone: 'error', icon: ICON.error, line: fault.main && this.notHeating() ? this.t('fault_no_heat') : c.fault.line, fault: true, ot: fault};
+  if (code && FAULTS.has(code.severity) && code.meaning) return {tone: 'error', icon: ICON.error, line: this.notHeating() ? this.t('fault_no_heat') : code.meaning, fault: true};
+  // EISEN-KLEIN-8 chapter 14 (V4): a boiler that does not answer the Hub, in the Overview's words.
+  if (this.boilerSilent()) return {tone: 'none', icon: ICON.none, line: this.t('no_answer')};
   const activity = this.st(c.activity);
   if (known(activity) && KIND[activity.state]) {
    const kind = KIND[activity.state];
@@ -323,7 +335,7 @@ class OpenThermostatBoilerNow extends HTMLElement {
   if (heating?.state === 'off' && (!water || water.state === 'off')) return {tone: 'rest', icon: ICON.rest, line: this.t('resting')};
   // Not known what it does: "Boiler" while its figures come in (an older boiler without the bits); else no data, from
   // the E32 when its own sensors (what the boiler does, the request) are missing or unavailable too, else from the boiler.
-  const anything = [c.code, c.flow, c.return, c.modulation, c.starts].some(id => known(this.st(id)));
+  const anything = [c.code, c.flow, c.return, c.modulation, c.starts].some(id => known(this.st(id)) && !this.isOwn(id));
   if (anything) return {tone: 'none', icon: ICON.rest, line: this.t('boiler')};
   const own = [c.activity, c.request].filter(Boolean);
   const silent = own.length > 0 && own.every(id => !this.st(id) || this.st(id).state === 'unavailable');
@@ -335,7 +347,10 @@ class OpenThermostatBoilerNow extends HTMLElement {
   const c = this._config, parts = [];
   const own = [c.flow, c.return, c.modulation, c.code, c.heating, c.hot_water].filter(Boolean);
   if (own.length) {
-   const link = own.some(id => known(this.st(id))) ? 'good'
+   // S7: a reading of the owner's own sensor says nothing of the connection with the boiler; what the Hub says the boiler
+   // does is a sign of it (empty for a silent boiler, heating_link.BoilerActivitySensor).
+   const act = this.st(c.activity);
+   const link = this.boilerSilent() ? 'none' : known(act) && KIND[act.state] || own.some(id => known(this.st(id)) && !this.isOwn(id)) ? 'good'
     : [c.activity, c.request, c.starts].some(id => this.st(id) && this.st(id).state !== 'unavailable') ? 'none' : null;
    parts.push(['link', link, this.t('link', {state: link ? this.t('link_' + link) : DASH})]);
   }
@@ -366,6 +381,8 @@ class OpenThermostatBoilerNow extends HTMLElement {
   wrap.append(this.band());
   const figures = this.figures();
   if (figures) wrap.append(figures);
+  const swapped = this.swappedLine();
+  if (swapped) wrap.append(swapped);
   root.replaceChildren(make('style', {}, STYLE), card);
   if (focused) root.querySelector(`[data-focus="${focused}"]`)?.focus({preventScroll: true});
  }
@@ -401,6 +418,7 @@ class OpenThermostatBoilerNow extends HTMLElement {
   else {
    value.append(make('span', {class: 'num'}, num));
    if (unit) value.append(make('span', {class: 'unit'}, NBSP + unit));
+   if (this.isOwn(entity)) value.append(make('span', {class: 'mark'}, NBSP + '*'));
   }
   if (extra) { const dial = make('div', {class: 'dial'}); dial.append(extra, value); box.append(dial); }
   else box.append(value);
@@ -410,6 +428,24 @@ class OpenThermostatBoilerNow extends HTMLElement {
   box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.moreInfo(entity); } });
   return box;
  }
+ // 1.4.14: the figure is the owner's own sensor, not the boiler's (own_water.attributes).
+ isOwn(id) { return this.st(id)?.attributes?.source === 'own_sensor'; }
+ ownWord(id) { return this.isOwn(id) ? '* ' + this.t('own_sensor') : null; }
+ // Supply and return swapped, as the Hub says it (the pipes' own attribute, own_water.py).
+ swapped() { return [this._config.flow, this._config.return].some(id => this.st(id)?.attributes?.swapped === true); }
+ // ... said under the figures, with the way to the screen "Supply and return".
+ swappedLine() {
+  if (!this.swapped()) return null;
+  const line = make('p', {class: 'swapped', 'data-swapped': ''}, this.t('swapped')), path = this._config.water_path;
+  if (typeof path !== 'string' || !path.startsWith('/')) return line;
+  const link = make('a', {href: path, 'data-water': ''}, this.t('swapped_screen'));
+  link.addEventListener('click', e => {
+   e.preventDefault();
+   try { history.pushState(null, '', path); window.dispatchEvent(new CustomEvent('location-changed', {detail: {replace: false}})); } catch (err) { /* no history here */ }
+  });
+  line.append(' ', link);
+  return line;
+ }
  figures() {
   const c = this._config, list = [];
   const flow = this.value(c.flow), back = this.value(c.return);
@@ -417,11 +453,13 @@ class OpenThermostatBoilerNow extends HTMLElement {
   if (c.flow) list.push(this.figure('flow', c.flow, this.t('flow'), flowWhole === null ? null : this.number(flowWhole), this.unit(c.flow),
    // R13 P11 (6): the sentence of "the Hub no longer knows how warm it is" is a sentence, not a figure with a unit: its spaces stay spaces,
    // or a phone breaks it in the middle of a word.
-   [this.lostWords() ? this.asked() : whole(this.asked()), whole(this.ceiling(), true)]));
+   [this.ownWord(c.flow), this.lostWords() ? this.asked() : whole(this.asked()), whole(this.ceiling(), true)]));
   if (c.return) {
    // The difference of the two numbers as they are shown (41 and 34: 7), never one the eye cannot check.
-   const difference = flowWhole !== null && backWhole !== null ? this.inUnit(this.t('difference', {n: this.number(flowWhole - backWhole)}), c.return) : null;
-   list.push(this.figure('return', c.return, this.t('back'), backWhole === null ? null : this.number(backWhole), this.unit(c.return), [difference]));
+   // With a sensor of your own a negative difference stands only with the line that says why (swapped).
+   const unexplained = flowWhole < backWhole && (this.isOwn(c.flow) || this.isOwn(c.return)) && !this.swapped();
+   const difference = flowWhole !== null && backWhole !== null && !unexplained ? this.inUnit(this.t('difference', {n: this.number(flowWhole - backWhole)}), c.return) : null;
+   list.push(this.figure('return', c.return, this.t('back'), backWhole === null ? null : this.number(backWhole), this.unit(c.return), [this.ownWord(c.return), difference]));
   }
   if (c.modulation) {
    // The boiler's own figure, up to 140 % while some boilers heat hot water (a share of the heating power, 1.4.2,

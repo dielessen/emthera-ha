@@ -428,7 +428,7 @@ def advise(days, room_id, today, ctx):
 
     ctx: state ("active" | "follow" | "inactive"), program (bool), fallback_c, minimum_c, maximum_c, valve_sensor
     (bool), house_learned (bool), ua_kw_per_k, heated (room ids on On or Heat along only), taus ({room: tau_h}),
-    efficiency, kwh_per_m3, factor (the gas calibration with a meter, else None)."""
+    efficiency, kwh_per_m3, factor (the gas calibration with a meter, else None), opentherm (1.4.14: no gas figures)."""
     state = ctx.get("state")
     if state == "follow":
         if ctx.get("valve_sensor"):  # the valve's own sensor reads too high next to a warm radiator: no figure either
@@ -476,6 +476,8 @@ def advise(days, room_id, today, ctx):
             if now > free + FREE_MARGIN_C:
                 values["now_m3"] = round(m3(kwh(now)), 2)
                 values["target"] = free
+        if ctx.get("opentherm"):  # 1.4.14: no amounts there (advice_text says so)
+            values.update(opentherm=True, kwh=None, m3=None, now_m3=None)
         return values
     if state == "active":
         records = _qualifying(days, room_id, today, "ac")
@@ -497,6 +499,12 @@ TEXT = {
         "follow+free": " Heat along up to is now {now} °C: that costs nothing extra.",
         "follow+program": " This room follows its week program: keep its temperatures at or below {t0} °C to heat "
                           "along for free.",
+        # 1.4.14: on an OpenTherm boiler no gas and no money: the learned heat loss behind them is not worked out there yet.
+        "follow.opentherm": "{room} heats along up to about {t0} °C for free.",
+        "follow+costly.opentherm": " Heat along up to is now {now} °C: that costs extra gas.",
+        "more.follow.opentherm": "While the boiler heated, {room} reached the free temperature in 8 of 10 hours. That was "
+                                 "counted over {days} days, at {typical} °C outside.\n\nEach degree more costs extra gas. On "
+                                 "OpenTherm the Hub cannot work out yet how much.",
         "follow.days": "Too little data yet. After 14 days with at least 6 hours of heating along at 15 °C or colder "
                        "outside, this says up to which temperature {room} heats along for free. So far {days} of the "
                        "14 days.",
@@ -512,7 +520,7 @@ TEXT = {
                        "how often {room} asks for heat on its own. So far {days} of the 14 days.",
         "more.follow": "How this is worked out: the free temperature is the temperature {room} reached in 8 of 10 "
                        "hours while it heated along and the boiler heated, over {days} days, corrected to a typical "
-                       "outdoor temperature of {typical} °C. The extra gas per degree is the house's heat loss "
+                       "outside temperature of {typical} °C. The extra gas per degree is the house's heat loss "
                        "({ua} kW per °C, learned by the Hub) {share}, times the hours it heated along, divided by the "
                        "boiler's efficiency ({efficiency} %){gas}. Assumptions: the room sizes are unknown, so the "
                        "shares are estimates; part of the heat that goes to the neighbouring rooms comes back, so the "
@@ -547,6 +555,11 @@ TEXT = {
         "follow+free": " Meeverwarmen tot staat nu op {now} °C: dat kost niets extra.",
         "follow+program": " Deze ruimte volgt haar weekprogramma: houd de temperaturen daarin op of onder {t0} °C om "
                           "gratis mee te verwarmen.",
+        "follow.opentherm": "{room} verwarmt gratis mee tot ongeveer {t0} °C.",
+        "follow+costly.opentherm": " Meeverwarmen tot staat nu op {now} °C: dat kost extra gas.",
+        "more.follow.opentherm": "Terwijl de ketel verwarmde, haalde {room} de gratis temperatuur in 8 van de 10 uur. Dat is "
+                                 "geteld over {days} dagen, bij {typical} °C buiten.\n\nElke graad meer kost extra gas. Hoeveel "
+                                 "dat is, kan de Hub op OpenTherm nog niet uitrekenen.",
         "follow.days": "Nog te weinig gegevens. Na 14 dagen met minstens 6 uur meeverwarmen bij 15 °C of kouder buiten "
                        "staat hier tot welke temperatuur {room} gratis meeverwarmt. Tot nu toe {days} van de 14 "
                        "dagen.",
@@ -625,6 +638,14 @@ def advice_text(values, name, lang):
         text = t["active"].format(room=name, solo=fmt(values["solo_h"], lang), days=values["days"])
         text += t["active+little" if values["little"] else "active+much"]
         return text, t["more.active"].format(room=name, days=values["days"])
+    if values.get("opentherm"):
+        text = t["follow.opentherm"].format(room=name, t0=fmt(values["t0"], lang))
+        if values["program"]:
+            text += t["follow+program"].format(t0=fmt(values["t0"], lang))
+        elif values["now"] is not None:
+            text += t["follow+costly.opentherm" if values["target"] is not None else "follow+free"].format(
+                now=fmt(values["now"], lang))
+        return text, t["more.follow.opentherm"].format(room=name, days=values["days"], typical=fmt(values["typical_c"], lang))
     figures = {"room": name, "t0": fmt(values["t0"], lang), "m3": fmt(values["m3"], lang, 2),
                "kwh": fmt(values["kwh"], lang, 1)}
     text = t["follow"].format(**figures)
@@ -769,6 +790,8 @@ class Inputs:
             self.models[room_id] = model
         self.learned, self.ua = house_model(hub)
         self.gas = gas_context(hass, entry, hub, history.samples if history is not None else ())
+        from .heating_link import on_opentherm
+        self.opentherm = on_opentherm(hub)
         self.heated = [room_id for room_id, room in self.rooms.items() if room.get("state") in ("active", "follow")]
         self.taus = {room_id: model["tau_h"] for room_id, model in self.models.items() if model.get("tau_h")}
 
@@ -784,7 +807,7 @@ class Inputs:
         ctx = {"state": room.get("state"), "program": _has_program(room), "fallback_c": _centi(room, "fallback_centi_c"),
                "minimum_c": _centi(room, "minimum_centi_c"), "maximum_c": _centi(room, "maximum_centi_c"),
                "valve_sensor": self.valve_sensor.get(room_id), "house_learned": self.learned, "ua_kw_per_k": self.ua,
-               "heated": self.heated, "taus": self.taus, **self.gas}
+               "heated": self.heated, "taus": self.taus, "opentherm": self.opentherm, **self.gas}
         values = advise(self.days, room_id, self.today, ctx)
         if values is not None:
             values["factor"] = self.gas.get("factor")

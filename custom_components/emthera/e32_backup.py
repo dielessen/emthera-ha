@@ -199,6 +199,19 @@ class RestoreCheck:
     identity: str | None
 
 
+def zigbee_names(value):
+    """1.4.14: the answer's ``zigbee_devices`` as {"from": {key: device}, "to": {key: device}}, a device as
+    zigbee_devices.shown_name takes it; None without (nothing changes for Zigbee, or an older Hub). The same key can be
+    another device in "to" than in "from"."""
+    if type(value) is not dict:
+        return None
+    return {side: {d["name"]: {"kind": d["kind"], "label": d.get("label") if type(d.get("label")) is str else "",
+                               "number": d.get("kind_number") if type(d.get("kind_number")) is int else None}
+                   for d in (value.get(side) if type(value.get(side)) is list else [])
+                   if type(d) is dict and type(d.get("name")) is str and d.get("kind") in ("valve", "thermometer")}
+            for side in ("from", "to")}
+
+
 def _summary(value):
     """The E32's validate answer, checked (and nothing else from it)."""
     if (type(value) is not dict or value.get("valid") is not True or type(value.get("fingerprint")) is not str
@@ -210,7 +223,8 @@ def _summary(value):
                    for c in lists["changes"])
             or any(type(text) is not str for key in ("warnings", "reenter") for text in lists[key])):
         raise ControllerLinkError("controller_response_invalid")
-    return {"restart": value["restart"], **lists}
+    names = zigbee_names(value.get("zigbee_devices"))
+    return {"restart": value["restart"], **lists, **({"zigbee_devices": names} if names else {})}
 
 
 class E32Backups:
@@ -474,7 +488,9 @@ class E32Backups:
                     raise ControllerLinkError("e32_restore_unconfirmed" if arrived is None else "e32_restore_not_applied")
                 value = {"restart": check.summary["restart"], "restart_scheduled": check.summary["restart"],
                          "reenter": check.summary["reenter"]}
+                names = check.summary.get("zigbee_devices")
             else:
+                names = zigbee_names(value.get("zigbee_devices"))
                 await self._keep("pre_restore", before)
             restart = value.get("restart") is True
             scheduled = value.get("restart_scheduled") is True
@@ -498,7 +514,8 @@ class E32Backups:
                                 await asyncio.sleep(RESTART_POLL)
                 except TimeoutError:
                     pass
-        return {"restart": restart, "restart_scheduled": scheduled, "online": online, "reenter": reenter}
+        return {"restart": restart, "restart_scheduled": scheduled, "online": online, "reenter": reenter,
+                **({"zigbee_devices": names} if names else {})}
 
     async def _arrived(self, check, record):
         """After an apply without a valid answer: does the E32 now hold the backup's settings?
@@ -673,6 +690,7 @@ _SECTIONS = {
     "boiler_display": ("Boiler type", "Keteltype"),
     "learned": ("What the Hub has learned", "Wat de Hub heeft geleerd"),
     "learned_boiler": ("What the Hub learned about the boiler", "Wat de Hub over de ketel leerde"),
+    "zigbee": ("Zigbee devices", "Zigbee-apparaten"),
 }
 _FIELDS = {
     "hostname": ("Device name", "Apparaatnaam"),
@@ -760,8 +778,8 @@ _WARNINGS = {
     "from_other_board": ("This backup was made on a different device ({v}). The status light stays as this device has it.",
                          "Deze back-up is gemaakt op een ander apparaat ({v}). Het statuslampje blijft zoals dit apparaat het heeft."),
     # A device that may not control the boiler yet (the new board) puts an active plan back in the trial run.
-    "plan_kept_shadow": ("This device does not control the boiler yet: the rooms go back to watching only (nothing is sent to the boiler).",
-                         "Dit apparaat regelt de ketel nog niet: de ruimtes gaan terug naar meekijken (er gaat niets naar de ketel)."),
+    "plan_kept_shadow": ("This device does not control the boiler yet. So the rooms go back to watching only.",
+                         "Dit apparaat regelt de ketel nog niet. De ruimtes gaan daarom terug naar meekijken."),
     "wifi_not_restored": ("Wi-Fi is not changed by a restore.", "Terugzetten verandert de wifi niet."),
     "secrets_skipped": ("Passwords and keys in the backup are skipped.",
                         "Wachtwoorden en sleutels in de back-up worden overgeslagen."),
@@ -775,12 +793,8 @@ _WARNINGS = {
                             "if this backup comes from another house, choose “Learn again” under Learning afterwards.",
                             "Wat de Hub over de ketel leerde, komt mee. De Hub herkent alleen het type ketel, niet het huis: komt deze "
                             "back-up uit een ander huis, kies daarna “Opnieuw leren” onder Leren."),
-    "learned_boiler_new": ("The Hub still has to get to know your boiler. The first time it heats, your boiler may switch on and off "
-                           "more often. As soon as the Hub sees at which water temperature your boiler keeps burning steadily (after "
-                           "half an hour of heating at the earliest), it asks for that. You need not do anything.",
-                           "De Hub moet je ketel nog leren kennen. De eerste keer dat de Hub stookt, kan je ketel vaker aan- en "
-                           "uitgaan. Zodra de Hub ziet bij welke watertemperatuur je ketel rustig blijft branden (op zijn vroegst na "
-                           "een half uur stoken), vraagt hij die. Je hoeft niets te doen."),
+    "learned_boiler_new": ("The Hub still has to get to know your boiler. You need not do anything.",
+                           "De Hub moet je ketel nog leren kennen. Je hoeft niets te doen."),
     "learned_boiler_skipped": ("What the Hub learned about the boiler stays out: it could not be read from this backup.",
                                "Wat de Hub over de ketel leerde, blijft weg: het kon niet uit deze back-up gelezen worden."),
     "learned_boiler_skipped:other_boiler": ("What the Hub learned about the boiler stays out: this backup comes from another boiler.",
@@ -792,10 +806,26 @@ _WARNINGS = {
     "heating": ("Rooms: {v}", "Ruimtes: {v}"),
     "bluetooth": ("Bluetooth sensors: {v}", "Bluetooth-sensoren: {v}"),
 }
+# 1.4.14: the Zigbee part of a restore, in the sentences of the Hub's own page (data/html/backup.js): why it stays out ("zigbee:<reason>"; a
+# reason this version does not know gets the general sentence), and the devices to pair again ("zigbee_pair_again:zb1", one line for all).
+_ZIGBEE_SKIPPED = {
+    "record_unreadable": ("The Zigbee devices stay out: the Hub cannot read its own list.",
+                          "De Zigbee-apparaten blijven weg: de Hub kan zijn eigen lijst niet lezen."),
+    "unknown_room": ("A Zigbee device comes back without a room, because that room is not there.",
+                     "Een Zigbee-apparaat komt terug zonder ruimte, omdat die ruimte er niet is."),
+    "other": ("The Zigbee devices in this backup cannot be used.", "De Zigbee-apparaten uit deze back-up zijn niet te gebruiken."),
+}
+_ZIGBEE_AGAIN = "zigbee_pair_again"
+_ZIGBEE = {
+    "again": ("Pair these Zigbee devices again after the restore: {v}. Then check their room.",
+              "Koppel deze Zigbee-apparaten na het terugzetten opnieuw: {v}. Kijk daarna of hun ruimte klopt."),
+    "device": ("Zigbee device {v}", "Zigbee-apparaat {v}"),
+}
 _WORDS = {
     "on": ("On", "Aan"), "off": ("Off", "Uit"), "hidden": ("will change", "verandert"),
     "changes": ("These settings change:", "Deze instellingen veranderen:"),
     "notes": ("Notes, and what is skipped:", "Opmerkingen, en wat wordt overgeslagen:"),
+    "explanation": ("Explanation", "Uitleg"),
     "reenter": ("Enter these again on the Hub page afterwards:", "Voer dit daarna opnieuw in op de Hub-pagina:"),
     "restart": ("The Hub restarts after the restore; Home Assistant waits until it answers again.",
                 "De Hub start na het terugzetten opnieuw op; Home Assistant wacht tot hij weer antwoordt."),
@@ -818,10 +848,29 @@ def _coded(table, item, language):
     if str(item) in table:  # a note whose sentence depends on its reason ("learned_boiler_skipped:other_boiler")
         return _text(table, str(item), language)
     code, _, detail = str(item).partition(":")
+    if table is _WARNINGS and code == "zigbee":
+        return _text(_ZIGBEE_SKIPPED, detail if detail in _ZIGBEE_SKIPPED else "other", language)
     return _text(table, code, language, detail) if code in table else str(item)
 
 
-def _shown(value, language, field=None):
+def _zigbee_name(name, language, devices=None):
+    """The device by the name every screen has, when the Hub told what it is; else by the number of its key."""
+    device = (devices or {}).get(name)
+    if device is not None:
+        from .zigbee_devices import shown_name
+        return shown_name(name, device["kind"], ("en", "nl")[_language(language)], device)
+    number = "".join(c for c in str(name) if c.isdigit())
+    return _text(_ZIGBEE, "device", language, number) if number else str(name)
+
+
+def _again_lines(items, language, devices=None):
+    """(what to enter again, one line each; the one line of the Zigbee devices to pair again, or None)."""
+    zigbee = [str(item).partition(":")[2] for item in items if str(item).partition(":")[0] == _ZIGBEE_AGAIN]
+    rest = [f"- {_coded(_REENTER, item, language)}" for item in items if str(item).partition(":")[0] != _ZIGBEE_AGAIN]
+    return rest, _text(_ZIGBEE, "again", language, ", ".join(_zigbee_name(name, language, devices) for name in zigbee)) if zigbee else None
+
+
+def _shown(value, language, field=None, devices=None):
     if field == "model":  # the boiler type (G8: "none" is empty): its name when the list is here, else the id as it is
         from .boiler_choice import models_if_loaded
         known = models_if_loaded().get(value) if type(value) is str else None
@@ -831,16 +880,16 @@ def _shown(value, language, field=None):
     if value is False:
         return _text(_WORDS, "off", language)
     if isinstance(value, list):
-        return ", ".join(str(v) for v in value) if value else "—"
+        return ", ".join(_zigbee_name(v, language, devices) if field == "zigbee" else str(v) for v in value) if value else "—"
     if value is None or value == "":
         return "—"
     return str(value)
 
 
-def _tuning_lines(change, label, language):
+def _tuning_lines(change, label, language, std=False):
     """Comfort and boiler care: one line per changed setting, by its plain name and with its value
     in words as the E32's Home page shows it (tuning), or who set it (tuning_manual)."""
-    from .learned_overview import KNOB, TEXT, knob_value
+    from .learned_overview import KNOB, LEAD_KNOBS, TEXT, knob_value
     lang = ("en", "nl")[_language(language)]
     words = TEXT[lang]
     care = _text(_FIELDS, "tuning", language)
@@ -857,15 +906,32 @@ def _tuning_lines(change, label, language):
         was, now = (set(value) if isinstance(value, list) else set() for value in (was, now))
 
         def who(key, mine):
-            return words["yours" if mine else "automatic" if KNOB[key][0] else "standard"].strip("()")
+            learns = KNOB[key][0] and not (std and key in LEAD_KNOBS)
+            return words["yours" if mine else "automatic" if learns else "standard"].strip("()")
         lines = [f"- {care} · {words['knob.' + key]}: {who(key, key in was)} → {who(key, key in now)}"
                  for key in KNOB if (key in was) != (key in now)]
     return lines or [f"- {label}: {_text(_WORDS, 'hidden', language)}"]
 
 
-def summary_text(summary, language):
-    """The E32's check as a short list in the user's language (no secret: those are only named)."""
+# The explanation behind one tap that goes with a note (the Hub's own, data/html/backup.js).
+_NOTE_WHY = {
+    "learned_boiler_new": ("The first time it heats, your boiler may switch on and off more often. When the Hub sees which water "
+                           "temperature keeps your boiler burning steadily, it asks for that. That takes at least half an hour of heating.",
+                           "Bij het eerste stoken kan je ketel vaker aan- en uitgaan. Zodra de Hub ziet bij welke watertemperatuur je "
+                           "ketel rustig blijft branden, vraagt hij die. Dat is op zijn vroegst na een half uur stoken."),
+}
+
+
+def note_why(summary, language):
+    """The explanation of the notes of a check, or "" (the panel puts it behind its own tap)."""
+    return " ".join(_text(_NOTE_WHY, item, language) for item in summary["warnings"] if item in _NOTE_WHY)
+
+
+def summary_text(summary, language, std=False, fold=True):
+    """The E32's check as a short list in the user's language (no secret: those are only named). std: the Hub keeps
+    the warm-up times of a new room as a standard value (1.4.14)."""
     lines = []
+    names = summary.get("zigbee_devices") or {}
     if summary["changes"]:
         lines.append(_text(_WORDS, "changes", language))
         for change in summary["changes"]:
@@ -876,27 +942,35 @@ def summary_text(summary, language):
                 continue
             section = _text(_SECTIONS, change["section"], language)
             name = _text(_FIELDS, change["field"], language)
-            label = name if name == section else f"{section} · {name}"
+            label = section if name == section or change["section"] == "zigbee" else f"{section} · {name}"
             if change["field"] in ("tuning", "tuning_manual") and not change.get("hidden"):
-                lines += _tuning_lines(change, label, language)
+                lines += _tuning_lines(change, label, language, std)
                 continue
-            kind = "model" if (change["section"], change["field"]) == ("boiler_display", "model") else None
+            kind = "zigbee" if change["section"] == "zigbee" else "model" if (change["section"], change["field"]) == ("boiler_display", "model") else None
             value = (_text(_WORDS, "hidden", language) if change.get("hidden")
-                     else f"{_shown(change.get('from'), language, kind)} → {_shown(change.get('to'), language, kind)}")
+                     else f"{_shown(change.get('from'), language, kind, names.get('from'))} → "
+                          f"{_shown(change.get('to'), language, kind, names.get('to'))}")
             lines.append(f"- {label}: {value}")
     if summary["warnings"]:
         lines += ["", _text(_WORDS, "notes", language)]
-        lines += [f"- {_coded(_WARNINGS, item, language)}" for item in summary["warnings"]]
-    if summary["reenter"]:
-        lines += ["", _text(_WORDS, "reenter", language)]
-        lines += [f"- {_coded(_REENTER, item, language)}" for item in summary["reenter"]]
+        for item in summary["warnings"]:
+            lines.append(f"- {_coded(_WARNINGS, item, language)}")
+            if fold and item in _NOTE_WHY:  # the form's text is markdown: one tap opens the explanation
+                lines += ["", f"  <details><summary>{_text(_WORDS, 'explanation', language)}</summary>",
+                          "", f"  {_text(_NOTE_WHY, item, language)}", "", "  </details>"]
+    rest, again = _again_lines(summary["reenter"], language, names.get("to"))
+    if rest:
+        lines += ["", _text(_WORDS, "reenter", language), *rest]
+    if again:
+        lines += ["", again]
     if summary["restart"]:
         lines += ["", _text(_WORDS, "restart", language)]
     return "\n".join(lines).strip()
 
 
-def reenter_text(items, language):
-    return "\n".join(f"- {_coded(_REENTER, item, language)}" for item in items) or "-"
+def reenter_text(items, language, names=None):
+    rest, again = _again_lines(items, language, (names or {}).get("to"))
+    return "\n".join([*rest, *([f"- {again}"] if again else [])]) or "-"
 
 
 async def async_created_text(hass, record):

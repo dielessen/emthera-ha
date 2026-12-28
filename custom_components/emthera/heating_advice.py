@@ -21,7 +21,6 @@ history folds them into per-room day records (room_advice.RoomRecords, kept in
 the same restore state) for the heat-along advice and the house model per room.
 The attribute ``rooms`` holds one line per room for the Learning view.
 """
-import math
 import time
 from datetime import date, datetime, timedelta, timezone
 
@@ -33,7 +32,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 
 from .boiler_fields import INDEXES, BoilerFieldCache, spec
-from .night_advice import amounts, tenth
+from .night_advice import NOT_ON_OPENTHERM, amounts, tenth
 from .const import DOMAIN
 from .energy_input import CONF_BOILER_KW, CONF_GAS_METER, currency, energy_options, gas_price, kwh_per_m3
 
@@ -54,16 +53,6 @@ SHORT_CYCLE_WARNING_STARTS = 10
 MINIMUM_BURNER_PERIOD_TARGET_MIN = 10
 MINIMUM_BURNER_PERIOD_STEP_MIN = 5
 MINIMUM_BURNER_PERIOD_MAX_MIN = 30
-# 2. Maximum CH temperature much higher than needed
-MAX_CH_SETTING_C = 65
-MAX_CH_LOW_REQUEST_C = 50
-MAX_CH_DAYS = 3
-MAX_CH_HIGH_DAYS = 7
-MAX_CH_WINDOW_DAYS = 7
-MAX_CH_MARGIN_C = 10
-MAX_CH_LOWEST_SUGGESTION_C = 55
-DAY_MIN_SAMPLES = 144           # 12 h observed
-DAY_MIN_HEAT_SAMPLES = 6        # 30 min with a heat request
 HEAT_REQUEST_C = 20             # a flow request at or above this means heat is asked
 # 3. Return too warm for condensing
 RETURN_CONDENSING_C = 55
@@ -95,6 +84,7 @@ PUMP_RUN_ON_SHORT_MIN = 2
 SEVERITIES = ("warning", "suggestion", "info")
 CONFIDENCES = ("low", "medium", "high")
 PRESSURE_ISSUE = "low_boiler_pressure"
+HIGHEST_WATER_C = 80  # the highest water the Hub takes (H3)
 
 INDEX = {spec(index)[0]: index for index in INDEXES}
 
@@ -158,10 +148,6 @@ def median(values):
     return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
 
 
-def round5_up(value):
-    return int(5 * math.ceil(value / 5))
-
-
 def one(value, digits=1):
     value = round(value, digits)
     return int(value) if value == int(value) else value
@@ -194,30 +180,6 @@ def rule_short_cycling(samples, ctx):
     return [advice("short_cycling", "short_cycling", severity, confidence, values, parts)]
 
 
-def rule_max_ch(samples, ctx):
-    """2. Max CH setting >= 65 °C while the highest requested flow stayed <= 50 °C for >= 3 days (floor present)."""
-    setting = latest(samples, "mx")
-    if setting is None:
-        return Missing("no_max_ch")
-    if setting < MAX_CH_SETTING_C or not ctx.get("floor"):
-        return []
-    today = ctx["today"]
-    recent = [day for key, day in ctx.get("days", {}).items()
-              if 0 <= (today - date.fromisoformat(key)).days < MAX_CH_WINDOW_DAYS]
-    good = [day for day in recent if day["n"] >= DAY_MIN_SAMPLES and day["heat"] >= DAY_MIN_HEAT_SAMPLES]
-    if len(good) < MAX_CH_DAYS:
-        return Missing("few_days", days=len(good), needed=MAX_CH_DAYS)
-    peak = max(day["max"] for day in recent if day.get("max") is not None)
-    if peak > MAX_CH_LOW_REQUEST_C:
-        return []
-    suggestion = round5_up(max(peak + MAX_CH_MARGIN_C, MAX_CH_LOWEST_SUGGESTION_C))
-    if suggestion >= setting:
-        return []
-    confidence = "high" if len(good) >= MAX_CH_HIGH_DAYS else "medium"
-    return [advice("max_ch_high", "max_ch_high", "suggestion", confidence,
-                   {"max_ch": one(setting), "days": len(good), "peak": one(peak), "suggest": suggestion})]
-
-
 def rule_return(samples, ctx):
     """3. While heating, the median return temperature >= 55 °C: too warm to condense."""
     if latest(samples, "rn") is None or latest(samples, "ha") is None:
@@ -232,8 +194,58 @@ def rule_return(samples, ctx):
     values = {"median": one(value), "hours": one(len(heating) * SAMPLE_SECONDS / 3600),
               "flow": one(median(flows)) if flows else None}
     confidence = "high" if len(heating) >= RETURN_HIGH_SAMPLES else "medium"
-    return [advice("return_too_warm", "return_too_warm", "suggestion", confidence, values,
-                   ["flow"] if flows else [])]
+    parts = ["flow"] if flows else []
+    if all(s.get("own_rn") for s in heating):
+        parts.append("own_return")
+    if flows and all(s.get("own_fl") for s in heating if s.get("fl") is not None):
+        parts.append("own_supply")
+    return [advice("return_too_warm", "return_too_warm", "suggestion", confidence, values, parts)]
+
+
+def rule_not_warm(samples, ctx):
+    """H4 (1.4.14): a room the Hub says is not getting warm enough (not_warm_enough). No sample needed: the Hub decides,
+    and the item goes as soon as its member goes. It has the id of the learned "needs warmer water" it replaces."""
+    items = []
+    for room_id, said in (ctx.get("not_warm") or {}).items():
+        values = {"room": ctx.get("names", {}).get(room_id, room_id), "limit": said["limit_c"],
+                  "up_to": said.get("up_to_c")}
+        variant = not_warm_variant(said)
+        items.append(advice(f"flow_lower_too_slow:{room_id}", "not_warm_enough", "suggestion", "high", values,
+                            [variant] if variant else []))
+    return items
+
+
+def not_warm_variant(said):
+    """Which sentences of S2 belong to the member ("" for the highest water with radiators)."""
+    floor = said["emitter"] == "floor"
+    if said["limit"] == "manifold":
+        also = {"highest_water": "_also", "boiler": "_also_boiler"}.get(said.get("also"), "")
+        return ("manifold_floor" if floor else "manifold_radiator") + ("_max" if said.get("at_maximum") else also)
+    up_to = "_up_to" if floor and said.get("up_to_c") else ""
+    if said["limit"] == "boiler":
+        return "boiler_floor" + up_to if floor else "boiler"
+    if said["limit_c"] >= HIGHEST_WATER_C:  # the highest the Hub allows: it cannot go up
+        return "top_floor" if floor else "top"
+    return "floor" + up_to if floor else ""
+
+
+def hub_says_not_warm(hub):
+    """Whether this Hub has the rule of H4 (1.4.14 or later): it gives its standard beside the plan (e32_flow.hub_standard),
+    or a room carries the member. An older Hub keeps the advice from what it learned."""
+    from .e32_flow import hub_standard
+    from .heating_link import not_warm
+    if hub is None:
+        return False
+    plan = getattr(getattr(hub, "plan", None), "plan", None)
+    return hub_standard(plan) is not None or any(not_warm(room) for room in hub.rooms.values())
+
+
+def not_warm_rooms(hub):
+    """{room id: its not_warm_enough member} of the rooms the Hub says it of now; {} while the Hub is not heard."""
+    from .heating_link import not_warm
+    if hub is None or not hub.fresh:
+        return {}
+    return {room_id: said for room_id, room in hub.rooms.items() if (said := not_warm(room))}
 
 
 def rule_learned_flow(samples, ctx):
@@ -249,6 +261,8 @@ def rule_learned_flow(samples, ctx):
         rule = room.get("rule")
         if room.get("r") != "ready" or rule not in ("higher_wasteful", "lower_too_slow") or room.get("need") is None:
             continue
+        if rule == "lower_too_slow" and ctx.get("hub_says_not_warm"):
+            continue  # H4: the Hub says itself when a room is not getting warm enough (rule_not_warm)
         if rule == "higher_wasteful" and samples[-1].get("ap") is True:
             continue  # the E32 already asks the learned flow
         run = current_run(samples, lambda s, i=room_id, r=rule: (s.get("rooms") or {}).get(i, {}).get("r") == "ready"
@@ -309,6 +323,8 @@ def night_saving(night, ctx):
 
 def rule_night(samples, ctx):
     """5. The E32's night recommendation, when it saves >= 0.05 m³ a night."""
+    if ctx.get("night_opentherm"):  # 1.4.14: also over the samples of the Hub's software before it
+        return Missing("night_opentherm")
     nights = (samples[-1].get("nights") or {}) if samples else {}
     if not any(s.get("nights") for s in samples):
         return Missing("no_plans")
@@ -390,13 +406,14 @@ def rule_boiler_power(samples, ctx):
     """While no boiler power is set: one line saying which power the estimates use and where it comes from."""
     if boiler_kw_known(ctx) or not ctx.get("learning"):
         return []
-    from .boiler_power import suggestion
+    from .boiler_power import basis_key, suggestion
     kw, source = suggestion({}, ctx.get("gas"))
+    source = basis_key(source, ctx.get("opentherm") is True)
     return [advice("boiler_power_missing", "boiler_power_missing", "info", "high", {"kw": kw}, (source,))]
 
 
-RULES = (("short_cycling", rule_short_cycling), ("max_ch_high", rule_max_ch), ("return_too_warm", rule_return),
-         ("learned_flow", rule_learned_flow), ("night_setback", rule_night), ("dhw", rule_dhw),
+RULES = (("short_cycling", rule_short_cycling), ("return_too_warm", rule_return),
+         ("not_warm", rule_not_warm), ("learned_flow", rule_learned_flow), ("night_setback", rule_night), ("dhw", rule_dhw),
          ("pressure", rule_pressure), ("pump_run_on", rule_pump_run_on), ("boiler_power", rule_boiler_power))
 
 
@@ -443,23 +460,13 @@ TEXT = {
                 "where": "Boiler service menu (installer level). The boiler maximum: on many "
                          "models a knob, on others the boiler menu or its app.",
             },
-            "max_ch_high": {
-                "title": "The boiler maximum is higher than needed",
-                "observed": "The boiler maximum is {max_ch} °C, but over the last {days} days with "
-                            "heating the highest water temperature asked of the boiler (thermostat and the Hub) was {peak} °C.",
-                "why": "A lower maximum keeps the return water cooler, so the boiler condenses more (less gas), "
-                       "and it limits overshoot and cycling. Floor heating usually has its own valve that limits "
-                       "its water to about 50 °C, so a higher boiler maximum only serves the radiators.",
-                "action": "Lower the boiler maximum to {suggest} °C — on many "
-                          "models a knob, on others the boiler menu or its app. The Hub never asks for more than "
-                          "this maximum. If a room no longer gets warm on cold days, raise it again by 5 °C.",
-                "where": "On the boiler: on many models a knob, on others the boiler menu or its app.",
-            },
             "return_too_warm": {
                 "title": "Water comes back too warm for the boiler to save gas",
                 "observed": "While heating, the water coming back to the boiler (return) was typically {median} °C, "
                             "over {hours} h of heating.",
                 "observed+flow": " The water going out (flow) was typically {flow} °C.",
+                "observed+own_return": " The return was measured with your own sensor.",
+                "observed+own_supply": " The supply was measured with your own sensor.",
                 "why": "A condensing boiler only condenses (recovers the heat in its flue gas, about 10% more "
                        "efficient) when the return water stays below about 55 °C.",
                 "action": "Lower the water temperature to the heating: the boiler maximum or the weather compensation on "
@@ -469,10 +476,10 @@ TEXT = {
             },
             "flow_higher_wasteful": {
                 "title": "{room}: cooler water is enough",
-                "observed": "The Hub learned that water of {need} °C warms {room} by 1 °C in time; its room control "
+                "observed": "The Hub learned that water of {need} °C warms {room} 1 °C fast enough. Its room control "
                             "would now ask {rule} °C.",
-                "observed@norule": "The Hub learned that water of {need} °C warms {room} by 1 °C in time, less than "
-                                   "its room control asks now.",
+                "observed@norule": "The Hub learned that water of {need} °C warms {room} 1 °C fast enough. That is less "
+                                   "than its room control asks now.",
                 "why": "Cooler water to the heating comes back cooler, so the boiler condenses more and burns steadier: "
                        "less gas for the same comfort.",
                 "action": "No action needed now. Once the Hub controls the boiler, it will ask this lower "
@@ -485,12 +492,12 @@ TEXT = {
             },
             "flow_lower_too_slow": {
                 "title": "{room} needs warmer water",
-                "observed": "The Hub learned that {room} needs water of {need} °C to warm up 1 °C in time; its room "
-                            "control would ask only {rule} °C.",
-                "observed@norule": "The Hub learned that {room} needs water of {need} °C to warm up 1 °C in time, more "
-                                   "than its room control asks now.",
-                "why": "With water that is too cool the room warms up slowly after a cooler period, so it reaches its comfort "
-                       "temperature too late.",
+                "observed": "The Hub learned that {room} needs water of {need} °C. With that it warms 1 °C fast enough. "
+                            "Its room control would ask only {rule} °C.",
+                "observed@norule": "The Hub learned that {room} needs water of {need} °C. With that it warms 1 °C fast "
+                                   "enough. That is more than its room control asks now.",
+                "why": "With water that is too cool the room warms up slowly after a cooler period. The room then stays "
+                       "cool for longer.",
                 "action": "Check that the Hub's highest water temperature and the boiler maximum "
                           "allow {need} °C, or start heating earlier in the week program.",
                 "action+cap": " The Hub's highest water temperature ({max_flow} °C) is below what this room needs.",
@@ -507,12 +514,12 @@ TEXT = {
                        "morning; the Hub compared the options with what it learned about this room.",
                 "action": "Set the night temperature of {room} to {night} °C in the week program.",
                 "action+no_gas": " This is an estimate from the burner power the boiler reports and the boiler's heating power, not "
-                                 "from a gas meter: add your gas meter under Energy and outdoor temperature to "
+                                 "from a gas meter: add your gas meter under Energy and outside temperature to "
                                  "calibrate it.",
                 "action+calibrating": " The Hub calibrates the estimate once it has seen a few gas meter "
                                       "readings.",
                 "action+rough": " Without your boiler's power this is only a rough estimate: set it under "
-                                "Energy and outdoor temperature.",
+                                "Energy and outside temperature.",
                 "where": "Home Assistant: Emthera dashboard → Settings → Rooms → the room's week program.",
             },
             "dhw_high": {
@@ -575,22 +582,23 @@ TEXT = {
                 "observed": "No boiler power is set, so the Hub uses its default of {kw} kW for the heat and gas "
                             "estimates.",
                 "observed@gas_meter": "No boiler power is set; {kw} kW is what the Hub measured with your gas meter.",
+                "observed@gas_meter_opentherm": "The Hub measured {kw} kW with your gas meter. Compare this with the type "
+                                                "plate of your boiler.",
                 "observed@boiler": "No boiler power is set; {kw} kW is what the boiler itself reports.",
                 "observed@product": "No boiler power is set; {kw} kW is known for this boiler type.",
                 "why": "The water temperature and night estimates scale with the boiler's power; a wrong power gives wrong "
                        "savings.",
                 "action": "Check the nominal heating power on the boiler's type plate and enter it only if it differs.",
-                "where": "Home Assistant: Emthera dashboard → Settings → Energy and outdoor temperature.",
+                "where": "Home Assistant: Emthera dashboard → Settings → Energy and outside temperature.",
             },
         },
         "missing": {
             "no_burner_count": "The Hub reports no burner starts yet (needs Hub software that counts them).",
-            "no_max_ch": "The boiler does not report the boiler maximum.",
-            "few_days": "Needs at least {needed} days with heating; {days} so far.",
             "no_return": "The boiler does not report a return temperature while heating.",
             "few_heating": "Needs at least 1 h of heating with a return temperature.",
             "no_learning": "The Hub reports no learned rooms (needs Hub software that learns).",
             "not_learned": "No room is learned yet.",
+            "night_opentherm": NOT_ON_OPENTHERM["en"],
             "no_plans": "The Hub has no night estimate yet (needs a trusted clock and learned rooms).",
             "no_dhw": "The boiler does not report its hot water temperature.",
             "no_pressure": "The boiler does not report its water pressure.",
@@ -618,25 +626,13 @@ TEXT = {
                 "where": "Servicemenu van de ketel (installateursniveau). Het maximum van de ketel: bij veel "
                          "modellen een draaiknop, bij andere het ketelmenu of de app van de ketel.",
             },
-            "max_ch_high": {
-                "title": "Het maximum van de ketel is hoger dan nodig",
-                "observed": "Het maximum van de ketel staat op {max_ch} °C, maar de afgelopen {days} "
-                            "dagen met verwarming was de hoogste watertemperatuur die aan de ketel werd gevraagd (thermostaat en de Hub) {peak} °C.",
-                "why": "Een lager maximum houdt het retourwater koeler, zodat de ketel meer condenseert (minder "
-                       "gas), en beperkt doorschieten en pendelen. Vloerverwarming heeft meestal een eigen kraan "
-                       "die het water op ongeveer 50 °C begrenst; een hoger maximum van de ketel dient dan alleen de "
-                       "radiatoren.",
-                "action": "Verlaag het maximum van de ketel naar {suggest} °C — bij veel modellen "
-                          "een draaiknop, bij andere het ketelmenu of de app van de ketel. De Hub vraagt nooit meer "
-                          "dan dit maximum. Wordt een ruimte op koude dagen niet meer warm, verhoog dan weer met "
-                          "5 °C.",
-                "where": "Op de ketel: bij veel modellen een draaiknop, bij andere het ketelmenu of de app van de ketel.",
-            },
             "return_too_warm": {
                 "title": "Het water komt te warm terug om gas te besparen",
                 "observed": "Tijdens verwarmen was het water dat terugkwam naar de ketel (retour) meestal {median} °C, "
                             "over {hours} uur verwarmen.",
                 "observed+flow": " Het water dat de ketel uitging (aanvoer) was meestal {flow} °C.",
+                "observed+own_return": " De retour is gemeten met je eigen sensor.",
+                "observed+own_supply": " De aanvoer is gemeten met je eigen sensor.",
                 "why": "Een HR-ketel condenseert alleen (haalt de warmte uit zijn rookgas, ongeveer 10% zuiniger) "
                        "als het retourwater onder ongeveer 55 °C blijft.",
                 "action": "Verlaag de watertemperatuur naar de verwarming: het maximum van de ketel of de weerafhankelijke regeling op de ketel, of "
@@ -646,10 +642,10 @@ TEXT = {
             },
             "flow_higher_wasteful": {
                 "title": "{room}: koeler water is genoeg",
-                "observed": "De Hub heeft geleerd dat water van {need} °C {room} op tijd 1 °C opwarmt; de ruimteregeling "
-                            "zou nu {rule} °C vragen.",
-                "observed@norule": "De Hub heeft geleerd dat water van {need} °C {room} op tijd 1 °C opwarmt, minder "
-                                   "dan de ruimteregeling nu vraagt.",
+                "observed": "De Hub leerde dat water van {need} °C {room} vlot 1 °C opwarmt. De ruimteregeling zou nu "
+                            "{rule} °C vragen.",
+                "observed@norule": "De Hub leerde dat water van {need} °C {room} vlot 1 °C opwarmt. Dat is minder dan de "
+                                   "ruimteregeling nu vraagt.",
                 "why": "Koeler water naar de verwarming komt koeler terug, zodat de ketel meer condenseert en rustiger "
                        "brandt: minder gas voor hetzelfde comfort.",
                 "action": "Nu niets doen. Zodra de Hub de ketel regelt, vraagt hij zelf deze lagere temperatuur. "
@@ -662,12 +658,12 @@ TEXT = {
             },
             "flow_lower_too_slow": {
                 "title": "{room} heeft warmer water nodig",
-                "observed": "De Hub heeft geleerd dat {room} water van {need} °C nodig heeft om op tijd 1 °C op te "
-                            "warmen; de ruimteregeling zou maar {rule} °C vragen.",
-                "observed@norule": "De Hub heeft geleerd dat {room} water van {need} °C nodig heeft om op tijd 1 °C "
-                                   "op te warmen, meer dan de ruimteregeling nu vraagt.",
-                "why": "Met te koel water warmt de ruimte na een koelere periode langzaam op, zodat de "
-                       "comforttemperatuur te laat bereikt wordt.",
+                "observed": "De Hub leerde dat {room} water van {need} °C nodig heeft. Daarmee warmt zij vlot 1 °C op. "
+                            "De ruimteregeling zou maar {rule} °C vragen.",
+                "observed@norule": "De Hub leerde dat {room} water van {need} °C nodig heeft. Daarmee warmt zij vlot 1 °C "
+                                   "op. Dat is meer dan de ruimteregeling nu vraagt.",
+                "why": "Met te koel water warmt de ruimte na een koelere periode langzaam op. De ruimte blijft dan "
+                       "langer koel.",
                 "action": "Controleer of de hoogste watertemperatuur van de Hub en het maximum van de "
                           "ketel {need} °C toelaten, of begin eerder met verwarmen in het weekprogramma.",
                 "action+cap": " De hoogste watertemperatuur van de Hub ({max_flow} °C) ligt onder wat deze ruimte nodig "
@@ -756,6 +752,8 @@ TEXT = {
                 "observed": "Er is geen ketelvermogen ingesteld, dus de Hub gebruikt zijn standaardwaarde van {kw} kW "
                             "voor de warmte- en gasschattingen.",
                 "observed@gas_meter": "Er is geen ketelvermogen ingesteld; {kw} kW heeft de Hub gemeten met je gasmeter.",
+                "observed@gas_meter_opentherm": "De Hub heeft {kw} kW gemeten met je gasmeter. Vergelijk dit met het "
+                                                "typeplaatje van je ketel.",
                 "observed@boiler": "Er is geen ketelvermogen ingesteld; {kw} kW meldt de ketel zelf.",
                 "observed@product": "Er is geen ketelvermogen ingesteld; {kw} kW is bekend voor dit keteltype.",
                 "why": "De schattingen van de watertemperatuur en de nacht schalen met het ketelvermogen; een verkeerd vermogen geeft "
@@ -767,12 +765,11 @@ TEXT = {
         },
         "missing": {
             "no_burner_count": "De Hub meldt nog geen branderstarts (vereist Hub-software die ze telt).",
-            "no_max_ch": "De ketel meldt zijn maximum niet.",
-            "few_days": "Vereist minstens {needed} dagen met verwarming; tot nu toe {days}.",
             "no_return": "De ketel meldt geen retourtemperatuur tijdens verwarmen.",
             "few_heating": "Vereist minstens 1 uur verwarmen met een retourtemperatuur.",
             "no_learning": "De Hub meldt geen geleerde ruimtes (vereist Hub-software die leert).",
             "not_learned": "Nog geen ruimte is uitgeleerd.",
+            "night_opentherm": NOT_ON_OPENTHERM["nl"],
             "no_plans": "De Hub heeft nog geen nachtschatting (vereist een betrouwbare klok en geleerde ruimtes).",
             "no_dhw": "De ketel meldt zijn warmwatertemperatuur niet.",
             "no_pressure": "De ketel meldt zijn waterdruk niet.",
@@ -781,6 +778,95 @@ TEXT = {
     },
 }
 FIELDS = ("title", "observed", "why", "action", "where")
+
+# H4 stap 3 (1.4.14, S2 and S3): per variant (not_warm_variant) the sentence why and the sentences what to do, word for
+# word those of the Hub's pages (AFSPRAAK-H4-ZINNEN-1414); the room card (frontend/room-card.js) says the same in the
+# viewer's language. A hard space stands before °C. The floor sentence is Configure's (H5).
+_HIGHEST = {"en": "The Hub already asks for [the highest water temperature]: {limit}\u00a0°C.",
+            "nl": "De Hub vraagt al [de hoogste watertemperatuur]: {limit}\u00a0°C."}
+_BOILER = {"en": "Your boiler gives at most {limit}\u00a0°C.",
+           "nl": "Je ketel geeft hoogstens {limit}\u00a0°C."}
+_FLOOR = {"en": "Floor heating needs a maximum thermostat at the pump.",
+          "nl": "Bij vloerverwarming hoort een maximaalthermostaat bij de pomp."}
+NOT_WARM = {
+    "en": {
+        "": (_HIGHEST["en"], "Raise it, or have the radiator checked."),
+        "top": (_HIGHEST["en"], "\n\nIt cannot go higher. Have the radiator checked."),
+        "boiler": (_BOILER["en"], "Raise that on the boiler, or have the radiator checked."),
+        "manifold_floor": ("The manifold gets no warmer water than {limit}\u00a0°C.",
+                           "See whether [the highest temperature in the manifold] can go up."),
+        "manifold_radiator": ("The manifold keeps the water for the whole house at {limit}\u00a0°C.",
+                              "See whether [the highest temperature in the manifold] can go up."),
+        "manifold_floor_max": ("The manifold gets no warmer water than {limit}\u00a0°C.", "It cannot go higher."),
+        "manifold_radiator_max": ("The manifold keeps the water for the whole house at {limit}\u00a0°C.", "It cannot go higher."),
+        "floor": ("The Hub already asks your boiler for [the highest water]: {limit}\u00a0°C.",
+                  "Is there a maximum thermostat at the pump? Then you can raise the highest water."),
+        "boiler_floor": (_BOILER["en"], "Raise that on the boiler.\n\n" + _FLOOR["en"]),
+        "top_floor": (_HIGHEST["en"], "It cannot go higher."),
+        "floor_up_to": ("The Hub already asks your boiler for [the highest water]: {limit}\u00a0°C.",
+                        "Is there a maximum thermostat at the pump? Then you can raise the highest water, to {up_to}\u00a0°C at most."),
+        "boiler_floor_up_to": (_BOILER["en"], "Raise that on the boiler, to {up_to}\u00a0°C at most.\n\n" + _FLOOR["en"]),
+    },
+    "nl": {
+        "": (_HIGHEST["nl"], "Zet die hoger, of laat naar de radiator kijken."),
+        "top": (_HIGHEST["nl"], "\n\nHoger kan niet. Laat naar de radiator kijken."),
+        "boiler": (_BOILER["nl"], "Zet dat op de ketel hoger, of laat naar de radiator kijken."),
+        "manifold_floor": ("De verdeler krijgt geen warmer water dan {limit}\u00a0°C.",
+                           "Kijk of [de hoogste temperatuur in de verdeler] hoger kan."),
+        "manifold_radiator": ("De verdeler houdt het water voor het hele huis op {limit}\u00a0°C.",
+                              "Kijk of [de hoogste temperatuur in de verdeler] hoger kan."),
+        "manifold_floor_max": ("De verdeler krijgt geen warmer water dan {limit}\u00a0°C.", "Hoger kan niet."),
+        "manifold_radiator_max": ("De verdeler houdt het water voor het hele huis op {limit}\u00a0°C.", "Hoger kan niet."),
+        "floor": ("De Hub vraagt je ketel al [het hoogste water]: {limit}\u00a0°C.",
+                  "Zit er een maximaalthermostaat bij de pomp? Dan kun je het hoogste water hoger zetten."),
+        "boiler_floor": (_BOILER["nl"], "Zet dat op de ketel hoger.\n\n" + _FLOOR["nl"]),
+        "top_floor": (_HIGHEST["nl"], "Hoger kan niet."),
+        "floor_up_to": ("De Hub vraagt je ketel al [het hoogste water]: {limit}\u00a0°C.",
+                        "Zit er een maximaalthermostaat bij de pomp? Dan kun je het hoogste water hoger zetten, tot hoogstens {up_to}\u00a0°C."),
+        "boiler_floor_up_to": (_BOILER["nl"], "Zet dat op de ketel hoger, tot hoogstens {up_to}\u00a0°C.\n\n" + _FLOOR["nl"]),
+    },
+}
+# The house's limit stands at the manifold's water: one of them alone gives nothing. A paragraph of its own with the way to the manifold's.
+for _lang, _also, _also_boiler in (
+        ("en", "Then raise the highest water temperature by as much.", "Then raise it on the boiler by as much."),
+        ("nl", "Zet dan de hoogste watertemperatuur even veel hoger.", "Zet dan de ketel even veel hoger.")):
+    for _key in ("manifold_floor", "manifold_radiator"):
+        _why, _todo = NOT_WARM[_lang][_key]
+        NOT_WARM[_lang][_key + "_also"] = (_why, f"\n\n{_todo} {_also}")
+        NOT_WARM[_lang][_key + "_also_boiler"] = (_why, f"\n\n{_todo} {_also_boiler}")
+_WHERE = {
+    "en": {"highest": "Home Assistant: Emthera dashboard → Settings → Heating and boiler → Water temperature limits.",
+           "manifold": "Home Assistant: Emthera dashboard → Settings → Heating and boiler → Manifold.",
+           "boiler": "On the boiler itself."},
+    "nl": {"highest": "Home Assistant: Emthera-dashboard → Instellingen → Verwarming en ketel → Grenzen van de watertemperatuur.",
+           "manifold": "Home Assistant: Emthera-dashboard → Instellingen → Verwarming en ketel → Verdeler.",
+           "boiler": "Op de ketel zelf."},
+}
+
+
+def not_warm_words(said):
+    """What the room card draws: {language: [title, why, what to do]} of the member, "{room}" for the card's name of the
+    room, [ ] around the words that are a link to their setting and an empty line before a paragraph of its own."""
+    variant = not_warm_variant(said)
+    return {lang: [TEXT[lang]["rules"]["not_warm_enough"]["title"], *(part.replace("{limit}", str(said["limit_c"])).replace("{up_to}", str(said.get("up_to_c")))
+                   for part in NOT_WARM[lang][variant])] for lang in NOT_WARM}
+
+
+def _not_warm_texts(lang):
+    """The template of the rule not_warm_enough: the title and, per variant, "@<variant>" replacing a field. The action
+    holds the reason too: the dashboard's advice shows the title, the action and where."""
+    result = {"title": {"en": "{room} is not getting warm enough.", "nl": "{room} wordt niet warm genoeg."}[lang]}
+    for variant, (why, todo) in NOT_WARM[lang].items():
+        why, todo = (part.replace("[", "").replace("]", "") for part in (why, todo))
+        place = "manifold" if variant.startswith("manifold") else "boiler" if variant.startswith("boiler") else "highest"
+        suffix = "@" + variant if variant else ""
+        result.update({"observed" + suffix: why, "why" + suffix: why, "action" + suffix: (why + " " + todo).replace(" \n\n", "\n\n"),
+                       "where" + suffix: _WHERE[lang][place]})
+    return result
+
+
+for _lang in TEXT:
+    TEXT[_lang]["rules"]["not_warm_enough"] = _not_warm_texts(_lang)
 
 
 def language(hass):
@@ -861,9 +947,19 @@ def boiler_maximum(client):
 def take_sample(hub, client, now):
     """One five-minute sample: the boiler fields and the E32 telemetry that the rules read."""
     from .heating_link import _count, burner_status, flow_advice, number
+    from .own_water import shown
+
+    owned = set()
+
+    def water(side, names):
+        """The value that counts: the owner's own sensor (1.4.14, own_water.py), else the boiler's."""
+        own = shown(hub, side) if hub is not None else None
+        if own is not None and number(own, 5, 95) is not None:
+            owned.add(side)
+        return number(own, 5, 95) if own is not None else _either(client, names, 5, 95)
     sample = {"t": now,
-              "fl": _either(client, ("measured_flow_temperature", "plus_flow_temperature"), 5, 95),
-              "rn": _either(client, ("measured_return_temperature", "plus_return_temperature"), 5, 95),
+              "fl": water("supply", ("measured_flow_temperature", "plus_flow_temperature")),
+              "rn": water("return", ("measured_return_temperature", "plus_return_temperature")),
               "ha": boiler_field(client, "heating_active", 0, 1),
               "da": _either(client, ("dhw_active", "plus_dhw_valve"), 0, 1),
               "p": _either(client, ("pressure", "plus_pressure"), 0, 6),
@@ -908,6 +1004,9 @@ def take_sample(hub, client, now):
                                "name": night.get("recommended") if type(night.get("recommended")) is str else None,
                                "conf": night.get("confidence") if type(night.get("confidence")) is str else None}
         sample["nights"] = nights
+    for side, key in (("supply", "own_fl"), ("return", "own_rn")):  # the advice says so (rule_return)
+        if side in owned:
+            sample[key] = True
     return {key: value for key, value in sample.items() if value is not None}
 
 
@@ -997,6 +1096,7 @@ class HeatingAdviceSensor(RestoreEntity, SensorEntity):
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, hub.prefix)})
         self.history = AdviceHistory()
         self.items, self.missing, self.since = [], [], {}
+        self._not_warm = {}
         self._last = None
         self._started = clock()
 
@@ -1022,7 +1122,7 @@ class HeatingAdviceSensor(RestoreEntity, SensorEntity):
     def context(self, now):
         options = energy_options(self.entry)
         names = {}
-        from .heating_link import label, learned_inputs
+        from .heating_link import label, learned_inputs, night_not_on_opentherm, on_opentherm
         from .e32_flow import gas_calibration
         for room_id, room in self.hub.rooms.items():
             names[room_id] = label(room)
@@ -1037,7 +1137,9 @@ class HeatingAdviceSensor(RestoreEntity, SensorEntity):
                 "boiler_kw": options.get(CONF_BOILER_KW),
                 "boiler_kw_source": source if source in ("default", "ha") else None,
                 "gas": gas_calibration(self.hub),
-                "learning": header is not None or bool(self.hub.learned) or bool(self.hub.warmup)}
+                "opentherm": on_opentherm(self.hub), "night_opentherm": night_not_on_opentherm(self.hub),
+                "learning": header is not None or bool(self.hub.learned) or bool(self.hub.warmup),
+                "not_warm": not_warm_rooms(self.hub), "hub_says_not_warm": hub_says_not_warm(self.hub)}
 
     @callback
     def sample(self):
@@ -1066,7 +1168,9 @@ class HeatingAdviceSensor(RestoreEntity, SensorEntity):
     @callback
     def reevaluate(self):
         now = self.clock()
-        items, missing = evaluate(self.history.samples, self.context(now))
+        context = self.context(now)
+        self._not_warm = context["not_warm"]
+        items, missing = evaluate(self.history.samples, context)
         ids = {item["id"] for item in items}
         self.since = {key: value for key, value in self.since.items() if key in ids}
         for item in items:
@@ -1082,6 +1186,8 @@ class HeatingAdviceSensor(RestoreEntity, SensorEntity):
         first = self._last is None and (self.hub.fresh or now - self._started >= 60)
         if first or (self._last is not None and now - self._last >= SAMPLE_SECONDS - 5):
             self.sample()
+        elif not_warm_rooms(self.hub) != self._not_warm:
+            self.reevaluate()  # H4: the line comes and goes with the Hub's word, not with the five minutes of a sample
 
     @callback
     def _sync_issue(self):
@@ -1135,6 +1241,7 @@ class HeatingAdviceSensor(RestoreEntity, SensorEntity):
 
     def weekly_summary(self, lang, titles):
         """The last seven days for the weekly notification (blueprint weekly_summary.yaml)."""
+        from .heating_link import burner_least, night_not_on_opentherm
         from .weekly_summary import weekly_summary
         hass = getattr(self, "hass", None)
         use = hass.data.get(DOMAIN, {}).get(self.entry.entry_id, {}).get("energy_use") if hass is not None else None
@@ -1149,6 +1256,7 @@ class HeatingAdviceSensor(RestoreEntity, SensorEntity):
         return weekly_summary(records, self._today(self.clock()), titles, lang, comfort=comfort,
                               unit=use.unit if use is not None else "m³",
                               rough=use is not None and not use.power()[1],
+                              least=burner_least(self.hub), night_opentherm=night_not_on_opentherm(self.hub),
                               price=gas_price(hass, options) if hass is not None else None,
                               currency=currency(hass) if hass is not None else "EUR")
 

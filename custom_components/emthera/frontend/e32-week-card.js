@@ -4,40 +4,49 @@
    card adds the reset times you see and edit on the day bars (a marker per reset time: drag it, tap it for its card),
    the same reset times as a list under the planner, the room's own Smart warm-up, and the look of the settings
    panel. One save writes the program, the reset times and Smart warm-up of the room (e32_week.py).
+   1.4.14 (#6): a switch time may set the room's state (the planner's own choice, only for a Hub that names it): the card
+   hands the planner the room's states as the Hub writes them, sends them with every save, and says so when a switch time
+   with On went. A save that gives the room another state at once says that too (openthermostat-week-state).
    setConfig({entry_id, room_id, embedded: true}) (the settings panel's room screen, CONTRACT-1.4.1 §4): one room, no
    room tabs, no title, a compact save row, and the event openthermostat-week-dirty ({dirty}) on every change. */
-const EDITOR = '/emthera/week-editor-1.4.13.js';
+const EDITOR = '/emthera/week-editor-1.4.14.js';
 const TEXT = {
  en: {title: 'Week program', loading: 'Loading…', reading: 'Reading the week programs from the Hub…', intro: 'The Hub follows this program on its own, also when Home Assistant is offline.',
-  follows: 'This room follows {entity} while Home Assistant gives a target temperature; the week program applies when it gives none.',
+  follows: '{entity} now sets the temperature of this room. The week program applies only when {entity} gives none.',
   save: 'Save to Hub', saving: 'Saving…', discard: 'Discard changes', remove: 'Remove week program', reload: 'Reload', unsaved: 'Unsaved changes',
   reloadConfirm: 'Reload and lose the unsaved changes?',
   waiting: 'Waiting for the Hub…', retrying: 'Trying again…',
   outdated: 'Emthera was updated. Reload the page (Ctrl+F5) to use the new version of this card.',
-  saved: 'Saved on the Hub.', removedNote: 'Without a week program the room keeps its fixed temperature of {value}.', rooms: 'Rooms',
+  saved: 'Saved on the Hub.', stateNow: 'The program now sets {name} to {state}.', onGone: 'A switch time with On is gone. Check whether the room still turns on in time.', removedNote: 'Without a week program the room keeps its fixed temperature of {value}.', rooms: 'Rooms',
   none: 'No rooms yet. Add one on the Emthera dashboard under Settings → Rooms.',
   resetMark: 'Reset time {time}: {value}', states: {active: 'On', follow: 'Heat along only', inactive: 'Off'},
   stateShort: {active: 'on', follow: 'heat along', inactive: 'off'},
-  resetNote: 'Reset time: on that moment any manual change ends and the room takes this value; the Hub does not work towards it.',
+  bubbleHelp: 'A label above a day is a reset time.', cornerHelp: 'A corner means this time also sets a state.',
+  legendMore: 'More', legend: 'An empty box is off, a striped box has its own temperature.',
+  resetNote: 'Reset time: on that moment any manual change ends and the room takes this value. If a room must be warm at a fixed time, set that in the week program.',
   resets: 'Reset times', add: 'Reset time', addLabel: 'Add reset time', resetsNone: 'No reset times.', full: 'At most four reset times per room.',
   resetN: 'Reset time {n}', editN: 'Change reset time {n}', removeN: 'Remove reset time {n}',
   time: 'Time', days: 'Days', value: 'Value', temperature: 'Temperature', everyDay: 'Every day', workdays: 'Workdays',
   earlier: '15 minutes earlier', later: '15 minutes later', warmer: 'Half a degree warmer', cooler: 'Half a degree cooler', removeReset: 'Remove', done: 'Done',
-  valueHelp: {temperature: 'The room takes this temperature until its next switch time.', active: 'The room can ask for heat.',
-   follow: 'The room keeps its target and its radiator valves open for it, but it never asks for heat; it warms while the boiler runs for other rooms.',
-   inactive: 'The room asks for no heat.'},
+  valueHelp: {temperature: 'The room takes this temperature until its next switch time.', active: 'On: the room heats as set.',
+   follow: 'This applies when the Hub controls the boiler. Heat along only: the valves open up to the target temperature. The room asks for heat itself only below 8 °C and otherwise warms along with other rooms.',
+   inactive: 'This applies when the Hub controls the boiler. Off: the room asks for heat only below 8 °C.'},
+  watchingHelp: {follow: 'With Heat along only, the room keeps its target. It warms along once the Hub controls the boiler.', inactive: 'The room is switched off.'},
   badTime: 'Type a time such as {example}.', pickDay: 'Choose at least one day.', sameMoment: 'Another reset time is already set for that day and time.',
   dayShort: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], dayNames: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
   textTitle: 'Reset times', textHelp: 'One per line, for example: mon-fri 22:00 14 or daily 23:00 heat along', textApply: 'Apply reset times',
   textBad: 'Line {line} cannot be read: {text}', textOutside: "Line {line}: the temperature is outside the room's temperature limits.",
   textSame: 'Line {line}: another reset time is already set for that day and time.', textApplied: 'Reset times applied.',
   smart: 'Smart warm-up', smartChoices: {house: 'As the house', on: 'On', off: 'Off'},
-  smartHelp: {house: 'Follows Smart warm-up of the house (Heating and boiler).', on: 'This room is warm at its switch times.', off: 'This room starts heating at its switch times.'},
+  smartPage: 'Heating and boiler',
+  smartHelp: {house: 'As the house: follows {page}.', on: 'This room is warm at its switch times.', off: 'This room starts heating at its switch times.'},
   errors: {plan_changed: 'The room plan was changed elsewhere. Reload to see the current program; your changes were not saved.',
+   states_unknown: 'This page does not know the state of a switch time yet. Reload the page.',
    week_changed: 'This week program was changed elsewhere. Reload to see the current program; your changes were not saved.',
    plan_too_large: 'The plan is too large for the Hub: use fewer switch times or rooms.', storage_full: 'The Hub storage is full. Remove switch times or a room, then save again.',
    save_unconfirmed: 'The Hub could not confirm the save. Reload and check the program.', room_missing: 'This room no longer exists on the Hub. Reload.',
    password_changed: 'The Hub password changed. Reconnect the Hub in the integration settings.', unreachable: 'The Hub cannot be reached. Check the connection and try again.',
+   no_own_password: 'The Hub has no password of its own.\nPress the button with the gear briefly. Then choose a password on the Hub first.',
    invalid_schedule: 'At most 6 switch times per day, each at a different time.', invalid_schedule_limits: 'Every temperature must lie within the room minimum and maximum.',
    unavailable: 'The Hub room plan is not available for this installation.', unauthorized: 'Only Home Assistant administrators can change week programs.',
    rejected: 'The Hub refused the program. Reload and try again.', editor: 'The week planner could not be loaded. Reload the page (Ctrl+F5) after updating Emthera.',
@@ -51,35 +60,41 @@ const TEXT = {
    resets_outside_limits: 'A reset time\'s temperature is outside the room\'s temperature limits.', resets_same_moment: 'Another reset time is already set for that day and time.',
    gave_up: 'The Hub has not answered for several minutes. Check that it is on and connected, then press Reload.'}},
  nl: {title: 'Weekprogramma', loading: 'Laden…', reading: 'Weekprogramma’s lezen van de Hub…', intro: 'De Hub volgt dit programma zelf, ook als Home Assistant offline is.',
-  follows: 'Deze ruimte volgt {entity} zolang Home Assistant een gewenste temperatuur geeft; het weekprogramma geldt als die er niet is.',
-  save: 'Opslaan op Hub', saving: 'Opslaan…', discard: 'Wijzigingen weggooien', remove: 'Weekprogramma verwijderen', reload: 'Opnieuw laden', unsaved: 'Niet opgeslagen wijzigingen',
+  follows: 'Nu bepaalt {entity} de temperatuur van deze ruimte. Het weekprogramma geldt alleen als {entity} niets opgeeft.',
+  save: 'Opslaan op Hub', saving: 'Opslaan…', discard: 'Wijzigingen weggooien', remove: 'Weekprogramma verwijderen', reload: 'Opnieuw laden', unsaved: 'Niet-opgeslagen wijzigingen',
   reloadConfirm: 'Opnieuw laden en de niet opgeslagen wijzigingen weggooien?',
   waiting: 'Wachten op de Hub…', retrying: 'Opnieuw proberen…',
   outdated: 'Emthera is bijgewerkt. Laad de pagina opnieuw (Ctrl+F5) om de nieuwe versie van deze kaart te gebruiken.',
-  saved: 'Opgeslagen op de Hub.', removedNote: 'Zonder weekprogramma houdt de ruimte de vaste temperatuur van {value} aan.', rooms: 'Ruimtes',
+  saved: 'Opgeslagen op de Hub.', stateNow: 'Het programma zet {name} nu op {state}.', onGone: 'Er is een schakeltijd met Aan weg. Kijk of de ruimte nog op tijd aangaat.', removedNote: 'Zonder weekprogramma houdt de ruimte de vaste temperatuur van {value} aan.', rooms: 'Ruimtes',
   none: 'Nog geen ruimtes. Voeg er een toe op het Emthera-dashboard via Instellingen → Ruimtes.',
   resetMark: 'Terugzetmoment {time}: {value}', states: {active: 'Aan', follow: 'Alleen meeverwarmen', inactive: 'Uit'},
   stateShort: {active: 'aan', follow: 'mee', inactive: 'uit'},
-  resetNote: 'Terugzetmoment: op dat moment eindigt een handmatige wijziging en krijgt de ruimte deze waarde; de Hub werkt er niet naartoe.',
+  bubbleHelp: 'Een label boven een dag is een terugzetmoment.', cornerHelp: 'Een hoekje betekent dat er bij die tijd een status hoort.',
+  legendMore: 'Meer uitleg', legend: 'Een leeg vak is uit, een gestreept vak heeft een eigen temperatuur.',
+  resetNote: 'Terugzetmoment: op dat moment eindigt een handmatige wijziging en krijgt de ruimte deze waarde. Moet een ruimte op een vaste tijd warm zijn, zet dat dan in het weekprogramma.',
   resets: 'Terugzetmomenten', add: 'Terugzetmoment', addLabel: 'Terugzetmoment toevoegen', resetsNone: 'Geen terugzetmomenten.', full: 'Hoogstens vier terugzetmomenten per ruimte.',
   resetN: 'Terugzetmoment {n}', editN: 'Terugzetmoment {n} wijzigen', removeN: 'Terugzetmoment {n} verwijderen',
   time: 'Tijd', days: 'Dagen', value: 'Waarde', temperature: 'Temperatuur', everyDay: 'Elke dag', workdays: 'Werkdagen',
   earlier: '15 minuten eerder', later: '15 minuten later', warmer: 'Halve graad warmer', cooler: 'Halve graad kouder', removeReset: 'Verwijderen', done: 'Klaar',
-  valueHelp: {temperature: 'De ruimte krijgt deze temperatuur tot haar volgende schakeltijd.', active: 'De ruimte kan warmte vragen.',
-   follow: 'De ruimte houdt de gewenste temperatuur en de radiatorkranen gaan ervoor open, maar ze vraagt nooit warmte; ze warmt mee zolang de ketel voor andere ruimtes stookt.',
-   inactive: 'De ruimte vraagt geen warmte.'},
+  valueHelp: {temperature: 'De ruimte krijgt deze temperatuur tot haar volgende schakeltijd.', active: 'Aan: de ruimte verwarmt zoals ingesteld.',
+   follow: 'Dit geldt als de Hub de ketel regelt. Alleen meeverwarmen: de kranen gaan open tot de gewenste temperatuur. De ruimte vraagt alleen onder 8 °C zelf warmte en warmt verder mee met andere ruimtes.',
+   inactive: 'Dit geldt als de Hub de ketel regelt. Uit: de ruimte vraagt alleen warmte onder 8 °C.'},
+  watchingHelp: {follow: 'Bij Alleen meeverwarmen houdt de ruimte haar gewenste temperatuur. Ze warmt mee zodra de Hub regelt.', inactive: 'De ruimte staat uit.'},
   badTime: 'Typ een tijd, bijvoorbeeld {example}.', pickDay: 'Kies minstens één dag.', sameMoment: 'Op die dag en dat tijdstip staat al een terugzetmoment.',
   dayShort: ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'], dayNames: ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'],
   textTitle: 'Terugzetmomenten', textHelp: 'Eén per regel, bijvoorbeeld: ma-vr 22:00 14 of dag 23:00 meeverwarmen', textApply: 'Terugzetmomenten toepassen',
   textBad: 'Regel {line} is niet te lezen: {text}', textOutside: 'Regel {line}: de temperatuur ligt buiten de temperatuurgrenzen van de ruimte.',
   textSame: 'Regel {line}: op die dag en dat tijdstip staat al een terugzetmoment.', textApplied: 'Terugzetmomenten toegepast.',
   smart: 'Slim opwarmen', smartChoices: {house: 'Zoals het huis', on: 'Aan', off: 'Uit'},
-  smartHelp: {house: 'Volgt Slim opwarmen van het huis (Verwarming en ketel).', on: 'Deze ruimte is warm op haar schakeltijden.', off: 'Deze ruimte begint pas op haar schakeltijden met verwarmen.'},
+  smartPage: 'Verwarming en ketel',
+  smartHelp: {house: 'Zoals het huis: volgt {page}.', on: 'Deze ruimte is warm op haar schakeltijden.', off: 'Deze ruimte begint pas op haar schakeltijden met verwarmen.'},
   errors: {plan_changed: 'Het ruimteplan is elders gewijzigd. Laad opnieuw om het huidige programma te zien; je wijzigingen zijn niet opgeslagen.',
+   states_unknown: 'Deze pagina kent de status bij een schakeltijd nog niet. Laad de pagina opnieuw.',
    week_changed: 'Dit weekprogramma is elders gewijzigd. Laad opnieuw om het huidige programma te zien; je wijzigingen zijn niet opgeslagen.',
    plan_too_large: 'Het plan is te groot voor de Hub: gebruik minder schakeltijden of ruimtes.', storage_full: 'De opslag van de Hub is vol. Verwijder schakeltijden of een ruimte en sla opnieuw op.',
    save_unconfirmed: 'De Hub kon het opslaan niet bevestigen. Laad opnieuw en controleer het programma.', room_missing: 'Deze ruimte bestaat niet meer op de Hub. Laad opnieuw.',
    password_changed: 'Het wachtwoord van de Hub is gewijzigd. Verbind de Hub opnieuw in de integratie-instellingen.', unreachable: 'De Hub is niet bereikbaar. Controleer de verbinding en probeer het opnieuw.',
+   no_own_password: 'De Hub heeft geen eigen wachtwoord.\nDruk kort op de knop met het tandwiel. Kies daarna eerst een wachtwoord op de Hub.',
    invalid_schedule: 'Maximaal 6 schakeltijden per dag, elk op een andere tijd.', invalid_schedule_limits: 'Elke temperatuur moet binnen het minimum en maximum van de ruimte liggen.',
    unavailable: 'Het ruimteplan van de Hub is niet beschikbaar voor deze installatie.', unauthorized: 'Alleen beheerders van Home Assistant kunnen weekprogramma’s wijzigen.',
    rejected: 'De Hub weigerde het programma. Laad opnieuw en probeer het nog eens.', editor: 'De weekplanner kon niet worden geladen. Laad de pagina opnieuw (Ctrl+F5) na het bijwerken van Emthera.',
@@ -130,7 +145,7 @@ const STYLE = `:host{display:block;
 --ot-text-xl: 22px; --ot-line-xl: 28px;   /* values */
 --ot-text-l: 17px;  --ot-line-l: 24px;    /* titles */
 --ot-text-m: 15px;  --ot-line-m: 22px;    /* body, labels */
---ot-text-s: 13px;  --ot-line-s: 18px;    /* help, meta */
+--ot-text-s: 14px;  --ot-line-s: 20px;    /* help, meta */
 --ot-bg: var(--card-background-color); --ot-fg: var(--primary-text-color); --ot-fg-2: var(--secondary-text-color);
 --ot-line: var(--divider-color); --ot-accent: var(--primary-color); --ot-on-accent: var(--text-primary-color, #fff);
 /* status colours with meaning: ink = text/icon, fill = label background; light values, then dark */
@@ -153,7 +168,7 @@ button{font:inherit;font-weight:500;color:inherit;background:transparent;border:
 display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background-color var(--ot-motion),border-color var(--ot-motion)}
 button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid var(--ot-link);outline-offset:2px}
 .primary{background:var(--ot-fill);color:var(--ot-on-accent)}.secondary{border-color:var(--ot-link);color:var(--ot-link)}.text{color:var(--ot-link);padding:0 12px}
-.text:not(:disabled):hover,.secondary:not(:disabled):hover,.otw-icon:hover{background:color-mix(in srgb,var(--ot-accent) 8%,transparent)}
+[data-smart-help] a{color:var(--ot-link);display:inline-block;padding:14px 0;margin:-14px 0}.text:not(:disabled):hover,.secondary:not(:disabled):hover,.otw-icon:hover{background:color-mix(in srgb,var(--ot-accent) 8%,transparent)}
 svg.i{width:20px;height:20px;fill:currentColor;flex:none}
 .tabs{display:flex;flex-wrap:wrap;gap:8px}[role=tab]{border-color:var(--ot-line);border-radius:999px}
 [role=tab][aria-selected=true]{background:var(--ot-fill);border-color:var(--ot-fill);color:var(--ot-on-accent);font-weight:600}
@@ -178,13 +193,16 @@ touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;z-index:
 .otw-strip{position:absolute;left:0;right:0;bottom:100%;height:0;pointer-events:none}
 .wpe .otw-mk{--tone:var(--ink)}
 .wpe .otw-pill{position:absolute;top:0;left:50%;transform:translateX(-50%);height:22px;box-sizing:border-box;padding:0 7px;border:1px solid var(--tone);border-radius:11px;background:linear-gradient(var(--fill),var(--fill)),var(--ws);
-color:var(--ink);font-size:13px;font-weight:600;line-height:18px;white-space:nowrap}
+color:var(--ink);font-size:14px;font-weight:600;line-height:18px;white-space:nowrap}
 .wpe .otw-arrow{position:absolute;top:21px;left:16px;width:0;height:0;border-style:solid;border-width:6px 6px 0;border-color:var(--tone) transparent transparent}
 .wpe .otw-tick{position:absolute;top:26px;left:21px;width:2px;height:54px;background:var(--wt);box-shadow:0 0 0 1px var(--ws);pointer-events:none}
 .wpe .otw-mk[aria-expanded=true] .otw-pill{box-shadow:0 0 0 3px color-mix(in srgb,var(--tone) 40%,transparent)}.wpe .otw-mk.otw-drag{cursor:grabbing}
 .wpe .otw-mk:focus-visible{outline:none}.wpe .otw-mk:focus-visible .otw-pill{outline:3px solid var(--wf);outline-offset:2px}span.otw-mk{cursor:default}
 .wpe .otw-legend{display:flex;gap:8px;align-items:center;color:var(--wm);font-size:var(--ot-text-s);line-height:var(--ot-line-s);margin-top:-4px}
+.wpe .otw-explain .otw-legend{margin:0 0 10px}
+.wpe .otw-marks{color:var(--wm);font-size:var(--ot-text-s);line-height:var(--ot-line-s)}
 .wpe .otw-sample{flex:none;width:0;height:0;border-style:solid;border-width:8px 6px 0;border-color:var(--ot-fg-2) transparent transparent}
+.wpe .otw-explain summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:var(--ot-link);font-size:var(--ot-text-s)}
 .wpe .otw-rsmsg{color:var(--ot-along-ink);font-size:var(--ot-text-s);line-height:var(--ot-line-s);padding:4px 10px;background:var(--ot-along-fill);border-radius:var(--ot-radius);justify-self:start}
 .wpe .otw-card{border:1px solid var(--ot-line,var(--wl));border-radius:var(--ot-radius);padding:16px;display:grid;gap:16px;background:var(--ot-bg,var(--ws))}.wpe .otw-card h4{font-size:var(--ot-text-l);line-height:var(--ot-line-l);font-weight:500}
 .wpe .otw-row{display:grid;gap:8px}.wpe .otw-label{font-size:var(--ot-text-s);color:var(--wm)}.wpe .otw-line{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -199,7 +217,10 @@ border-color:var(--ot-fill);color:var(--ot-on-accent);font-weight:600}
 .wpe .otw-rstext{display:grid;gap:4px;margin:8px 0 12px}.wpe .otw-rstext h4{margin-top:8px}.wpe .otw-rstext textarea{min-height:5em;margin:4px 0}
 .wpe .otw-rstext .otw-err{color:var(--ot-attention-ink)}.wpe .otw-rstext .otw-err:empty{display:none}`;
 // The planner in the same look (after week-editor.js's own styles, so they win; the E32 page keeps its look).
-const LOOK = `.wpe{gap:16px;font-size:var(--ot-text-m)}.wpe button,.wpe select,.wpe input,.wpe textarea{border-radius:var(--ot-radius)}.wpe button{font-weight:500}
+const LOOK = `.wpe .wpe-pill,.wpe .wpe-h span{font-size:var(--ot-text-s)}
+.wpe .wpe-panel input[data-k=own]{min-height:var(--ot-touch);box-sizing:border-box}
+.wpe [data-k="mark-help"]{display:none}
+.wpe{gap:16px;font-size:var(--ot-text-m)}.wpe button,.wpe select,.wpe input,.wpe textarea{border-radius:var(--ot-radius)}.wpe button{font-weight:500}
 .wpe small,.wpe .wpe-note{font-size:var(--ot-text-s);line-height:var(--ot-line-s)}.wpe>h4{font-size:var(--ot-text-s);font-weight:500;color:var(--wm);margin-bottom:-8px}
 .wpe-lv{border-radius:var(--ot-radius);border-color:transparent;background:var(--ot-rest-fill);padding:0 0 0 12px;gap:0;min-height:44px}.wpe-lv b{min-width:0;font-weight:500;margin-right:4px}
 .wpe-lv button{border-color:transparent;border-radius:50%;background:transparent;padding:0;font-size:20px;line-height:1;color:var(--wt)}.wpe-lv button:hover{background:var(--otw-soft)}
@@ -217,6 +238,11 @@ const language = hass => (/^nl\b/i.test(hass?.locale?.language || hass?.language
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (a, k) => k in v ? v[k] : a);
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const program = week => week && week.some(d => d.length) ? week : null;
+// 1.4.14: true when a switch time that set the room On (its states as the Hub writes them) is gone from the week, or stands
+// there without a state (a template, the text), and no other one took its place (a moved time keeps its state): the room may then stay off.
+const onMoments = text => (text || '').split('.').flatMap((day, d) => [...day.matchAll(/(\d+)a/g)].map(m => [d, +m[1]]));
+const onGone = (before, after, week) => onMoments(after).length < onMoments(before).length
+ && onMoments(before).some(([d, minute]) => !(week[d] || []).some(p => p[0] === minute) || !new RegExp('(^|[a-z])' + minute + '[afi]').test((after || '').split('.')[d] || ''));
 // Home Assistant in imperial units: the planner shows and edits °F; the E32 program stays in °C.
 const fahrenheit = hass => hass?.config?.unit_system?.temperature === '°F';
 const degrees = (hass, centi) => (fahrenheit(hass) ? Math.round(centi * 9 / 50 + 320) / 10 : centi / 100)
@@ -353,6 +379,8 @@ class OpenThermostatE32Week extends HTMLElement {
  get t() { return TEXT[language(this._hass)]; }
  get embedded() { return this._config?.embedded === true; }
  // Reset times are edited here only when Home Assistant and the E32 both have them (1.4.1 backend, E32 1.4).
+ // 1.4.14: the Hub knows the state of a switch time.
+ get states() { return this._features?.schedule_states === true; }
  get editable() { return this._features?.resets === true; }
  // Dark mode (CONTRACT-1.4.1 §8): Home Assistant's theme when it says, else the system's; on the host and the planner.
  get theme() { const dark = this._hass?.themes?.darkMode ?? window.matchMedia?.('(prefers-color-scheme: dark)').matches; return dark ? 'dark' : 'light'; }
@@ -389,6 +417,7 @@ class OpenThermostatE32Week extends HTMLElement {
    this._levelsSupported = result.levels_supported === true;
    this._features = result.features && typeof result.features === 'object' ? result.features : null;
    this._smartWarmUp = result.smart_warm_up !== false; // rc.3 Smart warm-up; unknown: on (the default)
+   this._watching = result.watching;
    this._outdated = typeof result.card_url === 'string' && !!SELF && result.card_url !== SELF;
    if (this._config.room_id) this._room = this._config.room_id;
    else if (!this._rooms.some(r => r.id === this._room)) this._room = this._rooms[0]?.id ?? null;
@@ -418,6 +447,7 @@ class OpenThermostatE32Week extends HTMLElement {
   if (r.id in this._rs && !same(this._rs[r.id].map(toPlan), resetsOf(r.resets).map(toPlan))) return true;
   if (r.id in this._sw && this._sw[r.id] !== r.smart_warm_up) return true;
   const st = this._levels[r.id], base = this._base[r.id];
+  if (this.states && st && (st.schedule_states || '') !== (r.schedule_states || '')) return true;
   return !!st && !!base && this._levelsSupported && (!same(st.levels, base.levels) || st.schedule_levels !== base.schedule_levels);
  }
  get dirty() { return this.changed(this.room); }
@@ -437,24 +467,58 @@ class OpenThermostatE32Week extends HTMLElement {
   try {
    const st = this._levels[r.id], schedule = program(r.id in this._drafts ? this._drafts[r.id] : r.schedule);
    // 1.4.1: the reset times and Smart warm-up as shown go with the program (also unchanged), guarded as loaded.
-   const resets = this.editable, smart = this._smartShown(r);
+   const resets = this.editable, smart = this._smartShown(r), states = this.states;
+   // The states always go along, also unchanged: the program and its states are one thing (e32_week.py).
+   const named = schedule ? (st ? st.schedule_states : r.schedule_states) || null : null;
    const result = await this._hass.callWS({type: 'emthera/e32_week/save', entry_id: this._config.entry_id, room_id: r.id, schedule,
-    expected: resets || smart ? {schedule: r.schedule, ...(resets ? {resets: r.resets} : {}), ...(smart ? {smart_warm_up: r.smart_warm_up} : {})} : r.schedule,
+    expected: resets || smart || states ? {schedule: r.schedule, ...(resets ? {resets: r.resets} : {}), ...(smart ? {smart_warm_up: r.smart_warm_up} : {}),
+     ...(states ? {schedule_states: r.schedule_states} : {})} : r.schedule, ...(states ? {schedule_states: named} : {}),
     ...(this._levelsSupported && st ? {levels: st.levels, schedule_levels: st.schedule_levels} : {}),
     ...(resets ? {resets: this._list(r).map(toPlan)} : {}), ...(smart ? {smart_warm_up: this._smart(r)} : {})});
    this._rooms = result.rooms; delete this._drafts[r.id]; delete this._levels[r.id]; delete this._base[r.id];
    delete this._rs[r.id]; delete this._sw[r.id]; delete this._rsText[r.id]; this._open = null; this._rsMsg = ''; this._rsTextMsg = null;
    if (result.features && typeof result.features === 'object') this._features = result.features;
+   this._watching = result.watching;
    this._message = this.t.saved + ' ✓ ' + this.savedAt(); this._error = false;
+   // The program may give the room another state at once (the Hub's answer).
+   if (this.t.states[result.state_now]) {
+    this._message += '. ' + fill(this.t.stateNow, {name: r.name, state: this.t.states[result.state_now]});
+    this.dispatchEvent(new CustomEvent('openthermostat-week-state', {detail: {state: result.state_now}, bubbles: true, composed: true}));
+   }
    if (!program(this.room?.schedule)) this._message += ' ' + fill(this.t.removedNote, {value: degrees(this._hass, r.fallback_centi_c)});
    this._busy = false; this.render();
   } catch (err) { this._fail(err); this._busy = false; this.refresh(); }
  }
  // Buttons and messages only, so the planner keeps its focus and selection while editing.
+ // What follows from the week as it stands now, after every change of the planner (1.4.14).
+ _tell() {
+  const root = this.shadowRoot, t = this.t, r = this.room, msg = root.querySelector('.msg'), help = root.querySelector('[data-smart-help]');
+  if (!r) return;
+  const states = this.states ? this._levels[r.id] ? this._levels[r.id].schedule_states : r.schedule_states : '';
+  // A switch time with On went: said once, by the planner itself (a template) or here.
+  const week = this.states && program(this._drafts[r.id]), gone = week && onGone(r.schedule_states, states, week);
+  const planner = [...root.querySelectorAll('.wpe-msg')].some(n => n.textContent.includes(t.onGone));
+  if (msg && !this._message) msg.textContent = gone && !planner ? t.onGone : '';
+  // With On in the week the planner's own line says what Smart warm-up does; On and Off are not explained a second time.
+  const choice = this._smart(r);
+  if (help) {
+   const [before, after] = (choice !== 'house' && onMoments(states).length ? '' : t.smartHelp[choice]).split('{page}');
+   help.replaceChildren(before, ...(after === undefined ? [] : [this._smartPage(), after]));
+   help.hidden = !help.textContent;
+  }
+ }
+ // The settings page with the house's Smart warm-up: a link in the settings panel (it opens it, openthermostat-week-open), else its name.
+ _smartPage() {
+  if (!this.embedded) return this.t.smartPage;
+  return h('a', {href: '#heating', onclick: e => {
+   e.preventDefault(); this.dispatchEvent(new CustomEvent('openthermostat-week-open', {detail: {route: '#heating'}, bubbles: true, composed: true}));
+  }}, this.t.smartPage);
+ }
  refresh() {
   const root = this.shadowRoot, t = this.t, dirty = this.dirty, r = this.room;
   const msg = root.querySelector('.msg');
   if (msg) { msg.textContent = this._message; msg.className = 'msg' + (this._error ? ' error' : ''); }
+  this._tell();
   const state = root.querySelector('.dirty');
   if (state) state.textContent = dirty ? t.unsaved : '';
   const save = root.querySelector('[data-save]');
@@ -498,7 +562,7 @@ class OpenThermostatE32Week extends HTMLElement {
   for (let k = 0; k < 96 && list.some(x => x.m === m && x.days.includes(day)); k++) m = (m + 15) % 1440;
   this._closePanels();
   this._rs[r.id] = [...list.map(copyOf), {days: [day], m, state: null, c: this._defaultC(r)}];
-  this._open = {room: r.id, i: list.length}; this._rsMsg = ''; this._sync();
+  this._open = {room: r.id, i: list.length}; this._rsMsg = ''; this._sync(); this._askWatching();
   this.shadowRoot.querySelector('[data-k="rs-time"]')?.focus();
  }
  // One panel at a time: the planner's own block or copy panel closes.
@@ -506,6 +570,7 @@ class OpenThermostatE32Week extends HTMLElement {
  _select(r, i) {
   this._closePanels();
   this._open = this._open?.room === r.id && this._open.i === i ? null : {room: r.id, i}; this._rsMsg = ''; this._sync();
+  if (this._open) this._askWatching();
  }
  // After every render of the planner: the "+ Reset time" button, the markers on the day bars, the legend, the open
  // reset time's card and the reset times in the text view.
@@ -515,6 +580,16 @@ class OpenThermostatE32Week extends HTMLElement {
    root.dataset.otw = '1';
    // The day last touched (a block, a list day, a day's copy button); touching the planner closes the reset card.
    root.addEventListener('click', e => {
+    // 1.4.14 (C14): on a phone a block can be too narrow for a finger (13 to 22 px): a tap on such a block shows that day's
+    // list below, with its large rows. A wider block, and the keyboard (no click count), open the block as before.
+    const tapped = e.detail > 0 && e.target.closest?.('.wpe-seg');
+    if (tapped && tapped.getBoundingClientRect().width < 44 && root.querySelector('.wpe-list')) {
+     const d = [...root.querySelectorAll('.wpe-bar')].indexOf(tapped.closest('.wpe-bar'));
+     e.stopPropagation();
+     root.querySelector('[data-k="listday' + d + '"]')?.click();
+     queueMicrotask(() => root.querySelector('.wpe-list')?.scrollIntoView({block: 'nearest'}));
+     return;
+    }
     const k = e.target.closest?.('[data-k]')?.getAttribute('data-k') || '', m = /^(seg|row|listday|day)(\d)/.exec(k);
     if (!m) return;
     this._day = +m[2];
@@ -529,7 +604,15 @@ class OpenThermostatE32Week extends HTMLElement {
   });
   let after = root.querySelector('.wpe-grid');
   const add = node => { after.after(node); after = node; };
-  if (list.length) add(h('p', {class: 'otw-legend reset-note'}, h('span', {class: 'otw-sample', 'aria-hidden': 'true'}), t.resetNote));
+  // The two marks on the bars, in one line in sight: only the ones that are there.
+  const marks = [list.length ? t.bubbleHelp : '', root.querySelector('.wpe-mark') ? t.cornerHelp : ''].filter(Boolean);
+  if (marks.length) add(h('p', {class: 'otw-marks', 'data-k': 'marks'}, marks.join(' ')));
+  // What the boxes and the marker mean: behind one tap, open or closed as the viewer left it.
+  const legend = h('details', {class: 'otw-explain', open: !!this._explain}, h('summary', {'data-k': 'explain'}, t.legendMore),
+   h('p', {class: 'otw-legend'}, t.legend),
+   list.length ? h('p', {class: 'otw-legend reset-note'}, h('span', {class: 'otw-sample', 'aria-hidden': 'true'}), t.resetNote) : '');
+  legend.addEventListener('toggle', () => { this._explain = legend.open; });
+  add(legend);
   if (this._rsMsg) add(h('p', {class: 'otw-rsmsg', role: 'status'}, this._rsMsg));
   if (editable && this._open?.room === r.id && list[this._open.i]) add(this._card(r, list, this._open.i));
   const details = root.querySelector('details[data-k="text"]');
@@ -609,9 +692,27 @@ class OpenThermostatE32Week extends HTMLElement {
   }
  }
  // The card of one reset time: time, days, value; Remove and Done.
+ // What a value of a reset time does. 1.4.14: a Hub that only watches along (the room screen's rule and sentences) asks for no
+ // heat, also not below 8 °C; not known (an older Hub, nothing heard yet): nothing about it.
+ // The Hub may have begun or stopped regulating since the card was read: asked again when a reset time opens. Nothing else of the
+ // answer is taken, so what is being changed stays; no answer: what was known stays.
+ async _askWatching() {
+  try {
+   const result = await this._hass.callWS({type: 'emthera/e32_week/get', entry_id: this._config.entry_id});
+   if (!Array.isArray(result?.rooms) || result.watching === this._watching) return;
+   this._watching = result.watching;
+   if (this._open) this._sync();
+  } catch (e) { /* the sentences stay */ }
+ }
+ _valueHelp(kind) {
+  const t = this.t;
+  if (this._watching === true) return t.watchingHelp[kind] || null;
+  return kind === 'temperature' || kind === 'active' || this._watching === false ? t.valueHelp[kind] : null;
+ }
  _card(r, list, i) {
   const t = this.t, hass = this._hass, x = list[i], kind = x.state || 'temperature';
   const lo = Math.ceil(r.minimum_centi_c / 50) * 50, hi = Math.floor(r.maximum_centi_c / 50) * 50;
+  const help = this._valueHelp(kind);
   const time = h('input', {type: 'text', class: 'otw-time', value: timeText(hass, x.m), 'aria-label': t.time, 'data-k': 'rs-time', autocomplete: 'off', spellcheck: 'false',
    inputmode: hour12(hass) ? 'text' : 'numeric'});
   time.addEventListener('change', () => {
@@ -638,7 +739,7 @@ class OpenThermostatE32Week extends HTMLElement {
      h('button', {type: 'button', class: 'otw-round', 'aria-label': t.cooler, 'data-k': 'rs-cooler', disabled: x.c - 50 < lo, onclick: () => this._change(r, i, {c: Math.min(hi, x.c - 50)})}, icon('minus')),
      h('output', {class: 'otw-value', 'aria-live': 'polite'}, degrees(hass, x.c)),
      h('button', {type: 'button', class: 'otw-round', 'aria-label': t.warmer, 'data-k': 'rs-warmer', disabled: x.c + 50 > hi, onclick: () => this._change(r, i, {c: Math.max(lo, x.c + 50)})}, icon('plus'))),
-    h('p', {class: 'otw-help'}, t.valueHelp[kind])),
+    help && h('p', {class: 'otw-help'}, help)),
    h('div', {class: 'otw-foot'},
     h('button', {type: 'button', class: 'danger', 'data-k': 'rs-remove', onclick: () => this._remove(r, i)}, icon('remove'), t.removeReset),
     h('button', {type: 'button', class: 'otw-done', 'data-k': 'rs-done', onclick: () => { this._open = null; this._rsMsg = ''; this._sync(); this.shadowRoot.querySelector('[data-k="rs' + x.days[0] + '-' + i + '"]')?.focus(); }}, t.done)));
@@ -676,7 +777,7 @@ class OpenThermostatE32Week extends HTMLElement {
     h('div', {}, h('b', {}, timeText(hass, x.m)), h('small', {}, days(x.days),
      h('span', {class: 'otw-status st-' + (x.state || 'temperature')}, icon(STATE_ICON[x.state || 'temperature']), x.state ? t.states[x.state] : degrees(hass, x.c)))),
     h('button', {type: 'button', class: 'otw-icon', 'aria-label': fill(t.editN, {n: i + 1}), title: fill(t.editN, {n: i + 1}), 'data-k': 'rs-edit' + i, onclick: () => {
-     this._open = {room: r.id, i}; this._rsMsg = ''; this._sync();
+     this._open = {room: r.id, i}; this._rsMsg = ''; this._sync(); this._askWatching();
      const time = this.shadowRoot.querySelector('[data-k="rs-time"]');
      time?.scrollIntoView?.({block: 'center'}); time?.focus();
     }}, icon('pencil')),
@@ -688,9 +789,10 @@ class OpenThermostatE32Week extends HTMLElement {
    parts.push(h('section', {class: 'otw-sec otw-smart'}, h('h3', {id: 'otw-sw'}, t.smart),
     h('div', {class: 'otw-seg', role: 'group', 'aria-labelledby': 'otw-sw'}, ...['house', 'on', 'off'].map(v => h('button', {type: 'button', 'aria-pressed': String(choice === v), 'data-k': 'sw-' + v,
      onclick: () => { this._sw[r.id] = v; this._planner?.smartWarmUp(this._warm(r)); this._below(); this.refresh(); }}, t.smartChoices[v]))),
-    h('p', {class: 'muted'}, t.smartHelp[choice])));
+    h('p', {class: 'muted', 'data-smart-help': ''})));
   }
   box.replaceChildren(...parts);
+  this._tell();
   if (focus) box.querySelector('[data-k="' + focus + '"]')?.focus();
  }
  render() {
@@ -730,13 +832,30 @@ class OpenThermostatE32Week extends HTMLElement {
   this._planner = window.OTWeekEditor.mount(host, {week: week || Array.from({length: 7}, () => []), min: r.minimum_centi_c, max: r.maximum_centi_c,
    lang: language(this._hass), text: PLANNER[language(this._hass)], fahrenheit: fahrenheit(this._hass), theme: this.theme,
    levels: st ? st.levels : r.levels, scheduleLevels: st ? st.schedule_levels : r.schedule_levels, smartWarmUp: this._warm(r),
+   ...(this.states ? {states: true, scheduleStates: st ? st.schedule_states : r.schedule_states || ''} : {}),
    onChange: (w, state) => { this._drafts[r.id] = w; if (state) this._levels[r.id] = state; this._message = ''; this.refresh(); },
    onLevels: () => { this._levels[r.id] = this._planner.state(); this._message = ''; this.refresh(); },
-   decorate: wpe => this._decorate(wpe, r)});
+   decorate: wpe => {
+    // The two sentences about the state of a switch time stand where you choose it, not on the first view.
+    const help = wpe.querySelector('[data-k="state-help"]'), choice = wpe.querySelector('.wpe-panel [data-k="state"]');
+    if (help && choice) choice.closest('label').after(help); else help?.remove();
+    this._decorate(wpe, r);
+    this._tell();
+   }});
   host.append(h('style', {}, LOOK));
   this._layout(host);
   this._ro?.disconnect();
-  if (window.ResizeObserver) { this._ro = new ResizeObserver(() => requestAnimationFrame(() => this._layout(host))); this._ro.observe(host); }
+  // Drawn without a width (the screen around it is being rebuilt): the planner cannot know it is a phone. Draw it again at
+  // the first width, or its day list stays away.
+  let blind = !host.clientWidth;
+  if (window.ResizeObserver) {
+   const planner = this._planner;
+   this._ro = new ResizeObserver(() => requestAnimationFrame(() => {
+    if (blind && host.clientWidth) { blind = false; planner.limits(r.minimum_centi_c, r.maximum_centi_c); }
+    this._layout(host);
+   }));
+   this._ro.observe(host);
+  }
   // What the planner showed at load: levels and marks are compared with this, not with the stored fields.
   if (!(r.id in this._base)) this._base[r.id] = this._planner.state();
   this._belowBox = h('div', {class: 'otw-below', style: 'display:grid;gap:16px'});

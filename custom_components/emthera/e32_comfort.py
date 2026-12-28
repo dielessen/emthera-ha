@@ -1238,9 +1238,29 @@ class E32RoomClimate(RoomEntity, ClimateEntity):
         room = self.room
         if room is None:
             return None
-        if room.get("state") == "inactive" or self._summer():
+        if self._summer():
+            return HVACMode.OFF
+        program, state = self._program_states(), room.get("state")
+        if program is not None:
+            # 1.4.14 (#6): Auto is "the room has the state its program gives it", Off by the program too (hvac_action says it
+            # is off). Another state is chosen by hand: Off, or Heat for a room that is on or heats along.
+            if state not in program[1] or state == "inactive" and self._off_until_ahead():
+                return HVACMode.OFF if state == "inactive" else HVACMode.HEAT
+        elif state == "inactive":
             return HVACMode.OFF
         return HVACMode.HEAT if self.comfort.get("override") in OVERRIDES else HVACMode.AUTO
+
+    def _program_states(self, plan=None):
+        """What the room's week program gives now (room_overview.program_states_now); None without states."""
+        from .room_overview import e32_zone, program_states_now
+        plan = plan if plan is not None else getattr(self.link, "plan", None)
+        zone = e32_zone(self.hass, self.entry) if self.hass is not None else dt_util.get_default_time_zone()
+        return program_states_now(plan, self.room_id, datetime.now(timezone.utc), zone)
+
+    def _off_until_ahead(self):
+        """The room has an "Off until" that still runs: chosen by hand, it goes before the program."""
+        until = (self.plan_room or {}).get("inactive_until")
+        return type(until) in (int, float) and until > time.time()
 
     @property
     def hvac_action(self):
@@ -1251,7 +1271,9 @@ class E32RoomClimate(RoomEntity, ClimateEntity):
             return HVACAction.OFF  # in summer the E32 heats a room only against frost
         from .hub_controls import hub_controls_boiler
         # R13 P11: "heating" only while the Hub really controls the boiler (the Hub page's rule); else the room only asks.
-        return HVACAction.HEATING if room.get("demand") is True and hub_controls_boiler(self.hub.status) else HVACAction.IDLE
+        silent = getattr(self.hub, "boiler_silent", None)
+        return (HVACAction.HEATING if room.get("demand") is True and hub_controls_boiler(self.hub.status, silent is not None and silent())
+                else HVACAction.IDLE)
 
     @property
     def preset_modes(self):
@@ -1319,6 +1341,8 @@ class E32RoomClimate(RoomEntity, ClimateEntity):
                 # (active, follow, inactive); None without one or on older firmware.
                 **self._next_reset(room),
                 "smart_warm_up": self._smart_warm_up(),
+                # 1.4.14 (#6): the state its week program gives the room now; only with a program that sets states.
+                **({"program_state": program[0]} if (program := self._program_states()) else {}),
                 # 1.4.4 (#17): where Comfort, Eco and Night come from (room, program, house); the room card says
                 # "Comfort, Eco and Night use the room defaults" for "house".
                 "levels_from": levels_from(self.plan_room),
@@ -1359,14 +1383,18 @@ class E32RoomClimate(RoomEntity, ClimateEntity):
 
         from .room_overview import e32_zone, warmup_rise
         zone = e32_zone(self.hass, self.entry) if self.hass is not None else dt_util.get_default_time_zone()
-        rise = warmup_rise(room, datetime.now(timezone.utc), zone) if room.get("setpoint_source") == "warmup" else None
-        return {"warming_up_for": rise.isoformat() if rise else None,
+        from .hub_controls import SAYS_NONE, SAYS_WOULD, hub_says_of
+        says = hub_says_of(self.hub)
+        rise = (warmup_rise(room, datetime.now(timezone.utc), zone)
+                if room.get("setpoint_source") == "warmup" and says != SAYS_NONE else None)
+        would = says == SAYS_WOULD  # S6 point 12: then the time has its own name, as the room's start sensor
+        return {"warming_up_for": rise.isoformat() if rise and not would else None,
+                **({"would_warm_up_for": rise.isoformat()} if rise and would else {}),
                 "scheduled_target": number(room.get("warmup_target_c"), 5, 35) if rise else None}
 
     def _smart_warm_up(self):
         """What Smart warm-up does for the next program step (E32 rc.3) and how the last step up turned out
-        (E32 rc.4: "Yesterday warm at 09:12 (12 min late); next time it starts a little earlier.", or "about 10 min
-        earlier" where the E32's numbers tell it, E32 SL-A), in the Home Assistant language, or None. E32 1.4 (#8):
+        (E32 rc.4: "Yesterday warm at 09:12, 12 min late."), in the Home Assistant language, or None. E32 1.4 (#8):
         as this room has it (its own choice or the house switch); off for this room only, the sentence says so."""
         if self.hass is None or (self.room or {}).get("state") == "follow":  # E32 1.3: Heat along only has none
             return None
@@ -1381,13 +1409,14 @@ class E32RoomClimate(RoomEntity, ClimateEntity):
         comfort = (self.hub.rooms.get(self.room_id) or {}).get("comfort")
         comfort = comfort if type(comfort) is dict else {}
         held = comfort.get("mode") in HELD_MODES or comfort.get("window") == "open"
-        trial = trial_run(self.hub.status)
+        trial = trial_run(self.hub.status, getattr(self.hub, "takeover_ended", None))
         later = free_heat_later((getattr(self.hub, "learned", None) or {}).get(self.room_id), plan)
         on, room_off = room_smart_warm_up(self.room, smart_warm_up(self.hass, self.entry.entry_id))
-        line = None if held else smart_warm_up_line(plan.get("optimum_start"), on, lang, clock, trial, later,
+        from .hub_controls import SAYS_NOW, hub_no_start, hub_says_of
+        line = None if held or hub_no_start(self.hub) else smart_warm_up_line(plan.get("optimum_start"), on, lang, clock, trial, later,
                                                     room_off=room_off)
-        arrived = arrival_line(plan.get("arrival"), lang, clock, *local_day(self.hass), plan.get("optimum_start"),
-                               slow_correction(getattr(self.hub, "firmware_version", None)))  # 1.4.6: the E32's rule
+        arrived = arrival_line(plan.get("arrival"), lang, clock, *local_day(self.hass),
+                               slow_correction(getattr(self.hub, "firmware_version", None)))
         return " ".join(item[0] for item in (line, arrived) if item) or None
 
     # -- commands ----------------------------------------------------------------
@@ -1475,14 +1504,16 @@ class E32RoomClimate(RoomEntity, ClimateEntity):
         if hvac_mode == HVACMode.OFF:
             await self._change_plan(set_state("inactive"))
         elif hvac_mode == HVACMode.AUTO:
-            # Back to the week program; from Off to the state it had (On, or Heat along only, 1.3).
-            off, heal = self._off(), self._heal_needed()
-            async with self._one_sign_in((off or heal) and running):
-                if off:
-                    await self._change_plan(set_state(on_state(self.plan_room)))
-                elif heal:
-                    await async_heal_off_until(self.link, self.room_id, self.room)
-                if running:
+            program = self._program_states()
+            if program is None:
+                return await self._back_on()
+            # 1.4.14 (#6): the state its program gives now (On, Heat along only or Off), and an "Off until" ends.
+            wanted, plan = program[0], self.plan_room or {}
+            write = self._state() != wanted or plan.get("state") != wanted or self._off_until_ahead()
+            async with self._one_sign_in(write and running):
+                if write:
+                    await self._change_plan(set_state(wanted))
+                if running and wanted != "inactive":  # the Hub ends the change of a room that goes off itself
                     await self._command(override_command(self.room_id, "none"))
         elif hvac_mode == HVACMode.HEAT:
             # Off: back to the state it had, no temperature. Otherwise the target it has now as a manual change, when
@@ -1497,8 +1528,23 @@ class E32RoomClimate(RoomEntity, ClimateEntity):
         else:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="room_state_invalid")
 
+    async def _back_on(self):
+        """Back to the week program; from Off to the state it had (On, or Heat along only, 1.3)."""
+        from .room_plan import on_state, set_state
+        running = self.comfort.get("override") in OVERRIDES
+        off, heal = self._off(), self._heal_needed()
+        async with self._one_sign_in((off or heal) and running):
+            if off:
+                await self._change_plan(set_state(on_state(self.plan_room)))
+            elif heal:
+                await async_heal_off_until(self.link, self.room_id, self.room)
+            if running:
+                await self._command(override_command(self.room_id, "none"))
+
     async def async_turn_on(self):
-        await self.async_set_hvac_mode(HVACMode.AUTO)
+        """On, also when the week program says Off now (1.4.14: Auto would then leave the room off)."""
+        self._refuse_in_summer()
+        await self._back_on()
 
     async def async_turn_off(self):
         await self.async_set_hvac_mode(HVACMode.OFF)

@@ -1,8 +1,8 @@
 # Boilers
 
-> **The firmware and the project's main repository are not public.** The firmware is not on GitHub;
-> [emthera.nl/firmware](https://emthera.nl/firmware) says where it comes from. The Home Assistant
-> integration is installed and updated through the Marketplace as described. A few references to pages that are
+> **The Hub's software and the project's main repository are not public.** The Hub's software is not on GitHub.
+> [emthera.nl/firmware](https://emthera.nl/firmware) says where it comes from. The Hub's manual is at
+> [emthera.nl/en/manual](https://emthera.nl/en/manual). A few references to pages that are
 > not public have no link. Questions or problems: [open an issue](https://github.com/dielessen/emthera-ha/issues).
 
 Any OpenTherm boiler can be read by the Hub, because an OpenTherm boiler describes itself over the line. This list adds what the boiler does not say: its brand and family, how OpenTherm is reached on it and what its fault codes mean. The Hub is built to control OpenTherm boilers; this has not been tested on a real boiler yet.
@@ -212,7 +212,7 @@ What the manual says about OpenTherm:
 - The maker says to connect an OpenTherm room thermostat to the terminal block at the back of the control box, to switch the boiler off from the mains while connecting it, and, if the thermostat has a hot water setting, to set it to 63 degC. (page 26)
 - With a modulating OpenTherm room thermostat the setting functions on the boiler lapse; they are set on the thermostat (depending on its model). (page 26)
 - From the factory the yellow and orange wire on the terminal block are shorted with a blue wire, so the boiler always sees a heat demand for heating; the blue wire must be removed or the boiler burns continuously. (page 26)
-- Modulation follows the set or calculated flow temperature (calculated with an outdoor sensor or an OpenTherm room thermostat). When an outdoor sensor or an OpenTherm thermostat is connected, the flow setpoint cannot be changed on the boiler; with an OpenTherm thermostat the hot water setpoint is set on the thermostat, and if it has no hot water function the boiler is set as for an on/off thermostat. (page 18-19)
+- Modulation follows the set or calculated flow temperature (calculated with an outside sensor or an OpenTherm room thermostat). When an outside sensor or an OpenTherm thermostat is connected, the flow setpoint cannot be changed on the boiler; with an OpenTherm thermostat the hot water setpoint is set on the thermostat, and if it has no hot water function the boiler is set as for an on/off thermostat. (page 18-19)
 - For a boiler that does not react to the room thermostat the maker says to check the thermostat and its wiring, the wiring from the terminal block to the connector of the OpenTherm interface, and the wiring from that interface to connector J15 of the main board. (page 35)
 
 Documents:
@@ -259,7 +259,7 @@ Documents:
 - Types: Platinum+ 40 Combi
 - Status: The maker says it has OpenTherm
 - How OpenTherm is reached: Terminals on the boiler
-- Terminals: Terminals 1 and 2 of the separate "Low Voltage Terminal" block (the outdoor sensor goes on 4 and 5); the manual says OpenTherm controls "can be connected" there (page 29)
+- Terminals: Terminals 1 and 2 of the separate "Low Voltage Terminal" block (the outside sensor goes on 4 and 5); the manual says OpenTherm controls "can be connected" there (page 29)
 - Fault codes in the profile: 10
 
 What the manual says about OpenTherm:
@@ -275,12 +275,12 @@ Documents:
 - Types: IsoTwin Condens 25/30-B (E-BE), IsoTwin Condens 30/35-B (E-BE), IsoTwin Condens 30/35-B (P-BE)
 - Status: The maker's manual names no OpenTherm connection
 - How OpenTherm is reached: Not available (only the maker's own connection)
-- Terminals: Section 5.7.5 shows the thermostat connections of the electronics as "RT 24V" (a 24 V thermostat), "BUS" (an eBUS thermostat or receiver) and "T ext" (a wired outdoor sensor) on plug X17, and a "FLOOR" input for a floor heating safety thermostat on X18. The manual names no OpenTherm connection (page 14)
+- Terminals: Section 5.7.5 shows the thermostat connections of the electronics as "RT 24V" (a 24 V thermostat), "BUS" (an eBUS thermostat or receiver) and "T ext" (a wired outside sensor) on plug X17, and a "FLOOR" input for a floor heating safety thermostat on X18. The manual names no OpenTherm connection (page 14)
 - Fault codes in the profile: 43
 
 What the manual says about OpenTherm:
 
-- Section 5.7.5 (connecting a thermostat to the electronics): a 24 V thermostat, an eBUS thermostat or receiver, a wired outdoor sensor and a floor heating safety thermostat; no OpenTherm connection and no module for one is named. (page 14)
+- Section 5.7.5 (connecting a thermostat to the electronics): a 24 V thermostat, an eBUS thermostat or receiver, a wired outside sensor and a floor heating safety thermostat; no OpenTherm connection and no module for one is named. (page 14)
 
 Documents:
 
@@ -291,12 +291,12 @@ Documents:
 - Types: Thema Condens AS 12 A (H-BE), Thema Condens AS 25 A (H-BE), Thema Condens 25/30 A (H-BE), Thema Condens 30/35 A (E-BE)
 - Status: The maker's manual names no OpenTherm connection
 - How OpenTherm is reached: Not available (only the maker's own connection)
-- Terminals: Section 5.7.5 shows the thermostat connections of the electronics as "RT 24V" (a 24 V thermostat), "BUS" (an eBUS thermostat or receiver) and "T ext" (a wired outdoor sensor) on plug X17, and a "FLOOR" input for a floor heating safety thermostat on X18. The manual names no OpenTherm connection (page 15)
+- Terminals: Section 5.7.5 shows the thermostat connections of the electronics as "RT 24V" (a 24 V thermostat), "BUS" (an eBUS thermostat or receiver) and "T ext" (a wired outside sensor) on plug X17, and a "FLOOR" input for a floor heating safety thermostat on X18. The manual names no OpenTherm connection (page 15)
 - Fault codes in the profile: 43
 
 What the manual says about OpenTherm:
 
-- Section 5.7.5 (connecting a thermostat to the electronics, valid for the combi boiler): a 24 V thermostat, an eBUS thermostat or receiver, a wired outdoor sensor and a floor heating safety thermostat; no OpenTherm connection and no module for one is named. (page 15)
+- Section 5.7.5 (connecting a thermostat to the electronics, valid for the combi boiler): a 24 V thermostat, an eBUS thermostat or receiver, a wired outside sensor and a floor heating safety thermostat; no OpenTherm connection and no module for one is named. (page 15)
 
 Documents:
 
@@ -312,7 +312,7 @@ Documents:
 
 What the manual says about OpenTherm:
 
-- Section 5.9 names separate connections for a modulating OpenTherm room thermostat, an outdoor sensor, a modulating eBUS room thermostat, a 24 V room thermostat and a 230 V room thermostat. (page 29)
+- Section 5.9 names separate connections for a modulating OpenTherm room thermostat, an outside sensor, a modulating eBUS room thermostat, a 24 V room thermostat and a 230 V room thermostat. (page 29)
 
 Documents:
 
@@ -341,12 +341,12 @@ Documents:
 - Types: Essential 24c, Essential 28c
 - Status: The maker's manual names no OpenTherm connection
 - How OpenTherm is reached: Not available (only the maker's own connection)
-- Terminals: Section 5.7.5 shows the controller connections as a "24 V controller" (terminals 24V=/RT, with a bridge to remove), an "eBUS controller or radio receiver unit" (BUS), a "Burner off" input for a floor heating safety thermostat and a wired outdoor sensor on plug X41, and a 230 V controller on the mains plug X1 (RT). The manual names no OpenTherm connection (page 14)
+- Terminals: Section 5.7.5 shows the controller connections as a "24 V controller" (terminals 24V=/RT, with a bridge to remove), an "eBUS controller or radio receiver unit" (BUS), a "Burner off" input for a floor heating safety thermostat and a wired outside sensor on plug X41, and a 230 V controller on the mains plug X1 (RT). The manual names no OpenTherm connection (page 14)
 - Fault codes in the profile: 38
 
 What the manual says about OpenTherm:
 
-- Section 5.7.5 (connecting controllers to the electronic system): a 24 V controller, an eBUS controller or radio receiver unit, a safety thermostat for floor heating, a wired outdoor sensor and a 230 V controller; no OpenTherm connection and no module for one is named. (page 14)
+- Section 5.7.5 (connecting controllers to the electronic system): a 24 V controller, an eBUS controller or radio receiver unit, a safety thermostat for floor heating, a wired outside sensor and a 230 V controller; no OpenTherm connection and no module for one is named. (page 14)
 
 Documents:
 
@@ -401,7 +401,7 @@ What the manual says about OpenTherm:
 - To use the hot water on/off function of the OpenTherm thermostat the tap comfort function must be set to eco or on. (page 23)
 - If the OpenTherm thermostat supports load control, the boiler switches to load control at a very low heat demand (the display shows LC): it heats at minimum load in intervals. (page 7)
 - Service parameter E sets the minimum flow temperature for a heat demand from an OpenTherm or RF thermostat (factory 30 degC, range 10 to 60 degC); parameter E. sets how the boiler answers a demand below it (not answered, minimum flow, or maximum flow as an on/off function). (page 53)
-- With an OpenTherm room thermostat the boiler receives the outdoor temperature, but the boiler's own heating curve is not active. (page 57)
+- With an OpenTherm room thermostat the boiler receives the outside temperature, but the boiler's own heating curve is not active. (page 57)
 
 Documents:
 
@@ -436,7 +436,7 @@ Documents:
 What the manual says about OpenTherm:
 
 - Section 5.4.4: the boiler is suitable for a modulating thermostat that speaks the OpenTherm protocol. (page 17)
-- With OpenTherm the thermostat decides the heating curve; the boiler only passes on the outdoor temperature when an outdoor sensor is connected. (page 17)
+- With OpenTherm the thermostat decides the heating curve; the boiler only passes on the outside temperature when an outside sensor is connected. (page 17)
 
 Documents:
 
@@ -456,7 +456,7 @@ What the manual says about OpenTherm:
 - To use the hot water on/off function of the OpenTherm thermostat the tap comfort function must be set to "eco" or "on" and parameter 74 must be 0; the self-learning behaviour of the boiler is then switched off. (page 24, 60)
 - If an OpenTherm and an on/off thermostat are both connected, the on/off thermostat has priority over the OpenTherm thermostat. (page 24)
 - With an OpenTherm thermostat no frost thermostat can be put in parallel on connector X13; the frost thermostat then goes on X12 (optional). (page 25)
-- With an OpenTherm thermostat the thermostat decides the influence of the outdoor sensor; the boiler heating curve is not active (the outdoor temperature is passed on). (page 25, 61)
+- With an OpenTherm thermostat the thermostat decides the influence of the outside sensor; the boiler heating curve is not active (the outside temperature is passed on). (page 25, 61)
 - A service parameter sets how the boiler answers a heat demand from an OpenTherm thermostat (0: a demand below 30 degC is not answered; 1: answered with the minimum flow temperature limited to 30 degC; 2: answered with the maximum flow temperature, an on/off function). (page 59)
 
 Documents:
@@ -475,7 +475,7 @@ What the manual says about OpenTherm:
 
 - Section 3.15: a modulating OpenTherm thermostat lets the burner run at different levels; not every modulating thermostat can be connected to the boiler, so the maker asks to check that the thermostat can control the boiler. A thermostat with "power stealing" may be used for the first zone but not for the second zone. (page 45)
 - Section 5.2.6: with certain types and brands of modulating room thermostats that use the OpenTherm protocol, the status, warning, blocking and fault messages of the boiler are shown on the display of the room thermostat. (page 76)
-- If an outdoor sensor is connected and the weather-dependent control of the OpenTherm room thermostat is used, the boiler menu "WAR REGELING" is not shown; with a thermostat without OpenTherm the boiler uses its own weather-dependent control. (page 51, 62)
+- If an outside sensor is connected and the weather-dependent control of the OpenTherm room thermostat is used, the boiler menu "WAR REGELING" is not shown; with a thermostat without OpenTherm the boiler uses its own weather-dependent control. (page 51, 62)
 
 Documents:
 
@@ -486,13 +486,13 @@ Documents:
 - Types: Kli-Max 2 HR24 CW4, Kli-Max 2 HR24 CW4 VKK, Kli-Max 2 HR30 CW5, Kli-Max 2 HR30 CW5 VKK
 - Status: The maker says it has OpenTherm
 - How OpenTherm is reached: Terminals on the boiler
-- Terminals: Terminal strip, terminals 1-2 "OpenTherm thermostaat"; terminals 3-4 are for an on/off thermostat and no OpenTherm thermostat may be connected there; terminals 5-6 take the outdoor sensor (page 17)
+- Terminals: Terminal strip, terminals 1-2 "OpenTherm thermostaat"; terminals 3-4 are for an on/off thermostat and no OpenTherm thermostat may be connected there; terminals 5-6 take the outside sensor (page 17)
 - Fault codes in the profile: 10
 
 What the manual says about OpenTherm:
 
 - The maker says it has a series of OpenTherm thermostats with which the boiler can be controlled fully modulating. (page 17)
-- If an OpenTherm thermostat with weather-dependent control is used, the outdoor sensor goes on terminals 5-6 and the settings for the weather-dependent control are in the OpenTherm thermostat. (page 17)
+- If an OpenTherm thermostat with weather-dependent control is used, the outside sensor goes on terminals 5-6 and the settings for the weather-dependent control are in the OpenTherm thermostat. (page 17)
 - With OpenTherm thermostats that have a hot water function, the eco/comfort setting for keeping the internal hot water coil warm works through the connected thermostat. (page 19)
 
 Documents:
@@ -597,7 +597,7 @@ What the manual says about OpenTherm:
 
 - The boiler has an OpenTherm connection as standard and is suitable for OpenTherm Smart Power. (page 39)
 - If the hot water temperature can be set on the OpenTherm controller, the boiler supplies that temperature, at most the value set in the boiler. (page 39)
-- An OpenTherm controller can also use the outdoor sensor on the Tout terminals; the heating curve is then set on the controller. (page 40)
+- An OpenTherm controller can also use the outside sensor on the Tout terminals; the heating curve is then set on the controller. (page 40)
 
 Documents:
 
@@ -615,8 +615,8 @@ What the manual says about OpenTherm:
 
 - The boiler has an OpenTherm connection as standard and is suitable for OpenTherm Smart Power. (page 47)
 - If the hot water temperature can be set on the OpenTherm controller, the boiler supplies that temperature, at most the value set in the boiler. (page 47)
-- An OpenTherm controller can also use the outdoor sensor on the Tout terminals; the heating curve is then set on the controller. (page 48)
-- With an OpenTherm thermostat no frost thermostat may be connected in parallel on the On/off-OT terminals; protect the installation against frost with an outdoor sensor instead. (page 48)
+- An OpenTherm controller can also use the outside sensor on the Tout terminals; the heating curve is then set on the controller. (page 48)
+- With an OpenTherm thermostat no frost thermostat may be connected in parallel on the On/off-OT terminals; protect the installation against frost with an outside sensor instead. (page 48)
 - The maker lists the control methods: on/off, modulating (OpenTherm, for example the qSense or iSense controller) and analogue 0-10 V. (page 20)
 
 Documents:
@@ -635,8 +635,8 @@ What the manual says about OpenTherm:
 
 - The boiler has an OpenTherm connection as standard and is suitable for OpenTherm Smart Power. (page 43)
 - If the hot water temperature can be set on the OpenTherm controller, the boiler supplies that temperature, at most the value set in the boiler. (page 43)
-- An OpenTherm controller can also use the outdoor sensor on the Tout terminals; the heating curve is then set on the controller. (page 44)
-- With an OpenTherm thermostat no frost thermostat may be connected in parallel on the On/off-OT terminals; protect the installation against frost with an outdoor sensor instead. (page 44)
+- An OpenTherm controller can also use the outside sensor on the Tout terminals; the heating curve is then set on the controller. (page 44)
+- With an OpenTherm thermostat no frost thermostat may be connected in parallel on the On/off-OT terminals; protect the installation against frost with an outside sensor instead. (page 44)
 - The maker lists the control methods: on/off, modulating (OpenTherm, for example the qSense or iSense controller) and analogue 0-10 V. (page 19)
 
 Documents:
@@ -654,8 +654,8 @@ Documents:
 What the manual says about OpenTherm:
 
 - If the hot water temperature can be set on the thermostat, the boiler supplies that temperature, at most the value set in the boiler. (page 54)
-- With an OpenTherm thermostat (for example the eTwist) no frost thermostat can be put in parallel on the R-Bus terminals; keeping the installation from freezing then has to be done with an outdoor sensor. (page 55)
-- An OpenTherm controller can use the outdoor sensor of the boiler; the wanted heating curve is then set on the controller (the boiler uses its own curve with an on/off thermostat). (page 55)
+- With an OpenTherm thermostat (for example the eTwist) no frost thermostat can be put in parallel on the R-Bus terminals; keeping the installation from freezing then has to be done with an outside sensor. (page 55)
+- An OpenTherm controller can use the outside sensor of the boiler; the wanted heating curve is then set on the controller (the boiler uses its own curve with an on/off thermostat). (page 55)
 - The counter list of the boiler has an entry "OpenTherm controller present? 0 = no, 1 = yes". (page 95)
 
 Documents:
@@ -672,8 +672,8 @@ Documents:
 
 What the manual says about OpenTherm:
 
-- With an OpenTherm thermostat no frost thermostat can be put in parallel on the R-Bus terminals; keeping the installation from freezing then has to be done with an outdoor sensor. (page 34)
-- An OpenTherm controller can also use the outdoor sensor on the terminals "Tout"; the wanted heating curve is then set on the controller (with an on/off thermostat the boiler uses its internal curve). (page 35)
+- With an OpenTherm thermostat no frost thermostat can be put in parallel on the R-Bus terminals; keeping the installation from freezing then has to be done with an outside sensor. (page 34)
+- An OpenTherm controller can also use the outside sensor on the terminals "Tout"; the wanted heating curve is then set on the controller (with an on/off thermostat the boiler uses its internal curve). (page 35)
 - The flow temperature is adjusted automatically when a weather-dependent controller, an OpenTherm controller or an eTwist modulating thermostat is used. (page 73)
 
 Documents:
@@ -692,7 +692,7 @@ What the manual says about OpenTherm:
 
 - The R-Bus connector takes an R-Bus thermostat, an OpenTherm thermostat or an on/off thermostat; the software recognises which type is connected. The two wires can be connected either way round. (page 25)
 - If the hot water temperature can be set on the thermostat, the boiler supplies it, at most the value set in the boiler. (page 25)
-- With an OpenTherm thermostat no frost thermostat can be connected in parallel on the R-Bus terminals; an OpenTherm controller can use the outdoor sensor. (page 26)
+- With an OpenTherm thermostat no frost thermostat can be connected in parallel on the R-Bus terminals; an OpenTherm controller can use the outside sensor. (page 26)
 
 Documents:
 
@@ -728,7 +728,7 @@ What the manual says about OpenTherm:
 
 - The boiler has an OpenTherm connection as standard, so modulating OpenTherm thermostats can be connected without further changes; the boiler is also suitable for OpenTherm Smart Power. (page 46)
 - If the hot water temperature can be set on the OpenTherm thermostat, the boiler supplies that temperature, at most the value set in the boiler. (page 46)
-- An OpenTherm controller can also use the outdoor sensor on the terminals "Tout"; the wanted heating curve is then set on the controller. (page 46)
+- An OpenTherm controller can also use the outside sensor on the terminals "Tout"; the wanted heating curve is then set on the controller. (page 46)
 - With an OpenTherm thermostat no frost thermostat can be connected in parallel on the On/off-OT terminals. (page 47)
 
 Documents:
@@ -815,7 +815,7 @@ Documents:
 - Types: ecoTEC pure VHR 18-24/7-2 (K-NL), ecoTEC pure VHR 23-28/7-2 (K-NL), ecoTEC pure VHR 28-34/7-2 (K-NL)
 - Status: The maker's manual names no OpenTherm connection
 - How OpenTherm is reached: Not available (only the maker's own connection)
-- Terminals: The connection chapter names a 24 V thermostat connection (RT 24 V), an eBUS connection ("eBUS (+/-)") and a connection for a wired outdoor sensor; the wiring lists name a 24 V DC room thermostat and a bus connection for a thermostat or room thermostat. The manual names no OpenTherm connection and no openTHERM module (page 20-21, 45-46)
+- Terminals: The connection chapter names a 24 V thermostat connection (RT 24 V), an eBUS connection ("eBUS (+/-)") and a connection for a wired outside sensor; the wiring lists name a 24 V DC room thermostat and a bus connection for a thermostat or room thermostat. The manual names no OpenTherm connection and no openTHERM module (page 20-21, 45-46)
 - Fault codes in the profile: 37
 
 What the manual says about OpenTherm:

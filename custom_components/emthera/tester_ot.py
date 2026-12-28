@@ -39,12 +39,12 @@ TEXT = {
         "line.ot_no_log": "No log of the changing values. Your report can still be complete; we just cannot read it again later with newer software.",
         "lost.ot_run": "The Hub restarted during your run, so the recording was lost and cannot be made again for this run. The report is marked incomplete.",
         "lost.ot_run.action": "Start a new run and keep the Hub powered until the run is finished.",
-        "msg.ready.ot": "The Hub has watched your boiler for long enough. Open Settings, Installation, Tester program and finish your report. Nothing is sent.",
+        "msg.ready.ot": "The Hub has watched your boiler for long enough. Open Settings, Installation, Tester program and finish your report. This report has not been sent yet.",
     },
     "nl": {
         "family.opentherm": "OpenTherm",
         "ready.ot_thermostat": "De Hub leest alleen je ketel en verandert niets. Je hoeft niets los te halen.",
-        "ready.ot_run_busy": "De Hub neemt al een testronde op. Rond die eerst af of verwijder hem, of wacht tot hij vanzelf stopt (hooguit 30 minuten).",
+        "ready.ot_run_busy": "De Hub neemt al een testronde op. Rond die eerst af of verwijder hem, of wacht tot hij vanzelf stopt (hoogstens 30 minuten).",
         "line.ot_boiler_maker": "merkcode {member}", "line.ot_boiler_type": "type {type}",
         "line.ot_values": "Wat de ketel meldde, in rust, tijdens het verwarmen en tijdens het maken van warm water: {names}.",
         "line.ot_states": "De Hub zag de ketel {rest} {rest:minuut|minuten} in rust, {heating} {heating:minuut|minuten} verwarmen en {hot_water} {hot_water:minuut|minuten} warm water maken.",
@@ -52,7 +52,7 @@ TEXT = {
         "line.ot_no_log": "Geen logboek van de veranderende waarden. Je melding kan toch compleet zijn; we kunnen hem later alleen niet met nieuwere software opnieuw lezen.",
         "lost.ot_run": "De Hub is tijdens je testronde opnieuw gestart, daarom is de opname verloren gegaan en kan ze voor deze testronde niet opnieuw worden gemaakt. De melding wordt als onvolledig gemarkeerd.",
         "lost.ot_run.action": "Start een nieuwe testronde en laat de Hub aan staan tot de testronde klaar is.",
-        "msg.ready.ot": "De Hub heeft je ketel lang genoeg bekeken. Open Instellingen, Installatie, Testerprogramma en rond je melding af. Er wordt niets verstuurd.",
+        "msg.ready.ot": "De Hub heeft je ketel lang genoeg bekeken. Open Instellingen, Installatie, Testerprogramma en rond je melding af. Deze melding is nog niet verstuurd.",
     },
 }
 

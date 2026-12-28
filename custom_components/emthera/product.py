@@ -10,7 +10,7 @@ PRODUCT_VERSION = 1
 # suite on each: the one source of the CI Core matrix and the local check
 # (scripts/ha_cores.py) and of the release evidence (scripts/package_ha_release.py).
 # MINIMUM_HA_VERSION below is tested too, without the two provenance tests.
-SUPPORTED_HA_VERSIONS = ("2026.10.4", "2026.11.0", "2026.11.1")
+SUPPORTED_HA_VERSIONS = ("2026.10.4", "2026.11.0", "2026.11.1", "2026.12.3")
 # The oldest Home Assistant that works: its schema library (probatio 0.13, which
 # every form uses) and the config entry save routine below match the tested
 # releases from 2026.10.0 on. Newer releases are accepted while that save

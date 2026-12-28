@@ -173,11 +173,11 @@ class HeatingTracker:
 
     def _power(self, room, at):
         if (not self._qualified(room, at) or not finite(room.rated_power, 1, MAX_RATED_POWER)
-                or room.current_temperature is None or self.flow_temperature is None):
+                or room.current_temperature is None or self.shown_flow_temperature is None):
             return None
         if not self._heating(room, at):
             return 0.0
-        mean = self.flow_temperature-self.return_temperature_drop/2
+        mean = self.shown_flow_temperature-self.return_temperature_drop/2
         value = room.rated_power * (max(mean-room.current_temperature, 0)/50)**self.radiator_exponent
         return value if finite(value, 0, 200000) else None
 
@@ -203,6 +203,19 @@ class HeatingTracker:
 
     def ems_available(self) -> bool:
         return self.online and self._clock() < self._ems_deadline and self._ems_boot is not None
+
+    @property
+    def shown_flow_temperature(self):
+        """The water to the heating: the owner's own sensor while it counts (1.4.14, own_water.py), else the boiler's."""
+        from .own_water import entry_hub, shown
+        own = shown(entry_hub(self.hass, self.entry), "supply")
+        return own if own is not None else self.flow_temperature
+
+    @callback
+    def water_changed(self):
+        """The owner's own sensor gave another value, or came or went: the entities hear it at once."""
+        if self._started:
+            self._notify()
 
     def boiler_reading(self, field):
         return self._boiler_values.get(field) if self.ems_available() else None

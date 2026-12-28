@@ -25,6 +25,10 @@ last judged morning, ``rise`` in unix seconds, the rest minutes from the rise (s
 their rise, 180 for a room not warm within 3 hours. Every field is optional; what is not known is left out, never
 shown as a raw code.
 
+``locked`` (1.4.14: "checking" or "met"; the Hub sends it while it is built to never plan by itself) means that planning ahead is
+off: the plan's line says so, the sensor says "Not planning" and no planned start, arrival or block line is promised. A Hub
+without the key reads as before.
+
 The sentences are the E32 House page's (house.html stateText / whyText / reasonText and its last morning line), in
 English and in its Dutch (ui-messages-house.js), so the page and Home Assistant say the same. While the E32 does not plan, the reason reads "If the E32 planned the heating: ...", as on the page.
 
@@ -57,7 +61,7 @@ from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
-from .const import DOMAIN
+from .const import DOMAIN, on_time
 from .failure_log import coded_error
 from .heating_link import HubEntity, decode_document
 
@@ -70,6 +74,7 @@ WHY = ("checking", "memory", "clock", "model", "plant", "outdoor", "stale", "gua
 PURPOSES = ("warmup", "hold", "preheat", "learn")
 REASON_KEYS = ("warmup", "preheat", "learn", "hold", "coast")  # "none": nothing planned, no sentence
 CONFIDENCES = ("fair", "good", "high")
+LOCKED = ("checking", "met")
 PLAN_MODES = ("checking", "planning")  # POST /config/heating/plan {"mode"} (SL-B3 item 3)
 PLAN_GRACE_S = 15 * 60  # online this long without a plan: the firmware has no planner (the sensor goes)
 UTC_LIMITS = (1e9, 4.2e9)
@@ -80,38 +85,43 @@ TEXT = {
         # house.html stateText and whyText
         "state.collecting": "The Hub plans the heating itself once it trusts the model of {room} and knows your "
                             "boiler. Until then it heats as it does now.",
-        "state.checking": "The Hub is checking its plans against what really happens: {d} of {dd} days, {m} of {mm} "
-                          "mornings predicted within 20 minutes. Nothing changes in the heating yet.",
+        "state.checking": "The Hub is checking its plans against what really happens. Nothing changes in the heating yet.",
+        "days.checking": "Days: {d} of {dd}. Mornings predicted within 20 minutes: {m} of {mm}",
         "state.ready": "The Hub's predictions have been good for a week. It can plan the heating now: warm on time, "
                        "with fewer burner starts. You decide.",
         "state.planning": "The Hub plans the heating.",
-        "state.demoted": "The plan was not good enough on some days, so the Hub heats as before and checks its plans "
-                         "again for a week ({d} of {dd} days). It will ask you again.",
+        "state.locked": "Planning ahead is off in this version. The Hub heats as it does without a plan.",
+        "state.demoted": "The plan was not good enough. The Hub heats as before and checks again for a "
+                         "week. After that it asks you again.",
+        "days.demoted": "Days: {d} of {dd}",
         "state.paused": "The Hub plans the heating, but right now it heats as before: {why}.",
         "why.model": "it is checking its model of the room again", "why.plant": "it is checking the boiler again",
-        "why.outdoor": "there is no outdoor temperature", "why.stale": "it has no fresh plan",
+        "why.outdoor": "there is no outside temperature", "why.stale": "it has no fresh plan",
         "why.clock": "it has no fresh plan", "why.memory": "it has no fresh plan",
         "why.guard": "a room was colder than planned",
         # house.html reasonText
         "reason.warmup": "Starts at {start} with {flow} °C water so {room} is {target} °C at {time}.",
-        "reason.alt": "With {alt_flow} °C water it would have needed to start at about {alt_start} and the boiler "
+        "reason.alt": "With {alt_flow} °C water it would have needed to start at about {alt_start}. The boiler "
                       "would have started about {alt_starts} times.",
-        "reason.learn": "Tries {flow} °C water this time to learn how fast {room} warms; it starts at {start}, so "
+        "reason.learn": "Tries {flow} °C water this time to learn how fast {room} warms. It starts at {start}, so "
                         "{room} is still {target} °C at {time}.",
         "reason.preheat": "Starts at {start} with {flow} °C water so {room} is {target} °C when you are back at "
                           "{time}.",
-        "reason.hold": "Keeps {room} gently warm with {flow} °C water so it is {target} °C at {time}: cheaper than "
+        "reason.hold": "Keeps {room} gently warm with {flow} °C water so it is {target} °C at {time}. That is cheaper than "
                        "letting it cool and warming it again.",
         "reason.coast": "{room} stays warm enough: no warm-up is needed before {time}.",
         "if_planned": "If the Hub planned the heating: {plan}",
-        "last_plan": "Last time the plan would have started at {plan}; the Hub started at {e32}.",
+        "last_plan": "Last time the plan would have started at {plan}. The Hub started at {e32}.",
         "last_e32": "Last time the Hub started at {e32}.",
         "last_warm": "{room} was warm at {arrived}.", "last_cold": "{room} was not warm within 3 hours.",
         # Home Assistant's own lines
         # The morning check (E32 1.3, "last.arrived" and "week_min"): when the room was warm, in minutes from the rise.
         "morning_today": "This morning: {how}.", "morning_yesterday": "Yesterday morning: {how}.",
         "morning_date": "On {date}: {how}.",
-        "morning_early": "{n} early", "morning_late": "{n} late", "morning_on_time": "on time",
+        "day_today": "This morning", "day_yesterday": "Yesterday morning", "day_date": "On {date}",
+        "warm_on": "{day} {room} was warm on time.", "warm_on_after": "{day} {room} was warm on time, {n} after {at}.",
+        "warm_on_before": "{day} {room} was warm on time, {n} before {at}.",
+        "warm_late": "{day} {room} was warm {n} late.", "warm_early": "{day} {room} was warm {n} early.",
         "morning_cold": "not warm within 3 hours",
         "block": "{from}–{until}: {flow} °C water", "tomorrow": "tomorrow {time}",
         "purpose.warmup": "warm-up", "purpose.hold": "keep warm", "purpose.preheat": "warm up for your return",
@@ -128,36 +138,41 @@ TEXT = {
     "nl": {
         "state.collecting": "De Hub plant de verwarming zelf zodra hij het model van {room} vertrouwt en je ketel "
                             "kent. Tot dan verwarmt hij zoals nu.",
-        "state.checking": "De Hub controleert zijn plannen tegen wat er echt gebeurt: {d} van {dd} dagen, {m} van "
-                          "{mm} ochtenden binnen 20 minuten voorspeld. Er verandert nog niets aan de verwarming.",
+        "state.checking": "De Hub controleert zijn plannen tegen wat er echt gebeurt. Er verandert nog niets aan de "
+                          "verwarming.",
+        "days.checking": "Dagen: {d} van {dd}. Ochtenden binnen 20 minuten voorspeld: {m} van {mm}",
         "state.ready": "De voorspellingen van de Hub zijn al een week goed. Hij kan de verwarming nu plannen: op tijd "
                        "warm, met minder branderstarts. Jij beslist.",
         "state.planning": "De Hub plant de verwarming.",
-        "state.demoted": "Het plan was op een paar dagen niet goed genoeg, dus de Hub verwarmt weer zoals eerst en "
-                         "controleert zijn plannen opnieuw een week ({d} van {dd} dagen). Daarna vraagt hij het je "
-                         "opnieuw.",
+        "state.locked": "Vooruit plannen staat in deze versie uit. De Hub verwarmt zoals zonder plan.",
+        "state.demoted": "Het plan was niet goed genoeg. De Hub verwarmt weer zoals eerst en "
+                         "controleert een week lang opnieuw. Daarna vraagt hij het je weer.",
+        "days.demoted": "Dagen: {d} van {dd}",
         "state.paused": "De Hub plant de verwarming, maar verwarmt nu even zoals eerst: {why}.",
         "why.model": "hij controleert het model van de ruimte opnieuw", "why.plant": "hij controleert de ketel opnieuw",
         "why.outdoor": "er is geen buitentemperatuur", "why.stale": "hij heeft geen vers plan",
         "why.clock": "hij heeft geen vers plan", "why.memory": "hij heeft geen vers plan",
         "why.guard": "een ruimte was kouder dan gepland",
         "reason.warmup": "Begint om {start} met water van {flow} °C, zodat {room} om {time} {target} °C is.",
-        "reason.alt": "Met water van {alt_flow} °C had hij rond {alt_start} moeten beginnen en was de ketel ongeveer "
+        "reason.alt": "Met water van {alt_flow} °C had hij rond {alt_start} moeten beginnen. De ketel was dan ongeveer "
                       "{alt_starts} keer gestart.",
-        "reason.learn": "Probeert deze keer water van {flow} °C om te leren hoe snel {room} opwarmt; hij begint om "
+        "reason.learn": "Probeert deze keer water van {flow} °C om te leren hoe snel {room} opwarmt. Hij begint om "
                         "{start}, dus {room} is toch om {time} {target} °C.",
-        "reason.preheat": "Begint om {start} met water van {flow} °C, zodat {room} {target} °C is als je om {time} "
+        "reason.preheat": "Begint om {start} met water van {flow} °C. Dan is {room} {target} °C als je om {time} "
                           "terug bent.",
-        "reason.hold": "Houdt {room} rustig warm met water van {flow} °C, zodat het om {time} {target} °C is: "
-                       "goedkoper dan laten afkoelen en weer opwarmen.",
+        "reason.hold": "Houdt {room} rustig warm met water van {flow} °C, zodat het om {time} {target} °C is. Dat "
+                       "is goedkoper dan laten afkoelen en weer opwarmen.",
         "reason.coast": "{room} blijft warm genoeg: voor {time} hoeft er niet opgewarmd te worden.",
         "if_planned": "Als de Hub de verwarming plande: {plan}",
-        "last_plan": "Vorige keer zou het plan om {plan} zijn begonnen; de Hub begon om {e32}.",
+        "last_plan": "Vorige keer zou het plan om {plan} zijn begonnen. De Hub begon om {e32}.",
         "last_e32": "Vorige keer begon de Hub om {e32}.",
         "last_warm": "{room} was om {arrived} warm.", "last_cold": "{room} was niet binnen 3 uur warm.",
         "morning_today": "Vanochtend: {how}.", "morning_yesterday": "Gisterochtend: {how}.",
         "morning_date": "Op {date}: {how}.",
-        "morning_early": "{n} te vroeg warm", "morning_late": "{n} te laat warm", "morning_on_time": "op tijd warm",
+        "day_today": "Vanochtend", "day_yesterday": "Gisterochtend", "day_date": "Op {date}",
+        "warm_on": "{day} was {room} op tijd warm.", "warm_on_after": "{day} was {room} op tijd warm, {n} na {at}.",
+        "warm_on_before": "{day} was {room} op tijd warm, {n} voor {at}.",
+        "warm_late": "{day} was {room} {n} te laat warm.", "warm_early": "{day} was {room} {n} te vroeg warm.",
         "morning_cold": "niet binnen 3 uur warm",
         "block": "{from}–{until}: water van {flow} °C", "tomorrow": "morgen {time}",
         "purpose.warmup": "opwarmen", "purpose.hold": "warm houden", "purpose.preheat": "opwarmen voor je terugkomst",
@@ -262,7 +277,8 @@ def decode_heating_plan(payload):
                                                          else [])) if b is not None]
     blocks.sort(key=lambda b: b["start"])
     reason, last = _reason(value.get("reason")), _last(value.get("last"))
-    return {"state": value["state"], "applied": value.get("applied") is True,
+    locked = {"locked": value["locked"]} if value.get("locked") in LOCKED else {}
+    return {**locked, "state": value["state"], "applied": value.get("applied") is True,
             "why": value.get("why") if value.get("why") in WHY else None,
             "days": _pair(value.get("days")), "mornings": _pair(value.get("mornings")), "made": made,
             "blocks": blocks[:MAX_BLOCKS],
@@ -308,12 +324,22 @@ def state_line(plan, lang, names, lead=None):
     t, state = TEXT[lang], plan.get("state")
     if state not in PLAN_STATES:
         return None
+    if plan.get("locked"):
+        return t["state.locked"]
     if state == "planning" and not plan.get("applied") and plan.get("why") in WHY and f"why.{plan['why']}" in t:
         return t["state.paused"].format(why=t[f"why.{plan['why']}"])
+    room = names.get(lead) or lead or t["your_home"]
+    return t["state." + state].format(room=room)
+
+
+def days_line(plan, lang):
+    """The planner's count on its own line, as the House page shows it, or None."""
+    t, state = TEXT[lang], plan.get("state")
+    if plan.get("locked") or f"days.{state}" not in t:
+        return None
     d, dd = plan.get("days") or (0, 0)
     m, mm = plan.get("mornings") or (0, 0)
-    room = names.get(lead) or lead or t["your_home"]
-    return t["state." + state].format(room=room, d=d, dd=dd or 7, m=m, mm=mm or 5)
+    return t["days." + state].format(d=d, dd=dd or 7, m=m, mm=mm or 5)
 
 
 def reason_sentence(plan, lang, names, local):
@@ -363,29 +389,38 @@ def last_line(last, lang, names, local):
 NOT_WARM_MIN = 180  # the planner judges a room not warm within 3 hours at its rise + 3 h (HeatPlanner::judge)
 
 
-def morning_line(last, lang, local, today):
+def morning_line(last, lang, local, today, names=None):
     """The morning check in one line ("This morning: 6 minutes early."), from the last judged morning: when the room
     was warm, in minutes from its program time; None while no warm-up was judged. The day is the rise's local day:
-    today, yesterday, or its date."""
+    today, yesterday, or its date. A warm room is named, in the words of the dashboard's line of yesterday."""
     from .insight import minutes
-    from .learned_overview import TEXT as LEARNED_TEXT, whole_minutes
+    from .learned_overview import TEXT as LEARNED_TEXT, morning_words, whole_minutes
     if not last or last.get("e32") is None:
         return None
     t = TEXT[lang]
     arrived = last.get("arrived")
+    day = local(last["rise"]).date()
+    months = LEARNED_TEXT[lang]["months"].split()
+    date = f"{day.day} {months[day.month - 1]}"
     if arrived is None or arrived >= NOT_WARM_MIN:
         how = t["morning_cold"]
     else:
-        n = abs(int(round(arrived)))
+        late = int(round(arrived))
+        n = abs(late)
         words = minutes(n, lang) if n < 60 else whole_minutes(n, lang)
-        how = t["morning_on_time"] if n == 0 else t["morning_late" if arrived > 0 else "morning_early"].format(n=words)
-    day = local(last["rise"]).date()
+        room = (names or {}).get(last.get("room")) or last.get("room")
+        if room:
+            key = ("warm_on" if not late else ("warm_on_after" if late > 0 else "warm_on_before") if on_time(late)
+                   else "warm_late" if late > 0 else "warm_early")
+            said = (t["day_today"] if day == today else t["day_yesterday"] if day == today - timedelta(days=1)
+                    else t["day_date"].format(date=date))
+            return t[key].format(day=said, room=room, n=words, at=_clock(last["rise"], local))
+        how = morning_words(late, lang)
     if day == today:
         return t["morning_today"].format(how=how)
     if day == today - timedelta(days=1):
         return t["morning_yesterday"].format(how=how)
-    months = LEARNED_TEXT[lang]["months"].split()
-    return t["morning_date"].format(date=f"{day.day} {months[day.month - 1]}", how=how)
+    return t["morning_date"].format(date=date, how=how)
 
 
 def block_line(block, lang, local, today):
@@ -401,7 +436,9 @@ def block_line(block, lang, local, today):
 
 
 def next_start(plan, now):
-    """The next planned start (unix seconds) after ``now``, or None."""
+    """The next planned start (unix seconds) after ``now``, or None; none while planning ahead is off."""
+    if (plan or {}).get("locked"):
+        return None
     starts = [b["start"] for b in (plan or {}).get("blocks") or [] if b["start"] > now]
     return min(starts) if starts else None
 
@@ -412,24 +449,33 @@ def state_word(plan, lang, fresh=True):
     t = TEXT[lang]
     if plan is None:
         return t["word.none" if fresh else "word.waiting"]
-    return t["word." + plan["state"]] if plan.get("state") in PLAN_STATES else None
+    if plan.get("state") not in PLAN_STATES:
+        return None
+    return t["word.none" if plan.get("locked") else "word." + plan["state"]]
 
 
-def plan_view(plan, lang, names, local, today, now, lead=None):
-    """The plan sensor's attributes in a language (local: utc -> local datetime; today: the local date)."""
+def plan_view(plan, lang, names, local, today, now, lead=None, stuck=False, would=False):
+    """The plan sensor's attributes in a language (local: utc -> local datetime; today: the local date).
+
+    ``stuck`` (1.4.14 S6, hub_controls.no_start): the Hub warms nothing up, so no block, no arrival and, while it plans, no
+    sentence with a start; "if the Hub planned the heating" stays.
+    ``would`` (point 9, hub_controls.only_would): the cards say "would", so no block, no arrival, not "the Hub plans the
+    heating", and the sentence with a start says "if"."""
     t = TEXT[lang]
 
     def iso(utc):
         return datetime.fromtimestamp(utc, timezone.utc).isoformat() if utc is not None else None
-    blocks = [b for b in plan.get("blocks") or [] if b["end"] > now]
+    blocks = [] if stuck or would else [b for b in plan.get("blocks") or [] if b["end"] > now]
+    locked = bool(plan.get("locked"))  # nothing is planned: the sentences that expect it are left out
     reason = plan.get("reason") or {}
     room = plan.get("room")
-    arrival = reason.get("arrival")
+    arrival = None if stuck or would else reason.get("arrival")
     arrival_room = names.get(reason.get("room")) or reason.get("room")
     confidence = plan.get("confidence")
     days, mornings = plan.get("days") or (None, None), plan.get("mornings") or (None, None)
     return {
-        "plan_state": plan.get("state"), "plan_state_text": state_line(plan, lang, names, lead),
+        "plan_state": plan.get("state"), "plan_state_text": None if would and plan.get("state") == "planning" else state_line(plan, lang, names, lead),
+        "plan_days_text": days_line(plan, lang),
         "plan_mode": None if plan.get("state") not in PLAN_STATES else "planning" if plan["state"] == "planning" else "checking",
         "applied": plan.get("applied"),
         "why": plan.get("why"), "room_id": room, "room": names.get(room) or room if room else None,
@@ -437,16 +483,17 @@ def plan_view(plan, lang, names, local, today, now, lead=None):
         "mornings_needed": mornings[1],
         "blocks": [{"start": iso(b["start"]), "end": iso(b["end"]), "flow_c": b.get("flow_c"),
                     "purpose": b.get("purpose")} for b in blocks],
-        "block_lines": [line for line in (block_line(b, lang, local, today) for b in blocks) if line],
+        "block_lines": [line for line in (block_line(b, lang, local, today) for b in blocks) if line and not locked],
         "arrival": iso(arrival), "arrival_room": arrival_room,
         "arrival_program_time": iso(reason.get("time")), "arrival_target_c": reason.get("target"),
         "arrival_text": t["arrival"].format(room=arrival_room, time=_when(arrival, t, local, today))
-        if arrival is not None and arrival_room else None,
+        if arrival is not None and arrival_room and not locked else None,
         "confidence": confidence, "prediction_error_3h_c": plan.get("error_3h_c"),
         "confidence_text": t["confidence"].format(word=t["confidence." + confidence]) if confidence else None,
-        "reason": reason_sentence(plan, lang, names, local),
+        "reason": None if stuck and plan.get("state") == "planning" else reason_sentence(
+            {**plan, "state": "checking"} if would and plan.get("state") == "planning" else plan, lang, names, local),
         "last_text": last_line(plan.get("last"), lang, names, local),
-        "morning_text": morning_line(plan.get("last"), lang, local, today),
+        "morning_text": morning_line(plan.get("last"), lang, local, today, names),
         "morning_minutes": ((plan.get("last") or {}).get("week") or None),
         "comfort_guards_today": plan.get("guards"),
     }
@@ -466,7 +513,7 @@ class HeatingPlanSensor(HubEntity, SensorEntity):
     _attr_translation_key = "heating_plan"
     _attr_icon = "mdi:calendar-clock"
     # The texts are shown, not kept in the history (the state and the plan's state are).
-    _unrecorded_attributes = frozenset({"plan_state_text", "blocks", "block_lines", "arrival_text", "confidence_text",
+    _unrecorded_attributes = frozenset({"plan_state_text", "plan_days_text", "blocks", "block_lines", "arrival_text", "confidence_text",
                                         "reason", "room", "arrival_room", "last_text", "morning_text",
                                         "morning_minutes", "comfort_guards_today"})
 
@@ -486,9 +533,17 @@ class HeatingPlanSensor(HubEntity, SensorEntity):
         from .learned_overview import language
         return language(getattr(self, "hass", None))
 
+    def _stuck(self):
+        from .hub_controls import hub_no_start
+        return hub_no_start(self.hub)
+
+    def _would(self):
+        from .hub_controls import hub_only_would
+        return hub_only_would(self.hub)
+
     def _start(self):
         plan = self.plan
-        return next_start(plan, self._clock()) if plan is not None else None
+        return next_start(plan, self._clock()) if plan is not None and not self._stuck() and not self._would() else None
 
     @property
     def device_class(self):
@@ -499,7 +554,7 @@ class HeatingPlanSensor(HubEntity, SensorEntity):
         """Written when the plan, the next start or a room's name changes, not on every E32 message (R4-08)."""
         plan = self.plan
         return (plan is not None, repr(plan), self._start(), self._lang(), bool(self.hub.fresh),
-                tuple(sorted(self._names().items())), lead_room(self.hub))
+                tuple(sorted(self._names().items())), lead_room(self.hub), self._stuck(), self._would())
 
     def _names(self):
         from .insight import room_names
@@ -511,7 +566,10 @@ class HeatingPlanSensor(HubEntity, SensorEntity):
         start = self._start()
         if start is not None:
             return datetime.fromtimestamp(start, timezone.utc)
-        return state_word(self.plan, self._lang(), bool(self.hub.fresh))
+        plan = self.plan
+        if plan is not None and plan.get("state") == "planning" and self._would():  # "Planning" would claim it does
+            plan = {**plan, "locked": True}
+        return state_word(plan, self._lang(), bool(self.hub.fresh))
 
     @property
     def extra_state_attributes(self):
@@ -520,7 +578,7 @@ class HeatingPlanSensor(HubEntity, SensorEntity):
         if plan is None:
             return {"plan_state": None, "plan_state_text": state_word(None, lang, bool(self.hub.fresh))}
         local, today = _local()
-        return plan_view(plan, lang, self._names(), local, today, self._clock(), lead_room(self.hub))
+        return plan_view(plan, lang, self._names(), local, today, self._clock(), lead_room(self.hub), self._stuck(), self._would())
 
 
 class PlanConfirmButton(HubEntity, ButtonEntity):

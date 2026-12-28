@@ -153,11 +153,15 @@ def inputs(hass, entry, hub):
 def forwarded_entities(hass, entity_ids, entry=None):
     """Per entity the E32's plan reads (rc.7, R2-23): does it exist (a state, a registry entry), its domain, its state,
     how long ago Home Assistant last wrote it (``last_reported``, seconds) and whether the five-minute refresh sends
-    it (heating_link.input_payload: a deleted, renamed or unavailable source sends nothing). 1.4.2: ``target_kept``,
-    a room's setting device whose target Home Assistant keeps to itself (heating_link.target_kept; sent without it)."""
+    it (heating_link.input_payload: a deleted, renamed or unavailable source sends nothing; heating_link.silent_source:
+    nor does one that froze, 1.4.14; own_water.does_not_count: nor a water sensor without a unit). 1.4.2:
+    ``target_kept``, a room's setting device whose target Home Assistant keeps to itself (heating_link.target_kept; sent
+    without it)."""
     from homeassistant.util import dt as dt_util
-    from .heating_link import input_payload, target_kept
+    from .heating_link import input_payload, silent_source, target_kept
+    from .own_water import does_not_count
     registry, now, unit = er.async_get(hass), dt_util.utcnow(), hass.config.units.temperature_unit
+    hub = ((hass.data.get(DOMAIN) or {}).get(getattr(entry, "entry_id", None)) or {}).get("heating_hub")
     result = []
     for entity_id in entity_ids:
         state = hass.states.get(entity_id) if type(entity_id) is str else None
@@ -168,7 +172,10 @@ def forwarded_entities(hass, entity_ids, entry=None):
                        "in_registry": type(entity_id) is str and registry.async_get(entity_id) is not None,
                        "state": state.state if state is not None else None,
                        "last_reported_age_s": round((now - reported).total_seconds(), 1) if reported else None,
-                       "target_kept": kept, "sent_on_refresh": input_payload(state, unit, target=not kept) is not None})
+                       "target_kept": kept,
+                       "sent_on_refresh": input_payload(state, unit, target=not kept) is not None
+                       and not silent_source(hass, hub, state, now)
+                       and not (hub is not None and does_not_count(hub, state))})
     return result
 
 
@@ -376,6 +383,8 @@ def device_summary(entry, device):
             kind = "room"
         elif identifier.startswith(f"{prefix}_e32_ble_"):
             kind = "bluetooth_sensor"
+        elif identifier.startswith(f"{prefix}_e32_zigbee_"):
+            kind = "zigbee_thermometer"
     return {"kind": kind, "name": device.name, "name_by_user": device.name_by_user, "model": device.model,
             "manufacturer": device.manufacturer, "sw_version": device.sw_version,
             "identifiers": sorted(identifier for _, identifier in identifier_pairs(device.identifiers))}

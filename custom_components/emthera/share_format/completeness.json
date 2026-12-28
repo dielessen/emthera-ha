@@ -941,8 +941,8 @@
     "nl": "Nauwelijks beschadigde berichten ({damaged_pct} %)."
    },
    "action": {
-    "en": "Check the cable between the Hub and the boiler (see 'Bad connection') and run again.",
-    "nl": "Controleer de kabel tussen de Hub en de ketel (zie 'Slechte verbinding') en doe de run opnieuw."
+    "en": "Unplug the boiler, check the cable between Hub and boiler and plug the boiler in again. Then run again (see 'Bad connection').",
+    "nl": "Haal de stekker van de ketel eruit en controleer de kabel tussen Hub en ketel.\nSteek de stekker van de ketel er weer in. Doe daarna de run opnieuw (zie 'Slechte verbinding')."
    },
    "reason": {
     "en": "A badly wired connection makes the readings unreliable; we do not want a wrongly read byte to become a profile.",
@@ -1311,8 +1311,8 @@
     "nl": "Apparaten gezien op de ketelkabel: {count}."
    },
    "action": {
-    "en": "Check the cable to the boiler and let the run continue two minutes.",
-    "nl": "Controleer de kabel naar de ketel en laat de run twee minuten doorlopen."
+    "en": "Unplug the boiler, check the cable between Hub and boiler and plug the boiler in again. Then let the run continue two minutes.",
+    "nl": "Haal de stekker van de ketel eruit en controleer de kabel tussen Hub en ketel.\nSteek de stekker van de ketel er weer in. Laat de run daarna twee minuten doorlopen."
    },
    "reason": {
     "en": "The list shows which old thermostat or adapter sits on the bus; the profile must know what 'another controller' is.",
@@ -1409,7 +1409,7 @@
     "nl": "Laat de run doorlopen; meer hoef je niet te doen."
    },
    "reason": {
-    "en": "They show how far the boiler's messages reach (counters, hot water, outdoor temperature).",
+    "en": "They show how far the boiler's messages reach (counters, hot water, outside temperature).",
     "nl": "Ze laten zien hoe ver de berichten van de ketel reiken (tellers, warm water, buitentemperatuur)."
    }
   },
@@ -2248,16 +2248,16 @@
     "nl": "De Hub telde hoe goed de kabel naar de ketel werkte: bij {bad} van de {conversations} berichten ging er iets mis."
    },
    "action": {
-    "en": "Check that the cable to the boiler sits well in its plugs.",
-    "nl": "Controleer of de kabel naar de ketel goed in zijn stekkers zit."
+    "en": "Unplug the boiler and check that the cable between Hub and boiler is firmly connected. Then plug the boiler in again.",
+    "nl": "Haal de stekker van de ketel eruit.\nKijk of de kabel tussen Hub en ketel goed vastzit. Steek de stekker van de ketel er daarna weer in."
    },
    "reason": {
     "en": "The counts show whether a deviation lies with the boiler or with the cable.",
     "nl": "De tellingen laten zien of een afwijking aan de ketel of aan de kabel ligt."
    },
    "untrusted": {
-    "en": "{share_pct} % of the messages with the boiler went wrong. Check the cable and its plugs.",
-    "nl": "{share_pct} % van de berichten met de ketel ging mis. Controleer de kabel en de stekkers."
+    "en": "{share_pct} % of the messages with the boiler went wrong. Unplug the boiler and check the cable and its terminals.\nThen plug the boiler in again.",
+    "nl": "{share_pct} % van de berichten met de ketel ging mis. Haal de stekker van de ketel eruit en controleer kabel en klemmen.\nSteek de stekker van de ketel er daarna weer in."
    }
   },
   "ot_log": {

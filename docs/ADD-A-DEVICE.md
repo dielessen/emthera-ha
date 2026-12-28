@@ -1,8 +1,8 @@
 # Add a device: send a capture
 
-> **The firmware and the project's main repository are not public.** The firmware is not on GitHub;
-> [emthera.nl/firmware](https://emthera.nl/firmware) says where it comes from. The Home Assistant
-> integration is installed and updated through the Marketplace as described. A few references to pages that are
+> **The Hub's software and the project's main repository are not public.** The Hub's software is not on GitHub.
+> [emthera.nl/firmware](https://emthera.nl/firmware) says where it comes from. The Hub's manual is at
+> [emthera.nl/en/manual](https://emthera.nl/en/manual). A few references to pages that are
 > not public have no link. Questions or problems: [open an issue](https://github.com/dielessen/emthera-ha/issues).
 
 [Nederlands](ADD-A-DEVICE.nl.md)
@@ -22,7 +22,7 @@ Either way gives the same text; one is enough.
 **In the Zigbee2MQTT frontend:** open **Devices**, choose the device, open its **State** tab and copy everything in
 it.
 
-**With `mosquitto_sub`** (on a computer that reaches your MQTT broker; the Mosquitto broker add-on of Home Assistant
+**With `mosquitto_sub`** (on a computer that reaches your MQTT broker; the Mosquitto broker app of Home Assistant
 has it in its terminal):
 
 ```sh

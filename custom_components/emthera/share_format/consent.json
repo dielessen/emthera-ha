@@ -1,7 +1,7 @@
 {
  "about": "The consent text of the tester program: ONE source, English and Dutch. `version` goes into every report (consent.text_version). Change a word of the text and the version goes up by one (a test pins the hash of each version). `recording_opentherm` is the second form of the paragraph `recording`, for a Hub on an OpenTherm boiler: its log holds boiler values only and has no tick. PROPOSAL: it has not been read by someone who knows the privacy law yet.",
- "version": 4,
- "hash": {"1": "f85fd7164d4277742649c6d8723d58106b2543e5dda514ddb7e857a680320723", "2": "a0ad2eea18bf07a5f45a91ff0de5b92ee6f5f971f7c483e0bf756fbf895c0481", "3": "077e21351242ea6449648c65048d09f8d438b874ef468b91309781665e1fe376", "4": "661751467fe605ac5a869187fc28dc658131a9dd29da7898e1c5a9aac056218b"},
+ "version": 5,
+ "hash": {"1": "f85fd7164d4277742649c6d8723d58106b2543e5dda514ddb7e857a680320723", "2": "a0ad2eea18bf07a5f45a91ff0de5b92ee6f5f971f7c483e0bf756fbf895c0481", "3": "077e21351242ea6449648c65048d09f8d438b874ef468b91309781665e1fe376", "4": "661751467fe605ac5a869187fc28dc658131a9dd29da7898e1c5a9aac056218b", "5": "888434166d1d7cbf4dc3a285fba2e1bc85c7bb3c5b5cb89f335612165a293cf6"},
  "en": {
   "title": "Help the list of supported boilers grow",
   "intro": "You take part once. This measurement gives us what we need for your boiler.",
@@ -11,8 +11,9 @@
    {"id": "never", "title": "What is never shared", "text": "Your name, address, Wi-Fi name or password, network addresses, room names, schedules, Home Assistant data and the place where you live."},
    {"id": "see", "title": "You see everything first", "text": "Before you save anything you see exactly what will be sent, down to the whole file. Nothing is sent by itself: you save the file and send it yourself."},
    {"id": "where", "title": "Where it goes", "text": "A file you send by hand to us stays private. If you use the public form on GitHub instead, everything you post there is public, the recording and the photo included."},
-   {"id": "keep", "title": "How long we keep it", "text": "We keep your report as long as your boiler type is on our list. We delete the recording 12 months after we reviewed it."},
-   {"id": "delete", "title": "Stopping and deleting", "text": "Your report has a report id. Send us that id and we delete everything on that report. You can stop at any moment."}
+   {"id": "keep", "title": "How long we keep it", "text": "We delete your report, recording and photo after 21 days, or sooner once they are processed. One of us starts that by hand, so it can also be later."},
+   {"id": "after", "title": "What stays after that", "text": "A line with the date and check numbers stays, with no end date. Those numbers are worked out from your codes, the file, the recording and the photo. That line also holds your boiler type, boiler data, your Hub's version and our judgement. Also how your report arrived, whether it had a photo and whether you checked the display."},
+   {"id": "delete", "title": "Stopping and deleting", "text": "Your report has a report id. Send us that id and we delete that report, its recording, its photo and that line. Then a check number and the date remain, until we tidy up after 31 days. You can stop at any moment."}
   ],
   "tick": "I understand this and I take part.",
   "recording_without": "Without the recording your report is incomplete. You can still send it, but it cannot move your boiler type up the list.",
@@ -29,8 +30,9 @@
    {"id": "never", "title": "Wat nooit wordt gedeeld", "text": "Je naam, adres, wifinaam of wachtwoord, netwerkadressen, kamernamen, schema's, gegevens van Home Assistant en de plaats waar je woont."},
    {"id": "see", "title": "Je ziet eerst alles", "text": "Voordat je iets bewaart zie je precies wat er verstuurd wordt, tot en met het hele bestand. Er wordt niets vanzelf verstuurd: jij bewaart het bestand en stuurt het zelf."},
    {"id": "where", "title": "Waar het naartoe gaat", "text": "Een bestand dat je met de hand naar ons stuurt blijft privé. Gebruik je het openbare formulier op GitHub, dan is alles wat je daar plaatst openbaar, ook de opname en de foto."},
-   {"id": "keep", "title": "Hoe lang we het bewaren", "text": "We bewaren je melding zolang jouw ketelsoort in onze lijst staat. De opname wissen we 12 maanden nadat we hem hebben beoordeeld."},
-   {"id": "delete", "title": "Stoppen en wissen", "text": "Je melding heeft een meldings-id. Stuur ons dat id en we wissen alles van die melding. Je kunt op elk moment stoppen."}
+   {"id": "keep", "title": "Hoe lang we het bewaren", "text": "Je melding, opname en foto wissen we na 21 dagen, of eerder als ze verwerkt zijn. Iemand van ons start dat met de hand, dus het kan ook later zijn."},
+   {"id": "after", "title": "Wat daarna blijft", "text": "Er blijft zonder einddatum een regel met de datum en controlegetallen. Die getallen zijn berekend uit je codes, het bestand, de opname en de foto. In die regel staan ook de ketelsoort, gegevens van je ketel, de Hub-versie en ons oordeel. Ook hoe de melding binnenkwam, of er een foto was en of je het display bekeek."},
+   {"id": "delete", "title": "Stoppen en wissen", "text": "Je melding heeft een meldings-id. Stuur ons dat id en we wissen die melding, de opname, de foto en die regel. Dan blijft een controlegetal met de datum, tot we na 31 dagen weer opruimen. Je kunt op elk moment stoppen."}
   ],
   "tick": "Ik begrijp dit en doe mee.",
   "recording_without": "Zonder de opname is je melding onvolledig. Je kunt hem nog wel versturen, maar hij kan je ketelsoort niet verder omhoog brengen in de lijst.",

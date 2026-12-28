@@ -83,11 +83,16 @@ STORY = {
         "unchecked": "De Hub kon niet nagaan of het nog dezelfde ketel is. Daarom moet je opnieuw bevestigen dat hij je ketel mag regelen.",
         "none": "Tot die tijd vraagt hij de ketel geen warmte, en kan je huis afkoelen.",
         "frost": "Tot die tijd houdt hij je huis niet op temperatuur. In een ruimte is het kouder dan 8 °C. Daarom laat hij de ketel wel op een lage stand stoken.",
-        "unknown": "Tot die tijd vraagt hij de ketel alleen warmte als een ruimte kouder is dan 8 °C.",
-        "page": "Open de pagina van de Hub en bevestig het.",
-        "page_thermostat": "Kijk of je oude thermostaat nog los is van de ketel. Open daarna de pagina van de Hub en bevestig het.",
-        "below": "Met je bevestiging zeg je dat er geen andere thermostaat op de ketel is aangesloten. Kijk dat eerst na en bevestig het daarna hieronder.",
-        "below_thermostat": "Met je bevestiging zeg je dat je oude thermostaat los is van de ketel. Kijk dat eerst na en bevestig het daarna hieronder.",
+        "unknown": "Tot die tijd houdt hij je ruimtes niet op temperatuur.",
+        "page": "Bevestig het bij Reparaties in Home Assistant of op de pagina van de Hub.",
+        "page_thermostat": "Haal eerst de stekker van de ketel eruit. Kijk of je oude thermostaat nog los is van de ketel.\n\n"
+                           "Steek de stekker van de ketel er weer in.\n\nBevestig het daarna bij Reparaties in Home Assistant of op de pagina van de Hub.",
+        "below": "Met je bevestiging zeg je dat er geen andere thermostaat op de ketel is aangesloten.\n\n"
+                 "Haal eerst de stekker van de ketel eruit. Kijk of je oude thermostaat nog los is.\n\n"
+                 "Steek de stekker van de ketel er weer in.\n\nBevestig het daarna hieronder of op de pagina van de Hub.",
+        "below_thermostat": "Met je bevestiging zeg je dat je oude thermostaat los is van de ketel.\n\n"
+                            "Haal eerst de stekker van de ketel eruit. Kijk of je oude thermostaat nog los is van de ketel.\n\n"
+                            "Steek de stekker van de ketel er weer in.\n\nBevestig het daarna hieronder of op de pagina van de Hub.",
     },
     "en": {
         "head": "The Hub is waiting for your confirmation.",
@@ -97,11 +102,16 @@ STORY = {
         "unchecked": "The Hub could not check whether it is still the same boiler. So you have to confirm again that it may control your boiler.",
         "none": "Until then it does not ask the boiler for heat, and your house can cool down.",
         "frost": "Until then it does not keep your house at the wanted temperature. A room is colder than 8 °C. So it does run the boiler on a low setting.",
-        "unknown": "Until then it only asks the boiler for heat when a room is colder than 8 °C.",
-        "page": "Open the Hub page and confirm it.",
-        "page_thermostat": "Check that your old thermostat is still disconnected from the boiler. Then open the Hub page and confirm it.",
-        "below": "By confirming you say that no other thermostat is connected to the boiler. Check that first, then confirm it below.",
-        "below_thermostat": "By confirming you say that your old thermostat is disconnected from the boiler. Check that first, then confirm it below.",
+        "unknown": "Until then it does not keep your rooms at temperature.",
+        "page": "Confirm it under Repairs in Home Assistant or on the Hub page.",
+        "page_thermostat": "First unplug the boiler. Check that your old thermostat is still disconnected from the boiler.\n\n"
+                           "Plug the boiler in again.\n\nThen confirm it under Repairs in Home Assistant or on the Hub page.",
+        "below": "By confirming you say that no other thermostat is connected to the boiler.\n\n"
+                 "First unplug the boiler. Check that your old thermostat is still disconnected.\n\n"
+                 "Plug the boiler in again.\n\nThen confirm it below or on the Hub page.",
+        "below_thermostat": "By confirming you say that your old thermostat is disconnected from the boiler.\n\n"
+                            "First unplug the boiler. Check that your old thermostat is still disconnected from the boiler.\n\n"
+                            "Plug the boiler in again.\n\nThen confirm it below or on the Hub page.",
     },
 }
 STORY_WHY = {"boiler_changed": "boiler_changed", "route_changed": "route_changed", "boiler_not_identified": "unchecked",
@@ -129,12 +139,22 @@ def story_facts(hub):
 def story_text(lang, why, effect, thermostat, do):
     """The story in words: ``do`` is "page" (the line on the card and sensor) or "below" (the Repairs dialog has its own button)."""
     words = STORY.get(lang, STORY["en"])
-    parts = (words["head"] + " " + words[why], words[effect], words[do + ("_thermostat" if thermostat else "")])
-    return ("\n\n" if do == "below" else " ").join(parts)  # the dialog gets an empty line between the three parts
+    parts = (words["head"], words[why], words[effect], words[do + ("_thermostat" if thermostat else "")])
+    # An empty line between the parts: no paragraph has more than three sentences.
+    return "\n\n".join(parts)
 
 
 def story(hub, lang, do):
     return story_text(lang, do=do, **story_facts(hub))
+
+
+def dialog_story(text, lang):
+    """EISEN-KLEIN-8 chapter 14 (V8): the story of the Repairs dialog with at most six sentences in sight: the reason and what it
+    means for the house behind "Explanation"; the head and what you do (the boiler plug, the thermostat) stay."""
+    from .heating_problem import FOLD_TITLE
+    head, why, effect, *do = text.split("\n\n")
+    title = FOLD_TITLE[lang if lang in FOLD_TITLE else "en"]["more"]
+    return "\n\n".join((head, f"<details><summary>{title}</summary>", why, effect, "</details>", *do))
 
 
 @callback
@@ -167,7 +187,8 @@ class ReconfirmTakeoverRepairFlow(RepairsFlow):
 
     def _story(self, hub):
         from .heating_advice import language
-        return {"story": story(hub, language(self.hass), "below")}
+        lang = language(self.hass)
+        return {"story": dialog_story(story(hub, lang, "below"), lang)}
 
     async def async_step_init(self, user_input=None):
         # Home Assistant opens a repair with data={"issue_id": ...} as this step's input: never a submitted form.
@@ -193,9 +214,10 @@ class ReconfirmTakeoverRepairFlow(RepairsFlow):
             return self.async_show_form(step_id="reconfirm_takeover", description_placeholders=self._story(hub),
                                         errors={"base": REFUSALS.get(err.error, "e32_unreachable")})
         except ControllerLinkError as err:
-            refused = str(err) == "controller_password_change_required"  # Repairs: choose a new E32 password first
+            key = {"controller_password_change_required": "e32_password_change_required",  # Repairs: a new E32 password first
+                   "controller_no_own_password": "e32_no_own_password"}.get(str(err), "e32_unreachable")
             return self.async_show_form(step_id="reconfirm_takeover", description_placeholders=self._story(hub),
-                                        errors={"base": "e32_password_change_required" if refused else "e32_unreachable"})
+                                        errors={"base": key})
         if type(answer) is not dict or type(answer.get("confirmation")) is not dict or answer.get("reconfirm_required"):
             return self.async_show_form(step_id="reconfirm_takeover", description_placeholders=self._story(hub),
                                         errors={"base": "reconfirm_unconfirmed"})

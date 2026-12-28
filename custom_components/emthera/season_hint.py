@@ -39,7 +39,7 @@ _ACTION = re.compile(r"(?:emthera|open_thermostat)_season_(on|off|no)_([0-9A-Za-
 # The answers on a phone (the house message's actions), in the Home Assistant language.
 ACTION_TITLES = {
     "en": {"on": "Switch summer mode on", "off": "Switch summer mode off", "no": "Not now"},
-    "nl": {"on": "Zomerstand aanzetten", "off": "Zomerstand uitzetten", "no": "Niet nu"},
+    "nl": {"on": "Zomerstand aanzetten", "off": "Zomerstand uitzetten", "no": "Nu niet"},
 }
 
 

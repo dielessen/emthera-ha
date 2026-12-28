@@ -11,7 +11,7 @@
 const TEXTS = {
  nl: {
   'Notifications': 'Meldingen',
-  'Messages on your phone about a room or the house. Nothing is on until you switch it on.': 'Berichten op je telefoon over een ruimte of het huis. Er staat niets aan tot je het zelf aanzet.',
+  'By default only the message about boiler faults and Hub stops is on. You switch on the rest yourself.': 'Standaard staat alleen het bericht over ketelstoringen en stops van de Hub aan. De rest zet je zelf aan.',
   'Who gets messages': 'Wie krijgt berichten',
   'Each person\'s phone, and whether they also get the messages about the house.': 'De telefoon van elke persoon, en of die ook de meldingen over het huis krijgt.',
   'The phone or app that gets this person\'s messages.': 'De telefoon of app die de berichten van deze persoon krijgt.',
@@ -35,13 +35,14 @@ const TEXTS = {
   'This phone is no longer in Home Assistant: the messages show in Home Assistant until you choose another one.': 'Deze telefoon is niet meer in Home Assistant: de berichten verschijnen in Home Assistant tot je een andere kiest.',
   'Also messages about the house': 'Ook meldingen over het huis',
   '{name} gets the messages about the house too.': '{name} krijgt ook de meldingen over het huis.',
-  'Off: {name} gets no messages about the house.': 'Uit: {name} krijgt geen meldingen over het huis.',
+  'Off: {name} gets no messages about the house. Only boiler faults and Hub stops still come, while nobody is ticked.': 'Uit: {name} krijgt geen meldingen over het huis. Alleen ketelstoringen en stops van de Hub komen nog, zolang niemand is aangevinkt.',
   'The house': 'Het huis',
   'Notify about the house': 'Meldingen over het huis',
   'Off: no messages about the house.': 'Uit: geen berichten over het huis.',
   'They go to: {people}.': 'Ze gaan naar: {people}.',
   '{name} (no phone: in Home Assistant)': '{name} (geen telefoon: in Home Assistant)',
   'Nobody gets these yet: switch on “Also messages about the house” for a person under Who gets messages.': 'Nog niemand krijgt deze: zet bij een persoon onder Wie krijgt berichten “Ook meldingen over het huis” aan.',
+  'Only boiler faults and Hub stops now go to everyone with a phone. For the rest, tick a person under Who gets messages.': 'Alleen ketelstoringen en stops van de Hub gaan nu naar iedereen met een telefoon. Voor de rest vink je een persoon aan onder Wie krijgt berichten.',
   'Messages about the whole house, day and night, also when nobody is home.': 'Berichten over het hele huis, dag en nacht, ook als niemand thuis is.',
   'Problems': 'Problemen',
   'Maintenance': 'Onderhoud',
@@ -54,21 +55,21 @@ const TEXTS = {
   'The Hub waits for your confirmation to control the boiler': 'De Hub wacht op je bevestiging om de ketel te regelen',
   'A room is below 8 °C': 'Een ruimte is onder 8 °C',
   'Water pressure low': 'Waterdruk te laag',
-  'Boiler asks for maintenance': 'Ketel vraagt om onderhoud',
-  'The boiler itself says that maintenance is needed.': 'De ketel meldt zelf dat er onderhoud nodig is.',
+  'Boiler asks for service': 'Ketel vraagt om onderhoud',
+  'The boiler itself says that service is needed.': 'De ketel meldt zelf dat er onderhoud nodig is.',
   'New version of the Hub software or of this integration': 'Nieuwe versie van de Hub-software of van deze integratie',
   'Daily backup of the Hub settings keeps failing': 'Dagelijkse back-up van de Hub-instellingen mislukt steeds',
-  'The Hub is ready to plan the heating (asks for your confirmation once)': 'De Hub is klaar om de verwarming te plannen (vraagt één keer je bevestiging)',
+  'The Hub can control the heating by its own plan (asks for your confirmation once)': 'De Hub kan de verwarming volgens een eigen plan regelen (vraagt één keer je bevestiging)',
   'Season: switch summer mode on or off?': 'Seizoen: zomerstand aan- of uitzetten?',
-  'When the boiler reports a fault.': 'Zodra de ketel een storing meldt.',
+  'When the boiler reports a fault or the Hub stops controlling it.': 'Zodra de ketel een storing meldt of de Hub stopt met regelen.',
   'A second message follows when it is back.': 'Je krijgt een tweede bericht als hij er weer is.',
-  'Until you confirm, the Hub does not control the boiler.': 'Tot je bevestigt, regelt de Hub de ketel niet.',
-  'The Hub then asks the boiler for heat.': 'De Hub vraagt dan de ketel om warmte.',
+  'Until you confirm, the Hub does not keep your house at temperature. Below 8 °C it sometimes runs the boiler low.': 'Tot je bevestigt, houdt de Hub je huis niet op temperatuur. Onder 8 °C laat hij de ketel soms laag stoken.',
+  'The message says whether the Hub asks the boiler for heat.': 'In het bericht staat of de Hub de ketel om warmte vraagt.',
   'As soon as the water pressure of the heating is too low.': 'Zodra de waterdruk van de verwarming te laag is.',
   'The boiler shows a maintenance code (an H with a number).': 'De ketel laat een onderhoudscode zien (een H met een nummer).',
   'For the Hub or for this integration. You can install it when it suits you.': 'Voor de Hub of voor deze integratie. Installeren kan wanneer het jou uitkomt.',
   'When there has been no new backup for more than 3 days.': 'Zodra er al meer dan 3 dagen geen nieuwe back-up is.',
-  'The Hub is ready to plan the heating; you confirm once.': 'De Hub is klaar om de verwarming te plannen; jij bevestigt één keer.',
+  'The Hub can control the heating by its own plan. You confirm once.': 'De Hub kan de verwarming volgens een eigen plan regelen. Jij bevestigt één keer.',
   'Five days above 17 °C outside, or three cold days while summer mode is on.': 'Vijf dagen boven 17 °C buiten, of drie koude dagen terwijl de zomerstand aan staat.',
   'Choose at least one message, or switch notifications off.': 'Kies minstens één bericht, of zet de meldingen uit.',
   'Choose one of the phones in the list.': 'Kies een van de telefoons in de lijst.',
@@ -83,25 +84,25 @@ const KINDS = {
  awaiting_confirmation: 'The Hub waits for your confirmation to control the boiler',
  frost: 'A room is below 8 °C',
  pressure_low: 'Water pressure low',
- maintenance: 'Boiler asks for maintenance',
+ maintenance: 'Boiler asks for service',
  update: 'New version of the Hub software or of this integration',
  backup: 'Daily backup of the Hub settings keeps failing',
- plan_ready: 'The Hub is ready to plan the heating (asks for your confirmation once)',
+ plan_ready: 'The Hub can control the heating by its own plan (asks for your confirmation once)',
  season: 'Season: switch summer mode on or off?'};
 const CAUSES = {
- cause_boiler_fault: 'When the boiler reports a fault.',
+ cause_boiler_fault: 'When the boiler reports a fault or the Hub stops controlling it.',
  cause_e32_offline: 'A second message follows when it is back.',
- cause_awaiting_confirmation: 'Until you confirm, the Hub does not control the boiler.',
- cause_frost: 'The Hub then asks the boiler for heat.',
+ cause_awaiting_confirmation: 'Until you confirm, the Hub does not keep your house at temperature. Below 8 °C it sometimes runs the boiler low.',
+ cause_frost: 'The message says whether the Hub asks the boiler for heat.',
  cause_pressure_low: 'As soon as the water pressure of the heating is too low.',
  cause_maintenance: 'The boiler shows a maintenance code (an H with a number).',
  cause_update: 'For the Hub or for this integration. You can install it when it suits you.',
  cause_backup: 'When there has been no new backup for more than 3 days.',
- cause_plan_ready: 'The Hub is ready to plan the heating; you confirm once.',
+ cause_plan_ready: 'The Hub can control the heating by its own plan. You confirm once.',
  cause_season: 'Five days above 17 °C outside, or three cold days while summer mode is on.'};
 // 1.4.10: an OpenTherm boiler has no H code: the backend names its maintenance row with these keys (label_key, cause_key;
 // settings_notifications.OPENTHERM_WORDS, glossary block 1.4.1 NOTIFY-BACKEND).
-const OPENTHERM = {maintenance_ot: 'Boiler asks for maintenance', cause_maintenance_ot: 'The boiler itself says that maintenance is needed.'};
+const OPENTHERM = {maintenance_ot: 'Boiler asks for service', cause_maintenance_ot: 'The boiler itself says that service is needed.'};
 const ERRORS = {
  notification_kinds_needed: 'Choose at least one message, or switch notifications off.',
  notification_phone_invalid: 'Choose one of the phones in the list.',
@@ -155,9 +156,12 @@ function fetchExtra(ctx, apply) {
 }
 
 // Who gets the house messages, someone without a phone said as such (as the status line says it).
-function houseWho(t, overviewModel) {
+function houseWho(t, overviewModel, problems) {
  if (!overviewModel?.status) return '';
  const s = overviewModel.status, without = new Set(s.without_phone || []), names = s.house_recipients || [];
+ // With nobody ticked a boiler fault still reaches every chosen phone.
+ if (!names.length && (s.recipients || []).length && (problems || []).includes('boiler_fault'))
+  return t('Only boiler faults and Hub stops now go to everyone with a phone. For the rest, tick a person under Who gets messages.');
  return names.length ? t('They go to: {people}.', {people: names.map(n => (without.has(n) ? t('{name} (no phone: in Home Assistant)', {name: n}) : n)).join(', ')})
   : t('Nobody gets these yet: switch on “Also messages about the house” for a person under Who gets messages.');
 }
@@ -230,7 +234,7 @@ function person(ctx) {
  const phoneHelp = value => (value === suggested && m.phone == null ? t('Suggested: the app on {name}\'s own phone. Choose Save to use it.', {name})
   : phones.some(p => p.service === value && p.kind === 'gone') ? t('This phone is no longer in Home Assistant: the messages show in Home Assistant until you choose another one.')
    : t('Choose No phone to stop messages to a phone; they then show in Home Assistant.'));
- const houseHelp = on => (on ? t('{name} gets the messages about the house too.', {name}) : t('Off: {name} gets no messages about the house.', {name}));
+ const houseHelp = on => (on ? t('{name} gets the messages about the house too.', {name}) : t('Off: {name} gets no messages about the house. Only boiler faults and Hub stops still come, while nobody is ticked.', {name}));
  // Leaving with only the suggestion standing (nothing touched): it was a proposal, not your change, so no "Not saved"
  // draft stays behind; the next visit proposes it again. Never a question.
  if (suggested) ctx.guard(() => { if (m.phone == null && v.phone === suggested && v.house_too === (m.house_too === true)) v.phone = none; return null; });
@@ -247,7 +251,7 @@ function house(ctx) {
   ctx.field(kindsField(kit, t, m.kinds?.maintenance || []), 'maintenance', {label: t('Maintenance')}));
  groups.hidden = !v.on;
  let status = null;
- const help = on => (on ? houseWho(t, status) || t('Messages about the whole house, day and night, also when nobody is home.') : t('Off: no messages about the house.'));
+ const help = on => (on ? houseWho(t, status, ctx.values.problems) || t('Messages about the whole house, day and night, also when nobody is home.') : t('Off: no messages about the house.'));
  const toggle = ctx.field('toggle', 'on', {label: t('Notify about the house'), help: help(v.on),
   onChange: on => { groups.hidden = !on; setHelp(toggle, help(on)); }});
  const rows = h('div', {class: 'nn-rows', 'data-rooms': ''}, kit.skeleton('rows', 2));
@@ -283,7 +287,7 @@ function house(ctx) {
 
 (window.OpenThermostatSettingsSections ||= []).push(['notifications', {
  title: (model, item) => (item === 'people' ? 'Who gets messages' : item === 'house' ? 'Which messages' : 'Notifications'),
- subtitle: (model, item) => (item == null ? 'Messages on your phone about a room or the house. Nothing is on until you switch it on.'
+ subtitle: (model, item) => (item == null ? 'By default only the message about boiler faults and Hub stops is on. You switch on the rest yourself.'
   : item === 'people' ? 'Each person\'s phone, and whether they also get the messages about the house.'
    : item === 'house' ? 'Messages about the house and about each room.' : 'The phone or app that gets this person\'s messages.'),
  parent: item => (String(item).startsWith(person_) ? {route: '#notifications/people', label: 'Who gets messages'} : null),

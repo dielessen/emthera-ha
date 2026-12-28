@@ -38,6 +38,7 @@ PASSWORD_REFUSALS = {"password_too_short": "password_too_short", "password_too_l
 SIGN_IN_REFUSALS = {"controller_auth_failed": "e32_password_stored_wrong",
                     "controller_try_again_later": "e32_try_again_later",
                     "controller_session_capacity": "e32_session_capacity",
+                    "controller_no_own_password": "e32_no_own_password",
                     "controller_password_change_required": "e32_unreachable"}
 
 

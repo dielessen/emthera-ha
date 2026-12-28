@@ -1,24 +1,19 @@
 /* The Rooms view's room card (OpenThermostat 1.4.3, custom:openthermostat-room; HA-DASHBOARD-ONTWERP-1.4.3.nl.md §3.2,
-   §3.2b, §3.3, §6, §7; CONTRACT-1.4.3 §2). One card per room, the big brother of the Overview's room status card
-   (room-status-card.js): the same words, the same design tokens (CONTRACT-1.4.1 §8), the same clock, the same history
-   call as the house card. From top to bottom:
-   1. the head: the heating type in a grey circle, the room's name and its state as a status label (On orange, Heat
-      along only amber, Off grey, Summer grey) with labels only for deviations (a window or door open, Smart warm-up
-      off or on for this room against the house switch, a radiator valve with a problem);
+   §3.2b, §3.3, §6, §7; CONTRACT-1.4.3 §2). One card per room, with the words, design tokens and clock of
+   room-status-card.js. From top to bottom:
+   1. the head: heating type, name, state label and labels for deviations only (window or door open, Smart warm-up
+      against the house switch, a valve with a problem);
    2. what it does now: the Reason sensor's sentence and the week program's step;
-   3. the temperature: a small arc with the measured temperature and the target as a dot (a tap opens Home
-      Assistant's thermostat dialog), the target with − and + in steps of 0.5 °C on the room's thermostat (on Heat
-      along only "Heat along up to" on the room's temperature without a week program, the number the room screen
-      writes too), the reset time or what the room does once it may heat again; an Off room only its temperature and
-      its source, compact;
+   3. the temperature: an arc with the target as a dot (a tap opens the thermostat dialog), − and + in steps of
+      0.5 °C (on Heat along only "Heat along up to", the room's temperature without a week program), the reset time
+      or what comes after a pause; an Off room only its temperature and source;
    3b. the presets of the room's thermostat (Program · Comfort · Eco · Night · Boost, those it lists) and the state
       (On · Heat along only · Off), "Switch on now" on an Off room; in summer mode a tap says why nothing changes;
    4. today: the week program as a bar from 0 to 24 h in the colours of its levels (the Reason sensor's ``today``),
       Smart warm-up's early start hatched before its switch time (the room's "Start Smart warm-up" sensor), the
       hour marks and "now";
-   5. the last 24 hours: the measured temperature (blue) and the target (orange, steps) as a small line, from Home
-      Assistant's history (history/history_during_period: at most every 5 minutes and when the room's state
-      changes); a tap opens the history;
+   5. the last 24 hours: measured (blue) and target (orange) from history/history_during_period (at most every
+      5 minutes and when the room's state changes); a tap opens the history;
    6. the devices, two tiles per row, each with an icon, its name and one line: the room's thermometer, its radiator
       valves with the E32's finding (``held``) as a second line, windows and doors, persons, the setting device;
    7. the footer: Week program and Settings (the room's screen in the dashboard's Settings tab).
@@ -26,13 +21,13 @@
    page). A value that is missing is a quiet word or the block is not drawn: never a raw key, "unknown" or
    "unavailable". Icons: Material Design Icons (v7.4.47, Apache 2.0) as inline SVG. */
 const KEY = 'component.emthera.entity.sensor.room_reason.state_attributes.';
-// What a failed call says: its message when that is a sentence (one of ours, in words); a bare code or Python text never.
+// What a failed call says: its message when that is a sentence (one of ours); a bare code or Python text never.
 const failedSentence = e => { const m = String(e?.message || '').trim(); return /\s/.test(m) && /[.!?]$/.test(m) ? m : ''; };
 // The reason in one word and its sentence: the English last resorts, key for key as strings.json (as room-status-card.js).
 const CHIP = {off: 'Off', window_open: 'Paused', window_pending: 'Pausing soon', no_measurement: 'No measurement', hot_water: 'Waiting',
  boiler_pause: 'Waiting', warm_up: 'Warming up', away_return: 'Warming up', holiday: 'Holiday', away: 'Away', room_away: 'Away',
  house_away: 'Away', boost: 'Boost', temporary: 'Temporary', follow: 'Heats along', heating: 'Heating', wants_heat: 'Wants heat', warm_enough: 'At temperature', summer: 'Summer mode'};
-const LINE = {off: 'Off. It only asks for heat if it gets colder than 8 °C here.', off_until: 'Off until {until}, then on again',
+const LINE = {off: 'Off. It only asks for heat if it gets colder than 8 °C here.', off_no_measurement: 'Off. No measurement in this room.', off_until: 'Off until {until}. Then the room follows its program.',
  off_until_follow: 'Off until {until}, then heating along again', window_open: 'Paused: a window or door is open',
  window_open_contact: 'Paused: {contact} open since {since}', window_open_window: 'Paused: a window is open',
  window_open_door: 'Paused: a door is open', window_pending: 'A window or door is open: the room pauses soon',
@@ -43,11 +38,14 @@ const LINE = {off: 'Off. It only asks for heat if it gets colder than 8 °C here
  away_return: 'Warming up for your return', holiday: 'Holiday until {until} ({target} °C)', away: 'Away: the house is set to away ({target} °C)',
  room_away: 'Away: nobody of this room is home ({target} °C)', house_away: 'Away: everyone is away ({target} °C)', boost: 'Boost active',
  boost_until: 'Boost until {until}', temporary: 'Temporarily {target} °C', temporary_until: 'Temporarily {target} °C until {until}',
- follow: 'Heats along: it never asks for heat itself', follow_frost: 'Heats along; below 8 °C it asks for heat',
+ follow: 'Heats along: it asks for heat only below 8 °C', follow_frost: 'Heats along. Below 8 °C it asks for heat', follow_warm: 'Warm enough, not heating along.',
  heating: 'Heating: {temperature} → {target} °C', wants_heat: 'Wants heat: {temperature} → {target} °C',
  warm_enough: 'Warm enough: {temperature} °C (target {target} °C)', no_heat_needed: 'No heat needed',
  warm_up: 'Smart warm-up: heating early for {time} ({target} °C)', warm_up_for: 'Warming up for {time}',
- summer: 'Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.'};
+ off_watching: 'Off', summer_watching: 'Summer mode', no_measurement_watching: 'No measurement in this room', follow_watching: 'Heat along only',
+ wants_heat_watching: 'Too cold', away_return_watching: 'It would warm up for your return',
+ warm_up_watching: 'Smart warm-up: it would warm up early for {time} ({target} °C)', warm_up_for_watching: 'Smart warm-up: it would warm up early for {time}',
+ summer: 'Summer mode: the heating stays off until you switch this off. Hot water stays on and a room below 8 °C still asks for heat.'};
 const PROGRAM = {comfort: 'Comfort', eco: 'Eco', night: 'Night', holiday: 'Holiday', step: '{level} until {time}, then {next}'};
 const RESTATED = new Set(['heating', 'wants_heat', 'warm_enough']);
 const PAUSED = new Set(['window_open', 'window_pending']);
@@ -55,46 +53,49 @@ const AWAY = new Set(['away', 'room_away', 'house_away', 'holiday', 'away_return
 // The card's own words (1.4.3, glossary block 1.4.3 ROOM-CARD), EN/NL; the room states as the room's settings say them.
 const TEXT = {
  en: {on: 'On', follow: 'Heat along only', off: 'Off', summer: 'Summer mode', smart_off: 'Smart warm-up off', smart_on: 'Smart warm-up on',
-  window_open: 'Window open', door_open: 'Door open', valve_problem: 'Valve needs attention', target: 'Target', along_to: 'Heat along up to',
+  window_open: 'Window open', door_open: 'Door open', valve_problem: 'Valve needs attention', target: 'Target', along_to: 'Heat along up to', along_warm: 'Warm enough, not heating along.',
   again_window: 'Heats again once the window is closed', again_door: 'Heats again once the door is closed',
+ would_again_window: 'Would heat again once the window is closed', would_again_door: 'Would heat again once the door is closed',
+ would_again_contact: 'Would heat again once it is closed',
   again_contact: 'Heats again once it is closed', none: 'Program', comfort: 'Comfort', eco: 'Eco', sleep: 'Night', boost: 'Boost',
   state: 'State', presets: 'Presets', program_back: 'Back to the week program', fixed_back: 'Back to the temperature without a week program',
   on_back: 'Switches the room back to On', house_levels: 'Comfort, Eco and Night use the room defaults', switch_on: 'Switch on now', summer_refused: 'Summer mode is on: switch it off first.',
   today: 'Today', smart_start: 'Smart warm-up starts {time} · warm at {at}', smart_start_plain: 'Smart warm-up starts {time}',
   no_start_window: 'No early start: window open', no_start_away: 'No early start: away', no_program: 'No week program',
   now: 'now', smart: 'Smart warm-up', last_day: 'Last 24 hours', no_history: 'Not yet 24 hours of measurements.', measured: 'Measured', devices: 'Devices', week: 'Week program', settings: 'Settings',
-  open_pct: '{n} % open', battery: 'battery {n} %', set_to: 'set to {t} °C', put_back: 'put back to {t} °C', put_back_plain: 'put back',
+  open_pct: '{n} % open', battery: 'battery {n} %', set_to: 'set to {t} °C', put_back: 'turned, the Hub put it back to {t} °C', put_back_plain: 'turned, the Hub put it back',
   own_schedule: 'running its own program', own_sensor: 'on its own sensor', own_sensor_note: 'The Hub is putting it back on the room\'s sensor.',
   off_by_user: 'switched off by you', gave_up: 'not responding to the Hub',
   offline: 'not reporting', low_battery: 'battery low', too_large: 'message too large ({kb} KB)', too_large_plain: 'message too large', open_since: 'open since {time}', is_open: 'open', closed: 'closed',
-  home: 'home', away: 'away', setting_device: 'setting device · set to {t} °C', setting_plain: 'setting device', pump_on: 'on',
+  home: 'home', away: 'away', setting_device: 'to set the room with · at {t} °C', setting_plain: 'to set the room with', pump_on: 'on',
   pump_off: 'off', no_reading: 'no reading', thermometer: 'Thermometer', bluetooth: 'Bluetooth sensor', gateway: 'Valve {id} on BLU Gateway {n}', direct: 'Radiator valve {n}',
   waiting: 'The Hub is not reporting yet.', failed: 'That did not work: {reason}', failed_plain: 'That did not work. Try again.', missing: 'Entity not available: {entity}',
   unknown: 'The Hub reports something this card does not know yet',
   no_source: 'This room has no working temperature source. Choose a source to use it again, or remove the room if you no longer need it.',
-  choose: 'Choose a source', remove: 'Remove room'},
+  resets: 'Resets at {time} to {value}', becomes: 'At {time} to {value}', choose: 'Choose a source', remove: 'Remove room'},
  nl: {on: 'Aan', follow: 'Alleen meeverwarmen', off: 'Uit', summer: 'Zomerstand', smart_off: 'Slim opwarmen uit', smart_on: 'Slim opwarmen aan',
-  window_open: 'Raam open', door_open: 'Deur open', valve_problem: 'Kraan met probleem', target: 'Doel', along_to: 'Meeverwarmen tot',
+  window_open: 'Raam open', door_open: 'Deur open', valve_problem: 'Kraan met probleem', target: 'Gewenst', along_to: 'Meeverwarmen tot', along_warm: 'Warm genoeg, verwarmt niet mee.',
   again_window: 'Verwarmt weer zodra het raam dicht is', again_door: 'Verwarmt weer zodra de deur dicht is',
+ would_again_window: 'Zou weer verwarmen zodra het raam dicht is', would_again_door: 'Zou weer verwarmen zodra de deur dicht is',
+ would_again_contact: 'Zou weer verwarmen zodra het dicht is',
   again_contact: 'Verwarmt weer zodra het dicht is', none: 'Programma', comfort: 'Comfort', eco: 'Eco', sleep: 'Nacht', boost: 'Boost',
-  state: 'Stand', presets: 'Voorkeuzen', program_back: 'Terug naar het weekprogramma', fixed_back: 'Terug naar de temperatuur zonder weekprogramma',
+  state: 'Status', presets: 'Voorkeuzen', program_back: 'Terug naar het weekprogramma', fixed_back: 'Terug naar de temperatuur zonder weekprogramma',
   on_back: 'Zet de ruimte weer op Aan', house_levels: 'Comfort, Eco en Nacht gebruiken de standaardwaarden voor ruimtes', switch_on: 'Nu aanzetten', summer_refused: 'Zomerstand staat aan: zet die eerst uit.',
   today: 'Vandaag', smart_start: 'Slim opwarmen start {time} · warm om {at}', smart_start_plain: 'Slim opwarmen start {time}',
   no_start_window: 'Geen vroege start: raam open', no_start_away: 'Geen vroege start: afwezig', no_program: 'Geen weekprogramma',
-  now: 'nu', smart: 'Slim opwarmen', last_day: 'Afgelopen 24 uur', no_history: 'Nog geen 24 uur aan metingen.', measured: 'Gemeten', devices: 'Apparaten', week: 'Weekprogramma', settings: 'Instellingen',
-  open_pct: '{n} % open', battery: 'batterij {n} %', set_to: 'staat op {t} °C', put_back: 'teruggezet naar {t} °C', put_back_plain: 'teruggezet',
+  now: 'nu', smart: 'Slim opwarmen', last_day: 'Laatste 24 uur', no_history: 'Nog geen 24 uur aan metingen.', measured: 'Gemeten', devices: 'Apparaten', week: 'Weekprogramma', settings: 'Instellingen',
+  open_pct: '{n} % open', battery: 'batterij {n} %', set_to: 'staat op {t} °C', put_back: 'verdraaid, de Hub zette hem terug op {t} °C', put_back_plain: 'verdraaid, de Hub zette hem terug',
   own_schedule: 'eigen programma', own_sensor: 'op eigen sensor', own_sensor_note: 'De Hub zet hem terug op de sensor van de ruimte.',
   off_by_user: 'door jou uitgezet', gave_up: 'geeft niet thuis',
   offline: 'meldt zich niet', low_battery: 'batterij bijna leeg', too_large: 'bericht te groot ({kb} KB)', too_large_plain: 'bericht te groot', open_since: 'open sinds {time}', is_open: 'open', closed: 'dicht',
-  home: 'thuis', away: 'weg', setting_device: 'instelapparaat · staat op {t} °C', setting_plain: 'instelapparaat', pump_on: 'aan',
+  home: 'thuis', away: 'weg', setting_device: 'om mee in te stellen · staat op {t} °C', setting_plain: 'om mee in te stellen', pump_on: 'aan',
   pump_off: 'uit', no_reading: 'geen meting', thermometer: 'Thermometer', bluetooth: 'Bluetooth-sensor', gateway: 'Kraan {id} aan BLU Gateway {n}', direct: 'Radiatorkraan {n}',
   waiting: 'De Hub meldt zich nog niet.', failed: 'Dat lukte niet: {reason}', failed_plain: 'Dat lukte niet. Probeer het opnieuw.', missing: 'Entiteit niet beschikbaar: {entity}',
   unknown: 'De Hub meldt iets wat deze kaart nog niet kent',
   no_source: 'Deze ruimte heeft geen werkende temperatuurbron. Kies een bron om de ruimte weer te gebruiken, of verwijder hem als je hem niet meer nodig hebt.',
-  choose: 'Kies een bron', remove: 'Ruimte verwijderen'}};
-// The next reset time's line: [a temperature, a state, On, Heat along only, Off], as the room status card says it.
-const RESET = {en: ['Resets at {time} to {value}', 'At {time} to {value}', 'On', 'Heat along only', 'Off'],
- nl: ['Om {time} terug naar {value}', 'Om {time} naar {value}', 'Aan', 'Alleen meeverwarmen', 'Uit']};
+  resets: 'Om {time} terug naar {value}', becomes: 'Om {time} naar {value}', choose: 'Kies een bron', remove: 'Ruimte verwijderen'}};
+// The plan states of the program and the reset time, as this card's states (their words: TEXT).
+const PLAN = {active: 'on', follow: 'follow', inactive: 'off'};
 // The status label of each room state: its tone (orange heats, amber heats along, grey rest/off/summer) and icon.
 const STATE = {on: ['heat', 'fire'], follow: ['along', 'fire-circle'], off: ['rest', 'power'], summer: ['rest', 'white-balance-sunny']};
 const TYPE = {radiator: 'radiator', floor: 'heating-coil'};
@@ -124,12 +125,19 @@ const ICONS = {
  'minus': 'M19,13H5V11H19V13Z',
  'plus': 'M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z',
  'alert': 'M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z'};
+const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, k) => k in values ? values[k] : all);
 const SVG = 'http://www.w3.org/2000/svg';
 const make = (tag, attrs = {}, text) => {
  const e = tag.startsWith('svg:') ? document.createElementNS(SVG, tag.slice(4)) : document.createElement(tag);
  for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v);
  if (text !== undefined && text !== null) e.textContent = text;
  return e;
+};
+// A button: its class, focus name, further attributes, what a tap does, its words.
+const press = (cls, focus, attrs, click, words) => {
+ const b = make('button', {type: 'button', class: cls, 'data-focus': focus, ...attrs}, words);
+ b.addEventListener('click', click);
+ return b;
 };
 const svgIcon = (name, size) => {
  const s = make('svg:svg', {viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': 'true', focusable: 'false', 'data-icon': 'mdi:' + name});
@@ -138,7 +146,7 @@ const svgIcon = (name, size) => {
 };
 const STYLE = `:host{display:block;
 --ot-space:8px;--ot-radius:12px;--ot-radius-s:8px;--ot-touch:44px;--ot-motion:150ms ease;
---ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:13px;--ot-line-s:18px;
+--ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:14px;--ot-line-s:20px;
 --ot-bg:var(--card-background-color);--ot-fg:var(--primary-text-color);--ot-fg-2:var(--secondary-text-color);
 --ot-line:var(--divider-color);--ot-accent:var(--primary-color);--ot-on-accent:var(--text-primary-color, #fff);
 --ot-heat-ink:#a1500f;--ot-heat-fill:#fbe9db;--ot-along-ink:#886100;--ot-along-fill:#f8efcf;--ot-water-ink:#1f5fa8;--ot-water-fill:#dde9f8;
@@ -149,24 +157,27 @@ const STYLE = `:host{display:block;
 color:var(--ot-fg);font-family:var(--paper-font-body1_-_font-family,Roboto,'Segoe UI',Arial,sans-serif)}
 :host([data-theme="dark"]){--ot-heat-ink:#f0a060;--ot-heat-fill:rgba(240,160,96,.18);--ot-along-ink:#e6c35c;--ot-along-fill:rgba(230,195,92,.18);
 --ot-water-ink:#7fb3f0;--ot-water-fill:rgba(127,179,240,.18);--ot-rest-ink:#b0b4ba;--ot-rest-fill:rgba(176,180,186,.18);
---ot-attention-ink:#f2857c;--ot-attention-fill:rgba(242,133,124,.18);--ot-raised:color-mix(in srgb,var(--ot-fg) 5%,var(--ot-bg));
---ot-night:color-mix(in srgb,var(--ot-water-ink) 28%,transparent)}
+--ot-attention-ink:#f2857c;--ot-attention-fill:rgba(242,133,124,.18);--ot-raised:color-mix(in srgb,var(--ot-fg) 5%,var(--ot-bg))}
 ha-card{display:block;box-sizing:border-box;height:100%;padding:16px;border-radius:var(--ot-radius);background:var(--ot-bg);color:var(--ot-fg)}
-p{margin:0}svg{display:block;flex:none}button,select{font:inherit;color:inherit}
+p{margin:0}
+.label,.muted,.note,.error,.ticks,.legend,.tile .tv,.tile .t2{font-size:var(--ot-text-s);line-height:var(--ot-line-s)}
+.why,.tile .tn{font-size:var(--ot-text-m);line-height:var(--ot-line-m)}.name,.label,.why,.muted,.note,.tile .tn,.tile .tv,.tile .t2{overflow-wrap:anywhere}
+svg{display:block;flex:none}button,select{font:inherit;color:inherit}
 .wrap{container:room/inline-size;display:flex;flex-direction:column;gap:16px}
 .head{display:flex;align-items:center;gap:12px;min-width:0}
 .type{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--ot-rest-fill);color:var(--ot-rest-ink)}
 .titles{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
-.name{margin-right:auto;font-size:var(--ot-text-l);line-height:var(--ot-line-l);font-weight:500;overflow-wrap:anywhere}
+.name{margin-right:auto;font-size:var(--ot-text-l);line-height:var(--ot-line-l);font-weight:500}
 .labels{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}.labels:empty{display:none}
 /* 1.4.5: the state (its menu) beside the name; the deviations on a line of their own under them */
 .titles>.label,.titles>.label-menu{flex:none}
 .label{display:inline-flex;align-items:center;gap:6px;max-width:100%;box-sizing:border-box;min-height:26px;padding:2px 10px;border-radius:13px;
-font-size:var(--ot-text-s);line-height:var(--ot-line-s);font-weight:500;background:var(--fill);color:var(--ink);overflow-wrap:anywhere}
+font-weight:500;background:var(--fill);color:var(--ink)}
 .tone-heat{--ink:var(--ot-heat-ink);--fill:var(--ot-heat-fill)}.tone-along{--ink:var(--ot-along-ink);--fill:var(--ot-along-fill)}
 .tone-rest{--ink:var(--ot-rest-ink);--fill:var(--ot-rest-fill)}.tone-attention{--ink:var(--ot-attention-ink);--fill:var(--ot-attention-fill)}
-.why{font-size:var(--ot-text-m);line-height:var(--ot-line-m);overflow-wrap:anywhere}
-.muted,.note{font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:var(--ot-fg-2);overflow-wrap:anywhere}
+.cold{color:var(--ot-attention-ink);font-weight:500}.why a{color:var(--ot-link)}
+.day>[data-day-tap]{display:none}@media(max-width:600px){.day>[data-day-tap]{display:block;margin-left:-12px}.day:not(.open)>[data-spark]{display:none}.day .head-row>p{display:none}}
+.muted,.note{color:var(--ot-fg-2)}
 .temp{display:flex;align-items:center;gap:16px;min-width:0}
 .arc{flex:none;width:128px;padding:0;border:0;background:none;border-radius:var(--ot-radius);cursor:pointer}
 .arc svg{width:128px;height:108px}.arc .track{stroke:var(--ot-rest-fill)}.arc .fillarc{stroke:var(--ink)}
@@ -197,22 +208,21 @@ background:var(--fill);color:var(--ink);font-size:var(--ot-text-s);font-weight:5
 .menu .chev{position:absolute;right:10px;pointer-events:none}
 .primary{min-height:var(--ot-touch);padding:0 16px;border:0;border-radius:var(--ot-radius);background:var(--ot-fill);color:var(--ot-on-accent);
 font-size:var(--ot-text-m);font-weight:500;cursor:pointer}
-.error{font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:var(--ot-attention-ink)}
+.error{color:var(--ot-attention-ink)}
 .block{display:flex;flex-direction:column;gap:6px;min-width:0}
 .bar-box{position:relative;margin-top:2px}
 .bar{position:relative;height:16px;border-radius:8px;overflow:hidden;background:var(--ot-rest-fill)}
 .blk{position:absolute;top:0;bottom:0;box-shadow:inset -1px 0 0 var(--ot-bg)}
-.lv-comfort{background:var(--ot-heat-fill)}.lv-eco{background:var(--ot-along-fill)}.lv-night{background:var(--ot-night)}.lv-own{background:var(--ot-rest-fill)}
-:host(:not([data-theme="dark"])) .lv-comfort{background:color-mix(in srgb,var(--ot-heat-ink) 30%,var(--ot-heat-fill))}
-:host(:not([data-theme="dark"])) .lv-eco{background:color-mix(in srgb,var(--ot-along-ink) 22%,var(--ot-along-fill))}
+.lv-comfort{background:color-mix(in srgb,var(--ot-heat-ink) 30%,var(--ot-heat-fill))}
+.lv-eco{background:color-mix(in srgb,var(--ot-along-ink) 22%,var(--ot-along-fill))}.lv-night{background:var(--ot-night)}.lv-own{background:var(--ot-rest-fill)}.lv-off{background:repeating-linear-gradient(45deg,var(--ot-rest-fill) 0 5px,color-mix(in srgb,var(--ot-rest-ink) 45%,var(--ot-rest-fill)) 5px 7px)}
 :host([data-theme="dark"]) .lv-comfort{background:color-mix(in srgb,var(--ot-heat-ink) 45%,var(--ot-bg))}
 :host([data-theme="dark"]) .lv-eco{background:color-mix(in srgb,var(--ot-along-ink) 38%,var(--ot-bg))}
 :host([data-theme="dark"]) .lv-night{background:color-mix(in srgb,var(--ot-water-ink) 32%,var(--ot-bg))}
 .early{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--ot-heat-ink) 0 2px,transparent 2px 6px);opacity:.55}
 .nowmark{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ot-fg)}
-.ticks{position:relative;height:18px;font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:var(--ot-fg-2);font-variant-numeric:tabular-nums}
+.ticks{position:relative;height:18px;color:var(--ot-fg-2);font-variant-numeric:tabular-nums}
 .ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
-.legend{display:flex;flex-wrap:wrap;gap:2px 12px;margin:0;padding:0;list-style:none;font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:var(--ot-fg-2)}
+.legend{display:flex;flex-wrap:wrap;gap:2px 12px;margin:0;padding:0;list-style:none;color:var(--ot-fg-2)}
 .legend li{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.legend i{width:10px;height:10px;border-radius:3px;flex:none}
 .legend .early-key{background:repeating-linear-gradient(135deg,var(--ot-heat-ink) 0 2px,var(--ot-heat-fill) 2px 4px)}
 .spark{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;border-radius:var(--ot-radius-s)}
@@ -228,10 +238,9 @@ border-radius:var(--ot-radius-s);background:var(--ot-raised);text-align:left;cur
 .tile:hover{background:color-mix(in srgb,var(--ot-accent) 7%,var(--ot-raised))}
 .tile>svg{margin-top:1px;color:var(--ot-rest-ink)}.tile.warn>svg{color:var(--ot-attention-ink)}
 .tile .txt{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}
-.tile .tn,.tile .tv,.tile .t2{overflow-wrap:anywhere}
-.tile .tn{font-size:var(--ot-text-m);line-height:var(--ot-line-m);font-weight:500}
-.tile .tv{font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:var(--ot-fg-2)}
-.tile .t2{font-size:var(--ot-text-s);line-height:var(--ot-line-s);font-weight:500;color:var(--ink)}
+.tile .tn{font-weight:500}
+.tile .tv{color:var(--ot-fg-2)}
+.tile .t2{font-weight:500;color:var(--ink)}
 .tile .low{color:var(--ot-attention-ink);font-weight:500}
 .foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;margin:-8px -8px -8px 0}
 .text{min-height:var(--ot-touch);padding:0 12px;border:0;border-radius:var(--ot-radius);background:none;font-size:var(--ot-text-m);font-weight:500;
@@ -252,7 +261,10 @@ const NBSP = ' ';
 const together = text => String(text).replace(/ (°C|%)/g, NBSP + '$1');
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const numeric = value => { const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value; return finite(n) ? n : null; };
+// 1.4.14 S6 point 11: "warm_up_watching" and "away_return_watching" draw as the state they would be (the words come from ``watching``).
+const asWould = st => st && typeof st.state === 'string' && /^(warm_up|away_return)_watching$/.test(st.state) ? {...st, state: st.state.slice(0, -9)} : st;
 const known = st => !!st && typeof st.state === 'string' && !['unknown', 'unavailable', ''].includes(st.state);
+const reading = st => known(st) ? numeric(st.state) : null;
 const id = value => typeof value === 'string' && value.includes('.') ? value : null;
 const degrees = (hass, value, fixed) => finite(value)
  ? value.toLocaleString(locale(hass), {minimumFractionDigits: fixed ? 1 : 0, maximumFractionDigits: 1}) : null;
@@ -314,6 +326,7 @@ const dayMinute = (hass, ms) => {
   return (p.hour % 24) * 60 + p.minute;
  } catch (e) { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); }
 };
+const pct = minute => (minute / 1440 * 100).toFixed(3) + '%';
 const minuteOf = text => { const m = /^(\d\d):(\d\d)$/.exec(String(text || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 // Home Assistant's history of one entity as [{v: number, t: ms}] by time ("lc"/"lu" in seconds, or ISO texts).
 const series = rows => (Array.isArray(rows) ? rows : []).map(row => {
@@ -332,11 +345,11 @@ class OpenThermostatRoom extends HTMLElement {
   if (!config || !(id(config.reason) || id(config.climate) || id(config.temperature)))
    throw new Error('This card needs an Emthera room (reason: sensor.…, climate: climate.… or temperature: sensor.…); the Emthera dashboard adds it for you.');
   const list = value => (Array.isArray(value) ? value : []).map(id).filter(Boolean);
-  const sensor = config.sensor && typeof config.sensor === 'object' ? config.sensor : {};
+  const readings = s => ({temperature: id(s?.temperature), humidity: id(s?.humidity), battery: id(s?.battery)});
   this._config = {...config, reason: id(config.reason), climate: id(config.climate), temperature: id(config.temperature),
    setpoint: id(config.setpoint), heating_start: id(config.heating_start), state: id(config.state), valves: id(config.valves),
    valve_battery: id(config.valve_battery), valve_problem: id(config.valve_problem), fallback: id(config.fallback),
-   sensor: {temperature: id(sensor.temperature), humidity: id(sensor.humidity), battery: id(sensor.battery)},
+   sensors: [config.sensor, ...(Array.isArray(config.sensors) ? config.sensors : [])].map(readings),
    contacts: list(config.contacts), persons: list(config.persons), sources: list(config.sources),
    setting_device: id(config.setting_device), pump: id(config.pump), mode: id(config.mode), smart: id(config.smart),
    battery_limit: finite(config.battery_limit) ? config.battery_limit : 20};
@@ -367,13 +380,12 @@ class OpenThermostatRoom extends HTMLElement {
  entities() {
   const c = this._config;
   return [c.reason, c.climate, c.temperature, c.setpoint, c.heating_start, c.state, c.valves, c.valve_battery, c.valve_problem, c.fallback,
-   c.sensor.temperature, c.sensor.humidity, c.sensor.battery, ...c.contacts, ...c.persons, ...c.sources, c.setting_device, c.pump, c.mode,
+   ...c.sensors.flatMap(Object.values), ...c.contacts, ...c.persons, ...c.sources, c.setting_device, c.pump, c.mode,
    c.smart].filter(Boolean);
  }
- st(entity) { return entity ? this._hass?.states?.[entity] || null : null; }
+ st(entity) { return entity ? asWould(this._hass?.states?.[entity]) || null : null; }
  t(key, values = {}) {
-  const text = TEXT[lang(this._hass)][key] ?? TEXT.en[key];
-  return together(text.replace(/\{(\w+)\}/g, (all, k) => k in values ? values[k] : all));
+  return together(fill(TEXT[lang(this._hass)][key] ?? TEXT.en[key], values));
  }
  word(key, values) {
   try { const text = this._hass?.localize?.(KEY + key, values); return typeof text === 'string' ? text : ''; } catch (e) { return ''; }
@@ -396,26 +408,31 @@ class OpenThermostatRoom extends HTMLElement {
   return reason?.state === 'summer' || climate?.attributes?.reason === 'summer' || this.st(c.mode)?.state === 'summer';
  }
  // On, Heat along only, Off or Summer: the room thermostat's (its preset heat_along, the Reason sensor's room_state),
- // else the reason's; null when nothing is known.
+ // else the reason's; null when nothing is known. Off by its week program (1.4.14, program_state): on Auto, its action off.
  roomState() {
   const c = this._config, st = this.st(c.reason), climate = this.st(c.climate), a = climate?.attributes || {};
   if (this.summer()) return 'summer';
   const along = a.preset_mode === 'heat_along' || st?.attributes?.room_state === 'follow';
-  if (climate && ['off', 'heat', 'auto'].includes(climate.state)) return climate.state === 'off' ? 'off' : along ? 'follow' : 'on';
+  if (climate && ['off', 'heat', 'auto'].includes(climate.state)) return climate.state === 'off' || a.program_state && a.hvac_action === 'off' ? 'off' : along ? 'follow' : 'on';
   if (st?.state === 'off' || st?.state === 'follow') return st.state;
   return known(st) && Object.hasOwn(CHIP, st.state) ? 'on' : null;
  }
  sentence(st) {
   const a = st.attributes || {}, v = a.values && typeof a.values === 'object' ? a.values : {}, hass = this._hass;
-  if (st.state === 'summer') return this.word('line.state.summer') || LINE.summer;
+  // 1.4.14: while the Hub only watches along (the sensor's attribute) a room says nothing of heat: the Hub's own words.
+  const watching = a.watching === true, say = key => this.word('line.state.' + key) || LINE[key], chip = () => this.word('chip.state.' + st.state) || CHIP[st.state];
+  if (st.state === 'summer') return say(watching || a.line === 'summer_watching' ? 'summer_watching' : 'summer');
+  // Warmer than it heats along to (P15).
+  if (st.state === 'follow' && !watching && a.no_ask !== true && a.line !== 'follow_watching' && numeric(a.temperature) > (numeric(a.setpoint) ?? Infinity)) return this.t('along_warm');
   if (!Object.hasOwn(CHIP, st.state)) return this.word('line.state.' + a.line) || this.t('unknown');
-  if (RESTATED.has(st.state)) return this.word('chip.state.' + st.state) || CHIP[st.state];
+  if ((watching || a.no_ask === true) && st.state === 'wants_heat') return say('wants_heat_watching');
+  if (RESTATED.has(st.state)) return chip();
   const values = {contact: typeof v.contact === 'string' ? v.contact : '', since: moment(hass, v.since), time: moment(hass, v.time), until: moment(hass, v.until),
    temperature: this.deg(v.temperature, true) ?? '–', target: this.deg(v.target) ?? '–'};
-  const line = typeof a.line === 'string' ? this.word('line.state.' + a.line, values) : '';
+  const line = typeof a.line === 'string' ? this.word('filled.state.' + a.line, values) || this.word('line.state.' + a.line, values) : '';
   if (line) return together(line);
   const english = (Object.hasOwn(LINE, a.line) && LINE[a.line]) || LINE[st.state];
-  return english ? together(english.replace(/\{(\w+)\}/g, (all, k) => k in values ? values[k] : all)) : this.word('chip.state.' + st.state) || CHIP[st.state];
+  return english ? together(fill(english, values)) : chip();
  }
  // The week program's step: "Comfort until 22:30, then Night 18.0 °C"; '' without a next step.
  step(st) {
@@ -423,26 +440,32 @@ class OpenThermostatRoom extends HTMLElement {
   if (!p || typeof p !== 'object' || typeof p.next_at !== 'string') return '';
   const time = moment(hass, p.next_at).replace(/\s/g, NBSP), now = this.deg(p.target, true), next = this.deg(p.next_target, true);
   if (!time || now === null || next === null) return '';
-  const word = (key, values = {}) => this.word('program.state.' + key, values) || PROGRAM[key].replace(/\{(\w+)\}/g, (all, k) => k in values ? values[k] : all);
+  const word = (key, values = {}) => this.word('program.state.' + key, values) || fill(PROGRAM[key], values);
   const level = key => ['comfort', 'eco', 'night', 'holiday'].includes(key) ? word(key) : '';
-  const nowLevel = level(p.level), nextLevel = level(p.next_level), deg = value => value + ' °C';
-  return together(word('step', {level: nowLevel || deg(now), time, next: nextLevel ? nextLevel + ' ' + deg(next) : deg(next)}));
+  // 1.4.14: a step that gives the room another state names it; with Off there is no temperature.
+  const own = PLAN[p.next_state], to = own ? this.t(own) : level(p.next_level);
+  return together(word('step', {level: level(p.level) || now + ' °C', time, next: own === 'off' ? to : (to && to + ' ') + next + ' °C'}));
  }
  // "Resets at 22:00 to 14 °C" / "At 23:00 to Heat along only"; '' without a next reset time.
  reset() {
   const hass = this._hass, a = this.st(this._config.climate)?.attributes || {}, v = a.next_reset_value;
-  const t = RESET[lang(hass)], state = ['active', 'follow', 'inactive'].indexOf(v);
-  const time = moment(hass, a.next_reset).replace(/\s/g, NBSP), degree = this.deg(typeof v === 'string' ? Number(v) || null : v);
-  if (!time || (state < 0 && degree === null)) return '';
-  return together(t[state < 0 ? 0 : 1].replace('{time}', time).replace('{value}', state < 0 ? degree + ' °C' : t[state + 2]));
+  const state = PLAN[v], time = moment(hass, a.next_reset).replace(/\s/g, NBSP), degree = this.deg(typeof v === 'string' ? Number(v) || null : v);
+  if (!time || (!state && degree === null)) return '';
+  return state ? this.t('becomes', {time, value: this.t(state)}) : this.t('resets', {time, value: degree + ' °C'});
  }
 
  // -- actions: the room thermostat's own services (and the room's temperature without a week program) --------------
  async call(domain, service, data) {
-  if (this.summer()) { this._error = this.summerText(); this.render(); return false; }
+  if (this.refused()) return false;
   this._error = '';
   try { await this._hass.callService(domain, service, data); return true; }
   catch (e) { this._error = failedSentence(e) ? this.t('failed', {reason: failedSentence(e)}) : this.t('failed_plain'); this.render(); return false; }
+ }
+ climate(service, data) { return this.call('climate', service, {entity_id: this._config.climate, ...data}); }
+ refused() {
+  if (!this.summer()) return false;
+  this._error = this.summerText(); this.render();
+  return true;
  }
  summerText() {
   try {
@@ -464,7 +487,7 @@ class OpenThermostatRoom extends HTMLElement {
   return [c.climate, numeric(a.temperature), numeric(a.min_temp) ?? 5, numeric(a.max_temp) ?? 30];
  }
  nudge(state, delta) {
-  if (this.summer()) { this._error = this.summerText(); this.render(); return; }
+  if (this.refused()) return;
   const target = this.target(state);
   if (!target) return;
   const [entity, reported, low, high] = target, from = this._pending?.entity === entity ? this._pending.value : reported;
@@ -534,6 +557,11 @@ class OpenThermostatRoom extends HTMLElement {
   card.append(wrap);
   wrap.append(this.head(st, state));
   root.replaceChildren(make('style', {}, STYLE), card);
+  const rest = () => {
+   const tiles = this.devices(state);
+   if (tiles) wrap.append(tiles);
+   wrap.append(this.foot(st, state));
+  };
   if (!st && c.reason) {
    wrap.append(make('p', {class: 'muted'}, hass.localize?.('ui.panel.lovelace.warning.entity_not_found', {entity: c.reason}) || this.t('missing', {entity: c.reason})));
    return;
@@ -541,42 +569,39 @@ class OpenThermostatRoom extends HTMLElement {
   if (!c.reason && !c.climate) {
    // An older integration's registry without the room's Reason sensor and thermostat: its temperature, compact.
    wrap.append(this.compact({attributes: {}}));
-   const tiles = this.devices(state);
-   if (tiles) wrap.append(tiles);
-   wrap.append(this.foot(null, state));
+   rest();
    return;
   }
   if (!known(st) || !state) {
    // The E32 is off or not heard yet: a quiet line instead of "Unavailable", the devices Home Assistant still has.
    wrap.append(make('p', {class: 'muted', 'data-waiting': ''}, this.t('waiting')));
-   const tiles = this.devices(state);
-   if (tiles) wrap.append(tiles);
-   wrap.append(this.foot(st, state));
+   rest();
    return;
   }
-  const why = make('p', {class: 'why', 'data-reason': st.state}, this.sentence(st)), step = state === 'off' || state === 'summer' ? '' : this.step(st);
+  // 1.4.14 (H4): while the room says it is not getting warm enough, the program's step, today's program and the last
+  // 24 hours give way, as on the Hub: the card does not grow.
+  const cold = this.cold(st);
+  const why = make('p', {class: 'why', 'data-reason': st.state}, this.sentence(st)), step = cold || state === 'off' || state === 'summer' ? '' : this.step(st);
   if (step) why.append(make('span', {}, ' · '), make('span', {class: 'prog', 'data-step': ''}, step));
   wrap.append(why);
+  if (cold) wrap.append(cold);
   if (state === 'off') wrap.append(this.compact(st));
   else {
    wrap.append(this.temperature(st, state), this.controls(st, state));
-   const today = this.today(st, state);
+   const today = cold ? null : this.today(st, state);
    if (today) wrap.append(today);
    const spark = this.spark();
-   if (spark) wrap.append(spark);
+   if (spark) wrap.append(cold ? this.tucked(spark) : spark);
+   if (!cold) this._day = false;
   }
   if (this._error) wrap.append(make('p', {class: 'error', role: 'alert', 'data-error': ''}, this._error));
-  const tiles = this.devices(state);
-  if (tiles) wrap.append(tiles);
-  wrap.append(this.foot(st, state));
+  rest();
   if (focused) root.querySelector(`[data-focus="${focused}"]`)?.focus({preventScroll: true});
  }
  head(st, state) {
   const c = this._config, a = st?.attributes || {}, head = make('div', {class: 'head'});
   const type = make('span', {class: 'type', 'aria-hidden': 'true', 'data-type': TYPE[c.emitter] ? c.emitter : 'room'});
   type.append(svgIcon(TYPE[c.emitter] || 'thermostat', 24));
-  // 1.4.5: the state label (or its menu) beside the name, the deviations on a line of their own under them, so a long
-  // name such as "Slaapkamer" keeps its state beside it.
   const titles = make('div', {class: 'titles'}), labels = make('div', {class: 'labels'});
   titles.append(make('p', {class: 'name'}, c.name || this.name(c.climate, c.room_id) || ''));
   head.append(type, titles);
@@ -603,11 +628,11 @@ class OpenThermostatRoom extends HTMLElement {
  // An Off room: only its temperature and where it comes from, compact (design §3.2 item 3).
  compact(st) {
   const c = this._config, a = st.attributes || {}, temp = this.st(c.temperature);
-  const now = numeric(a.temperature) ?? (known(temp) ? numeric(temp.state) : null);
+  const now = numeric(a.temperature) ?? reading(temp);
   const box = make('div', {class: 'block'}), row = make('div', {class: 'compact', role: 'button', tabindex: '0', 'data-compact': '', 'data-focus': 'compact'});
   row.append(svgIcon('thermometer', 20), make('span', {class: 'now'}, now === null ? '–' : this.deg(now, true) + NBSP + '°C'));
   const source = temp?.attributes?.source, sourceName = typeof source === 'string' && source
-   ? (source.includes('.') ? this.name(source) : this.t('bluetooth')) : '';
+   ? (source.startsWith('zigbee.') ? 'Zigbee' : source.includes('.') ? this.name(source) : this.t('bluetooth')) : '';
   if (sourceName) row.append(make('span', {class: 'muted', 'data-source': ''}, sourceName));
   const open = () => this.moreInfo(c.climate || c.temperature);
   row.addEventListener('click', open);
@@ -618,20 +643,14 @@ class OpenThermostatRoom extends HTMLElement {
   if (hint && typeof hint.choose === 'string' && typeof hint.remove === 'string') {
    box.append(make('p', {class: 'note', 'data-no-source': ''}, this.t('no_source')));
    const links = make('div', {class: 'foot'});
-   for (const [key, path] of [['choose', hint.choose], ['remove', hint.remove]]) {
-    const b = make('button', {type: 'button', class: 'text', ['data-' + key]: '', 'data-focus': key}, this.t(key));
-    b.addEventListener('click', () => {
-     try { history.pushState(null, '', path); } catch (err) { return; }
-     window.dispatchEvent(new CustomEvent('location-changed', {detail: {replace: false}}));
-    });
-    links.append(b);
-   }
+   links.append(this.link('choose', this.t('choose'), hint.choose), this.link('remove', this.t('remove'), hint.remove));
    box.append(links);
    return box;
   }
   if (c.climate && this.st(c.climate)) {
-   const on = make('button', {type: 'button', class: 'primary', 'data-switch-on': '', 'data-focus': 'on'}, this.t('switch_on'));
-   on.addEventListener('click', () => this.call('climate', 'set_hvac_mode', {entity_id: c.climate, hvac_mode: 'auto'}));
+   // With a program that sets states Auto may be Off: then the thermostat is turned on (1.4.14).
+   const on = press('primary', 'on', {'data-switch-on': ''}, () => (this.st(c.climate)?.attributes?.program_state ? this.climate('turn_on') : this.climate('set_hvac_mode', {hvac_mode: 'auto'})),
+    this.t('switch_on'));
    const line = make('div', {class: 'modes'});
    line.append(on);
    box.append(line);
@@ -653,28 +672,34 @@ class OpenThermostatRoom extends HTMLElement {
   if (shownTarget === null) value.textContent = '–';
   else value.append(this.deg(shownTarget, true), make('span', {class: 'unit'}, NBSP + '°C'));
   const button = (delta, glyph) => {
-   const b = make('button', {type: 'button', class: 'step', 'data-step-by': delta, 'data-focus': 'step' + delta,
-    'aria-label': (delta < 0 ? '−' : '+') + ' 0,5 °C'});
+   const b = press('step', 'step' + delta, {'data-step-by': delta, 'aria-label': (delta < 0 ? '−' : '+') + ' 0,5 °C'}, () => this.nudge(state, delta));
    b.append(svgIcon(glyph, 20));
    if (!target || shownTarget === null || (delta < 0 ? shownTarget <= target[2] : shownTarget >= target[3])) b.disabled = true;
-   b.addEventListener('click', () => this.nudge(state, delta));
    return b;
   };
   stepper.append(button(-0.5, 'minus'), value, button(0.5, 'plus'));
   ctl.append(stepper);
   // Under it: when it resets, or what the room does once it may heat again.
-  let note = '';
-  if (state === 'summer') note = '';
-  else if (PAUSED.has(st.state)) note = this.t(a.opening === 'door' ? 'again_door' : a.opening === 'window' ? 'again_window' : 'again_contact');
-  else note = this.reset();
+  const note = state === 'summer' ? '' : PAUSED.has(st.state) ? this.pausedNote(a) : this.reset();
   if (note) ctl.append(make('p', {class: 'note', 'data-note': ''}, note));
   box.append(ctl);
   return box;
  }
+ // 1.4.14: a Hub that only watches along heats nothing, so the card promises no "heats again" and no early start.
+ // S6 point 16: ``values.says`` (the reason sensor): "would" says it would, "none" promises nothing.
+ pausedNote(a) {
+  const says = a.values?.says, key = a.opening === 'door' ? 'again_door' : a.opening === 'window' ? 'again_window' : 'again_contact';
+  if (says === 'would') return this.t('would_' + key);
+  return says === 'none' || a.watching === true || a.no_ask === true ? '' : this.t(key);
+ }
+ earlyStart(st) {
+  const start = this.st(this._config.heating_start);
+  return known(start) && st.attributes?.watching !== true ? Date.parse(start.state) : NaN;
+ }
  arc(now, goal, state) {
-  const c = this._config, button = make('button', {type: 'button', class: 'arc tone-' + (STATE[state]?.[0] || 'rest'), 'data-arc': '', 'data-focus': 'arc',
-   'aria-label': [now !== null && `${this.t('measured')} ${this.deg(now, true)} °C`, goal !== null && `${this.t('target')} ${this.deg(goal)} °C`].filter(Boolean).join(', ')});
-  button.addEventListener('click', () => this.moreInfo(c.climate || c.temperature));
+  const c = this._config, button = press('arc tone-' + (STATE[state]?.[0] || 'rest'), 'arc', {'data-arc': '',
+   'aria-label': [now !== null && `${this.t('measured')} ${this.deg(now, true)} °C`, goal !== null && `${this.t('target')} ${this.deg(goal)} °C`].filter(Boolean).join(', ')},
+   () => this.moreInfo(c.climate || c.temperature));
   const values = [now, goal].filter(v => v !== null), low = Math.min(14, ...values.map(v => Math.floor(v) - 1)), high = Math.max(26, ...values.map(v => Math.ceil(v) + 1));
   const R = 50, X = 64, Y = 60, START = 150, SWEEP = 240;
   const at = f => { const r = (START + SWEEP * Math.max(0, Math.min(1, f))) * Math.PI / 180; return [X + R * Math.cos(r), Y + R * Math.sin(r)]; };
@@ -691,23 +716,24 @@ class OpenThermostatRoom extends HTMLElement {
   button.append(svg);
   return button;
  }
- // The presets on one row, the same on every room (1.4.4, issue #17): Program · Comfort · Eco · Night · Boost (those the
- // room thermostat lists), the room's current one pressed; on Heat along only none but Boost (its preset is the state).
- // Program goes back to the week program; without one to the room's temperature without a week program; on Heat along
- // only it switches the room back to On, as the thermostat dialog does (its tooltip says which). The levels are the
- // thermostat's (e32_comfort.program_levels); where they are the room defaults (Settings → House) a muted line says so.
- // The five chips fit a 374 px card; on a narrower card the row scrolls sideways inside the card, never wraps.
+ // The presets on one row (issue #17): Program · Comfort · Eco · Night · Boost, those the room thermostat lists, the current one
+// pressed; on Heat along only none but Boost. Program goes back to the week program (without one: the room's temperature),
+// on Heat along only back to On. With a program that sets states it is Auto (#6). The levels: e32_comfort.program_levels.
  controls(st, state) {
   const c = this._config, climate = this.st(c.climate), a = climate?.attributes || {}, row = make('div', {class: 'modes', 'data-modes': ''});
   if (!climate) return row;
   const offered = Array.isArray(a.preset_modes) ? a.preset_modes : [], program = Array.isArray(st.attributes?.today);
-  const chosen = a.preset_mode === 'heat_along' ? null : a.preset_mode || 'none';
-  const back = this.t(state === 'follow' ? 'on_back' : program ? 'program_back' : 'fixed_back');
+  const states = a.program_state, same = states === (state === 'on' ? 'active' : state), preset0 = a.preset_mode || 'none';
+  const chosen = preset0 === 'heat_along' ? (same && !a.override ? 'none' : null) : states && !same && preset0 === 'none' ? null : preset0;
+  const back = this.t(state === 'follow' && !states ? 'on_back' : program ? 'program_back' : 'fixed_back');
   for (const preset of PRESETS.filter(p => offered.includes(p))) {
-   const chip = make('button', {type: 'button', class: 'chip', 'data-preset': preset, 'data-focus': 'preset-' + preset, 'aria-pressed': String(chosen === preset),
-    ...(preset === 'none' ? {title: back, 'aria-label': this.t(preset) + ', ' + back.charAt(0).toLowerCase() + back.slice(1)} : {})});
+   const chip = press('chip', 'preset-' + preset, {'data-preset': preset, 'aria-pressed': String(chosen === preset),
+    ...(preset === 'none' ? {title: back, 'aria-label': this.t(preset) + ', ' + back.charAt(0).toLowerCase() + back.slice(1)} : {})}, () => {
+    if (chosen === preset) return;
+    if (states && preset === 'none') this.climate('set_hvac_mode', {hvac_mode: 'auto'});
+    else this.climate('set_preset_mode', {preset_mode: preset});
+   });
    chip.append(make('span', {}, this.t(preset)));
-   chip.addEventListener('click', () => { if (chosen !== preset) this.call('climate', 'set_preset_mode', {entity_id: c.climate, preset_mode: preset}); });
    row.append(chip);
   }
   if (a.levels_from !== 'house' || !['comfort', 'eco', 'sleep'].some(p => offered.includes(p))) return row;
@@ -730,9 +756,9 @@ class OpenThermostatRoom extends HTMLElement {
   select.addEventListener('change', () => {
    const to = select.value;
    select.value = state;  // the menu shows the room's state until Home Assistant reports the new one
-   if (to === 'off') this.call('climate', 'set_hvac_mode', {entity_id: c.climate, hvac_mode: 'off'});
-   else if (to === 'follow') this.call('climate', 'set_preset_mode', {entity_id: c.climate, preset_mode: 'heat_along'});
-   else if (state === 'follow') this.call('climate', 'set_preset_mode', {entity_id: c.climate, preset_mode: 'none'});
+   if (to === 'off') this.climate('set_hvac_mode', {hvac_mode: 'off'});
+   else if (to === 'follow') this.climate('set_preset_mode', {preset_mode: 'heat_along'});
+   else if (state === 'follow') this.climate('set_preset_mode', {preset_mode: 'none'});
   });
   const lead = svgIcon(glyph, 15), chev = svgIcon('chevron-down', 18);
   lead.setAttribute('class', 'lead'); chev.setAttribute('class', 'chev');
@@ -741,34 +767,41 @@ class OpenThermostatRoom extends HTMLElement {
  }
  // Today: the week program as a bar (the Reason sensor's ``today``), Smart warm-up's early start, the hours and now.
  today(st, state) {
-  const c = this._config, hass = this._hass, entries = Array.isArray(st.attributes?.today) ? st.attributes.today : null;
+  const c = this._config, hass = this._hass, entries = Array.isArray(st.attributes?.today) ? st.attributes.today : [];
   const box = make('div', {class: 'block', 'data-today': ''}), title = make('p', {class: 'muted', 'data-today-title': ''});
   box.append(title);
-  if (!entries || !entries.length) { title.textContent = this.t('no_program'); return box; }
   const blocks = entries.map((e, i) => ({...e, from: minuteOf(e.at), to: i + 1 < entries.length ? minuteOf(entries[i + 1].at) : 1440}))
    .filter(b => b.from !== null && b.to !== null && b.to > b.from && finite(b.c));
   if (!blocks.length) { title.textContent = this.t('no_program'); return box; }
-  const pct = minute => (minute / 1440 * 100).toFixed(3) + '%';
   const barBox = make('div', {class: 'bar-box'}), bar = make('div', {class: 'bar', role: 'img', 'data-bar': ''});
   const levelName = b => this.word('program.state.' + b.level) || (typeof b.name === 'string' && b.name) || this.deg(b.c) + ' °C';
-  const spoken = [];
+  // 1.4.14: while the program has the room Off its block says only that; on Heat along only it says so beside the temperature.
+  const off = b => b.state === 'inactive', kind = b => off(b) ? 'off' : ['comfort', 'eco', 'night'].includes(b.level) ? b.level : 'own';
+  const along = b => b.state === 'follow' ? this.t('follow') + ' ' : '';
+  // The legend: the levels of today with their temperature, once each, in the order they come.
+  const spoken = [], legend = make('ul', {class: 'legend'}), seen = new Set();
+  const explain = (level, cls, words) => { const li = make('li', {'data-legend': level}); li.append(make('i', {class: cls}), words); legend.append(li); };
   for (const b of blocks) {
-   const level = ['comfort', 'eco', 'night'].includes(b.level) ? b.level : 'own', words = together(`${levelName(b)} ${this.deg(b.c)} °C`);
+   const level = kind(b), words = together(off(b) ? this.t('off') : `${along(b)}${levelName(b)} ${this.deg(b.c)} °C`);
    bar.append(make('div', {class: 'blk lv-' + level, style: `left:${pct(b.from)};width:${pct(b.to - b.from)}`, title: words, 'data-level': level}));
    spoken.push(words);
+   const key = level + (off(b) ? '' : along(b) + b.c);
+   if (!seen.has(key)) explain(level, 'lv-' + level, level === 'own' ? together(`${along(b)}${this.deg(b.c)} °C`) : words);
+   seen.add(key);
   }
   // Smart warm-up's early start, hatched from its start to the switch time it warms up for (only today, only earlier).
-  const start = this.st(c.heating_start), startMs = known(start) ? Date.parse(start.state) : NaN, now = Date.now();
+  const startMs = this.earlyStart(st), now = Date.now();
   let titleText = '';
-  if (Number.isFinite(startMs) && startMs > now - DAY_MS && state === 'on') {
+  // An open window: no early start (P12).
+  if (state === 'on' && PAUSED.has(st.state)) titleText = this.t('no_start_window');
+  else if (Number.isFinite(startMs) && startMs > now - DAY_MS && state === 'on') {
    const today = clockDay(hass, startMs) === clockDay(hass, now), from = dayMinute(hass, startMs);
    const warm = blocks.find(b => b.from > from);
    if (today && warm) {
     bar.append(make('div', {class: 'early', style: `left:${pct(from)};width:${pct(warm.from - from)}`, 'data-early': ''}));
     titleText = this.t('smart_start', {time: moment(hass, startMs), at: moment(hass, now + (warm.from - dayMinute(hass, now)) * 60000)});
    } else titleText = this.t('smart_start_plain', {time: moment(hass, startMs)});
-  } else if (state === 'on' && PAUSED.has(st.state)) titleText = this.t('no_start_window');
-  else if (state === 'on' && AWAY.has(st.state)) titleText = this.t('no_start_away');
+  } else if (state === 'on' && AWAY.has(st.state)) titleText = this.t('no_start_away');
   title.textContent = titleText || this.t('today');
   bar.setAttribute('aria-label', this.t('today') + ': ' + spoken.join(', '));
   barBox.append(bar, make('span', {class: 'nowmark', style: `left:${pct(dayMinute(hass, now))}`, 'data-nowmark': '', title: this.t('now')}));
@@ -779,27 +812,13 @@ class OpenThermostatRoom extends HTMLElement {
    if (twelve) try { text = new Date(Date.UTC(2000, 0, 1, hour % 24)).toLocaleTimeString(locale(hass), {hour: 'numeric', hour12: true, timeZone: 'UTC'}).replace(/\s/g, NBSP); } catch (e) { /* 24 h */ }
    ticks.append(make('span', {style: `left:${pct(hour * 60)}`, 'data-hour': hour}, text));
   }
-  // The levels of today with their temperature, once each, in the order they come.
-  const legend = make('ul', {class: 'legend'}), seen = new Set();
-  for (const b of blocks) {
-   const level = ['comfort', 'eco', 'night'].includes(b.level) ? b.level : 'own', key = level + b.c;
-   if (seen.has(key)) continue;
-   seen.add(key);
-   const li = make('li', {'data-legend': level});
-   li.append(make('i', {class: 'lv-' + level}), together(level === 'own' ? `${this.deg(b.c)} °C` : `${levelName(b)} ${this.deg(b.c)} °C`));
-   legend.append(li);
-  }
-  if (bar.querySelector('[data-early]')) {
-   const li = make('li', {'data-legend': 'early'});
-   li.append(make('i', {class: 'early-key'}), this.t('smart'));
-   legend.append(li);
-  }
+  if (bar.querySelector('[data-early]')) explain('early', 'early-key', this.t('smart'));
   box.append(barBox, ticks, legend);
   return box;
  }
  moveNow() {
   const mark = this.shadowRoot?.querySelector('[data-nowmark]');
-  if (mark && this._hass) mark.style.left = (dayMinute(this._hass, Date.now()) / 1440 * 100).toFixed(3) + '%';
+  if (mark && this._hass) mark.style.left = pct(dayMinute(this._hass, Date.now()));
  }
  // The last 24 hours: measured (blue) and target (orange, steps), no axes; a quiet box until the history is there.
  spark() {
@@ -811,8 +830,7 @@ class OpenThermostatRoom extends HTMLElement {
   t.append(make('i', {class: 't'}), this.t('target'));
   keys.append(m, t);
   head.append(make('p', {class: 'muted'}, this.t('last_day')), keys);
-  const button = make('button', {type: 'button', class: 'spark', 'data-focus': 'spark', 'aria-label': this.t('last_day')});
-  button.addEventListener('click', () => this.moreInfo(c.temperature || c.setpoint));
+  const button = press('spark', 'spark', {'aria-label': this.t('last_day')}, () => this.moreInfo(c.temperature || c.setpoint));
   const W = 300, H = 64, svg = make('svg:svg', {viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true'});
   svg.append(make('svg:rect', {class: 'base', x: 0, y: 0, width: W, height: H, rx: 6}));
   const h = this._history;
@@ -842,7 +860,7 @@ class OpenThermostatRoom extends HTMLElement {
     drawn = measured.length > 1 || target.length > 0;
    }
   }
-  // A room without history yet (a new room): one sentence instead of an empty frame; the chart comes by itself.
+  // A new room: one sentence, not an empty frame.
   if (h && !drawn) { keys.remove(); box.append(head, make('p', {class: 'muted', 'data-empty': ''}, this.t('no_history'))); return box; }
   button.append(svg);
   box.append(head, button);
@@ -852,42 +870,38 @@ class OpenThermostatRoom extends HTMLElement {
  devices(state) {
   const c = this._config, hass = this._hass, list = [];
   const tile = (entity, glyph, name, value, extra = {}) => list.push({entity, glyph, name, value, ...extra});
-  const battery = n => {
-   const span = make('span', {class: finite(n) && n < c.battery_limit ? 'low' : null, 'data-battery': ''}, this.t('battery', {n: Math.round(n)}));
-   return span;
-  };
-  // The thermometer: the room's Bluetooth sensor, its other Home Assistant sources.
-  const s = c.sensor, temp = this.st(s.temperature);
-  if (temp) {
-   const parts = [], t = known(temp) ? numeric(temp.state) : null, hum = this.st(s.humidity), bat = this.st(s.battery);
+  // The thermometers the Hub reads for this room, its other Home Assistant sources.
+  for (const s of c.sensors) {
+   const temp = this.st(s.temperature), note = temp?.attributes?.note;
+   if (!temp) continue;
+   const parts = [], t = reading(temp), damp = reading(this.st(s.humidity));
    if (t !== null) parts.push(this.deg(t, true) + NBSP + '°C');
-   if (known(hum) && numeric(hum.state) !== null) parts.push(Math.round(numeric(hum.state)) + NBSP + '%');
-   const level = known(bat) ? numeric(bat.state) : null;
+   if (damp !== null) parts.push(Math.round(damp) + NBSP + '%');
+   if (note) parts.push(note);
    tile(s.temperature, 'thermometer', this.deviceName(s.temperature, this.t('thermometer')), parts.length ? parts.join(' · ') : this.t('no_reading'),
-    {battery: level, kind: 'thermometer'});
+    {battery: reading(this.st(s.battery)), warn: !!note, kind: 'thermometer'});
   }
   for (const source of c.sources) {
    const st = this.st(source);
    if (!st) continue;
-   const v = known(st) ? numeric(st.state) : null, unit = st.attributes?.unit_of_measurement;
+   const v = reading(st), unit = st.attributes?.unit_of_measurement;
    tile(source, 'thermometer', this.name(source), v === null ? this.t('no_reading') : together(this.deg(v, true) + ' ' + (typeof unit === 'string' && unit ? unit : '°C')), {kind: 'source'});
   }
   if (c.setting_device && this.st(c.setting_device)) {
-   // Its target as the integration reads it (e32_setting_device.device_target): a thermostat's temperature, else (one
-   // with only a range, such as the Bosch Room thermostat II through Zigbee2MQTT, issue #16) its target_temp_low; a
-   // number's state.
+   // Its target as e32_setting_device.device_target reads it: temperature, else (only a range, issue #16) target_temp_low.
    const st = this.st(c.setting_device), a = st.attributes || {};
    const v = !known(st) ? null : c.setting_device.startsWith('climate.') ? numeric(a.temperature) ?? numeric(a.target_temp_low) : numeric(st.state);
    tile(c.setting_device, 'thermostat', this.name(c.setting_device), v === null ? this.t('setting_plain') : this.t('setting_device', {t: this.deg(v)}), {kind: 'setting'});
   }
-  // The radiator valves: per valve its opening (or the temperature it was given) and battery, the E32's finding under it.
+  // The radiator valves: what is wrong, else the opening or the temperature it was given; the E32's finding under it.
   const valves = this.st(c.valves), va = valves?.attributes || {};
   // (All valves driven by temperature: no average opening, the sensor's state is empty but its valves are there.)
   for (const v of valves && valves.state !== 'unavailable' && Array.isArray(va.valves) ? va.valves : []) {
    if (!v || typeof v !== 'object' || typeof v.name !== 'string') continue;
    const match = GATEWAY.exec(v.name), direct = DIRECT.exec(v.name), name = typeof v.label === 'string' && v.label ? v.label : match ? this.t('gateway', {n: match[1], id: match[2]}) : direct ? this.t('direct', {n: direct[1]}) : v.name.startsWith('climate.') ? this.name(v.name) : v.name;
    const position = numeric(v.position ?? v.position_pct), given = numeric(v.set_to_c), level = numeric(v.battery ?? v.battery_pct), parts = [];
-   if (v.health === 'offline') parts.push(this.t('offline'));
+   if (v.problem) parts.push(v.problem);
+   else if (v.health === 'offline') parts.push(this.t('offline'));
    else if (position !== null) parts.push(this.t('open_pct', {n: Math.round(position)}));
    else if (given !== null) parts.push(this.t('set_to', {t: this.deg(given)}));
    let second = '', tone = 'along';
@@ -903,7 +917,7 @@ class OpenThermostatRoom extends HTMLElement {
     second = v.held === 'put_back' ? (to !== null ? this.t('put_back', {t: this.deg(to)}) : this.t('put_back_plain')) : this.t(v.held);
    }
    tile(c.valves, position !== null && position < 1 ? 'valve-closed' : 'valve', name, parts.join(' · '),
-    {battery: level, second, note: v.held === 'own_sensor' ? this.t('own_sensor_note') : '', tone, warn: v.health === 'offline' || large || v.held === 'gave_up', kind: 'valve', held: v.held || null,
+    {battery: level, second, note: v.held === 'own_sensor' ? this.t('own_sensor_note') : '', tone, warn: !!v.problem || v.health === 'offline' || large || v.held === 'gave_up', kind: 'valve', held: v.held || null,
      health: large ? v.health : null});
   }
   // Windows and doors: open since a time (red) or closed.
@@ -930,38 +944,65 @@ class OpenThermostatRoom extends HTMLElement {
   const box = make('div', {class: 'block', 'data-devices': ''}), grid = make('div', {class: 'tiles'});
   box.append(make('p', {class: 'muted'}, this.t('devices')), grid);
   for (const item of list) {
-   const el = make('button', {type: 'button', class: 'tile' + (item.warn ? ' warn' : ''), 'data-tile': item.kind, 'data-focus': 'tile-' + list.indexOf(item),
-    ...(item.held ? {'data-held': item.held} : {}), ...(item.health ? {'data-health': item.health} : {})});
+   const low = finite(item.battery) && item.battery < c.battery_limit;
+   const el = press('tile' + (item.warn || low ? ' warn' : ''), 'tile-' + list.indexOf(item), {'data-tile': item.kind,
+    ...(item.held ? {'data-held': item.held} : {}), ...(item.health ? {'data-health': item.health} : {})}, () => this.moreInfo(item.entity));
    const txt = make('span', {class: 'txt'}), value = make('span', {class: 'tv'});
    const words = [item.value].filter(Boolean);
    if (item.value) value.append(item.value);
-   if (finite(item.battery)) { if (item.value) value.append(' · '); value.append(battery(item.battery)); words.push(this.t('battery', {n: Math.round(item.battery)})); }
+   if (finite(item.battery)) {
+    const charge = this.t('battery', {n: Math.round(item.battery)});
+    value.append(item.value ? ' · ' : '', make('span', {class: item.battery < c.battery_limit ? 'low' : null, 'data-battery': ''}, charge));
+    words.push(charge);
+   }
    if (item.open) value.classList.add('low');
    txt.append(make('span', {class: 'tn'}, item.name), value);
    if (item.second) { txt.append(make('span', {class: 't2 tone-' + item.tone, 'data-second': ''}, item.second)); words.push(item.second); }
    if (item.note) words.push(item.note);
    el.title = [item.name, ...words].join(' · ');
    el.append(svgIcon(item.glyph, 20), txt);
-   el.addEventListener('click', () => this.moreInfo(item.entity));
    grid.append(el);
   }
   return box;
+ }
+ // H4: "not getting warm enough", only while the Reason sensor carries it: what, why, what to do. The words are the
+ // integration's (heating_advice.NOT_WARM); words between [ ] lead to their setting.
+ cold(st) {
+  const said = st.attributes?.not_warm_enough, words = said?.text?.[lang(this._hass)];
+  if (!Array.isArray(words) || words.length !== 3) return null;
+  const c = this._config, box = make('div', {class: 'block', 'data-not-warm': ''});
+  const route = said.limit === 'manifold' ? '#heating/manifold' : '#heating/limits';
+  box.append(make('p', {class: 'why cold'}, String(words[0]).replace('{room}', c.name || '')));
+  (words[1] + ' ' + words[2]).split('\n\n').forEach(paragraph => {
+   const text = make('p', {class: 'why'});
+   paragraph.split(/[[\]]/).forEach((part, i) => {
+    if (!(i % 2) || !c.settings_path) { text.append(together(part)); return; }
+    const a = make('a', {href: c.settings_path + route, 'data-limit': '', 'data-focus': 'limit'}, part);
+    a.addEventListener('click', e => { e.preventDefault(); this.go(c.settings_path + route); });
+    text.append(a);
+   });
+   box.append(text);
+  });
+  return box;
+ }
+ // While the line stands the 24 hours go behind a tap on a phone (the style shows the tap only there).
+ tucked(spark) {
+  const box = make('div', {class: this._day ? 'day open' : 'day'});
+  box.append(press('text', 'day', {'data-day-tap': '', 'aria-expanded': this._day ? 'true' : 'false'}, () => { this._day = !this._day; this.render(); }, this.t('last_day')), spark);
+  return box;
+ }
+ link(key, words, path) { return press('text', key, {['data-' + key]: ''}, () => this.go(path), words); }
+ go(path) {
+  try { history.pushState(null, '', path); } catch (err) { return; }
+  window.dispatchEvent(new CustomEvent('location-changed', {detail: {replace: false}}));
  }
  // The footer: the room's week program and its settings, both on the room's screen in the Settings tab.
  foot(st, state) {
   const c = this._config, foot = make('div', {class: 'foot'});
   const room = typeof c.room_id === 'string' && c.room_id ? c.room_id : st?.attributes?.room_id;
   if (typeof c.settings_path !== 'string' || !c.settings_path || typeof room !== 'string' || !room) return foot;
-  const go = (key, words) => {
-   const b = make('button', {type: 'button', class: 'text', ['data-' + key]: '', 'data-focus': key}, words);
-   b.addEventListener('click', () => {
-    try { history.pushState(null, '', c.settings_path + '#room/' + encodeURIComponent(room)); } catch (err) { return; }
-    window.dispatchEvent(new CustomEvent('location-changed', {detail: {replace: false}}));
-   });
-   foot.append(b);
-  };
-  go('week', this.t('week'));
-  go('settings', this.word('card.state.settings') || this.t('settings'));
+  const path = c.settings_path + '#room/' + encodeURIComponent(room);
+  foot.append(this.link('week', this.t('week'), path), this.link('settings', this.word('card.state.settings') || this.t('settings'), path));
   return foot;
  }
 }

@@ -159,6 +159,9 @@ def failure(err):
     if isinstance(err, ControllerPasswordChangeRequired):
         return "e32_settings_password_default", {}
     code = str(err)
+    if code == "controller_no_own_password":  # the Hub answers; it has no password to sign in with (X15)
+        log_failure("e32_no_own_password", code)
+        return "e32_no_own_password", {}
     key = {"controller_no_free_session": "e32_settings_no_free_session",
            "controller_session_capacity": "e32_settings_no_free_session",
            "controller_settings_invalid": "e32_settings_invalid",
@@ -171,7 +174,8 @@ def failure(err):
 
 
 # Abort (not a form error) for these: nothing in the form would help.
-ABORTS = {"e32_password_changed", "e32_settings_password_default", "e32_settings_update_required"}
+ABORTS = {"e32_password_changed", "e32_settings_password_default", "e32_settings_update_required",
+          "e32_no_own_password"}
 
 
 class SystemOptionsSteps:
@@ -473,6 +477,9 @@ class E32RestartButton(ButtonEntity):
         try:
             await async_e32_call(link, lambda client: client.async_reboot(), write=True)
         except ControllerLinkError as err:
+            if str(err) == "controller_no_own_password":
+                from .room_plan import link_error
+                raise link_error(str(err)) from None
             key, placeholders = failure(err)
             raise HomeAssistantError(translation_domain=DOMAIN,
                                      translation_key=RESTART_ERRORS.get(key, "e32_restart_failed"),

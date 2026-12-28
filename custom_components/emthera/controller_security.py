@@ -1,4 +1,4 @@
-"""The Hub's sign-in and https link as the owner sees them (HUB-TLS P3 and P10): the stored pin, and two Repairs issues.
+"""The Hub's sign-in and https link as the owner sees them (HUB-TLS P3 and P10): the stored pin, and three Repairs issues.
 
 * ``controller_pin_mismatch``: the https peer showed another public key than the one the owner confirmed (a reset of
   the Hub's key, a replaced board, or someone in between). Link features that need the web link stop (the heating
@@ -8,7 +8,10 @@
 * ``controller_sign_in_downgrade``: an E32 or Hub that offered the safer sign-in (SCRAM) no longer does. Home Assistant
   sends no password to it meanwhile. The fix is for an owner who really put an older firmware back.
 
-Both are faults, not information ("Repairs only for faults"); merely being able to switch an entry to https raises
+* ``controller_no_own_password``: the Hub has no password of its own and its setup window is closed. It goes by itself
+  as soon as the Hub checks a password again.
+
+All are faults, not information ("Repairs only for faults"); merely being able to switch an entry to https raises
 nothing, and no existing http entry is ever switched by itself.
 """
 from __future__ import annotations
@@ -26,6 +29,7 @@ from .controller_pin import PIN_KEY
 
 PIN_MISMATCH_ISSUE = "controller_pin_mismatch"
 DOWNGRADE_ISSUE = "controller_sign_in_downgrade"
+NO_PASSWORD_ISSUE = "controller_no_own_password"
 # hass.data[DOMAIN][entry id] key: the entry data a pin-only save produced (the update listener then reloads nothing).
 PIN_ONLY_UPDATE = "pin_only_data"
 _UNSUBSCRIBE = DOMAIN + "_security_listener"
@@ -89,6 +93,14 @@ def _on_event(hass, event, address, detail):
                 hass, DOMAIN, _issue_id(DOWNGRADE_ISSUE, entry), is_fixable=True, is_persistent=False,
                 severity=ir.IssueSeverity.WARNING, translation_key=DOWNGRADE_ISSUE,
                 translation_placeholders={"name": entry.title}, data={"entry_id": entry.entry_id})
+        elif event == "no_own_password":
+            # Nothing to confirm here: the owner chooses a password on the Hub.
+            ir.async_create_issue(
+                hass, DOMAIN, _issue_id(NO_PASSWORD_ISSUE, entry), is_fixable=False, is_persistent=False,
+                severity=ir.IssueSeverity.WARNING, translation_key=NO_PASSWORD_ISSUE,
+                translation_placeholders={"name": entry.title})
+        elif event == "password_checked":
+            ir.async_delete_issue(hass, DOMAIN, _issue_id(NO_PASSWORD_ISSUE, entry))
 
 
 def register(hass):

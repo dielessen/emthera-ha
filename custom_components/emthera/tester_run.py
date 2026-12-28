@@ -81,11 +81,15 @@ LIVE_READS = ("/boiler/match", "/status/boiler/profile", "/status/ems/devices", 
 # HUB-TAG-1 round 2: "source" in /status/version said nothing, every firmware of the family has it, the Hub's too.
 BOARDS = {"bbqkees_e32v2": "e32v2", "emthera_hub_v1": "hub"}
 
+# X15: the Hub answers but has no password of its own. Outside TEXT: the Hub's own test page mirrors TEXT and has no such case.
+NO_PASSWORD_TEXT = {"en": "The Hub has no password of its own.\nPress the button with the gear briefly. Then choose a password on the Hub first.",
+                    "nl": "De Hub heeft geen eigen wachtwoord.\nDruk kort op de knop met het tandwiel. Kies daarna eerst een wachtwoord op de Hub."}
+
 TEXT = {
     "en": {
         "ready.hub": "The Hub is connected.", "ready.hub_down": "Home Assistant cannot reach the Hub right now. Check that the Hub is on, then open this page again.",
         "ready.boiler": "The Hub recognised your boiler ({family}).", "ready.boiler_unknown": "The Hub has not recognised your boiler yet. You can still take part: it reads the boiler during the run.",
-        "ready.boiler_silent": "The Hub hears no boiler on its cable yet. Check the boiler cable, then open this page again.",
+        "ready.boiler_silent": "The Hub hears no boiler on its cable yet.\nUnplug the boiler and check the cable between Hub and boiler.\nPlug the boiler in again and open this page again.",
         "ready.thermostat": "Keep your thermostat connected. You do not have to remove or switch off anything for this run.",
         "ready.memory": "The Hub has room for the 30-minute recording.", "ready.memory_no": "This Hub cannot make a recording (no room in its memory). You can still take part, but your report will be incomplete.",
         "ready.memory_old": "This Hub's software cannot make a recording yet. Update the Hub first, or take part without one: your report will then be incomplete.",
@@ -109,24 +113,23 @@ TEXT = {
         "line.display": "What you told us about the display: {shown}.", "line.country": "Your country: {country}.",
         "line.photo": "One photo of the type plate ({bytes} bytes, without its hidden data).", "line.no_photo": "No photo of the type plate.",
         "line.marks": "The moments you tapped: {marks}.", "line.test": "The boiler test: {outcome}.",
-        "line.active": "Active control: {days} days watched; warnings since the takeover: {warnings}.",
+        "line.active": "Active control: {days} days watched. Warnings in that time: {warnings}.",
         "line.never": "Not in it: your name, address, Wi-Fi name, network addresses, room names, schedules.",
         "mark.heat_up": "thermostat turned up", "mark.hot_water": "hot water tap open", "mark.restored": "all set back",
         "display.code": "a code ({code})", "display.temperature": "a temperature ({temp} degrees)", "display.code_and_temperature": "a code ({code}) and a temperature ({temp} degrees)",
         "display.dark": "nothing (the display is dark)", "display.no_display": "no display on this boiler",
-        "form.note": "Everything you post in the public form is public, the recording and the photo included. The form is for people who accept that.",
         "msg.complete.title": "Your boiler report is complete",
-        "msg.complete": "The tester run is complete and saved as {name}. Nothing was sent. Download the file in Settings, Installation, Tester program, and send it as you agreed. It stays in Home Assistant for {days} days and can only be opened while you are signed in.",
+        "msg.complete": "The tester run is complete and saved as {name}. This report has not been sent yet.\n\nDownload the file in Settings, Installation, Tester program, and send it as you agreed. It stays in Home Assistant for {days} days and can only be opened while you are signed in.",
         "msg.incomplete.title": "Your boiler report is saved, but not complete",
-        "msg.incomplete": "The tester run was saved as incomplete ({name}). One thing would complete it: {action} Nothing was sent. It stays in Home Assistant for {days} days and can only be opened while you are signed in.",
+        "msg.incomplete": "The tester run was saved as incomplete ({name}).\n\nOne thing would complete it: {action}\n\nThis report has not been sent yet. It stays in Home Assistant for {days} days and can only be opened while you are signed in.",
         "form.title_unknown": "unknown boiler",
         "msg.ready.title": "Your test recording is long enough: finish your report",
-        "msg.ready": "The recording of your boiler cable has run long enough. Open Settings, Installation, Tester program and finish your report. Nothing is sent.",
+        "msg.ready": "The recording of your boiler cable has run long enough. Open Settings, Installation, Tester program and finish your report. This report has not been sent yet.",
     },
     "nl": {
         "ready.hub": "De Hub is verbonden.", "ready.hub_down": "Home Assistant bereikt de Hub nu niet. Controleer of de Hub aan staat en open deze pagina dan opnieuw.",
         "ready.boiler": "De Hub heeft je ketel herkend ({family}).", "ready.boiler_unknown": "De Hub heeft je ketel nog niet herkend. Je kunt toch meedoen: hij leest de ketel tijdens de testronde.",
-        "ready.boiler_silent": "De Hub hoort nog geen ketel op zijn kabel. Controleer de ketelkabel en open deze pagina dan opnieuw.",
+        "ready.boiler_silent": "De Hub hoort nog geen ketel op zijn kabel.\nHaal de stekker van de ketel eruit en controleer de kabel tussen Hub en ketel.\nSteek de stekker van de ketel er weer in en open deze pagina dan opnieuw.",
         "ready.thermostat": "Laat je thermostaat aangesloten. Je hoeft voor deze testronde niets los te halen of uit te zetten.",
         "ready.memory": "De Hub heeft ruimte voor de opname van 30 minuten.", "ready.memory_no": "Deze Hub kan geen opname maken (geen ruimte in zijn geheugen). Je kunt toch meedoen, maar je melding is dan onvolledig.",
         "ready.memory_old": "De software van deze Hub kan nog geen opname maken. Werk de Hub eerst bij, of doe mee zonder opname: je melding is dan onvolledig.",
@@ -150,19 +153,18 @@ TEXT = {
         "line.display": "Wat je ons over het display vertelde: {shown}.", "line.country": "Je land: {country}.",
         "line.photo": "Eén foto van het typeplaatje ({bytes} bytes, zonder verborgen gegevens).", "line.no_photo": "Geen foto van het typeplaatje.",
         "line.marks": "De momenten die je aantikte: {marks}.", "line.test": "De keteltest: {outcome}.",
-        "line.active": "Actieve regeling: {days} dagen gevolgd; waarschuwingen sinds de overname: {warnings}.",
+        "line.active": "Actieve regeling: {days} dagen gevolgd. Waarschuwingen in die tijd: {warnings}.",
         "line.never": "Er staat niet in: je naam, adres, wifinaam, netwerkadressen, ruimtenamen, schema's.",
         "mark.heat_up": "thermostaat omhoog", "mark.hot_water": "warmwaterkraan open", "mark.restored": "alles teruggezet",
         "display.code": "een code ({code})", "display.temperature": "een temperatuur ({temp} graden)", "display.code_and_temperature": "een code ({code}) en een temperatuur ({temp} graden)",
         "display.dark": "niets (het display is donker)", "display.no_display": "de ketel heeft geen display",
-        "form.note": "Alles wat je in het openbare formulier plaatst is openbaar, ook de opname en de foto. Het formulier is voor wie dat goed vindt.",
         "msg.complete.title": "Je ketelmelding is compleet",
-        "msg.complete": "De testronde is compleet en bewaard als {name}. Er is niets verstuurd. Download het bestand onder Instellingen, Installatie, Testerprogramma en stuur het zoals afgesproken. Het blijft {days} dagen in Home Assistant en is alleen te openen als je bent aangemeld.",
+        "msg.complete": "De testronde is compleet en bewaard als {name}. Deze melding is nog niet verstuurd.\n\nDownload het bestand onder Instellingen, Installatie, Testerprogramma en stuur het zoals afgesproken. Het blijft {days} dagen in Home Assistant en is alleen te openen als je bent aangemeld.",
         "msg.incomplete.title": "Je ketelmelding is bewaard, maar niet compleet",
-        "msg.incomplete": "De testronde is als onvolledig bewaard ({name}). Eén ding maakt hem compleet: {action} Er is niets verstuurd. Het blijft {days} dagen in Home Assistant en is alleen te openen als je bent aangemeld.",
+        "msg.incomplete": "De testronde is als onvolledig bewaard ({name}).\n\nEén ding maakt hem compleet: {action}\n\nDeze melding is nog niet verstuurd. Hij blijft {days} dagen in Home Assistant en is alleen te openen als je bent aangemeld.",
         "form.title_unknown": "onbekende ketel",
         "msg.ready.title": "Je testopname is lang genoeg: rond je melding af",
-        "msg.ready": "De opname van je ketelkabel heeft lang genoeg gelopen. Open Instellingen, Installatie, Testerprogramma en rond je melding af. Er wordt niets verstuurd.",
+        "msg.ready": "De opname van je ketelkabel heeft lang genoeg gelopen. Open Instellingen, Installatie, Testerprogramma en rond je melding af. Deze melding is nog niet verstuurd.",
     },
 }
 
@@ -610,6 +612,7 @@ class TesterRun:
         from .e32_system import async_e32_call
         link = self._link()
         items, blocking, status, match_doc, devices_doc, ot_link, ot_run = [], False, None, None, None, None, None
+        down = "ready.hub_down"
         if link is not None:
             async def read(client):
                 out = {"status": await async_status(client)}
@@ -633,10 +636,12 @@ class TesterRun:
                 got = await async_e32_call(link, read, write=False)
                 status, match_doc, devices_doc = got["status"], got["/boiler/match"], got["/status/ems/devices"]
                 ot_link, ot_run = got.get(ot.OT_LINK), got.get(ot.OT_RUN)
-            except ControllerLinkError:
+            except ControllerLinkError as err:
                 link = None
+                if str(err) == "controller_no_own_password":
+                    down = "ready.hub_no_password"
         if link is None:
-            items.append({"id": "hub", "ok": False, "text": "ready.hub_down"})
+            items.append({"id": "hub", "ok": False, "text": down})
             blocking = True
         elif ot.is_link(ot_link):
             items.append({"id": "hub", "ok": True, "text": "ready.hub"})
@@ -1366,7 +1371,7 @@ class TesterRun:
                 "headline": t["head.tested"] if counts_for == "tested" else t["head.complete"] if complete else t["head.incomplete"],
                 "missing": missing, "lines": lines, "files": files, "problems": [p["path"] for p in problems],
                 "file_text": fmt.dump(doc).decode("utf-8"), "report_id": doc["report_id"], "form_url": self._form_url(doc),
-                "form_note": t["form.note"], "recording_chosen": self.record["recording_chosen"],
+                "form_note": consent_text.text(consent_text.load(packaged.CONSENT_TEXT), lang)["public_form"], "recording_chosen": self.record["recording_chosen"],
                 "sizes_ok": sum(f["bytes"] for f in files) <= 8 * 1024 * 1024}
 
     def _summary_ot(self, lang, doc, results, levels, problems, missing, files, data, collected):
@@ -1424,7 +1429,7 @@ class TesterRun:
                 "headline": t["head.tested"] if counts_for == "tested" else t["head.complete"] if complete else t["head.incomplete"],
                 "missing": missing, "lines": lines, "files": files, "problems": [p["path"] for p in problems],
                 "file_text": fmt.dump(doc).decode("utf-8"), "report_id": doc["report_id"], "form_url": self._form_url(doc),
-                "form_note": t["form.note"], "recording_chosen": self.record["recording_chosen"],
+                "form_note": consent_text.text(consent_text.load(packaged.CONSENT_TEXT), lang)["public_form"], "recording_chosen": self.record["recording_chosen"],
                 "sizes_ok": sum(f["bytes"] for f in files) <= 8 * 1024 * 1024}
 
     @staticmethod
@@ -1553,7 +1558,7 @@ class TesterRun:
             out["consent"] = {"version": consent_text.version(consent_text.load(packaged.CONSENT_TEXT)), **consent}
             out["link"] = "opentherm" if readiness.get("link") == "opentherm" else "ems"
             out["readiness"] = {"blocking": readiness["blocking"], "items": [
-                {"id": i["id"], "ok": i["ok"], "text": t[i["text"]].format(family=t.get("family." + str(i.get("family")), ""))} for i in readiness["items"]]}
+                {"id": i["id"], "ok": i["ok"], "text": (NO_PASSWORD_TEXT[lang] if i["text"] == "ready.hub_no_password" else t[i["text"]]).format(family=t.get("family." + str(i.get("family")), ""))} for i in readiness["items"]]}
             out["recording_available"] = readiness.get("recording_state") not in ("unavailable", "not_supported")
             return out
         out["report_id"] = record["report_id"]
@@ -1590,7 +1595,7 @@ class TesterRun:
         elif record["state"] == "saved":
             saved = record["saved"] or {}
             out["saved"] = {"complete": saved.get("complete") is True, "files": self.file_links(), "days_left": self.days_left(),
-                            "first_action": _dict(saved.get("report")).get("first_action"), "form_note": t["form.note"],
+                            "first_action": _dict(saved.get("report")).get("first_action"), "form_note": consent_text.text(consent_text.load(packaged.CONSENT_TEXT), lang)["public_form"],
                             "report_id": record["report_id"]}
         elif record["state"] == "ended":
             out["ended"] = {"reason": record["ended"], "text": t["ended." + (record["ended"] or "abandoned")]}

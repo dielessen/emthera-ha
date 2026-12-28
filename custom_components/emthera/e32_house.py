@@ -425,6 +425,11 @@ class HouseModeSelect(HouseEntity, SelectEntity):
                 "previous_mode": previous_mode(away),
                 "season_hint": shown_hint(entry, away, dt_util.now().date()) if entry is not None else None,
                 "summer_exercise": dt_util.utc_from_timestamp(exercise).isoformat() if exercise else None})
+        from .hub_controls import hub_asks_nothing, hub_watches_along
+        if hub_watches_along(self.house.hub.status):  # 1.4.14: the banner and the house card then say no room asks for heat
+            attributes["watching"] = True
+        elif hub_asks_nothing(self.house.hub.status):  # it controls the boiler, but sends nothing for a while (after a restart, no contact)
+            attributes["asks_nothing"] = True
         return attributes
 
     async def async_select_option(self, option):

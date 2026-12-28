@@ -1,13 +1,13 @@
 /* The section Devices of the settings panel (1.4.1, golf B; plan HA-INSTELPANEEL-FASE2.nl.md 3.4 and 7.2): one screen per
    block, built on kit v2. #devices lists the three blocks. Bluetooth sensors: the list with each sensor's reading,
-   battery and rooms; a sensor's screen (its readings, its name, Forget sensor with a question); Pair a sensor (the E32
+   battery and rooms; a sensor's screen (its readings, its name, Remove sensor with a question); Pair a sensor (the E32
    searches, you choose what it heard, give it a name, its type and, when it encrypts, its key). Shelly devices: the
    list; a device's screen (The Pill's probe roles, a BLU Gateway's valves and Look for valves at the gateway, Remove
    device with a question); Add a Shelly device (#devices/shelly-add) and Add a valve (#devices/valve-add) as in 1.4.
    On EMS: read-only.
    Backend settings_devices.py: every screen has its own address and model (1.4.2, plan 3.9): #devices (the three
    blocks), #devices/bluetooth, #devices/pair, #devices/pair/<address> (the form of a device the search heard),
-   #devices/sensor/<address> (its own name, the room it measures for, Forget sensor), #devices/shelly,
+   #devices/sensor/<address> (its own name, the room it measures for, Remove sensor), #devices/shelly,
    #devices/device/<id>, #devices/bus, #devices/shelly-add and #devices/valve-add; the core reads and saves each, so
    the browser's back button, a reload and a link work as on every other screen. The actions of CONTRACT-1.4.1 §3
    (scan, scan_result, pair, pill_roles, set_pill_roles, gateway_scan, gateway_scan_result). The Search: with E32
@@ -64,9 +64,9 @@ const TEXTS = {
   'Name': 'Naam',
   'Standard name': 'Standaardnaam',
   'At most 40 characters (fewer with special letters).': 'Hoogstens 40 tekens (minder met bijzondere letters).',
-  'Forget sensor': 'Sensor vergeten',
-  'Forget': 'Vergeten',
-  'Forget {name}?': '{name} vergeten?',
+  'Remove sensor': 'Sensor verwijderen',
+  'Remove': 'Verwijderen',
+  'Remove {name}?': '{name} verwijderen?',
   'The Hub stops reading it and deletes its key, then restarts once, about 30 seconds later. To use it again, pair it again.': 'De Hub leest hem niet meer en wist zijn sleutel, en start daarna één keer opnieuw, ongeveer 30 seconden later. Om hem weer te gebruiken koppel je hem opnieuw.',
   'Rooms that measure with it: {rooms}.': 'Ruimtes die ermee meten: {rooms}.',
   'The Hub listens for about 30 seconds. Wake the sensor if needed.': 'De Hub luistert ongeveer 30 seconden. Maak de sensor zo nodig wakker.',
@@ -87,16 +87,17 @@ const TEXTS = {
   'BTHome v2 encrypted': 'BTHome v2 versleuteld',
   'MiBeacon v4/v5 encrypted': 'MiBeacon v4/v5 versleuteld',
   'Encryption key (bindkey)': 'Sleutel (bindkey)',
-  'An encrypted sensor needs its 32-character key (bindkey); the Hub stores it and never shows it again.': 'Een versleutelde sensor heeft zijn sleutel van 32 tekens (bindkey) nodig; de Hub bewaart die en toont hem nooit meer.',
+  'An encrypted sensor needs its 32-character key (bindkey). The Hub stores it and never shows it again.': 'Een versleutelde sensor heeft zijn sleutel van 32 tekens (bindkey) nodig. De Hub bewaart die en toont hem nooit meer.',
   'Pair': 'Koppelen',
   'Pairing…': 'Koppelen…',
   '{name} paired.': '{name} gekoppeld.',
   'The Hub talks to them itself over your home network, also without Home Assistant.': 'De Hub praat er zelf mee over je thuisnetwerk, ook zonder Home Assistant.',
   'Add a Shelly device': 'Shelly-apparaat toevoegen',
   'No Shelly devices yet.': 'Nog geen Shelly-apparaten.',
+  'Zigbee devices': 'Zigbee-apparaten',
   'IP address': 'IP-adres',
   'Valve {id}': 'Kraan {id}',
-  'Add a valve': 'Kraan toevoegen',
+  'Add valve': 'Kraan toevoegen',
   'A gateway takes at most 5 valves.': 'Een gateway neemt hoogstens 5 kranen.',
   'The devices the Hub hears on EMS. There is nothing to set here; their values are on the Hub under Diagnostics → All boiler data.': 'De apparaten die de Hub op EMS hoort. Hier is niets in te stellen; hun waarden staan op de Hub onder Diagnose → Alle ketelgegevens.',
   'The Hub has not reported them yet.': 'De Hub heeft ze nog niet gemeld.',
@@ -139,6 +140,7 @@ const TEXTS = {
   'Enter exactly 32 hexadecimal characters for the bindkey.': 'Voer precies 32 hexadecimale tekens voor de bindkey in.',
   'Unencrypted readings need no key: leave the bindkey empty or choose encrypted BTHome.': 'Onversleutelde metingen hebben geen sleutel nodig: laat de bindkey leeg of kies versleutelde BTHome.',
   'Search did not start. A scan may already be running, disabled, cooling down or unavailable.': 'Zoeken is niet gestart. Misschien loopt er al een zoekactie, staat zoeken uit of moet je even wachten.',
+  'The Hub is updating the radio chip. Try again in a few minutes.': 'De Hub werkt de radiochip bij. Probeer het over een paar minuten opnieuw.',
   'Each probe role can be used once.': 'Elke sonderol kan één keer worden gebruikt.',
   'Choose a pipe from the list for each probe.': 'Kies voor elke sonde een leiding uit de lijst.',
   'A search runs at another gateway. Try again in a minute.': 'Er loopt al een zoekactie bij een andere gateway. Probeer het over een minuut opnieuw.',
@@ -152,21 +154,21 @@ const TEXTS = {
   'This device is already in the list.': 'Dit apparaat staat al in de lijst.',
   'The Hub has no room for this device: it takes at most 6 Shelly devices. Remove a device or use shorter names.': 'De Hub heeft geen ruimte voor dit apparaat: hij neemt hoogstens 6 Shelly-apparaten. Verwijder een apparaat of gebruik kortere namen.',
   'The Hub has no room for more Shelly settings. Remove a device or use shorter names.': 'De Hub heeft geen ruimte voor meer Shelly-instellingen. Verwijder een apparaat of gebruik kortere namen.',
-  'A manifold uses this valve. Change the manifold first (Settings → Heating and boiler → Manifold on the dashboard).': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (Instellingen → Verwarming en ketel → Verdeler op het dashboard).',
-  'A manifold uses this valve. Change the manifold first (on the Hub: {place}).': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (op de Hub: {place}).',
+  'A manifold uses this valve. Change the manifold first on the dashboard: Settings → Heating and boiler → Manifold.': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler op het dashboard: Instellingen → Verwarming en ketel → Verdeler.',
+  'A manifold uses this valve. Change the manifold first on the Hub: {place}.': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler op de Hub: {place}.',
   'The valve of the manifold stays on the Shelly gateway in this version.': 'De kraan van de verdeler blijft in deze versie via de Shelly-gateway lopen.',
-  'A manifold uses this plug for its pump. Change the manifold first (on the Hub: {place}).': 'Een verdeler gebruikt deze plug voor zijn pomp. Wijzig eerst de verdeler (op de Hub: {place}).',
-  'A manifold uses this probe. Change the manifold first (on the Hub: {place}).': 'Een verdeler gebruikt deze sonde. Wijzig eerst de verdeler (op de Hub: {place}).',
-  'A manifold uses this plug for its pump. Change the manifold first (Settings → Heating and boiler → Manifold on the dashboard).': 'Een verdeler gebruikt deze plug voor zijn pomp. Wijzig eerst de verdeler (Instellingen → Verwarming en ketel → Verdeler op het dashboard).',
-  'A manifold uses this probe. Change the manifold first (Settings → Heating and boiler → Manifold on the dashboard).': 'Een verdeler gebruikt deze sonde. Wijzig eerst de verdeler (Instellingen → Verwarming en ketel → Verdeler op het dashboard).',
+  'A manifold uses this plug for its pump. Change the manifold first on the Hub: {place}.': 'Een verdeler gebruikt deze plug voor zijn pomp. Wijzig eerst de verdeler op de Hub: {place}.',
+  'A manifold uses this probe. Change the manifold first on the Hub: {place}.': 'Een verdeler gebruikt deze sonde. Wijzig eerst de verdeler op de Hub: {place}.',
+  'A manifold uses this plug for its pump. Change the manifold first on the dashboard: Settings → Heating and boiler → Manifold.': 'Een verdeler gebruikt deze plug voor zijn pomp. Wijzig eerst de verdeler op het dashboard: Instellingen → Verwarming en ketel → Verdeler.',
+  'A manifold uses this probe. Change the manifold first on the dashboard: Settings → Heating and boiler → Manifold.': 'Een verdeler gebruikt deze sonde. Wijzig eerst de verdeler op het dashboard: Instellingen → Verwarming en ketel → Verdeler.',
   'Use a name of at most 32 bytes. Letters with accents count as two.': 'Gebruik een naam van hoogstens 32 bytes. Letters met een accent tellen voor twee.',
   'Use a password of up to 64 characters, without accents.': 'Gebruik een wachtwoord van hoogstens 64 tekens, zonder accenten.',
   'The device has a password: enter it, so the Hub can talk to it.': 'Het apparaat heeft een wachtwoord: vul het in, zodat de Hub ermee kan praten.',
-  'A heating circuit uses this plug for its pump. Take the pump out of the circuit first{on_hub}.': 'Een verwarmingscircuit gebruikt deze plug voor zijn pomp. Haal de pomp eerst uit het circuit{on_hub}.',
-  'A heating circuit uses a probe of this device. Change the circuit first{on_hub}.': 'Een verwarmingscircuit gebruikt een sonde van dit apparaat. Pas eerst het circuit aan{on_hub}.',
+  'A manifold or radiator group uses this plug for its pump. Take the pump out of it first{on_hub}.': 'Een verdeler of radiatorgroep gebruikt deze plug voor zijn pomp. Haal de pomp er eerst uit{on_hub}.',
+  'A manifold or radiator group uses a probe of this device. Change it first{on_hub}.': 'Een verdeler of radiatorgroep gebruikt een sonde van dit apparaat. Pas die eerst aan{on_hub}.',
   'Use the valve\'s number, from 200 to 299.': 'Gebruik het nummer van de kraan, van 200 tot 299.',
   'This valve number is already in the list.': 'Dit kraannummer staat al in de lijst.',
-  'Use a valve name of at most 32 bytes (letters with accents count as two), without quotes or backslashes.': 'Gebruik een kraannaam van hoogstens 32 bytes (letters met een accent tellen voor twee), zonder aanhalingstekens of backslashes.',
+  'Use a valve name of at most 32 bytes, without quotes or backslashes. A letter with an accent counts as two.': 'Gebruik een kraannaam van hoogstens 32 bytes, zonder aanhalingstekens of backslashes. Een letter met een accent telt voor twee.',
   'This valve is no longer in the list. Open the screen again.': 'Deze kraan staat niet meer in de lijst. Open het scherm opnieuw.',
   'The Hub refused this. Nothing was saved.': 'De Hub weigerde dit. Er is niets opgeslagen.',
   'The Hub could not be reached. Nothing was saved.': 'De Hub was niet bereikbaar. Er is niets opgeslagen.',
@@ -178,7 +180,7 @@ const TEXTS = {
   'This Hub software does not offer this setting. Update the Hub (Software update) first.': 'Deze Hub-software heeft deze instelling niet. Werk de Hub eerst bij (Software bijwerken).',
   'The Hub still uses its factory password and accepts no changes until you choose a new one: Settings → Repairs → “The Hub still uses the factory password”.': 'De Hub gebruikt nog het fabriekswachtwoord en accepteert geen wijzigingen tot je een nieuw kiest: Instellingen → Reparaties → “De Hub gebruikt nog het fabriekswachtwoord”.',
   'The Hub no longer accepts the saved password. Home Assistant asks for the new one: Settings → Devices & services → Emthera → Re-authenticate.': 'De Hub accepteert het bewaarde wachtwoord niet meer. Home Assistant vraagt om het nieuwe: Instellingen → Apparaten en diensten → Emthera → Opnieuw verifiëren.',
-  'Plug: switches the floor pump': 'Plug: schakelt de vloerpomp',
+  'Plug of the pump': 'Plug van de pomp',
   'The Pill: temperature probes on the pipes': 'The Pill: temperatuursondes op de leidingen',
   'BLU Gateway: Shelly BLU TRV radiator valves': 'BLU Gateway: Shelly BLU TRV-radiatorkranen',
   'Boiler': 'Ketel',
@@ -203,11 +205,12 @@ const TEXTS = {
   'last reported {moment}': 'voor het laatst gemeld {moment}',
   'Bluetooth sensor': 'Bluetooth-sensor',
   'Radiator valve': 'Radiatorkraan',
+  'Manifold valve': 'Kraan van de verdeler',
   'Window or door contact': 'Raam- of deurcontact',
-  'Setting device': 'Instelapparaat',
+  'Set with': 'Instellen met',
   'Temperature source': 'Temperatuurbron',
   'Choose 15, 20, 25 or 30 %.': 'Kies 15, 20, 25 of 30 %.'}};
-const TITLES = {'shelly-add': 'Add a Shelly device', 'valve-add': 'Add a valve', batteries: 'Batteries'};
+const TITLES = {'shelly-add': 'Add a Shelly device', 'valve-add': 'Add valve', batteries: 'Batteries'};
 const SUBTITLES = {'shelly-add': 'First set the device up in the Shelly app: your Wi-Fi, a password and the cloud off.',
  'valve-add': 'Pair the valve with the gateway in the Shelly app first.', batteries: 'Every device that reports a battery, the lowest first.'};
 // The rest of each add form's explanation, behind "More".
@@ -218,8 +221,9 @@ const SCREENS = {
  bluetooth: ['Bluetooth sensors', 'Choose on a sensor\'s screen which room it measures for.'],
  pair: ['Pair a sensor', 'The Hub listens for about 30 seconds. Wake the sensor if needed.'],
  shelly: ['Shelly devices', 'The Hub talks to them itself over your home network, also without Home Assistant.'],
+ zigbee: ['Zigbee devices'],
  bus: ['On EMS', 'The devices the Hub hears on EMS. There is nothing to set here; their values are on the Hub under Diagnostics → All boiler data.']};
-const PARENTS = Object.freeze({bluetooth: 'list', pair: 'bluetooth', shelly: 'list', bus: 'list', sensor: 'bluetooth', device: 'shelly', batteries: 'list'});
+const PARENTS = Object.freeze({bluetooth: 'list', pair: 'bluetooth', shelly: 'list', zigbee: 'list', bus: 'list', sensor: 'bluetooth', device: 'shelly', batteries: 'list'});
 // The error codes of the save and of the actions (Configure's sentences; the actions' codes as glossary block "1.4.1 DEVICES-WS").
 const ERRORS = {
  connect_e32: 'Connect the Hub first: Configure → Hub connection.',
@@ -238,6 +242,7 @@ const ERRORS = {
  ble_key_invalid: 'Enter exactly 32 hexadecimal characters for the bindkey.',
  ble_key_not_used: 'Unencrypted readings need no key: leave the bindkey empty or choose encrypted BTHome.',
  ble_scan_not_started: 'Search did not start. A scan may already be running, disabled, cooling down or unavailable.',
+ ble_radio_updating: 'The Hub is updating the radio chip. Try again in a few minutes.',
  // 1.4.2 (plan 3.9): "Measures for" on a sensor's screen (glossary block 1.4.2 HA-DEVICES).
  ble_room_full: '{room} already has {max} temperature sources. Remove one there first.',
  ble_room_only_source: '{room} measures only with this sensor. Give {room} another temperature source first.',
@@ -257,22 +262,22 @@ const ERRORS = {
  shelly_duplicate_device: 'This device is already in the list.',
  shelly_full: 'The Hub has no room for this device: it takes at most 6 Shelly devices. Remove a device or use shorter names.',
  shelly_record_too_large: 'The Hub has no room for more Shelly settings. Remove a device or use shorter names.',
- manifold_valve_taken: 'A manifold uses this valve. Change the manifold first (Settings → Heating and boiler → Manifold on the dashboard).',
+ manifold_valve_taken: 'A manifold uses this valve. Change the manifold first on the dashboard: Settings → Heating and boiler → Manifold.',
  // ronde 4 (V13): a Hub without the manifolds' form: the place on that Hub
- manifold_valve_taken_hub: 'A manifold uses this valve. Change the manifold first (on the Hub: {place}).',
+ manifold_valve_taken_hub: 'A manifold uses this valve. Change the manifold first on the Hub: {place}.',
  manifold_valve_via_gateway: 'The valve of the manifold stays on the Shelly gateway in this version.',
  shelly_label_invalid: 'Use a name of at most 32 bytes. Letters with accents count as two.',
  shelly_password_invalid: 'Use a password of up to 64 characters, without accents.',
  shelly_password_needed: 'The device has a password: enter it, so the Hub can talk to it.',
- shelly_pump_in_use: 'A heating circuit uses this plug for its pump. Take the pump out of the circuit first{on_hub}.',
- shelly_probe_in_use: 'A heating circuit uses a probe of this device. Change the circuit first{on_hub}.',
- shelly_pump_in_manifold: 'A manifold uses this plug for its pump. Change the manifold first (Settings → Heating and boiler → Manifold on the dashboard).',
- shelly_probe_in_manifold: 'A manifold uses this probe. Change the manifold first (Settings → Heating and boiler → Manifold on the dashboard).',
- shelly_pump_in_manifold_hub: 'A manifold uses this plug for its pump. Change the manifold first (on the Hub: {place}).',
- shelly_probe_in_manifold_hub: 'A manifold uses this probe. Change the manifold first (on the Hub: {place}).',
+ shelly_pump_in_use: 'A manifold or radiator group uses this plug for its pump. Take the pump out of it first{on_hub}.',
+ shelly_probe_in_use: 'A manifold or radiator group uses a probe of this device. Change it first{on_hub}.',
+ shelly_pump_in_manifold: 'A manifold uses this plug for its pump. Change the manifold first on the dashboard: Settings → Heating and boiler → Manifold.',
+ shelly_probe_in_manifold: 'A manifold uses this probe. Change the manifold first on the dashboard: Settings → Heating and boiler → Manifold.',
+ shelly_pump_in_manifold_hub: 'A manifold uses this plug for its pump. Change the manifold first on the Hub: {place}.',
+ shelly_probe_in_manifold_hub: 'A manifold uses this probe. Change the manifold first on the Hub: {place}.',
  shelly_valve_invalid: 'Use the valve\'s number, from 200 to 299.',
  shelly_valve_duplicate: 'This valve number is already in the list.',
- shelly_valve_name_invalid: 'Use a valve name of at most 32 bytes (letters with accents count as two), without quotes or backslashes.',
+ shelly_valve_name_invalid: 'Use a valve name of at most 32 bytes, without quotes or backslashes. A letter with an accent counts as two.',
  shelly_valve_gone: 'This valve is no longer in the list. Open the screen again.',
  shelly_valves_full: 'A gateway takes at most 5 valves.',
  shelly_rejected: 'The Hub refused this. Nothing was saved.',
@@ -290,7 +295,7 @@ const ERRORS = {
 const NAMES = {switch: 'Plug', probes: 'The Pill', gateway: 'BLU Gateway', pvvx_thermometer: 'pvvx', shelly_ht_display: 'Shelly H&T',
  xiaomi_monitor_3: 'Xiaomi', shelly_ht_full: 'Shelly BLU H&T Display', xiaomi_full: 'Xiaomi Monitor 3 (MJWSD05MMC)'};
 // Configure's and the E32 page's words for a Shelly device and its state (e32_devices.WORDS).
-const JOBS = {switch: 'Plug: switches the floor pump', probes: 'The Pill: temperature probes on the pipes', gateway: 'BLU Gateway: Shelly BLU TRV radiator valves'};
+const JOBS = {switch: 'Plug of the pump', probes: 'The Pill: temperature probes on the pipes', gateway: 'BLU Gateway: Shelly BLU TRV radiator valves'};
 const ROLES = {boiler: 'Boiler', thermostat: 'Thermostat', device: 'EMS device'};
 const DONE = {ble_saved: 'Saved on the Hub. It restarts in about 30 seconds to use the changes.',
  ble_saved_restart_later: 'Saved on the Hub. It restarts to use the changes as soon as an update or boiler test has finished.',
@@ -378,13 +383,13 @@ function reading(hass, id) {
  return st && Number.isFinite(value) ? {value, unit: st.attributes?.unit_of_measurement || ''} : null;
 }
 const shown = (kit, r, lang, digits) => (r ? `${kit.number(r.value, lang, digits)} ${r.unit}`.trim() : '');
-const signal = rssi => (typeof rssi !== 'number' ? null : rssi >= -65 ? ['Strong signal', 'signal3'] : rssi >= -80 ? ['Fair signal', 'signal2'] : ['Weak signal', 'signal1']);
+const signal = rssi => (typeof rssi !== 'number' ? null : rssi >= -70 ? ['Strong signal', 'signal3'] : rssi >= -85 ? ['Fair signal', 'signal2'] : ['Weak signal', 'signal1']);
 const problem = tone => (tone ? 'attention' : 'rest');
 
 /* ---- the screens of #devices, one address each (1.4.2): the core reads, saves and keeps the history ---- */
 const state = {screen: 'list', root: null, ctx: null, item: null, flash: null, quiet: null, form: null, scan: null, pill: null, gateway: null,
  prefill: null, valveGateway: null, valveFrom: null, autostart: false, followed: null};
-const SCREEN = /^(bluetooth|pair|shelly|bus|batteries|sensor\/[0-9a-f]{12}|pair\/[0-9a-f]{12}|device\/[^/]+)$/;
+const SCREEN = /^(bluetooth|pair|shelly|zigbee|bus|batteries|sensor\/[0-9a-f]{12}|pair\/[0-9a-f]{12}|device\/[^/]+)$/;
 const screenOf = item => (item && SCREEN.test(item) ? item : 'list');
 const parentOf = screen => (screen.startsWith('pair/') ? 'pair' : PARENTS[screen.split('/')[0]] || 'list');
 const routeTo = screen => (screen === 'list' ? '#devices' : '#devices/' + screen);
@@ -397,7 +402,7 @@ function moveTo(screen) {
  // A bindkey never outlives its form; a device's screen reads its probes again.
  if (state.form && screen !== 'pair/' + state.form.address) state.form.bindkey = '';
  if (!screen.startsWith('device/')) state.pill = null;
- state.rename = null;
+ state.rename = null; state.details = null;
  return true;
 }
 const FOCUS = Object.freeze(['fk', 'found', 'foundValve', 'search', 'gatewayScan', 'saveRoles', 'pairSubmit', 'removeValve']);
@@ -456,6 +461,7 @@ function drawScreen(ctx) {
  if (s.startsWith('sensor/')) return sensorScreen(ctx, s.slice(7));
  if (s === 'shelly') return shellyScreen(ctx);
  if (s.startsWith('device/')) return deviceScreen(ctx, s.slice(7));
+ if (s === 'zigbee') return zigbeeScreen(ctx);
  if (s === 'bus') return busScreen(ctx);
  if (s === 'batteries') return batteriesScreen(ctx);
  return listScreen(ctx);
@@ -490,6 +496,8 @@ function listScreen(ctx) {
  return [h('div', {class: 'card list dv-blocks'},
   item(kit, {name: 'bluetooth', label: t('Bluetooth sensors'), lines: [bleLine], data: {block: 'bluetooth'}, ...go('bluetooth')}),
   item(kit, {name: 'wifi', label: t('Shelly devices'), lines: [shellyLine], data: {block: 'shelly'}, ...go('shelly')}),
+  // 1.4.14: only on a Hub with Zigbee.
+  m.live?.zigbee ? item(kit, {name: 'devices', label: t('Zigbee devices'), lines: [zigbeeLine(ctx)], data: {block: 'zigbee'}, ...go('zigbee')}) : null,
   item(kit, {name: 'bus', label: t('On EMS'), lines: [busLine], data: {block: 'bus'}, ...go('bus')}),
   batteriesRow(ctx))];
 }
@@ -559,11 +567,12 @@ function sensorScreen(ctx, address) {
  // Its entities still carry an older name: Installation → Tidy entity IDs renames them (with a preview first).
  if (info.ids_stale && !ctx.readOnly) out.push(h('div', {'data-ids-stale': ''}, kit.notice(t('The entity IDs in Home Assistant still carry an older name.'), 'info',
   kit.button(t('Tidy entity IDs'), () => ctx.navigate('#installation'), 'outlined', {'data-tidy': ''}))));
- if (!ctx.readOnly) out.push(h('div', {class: 'dv-remove'}, button(kit, t('Forget sensor'), () => ctx.act({[`ble_forget:${address}`]: true}, {
-  title: t('Forget {name}?', {name}),
+ if (m.live?.more) out.push(sensorDetails(ctx, address));
+ if (!ctx.readOnly) out.push(h('div', {class: 'dv-remove'}, button(kit, t('Remove sensor'), () => ctx.act({[`ble_forget:${address}`]: true}, {
+  title: t('Remove {name}?', {name}),
   text: [t('The Hub stops reading it and deletes its key, then restarts once, about 30 seconds later. To use it again, pair it again.'),
    info.rooms?.length ? t('Rooms that measure with it: {rooms}.', {rooms: info.rooms.join(', ')}) : ''].filter(Boolean).join(' '),
-  confirm: t('Forget'), danger: true}), 'danger', 'trash', {'data-forget': address})));
+  confirm: t('Remove'), danger: true}), 'danger', 'trash', {'data-forget': address})));
  return out;
 }
 
@@ -664,7 +673,7 @@ function pairForm(ctx, address) {
  if (f.profile && f.encryption !== 'none') {
   // The key goes to the E32 once, in the pair action; shown as dots, never kept after it.
   const key = kit.fields.text({key: 'bindkey', label: t('Encryption key (bindkey)'), value: f.bindkey, hass, maxlength: 32, disabled: ctx.readOnly,
-   help: t('An encrypted sensor needs its 32-character key (bindkey); the Hub stores it and never shows it again.'), onChange: v => { f.bindkey = v; }});
+   help: t('An encrypted sensor needs its 32-character key (bindkey). The Hub stores it and never shows it again.'), onChange: v => { f.bindkey = v; }});
   Object.assign(key.input, {type: 'password', autocomplete: 'off', spellcheck: false});
   parts.push(add('bindkey', key));
  }
@@ -711,8 +720,8 @@ function busScreen(ctx) {
 /* ---- #devices/batteries (1.4.2, HA-BATTERIES): every battery on one list, the limit in its head ---- */
 // The backend's item "batteries" (settings_devices.py, device_battery.collect): {limit_pct, limits, live.devices: [{id, name,
 // room, room_name, kind, pct, low, reported_at, source, entity_id}]}, low first. Read from Home Assistant alone (no E32 sign-in).
-const BATTERY_KINDS = Object.freeze({thermometer: ['Bluetooth sensor', 'bluetooth'], valve: ['Radiator valve', 'valve'],
- contact: ['Window or door contact', 'window'], setting_device: ['Setting device', 'thermostat'],
+const BATTERY_KINDS = Object.freeze({thermometer: ['Bluetooth sensor', 'bluetooth'], valve: ['Radiator valve', 'valve'], manifold_valve: ['Manifold valve', 'valve'],
+ contact: ['Window or door contact', 'window'], setting_device: ['Set with', 'thermostat'],
  temperature_source: ['Temperature source', 'thermometer'], gateway: ['Gateway', 'gateway']});
 const BATTERY_STYLE = `.dv-bat .ot-card-head{margin-bottom:var(--ot-s2)}.dv-bat>.field{border-top:0;padding-top:0}
 .dv-bat>.dv-inner{margin-top:var(--ot-s3)}.dv-bat>.ot-empty{padding:var(--ot-s4) var(--ot-s2)}.dv-bat .btn.ot-more{min-height:44px}
@@ -739,7 +748,7 @@ function batteriesScreen(ctx) {
   const [kind, name] = BATTERY_KINDS[r.kind] || BATTERY_KINDS.thermometer;
   const when = r.reported_at ? kit.time.moment(hass, r.reported_at) : '';
   list.append(item(kit, {name, label: r.name, data: {battery: r.id, low: r.low === true ? 'true' : r.low === false ? 'false' : 'unknown'},
-   lines: [[r.room_name || t('Not in a room'), t(kind)].join(' · '), when ? t('last reported {moment}', {moment: when}) : ''],
+   lines: [(r.kind === 'manifold_valve' ? [t(kind)] : [r.room_name || t('Not in a room'), t(kind)]).join(' · '), when ? t('last reported {moment}', {moment: when}) : ''],
    value: r.pct != null ? `${kit.number(r.pct, lang, 0)} %` : r.low === false ? t('Fine') : r.low == null ? t('No report') : '',
    chips: [r.low ? [t('Low'), 'attention', 'alert'] : null]}));
  }
@@ -827,14 +836,14 @@ button.dv-row:disabled .row-label{color:var(--ot-muted)}button.dv-row:disabled:h
 @media(max-width:420px){.dv-inner{margin:0 calc(-1 * var(--ot-s3))}.dv-none{padding:var(--ot-s3)}.dv-value{font-size:var(--ot-text-m)}}`;
 
 // The title of a screen while its model loads (its own head replaces it then).
-const LOADING = {bluetooth: 'Bluetooth sensors', pair: 'Pair a sensor', shelly: 'Shelly devices', bus: 'On EMS', sensor: 'Bluetooth sensors',
+const LOADING = {bluetooth: 'Bluetooth sensors', pair: 'Pair a sensor', shelly: 'Shelly devices', zigbee: 'Zigbee devices', bus: 'On EMS', sensor: 'Bluetooth sensors',
  device: 'Shelly devices', batteries: 'Batteries'};
 
 // 1.4.5 (HA-PANEL-145, the module budget): Shelly devices is its own module (emthera-settings-devices_shelly.js), loaded
 // with this one; this section registers once its part is here, with the part's texts and errors, so no screen draws
 // before it can. A part that does not load leaves the section unloaded, as a section module that does not load.
 const PARTS = ['devices_shelly'];
-let shellyScreen = null, deviceScreen = null, valveNotes = null, registered = false;
+let shellyScreen = null, deviceScreen = null, valveNotes = null, sensorDetails = null, zigbeeScreen = null, zigbeeLine = null, registered = false;
 function register() {
  const parts = PARTS.map(name => window.OpenThermostatSettingsParts?.[name]);
  if (registered || parts.some(part => !part)) return;
@@ -844,7 +853,7 @@ function register() {
  const errors = Object.assign({}, ERRORS, ...parts.map(part => part.errors));
  for (const part of parts) part.useErrors?.(errors);
  // The part's screens share this section's state, helpers and error table (its address, redraw, flash and cards).
- ({shellyScreen, deviceScreen, valveNotes} = parts[0].build({ERRORS: errors, SCREENS, JOBS, deviceName, valveName, standardName, sleep, icon, card, button, item, problem, state,
+ ({shellyScreen, deviceScreen, valveNotes, sensorDetails, zigbeeScreen, zigbeeLine} = parts[0].build({ERRORS: errors, SCREENS, JOBS, deviceName, valveName, standardName, sleep, icon, card, button, item, problem, state,
   routeTo, show, redraw, head, saved, flash, errorLine, POLL_GATEWAY_MS, GATEWAY_MS}));
  (window.OpenThermostatSettingsSections ||= []).push(['devices', {
  title: (model, item) => TITLES[item] || (item && SCREEN.test(item) ? LOADING[item.split('/')[0]] : null) || 'Devices',

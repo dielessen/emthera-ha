@@ -1,8 +1,8 @@
 # Apparaten: wat Emthera leest, en hoe zeker we dat weten
 
-> **De firmware en de hoofdrepository van het project zijn niet openbaar.** De firmware staat niet op GitHub;
-> op [emthera.nl/firmware](https://emthera.nl/firmware) staat waar je die vandaan haalt. De Home
-> Assistant-integratie installeer en werk je bij via de Marketplace, zoals beschreven. Een paar verwijzingen naar
+> **De software van de Hub en de hoofdrepository van het project zijn niet openbaar.** De software van de Hub staat niet op GitHub.
+> Op [emthera.nl/firmware](https://emthera.nl/firmware) staat waar je die vandaan haalt. De handleiding van de Hub
+> staat op [emthera.nl/handleiding](https://emthera.nl/handleiding). Een paar verwijzingen naar
 > pagina's die niet openbaar zijn hebben geen link. Vragen of problemen: [open een issue](https://github.com/dielessen/emthera-ha/issues).
 
 [English](DEVICES.md)
@@ -25,11 +25,19 @@ Deze routes hangen niet af van het merk:
   volgens de regels van de Hub. Zijn gewenste temperatuur komt uit `temperature` van de entiteit, of uit
   `target_temp_low` als het apparaat alleen een temperatuurbereik heeft. Zijn batterij komt van een batterijsensor
   op hetzelfde apparaat, zijn stand van een standsensor als hij die heeft.
-- **Instelapparaat** (de thermostaat of knop waarmee je een ruimte instelt): elke `climate`-, `number`- of
+- **Instellen met** (de thermostaat of knop waarmee je een ruimte instelt): elke `climate`-, `number`- of
   `input_number`-entiteit. Een thermostaat met alleen een temperatuurbereik (zoals de Bosch Room thermostat II) werkt
   via zijn `target_temp_low`.
 - **Thermometer**: elke temperatuursensor in Home Assistant, of een Bluetooth-thermometer die de Hub zelf hoort
-  (pvvx, Shelly H&T, Xiaomi).
+  (pvvx, Shelly H&T, Xiaomi). Een [Zigbee-thermometer](#zigbee-apparaten-aan-de-hub-koppelen) die aan de Hub gekoppeld is werkt ook.
+- **Een thermometer die geen nieuwe temperatuur meldt** (integratie 1.4.14). Via Home Assistant telt hij nog mee
+  zolang zijn apparaat vocht, luchtdruk, batterij of spanning meldt. Zo'n melding mag hoogstens drie uur oud zijn.
+  Dit duurt hoogstens tien uur na de laatste temperatuurmelding.
+  - Het stopt als de ruimte drie uur achter elkaar om warmte vraagt. De thermometer telt weer mee na zijn volgende
+    temperatuurmelding.
+  - Heeft de ruimte een tweede werkende thermometer? Dan geldt de oude regel van drie uur.
+  - Een apparaat met meer dan één thermometer krijgt deze extra tijd niet.
+  - De keerzijde: zit een temperatuur vast, dan kan een ruimte langer dan vroeger te warm of te koud worden.
 
 ## Zigbee2MQTT-kranen die de Hub zelf stuurt
 
@@ -50,7 +58,7 @@ Een bericht dat de Hub niet kan lezen (te groot, afgebroken, geen apparaatstatus
 
 ## Een Shelly-radiatorkraan rechtstreeks met de Hub koppelen
 
-De Hub kan een Shelly-radiatorkraan zelf koppelen, zonder Shelly-gateway en zonder de app van Shelly. Je koppelt hooguit acht kranen zo.
+De Hub kan een Shelly-radiatorkraan zelf koppelen, zonder Shelly-gateway en zonder de app van Shelly. Je koppelt hoogstens acht kranen zo.
 
 **Wat je nodig hebt**
 
@@ -67,7 +75,7 @@ De Hub kan een Shelly-radiatorkraan zelf koppelen, zonder Shelly-gateway en zond
 5. Vraagt de kraan om een code? Vul die in. Je vindt hem in de handleiding van de kraan.
 6. Geef de kraan een naam en een ruimte en tik op **Opslaan**.
 
-Je kraan staat nu in de lijst van **Apparaten**, en in zijn ruimte. De Hub zet het aansturen van de kranen in die ruimte zelf aan. Stuurt de Hub de kranen aan, dan staat er: "Opgeslagen. De Hub stuurt de kranen in (de ruimte) nu aan." Anders staat er: "Opgeslagen. De Hub stuurt de kranen pas aan als hij ook de ketel aanstuurt. Dat doet hij nu niet." Hingen er in die ruimte al kranen die de Hub bewust niet aanstuurde, dan stuurt hij die vanaf nu ook aan. Uitzetten kan op de pagina van de ruimte.
+Je kraan staat nu in de lijst van **Apparaten**, en in zijn ruimte. De Hub zet het aansturen van de kranen in die ruimte zelf aan. Stuurt de Hub de kranen aan, dan staat er: "Opgeslagen. De Hub stuurt de kranen in (de ruimte) nu aan." Anders staat er: "Opgeslagen. De Hub stuurt de kranen pas aan als hij ook de ketel aanstuurt. Dat doet hij nu niet." Stuurt de Hub de ketel niet zelf aan, dan houdt een kraan zijn laatste temperatuur. Hingen er in die ruimte al kranen die de Hub bewust niet aanstuurde, dan stuurt hij die vanaf nu ook aan. Uitzetten kan op de pagina van de ruimte.
 
 **Als het niet lukt**
 
@@ -87,21 +95,22 @@ Elke kraan in de lijst van **Apparaten** heeft een toestand; is die niet goed, d
 
 | Toestand | Wat het betekent | Wat je doet |
 | --- | --- | --- |
-| Wacht op de radiochip | De radiochip van de Hub werkt nu niet, dus de kraan krijgt geen nieuwe temperatuur. | Wacht even. Blijft het zo, tik op **Naar Software bijwerken**. |
+| Bluetooth werkt nu niet | Bluetooth van de Hub werkt nu niet, dus de kraan krijgt geen nieuwe temperatuur. | Blijft dat zo, start de Hub dan opnieuw. |
+| Eigen wifi-netwerk aan | De Hub zendt nu zijn eigen wifi-netwerk uit, dus de kraan krijgt geen nieuwe temperatuur. | Niets. Het werkt weer zodra de Hub op je eigen netwerk zit. |
 | Nieuwe software nodig | De kraan heeft te oude software en is niet meer aan de Hub gekoppeld. | Werk de kraan bij met de app van Shelly en koppel hem daarna opnieuw. |
 | Opnieuw koppelen nodig | De kraan is niet meer aan de Hub gekoppeld. | Tik op **Opnieuw koppelen**. |
-| Wacht tot morgen | De Hub heeft de kraan vandaag al vaak bijgestuurd en spaart de batterij. De kraan houdt zijn laatste temperatuur. | Niets. |
+| Vandaag niet meer bijgesteld | De Hub heeft de kraan vandaag al vaak bijgestuurd en spaart de batterij. De kraan houdt zijn laatste temperatuur. | Niets. |
 | Antwoordt niet | De Hub probeerde twee keer achter elkaar deze kraan een opdracht te sturen en kreeg geen antwoord. | Controleer de batterij. Helpt dat niet, dan staat de kraan misschien te ver van de Hub. |
-| Nu niet gehoord | De Hub luistert nu niet naar Bluetooth en hoort deze kraan daarom niet. | Zet bij **Instellingen → Systeem → Netwerk → Geavanceerd** de Bluetooth-scantijd op 1 of hoger. Of tik op **Naar Netwerk**. |
+| Nu niet gehoord | De Hub luistert nu niet naar Bluetooth en hoort deze kraan daarom niet. | Zet bij **Instellingen → Systeem → Netwerk → Geavanceerd** de Bluetooth-scantijd (s) op 1 seconde of meer. Of tik op **Naar Netwerk**. |
 | Al ... niet gehoord | De Hub heeft de kraan al een tijd niet gehoord. | Controleer de batterij. Helpt dat niet, dan staat de kraan misschien te ver van de Hub. |
-
-**Nieuwe software voor de radiochip**
-
-De software voor de radiochip reist mee in de software van de Hub. Je hoeft er niets apart voor te downloaden. Na een update van de Hub zet de Hub de nieuwe radiosoftware zelf klaar. Staat er op **Software bijwerken**, bij **Radiochip**, "Er staat nieuwe software klaar voor de radiochip", tik dan op **Radiochip bijwerken**. Onder **Details** zie je welke software de radiochip nu draait. Terwijl de radiochip wordt bijgewerkt, luistert hij niet mee en krijgen kranen die rechtstreeks met de Hub gekoppeld zijn geen nieuwe opdrachten. Ze houden hun laatste temperatuur en de verwarming gaat door.
 
 **Opnieuw koppelen en een kraan verwijderen**
 
 Tik in de lijst op de kraan. Daar staan **Opnieuw koppelen** en **Kraan verwijderen**. Bij opnieuw koppelen kies je dezelfde kraan weer; hij houdt zijn naam en zijn ruimte. Bij verwijderen haalt de Hub de kraan uit zijn ruimte weg. Wil je hem weer gebruiken, dan koppel je hem opnieuw. Een kraan die de Hub vergeten is, staat nog in de lijst met de toestand die erbij hoort.
+
+**Na de update naar 1.4.14**
+
+Heb je op versie 1.4.13 een kraan rechtstreeks met de Hub gekoppeld? Dan staat er **Opnieuw koppelen nodig**. Tik op de kraan en daarna op **Opnieuw koppelen**.
 
 **Wat niet kan**
 
@@ -109,6 +118,52 @@ Tik in de lijst op de kraan. Daar staan **Opnieuw koppelen** en **Kraan verwijde
 - Openhouden werkt alleen bij een kraan achter een Shelly-gateway. Staat het aan voor de oude kraan, dan weigert de Hub het verplaatsen. Zet dan op de pagina **Ruimtes**, in die ruimte, "Deze radiator openhouden als weg voor het water" uit.
 - De kraan van de verdeler blijft aan zijn gateway.
 - De Hub weet niet hoe ver deze kraan openstaat. Hij geeft de kraan alleen een temperatuur.
+
+## Zigbee-apparaten aan de Hub koppelen
+
+De Hub kan een Zigbee-radiatorkraan of Zigbee-thermometer zelf koppelen. Je hebt geen Zigbee2MQTT en geen Home Assistant nodig. Je koppelt op de pagina van de Hub, niet vanuit Home Assistant.
+
+Voor een Shelly-kraan is **Radiatorkraan** hierboven de gewone weg. Kies Zigbee voor een Zigbee-thermometer, een andere Zigbee-kraan, of een Shelly-kraan die je via Zigbee wilt.
+
+**Wat je nodig hebt**
+
+- Een Zigbee-kraan of Zigbee-thermometer. Geprobeerd zijn de Shelly BLU TRV en de Sonoff SNZB-02LD, op een printplaat op het bureau. Andere apparaten zijn niet geprobeerd.
+- Nieuwe software voor de radiochip. Die installeer je één keer, met één druk.
+- Een ruimte in de Hub, of een Zigbee-thermometer om een nieuwe ruimte mee te maken.
+
+**Koppelen**
+
+1. Open Instellingen → Apparaten en tik op Apparaat toevoegen. Kies Zigbee-apparaat.
+2. Zegt het scherm dat de radiochip eerst nieuwe software nodig heeft? Tik op Naar Software bijwerken en daarna op Radiochip bijwerken. Kom terug als dat klaar is.
+3. Leg het apparaat bij de Hub en tik op Koppelen starten.
+4. Zet het apparaat in de koppelstand. Bij een Shelly-kraan druk je drie keer kort op de resetknop, maar één keer die reeks. Bij een Sonoff-thermometer houd je de knop onder het batterijdeksel 5 seconden ingedrukt.
+5. Kies een ruimte voor het apparaat. Tik daarna op Opslaan.
+
+![Zigbee-apparaat koppelen: bij een thermometer is Nieuwe ruimte gekozen, met de naam van de ruimte](img/screenshots/hub-zigbee-new-room-1414-nl.png)
+
+**Een nieuwe ruimte met een Zigbee-thermometer**
+
+Bij een thermometer kun je ook Nieuwe ruimte kiezen en de Naam van de ruimte invullen. De nieuwe ruimte staat op radiatoren. Heb je daar vloerverwarming? Pas dat aan bij Ruimtes.
+
+Voeg je een ruimte toe bij Ruimtes, dan kun je ook Zigbee-thermometer als bron kiezen. Die keuze zie je als een gekoppelde thermometer nog geen ruimte heeft.
+
+Koppel je een kraan terwijl er nog geen ruimte is? Dan zegt de Hub: "Koppel eerst een thermometer en geef die een nieuwe ruimte. Kies daarna die ruimte voor deze kraan."
+
+De Hub neemt hoogstens 8 Zigbee-apparaten aan. Een apparaat zonder ruimte gaat na een tijd vanzelf uit het netwerk. Een Zigbee-kraan regelt met zijn eigen temperatuursensor. De thermometer van de ruimte bepaalt of de ruimte warmte vraagt aan de ketel. Wil je een apparaat weghalen, tik dan in de lijst op het apparaat en daarna op Verwijderen.
+
+Een Zigbee-kraan op batterijen slaapt. Een opdracht komt daarom soms pas na een paar minuten aan. Staat de kraan op uit terwijl de ruimte warmte wil? Dan zet de Hub hem weer op verwarmen.
+
+Blijft de kraan toch uit? Dan staat op het Overzicht: "De kraan in {ruimte} staat op de kraan zelf uit. Kijk bij Apparaten."
+
+**Zigbee opnieuw beginnen**
+
+Open **Diagnose → Diagnose en systeemlog** en tik onder Zigbee op **Opnieuw beginnen**. Dit wist het Zigbee-netwerk en verwijdert al je Zigbee-apparaten. Koppel daarna elk apparaat opnieuw. Je Bluetooth-kranen blijven.
+
+**Software voor de radiochip**
+
+De radiochip is er alleen voor Zigbee. Zijn software reist mee in de software van de Hub, dus je downloadt niets.
+
+Staat er op Software bijwerken bij Radiochip dat er nieuwe software klaarstaat, tik dan op Radiochip bijwerken. Tot de update klaar is, werken je Zigbee-apparaten niet. Je Bluetooth-kranen en de verwarming gaan gewoon door.
 
 ## De apparatentabel
 
@@ -146,10 +201,26 @@ zegt precies wat de tests bevatten.
 | Apparaat | Hoe aangesloten | Status | Wat de Hub leest | Bekende beperkingen |
 | --- | --- | --- | --- | --- |
 | Nefit EcomLine HRC 22H | EMS Classic achter een Bosch EasyControl Adapter (0x08) | Bevestigd met een echte opname | De berichten 0x18 en 0x34 van de ketel met een tapbeurt en een warmhoudbeurt (test_dhw_episodes); de Hub stuurt hem sinds 1.0. | geen bekend |
-| Nefit TopLine AquaPower+ HRC 25/CW6 | EMS Classic, rechtstreeks op de bus (product 115, versie 3.6), met een boiler (voorraadvat) | Bevestigd met een echte opname | De berichten 0x18 en 0x34 van de ketel, warm water met een voorraadvat (test_dhw_episodes). | Alleen de regels 0x18 en 0x34 van de ketel uit de opname staan hier. |
+| Nefit TopLine AquaPower+ HRC 25/CW6 | EMS Classic, rechtstreeks op EMS (product 115, versie 3.6), met een boiler (voorraadvat) | Bevestigd met een echte opname | De berichten 0x18 en 0x34 van de ketel, warm water met een voorraadvat (test_dhw_episodes). | Alleen de regels 0x18 en 0x34 van de ketel uit de opname staan hier. |
 
 <!-- END device matrix -->
 
 ### Eén apparaat per adres op de EMS-draden
 
-Op de EMS-draden heeft elk apparaat een eigen adres en de Hub gebruikt er één. Een apparaat met hetzelfde adres als de Hub, bijvoorbeeld een EMS-ESP of het gereedschap van een monteur, laat de Hub niets meer naar de ketel sturen. De Hub zegt dan *Een ander apparaat gebruikt het adres van de Hub* en heeft een knop **Hub herstarten**. Haal dat apparaat los van de ketel, of geef de Hub een ander adres bij **Instellingen → Installatie → Installatie doorlopen** (*Adres van de Hub op EMS*, alleen op een Hub met een EMS-ketel en alleen zolang de Hub de ketel niet regelt, of zolang een ander apparaat het adres van de Hub gebruikt: dan stuurt de Hub toch niets), en herstart de Hub. Op een nieuw adres regelt de Hub de ketel pas nadat je de overname daar opnieuw bevestigt. Een andere verbinding houdt het bewaarde adres. Ga je terug naar oudere software, dan geldt weer het oude adres: een apparaat op dat adres kan de Hub dan weer stilzetten; na een nieuwe update start de Hub weer op het bewaarde adres. *Voor de installateur:* ga je onder het slot van het nieuwe adres terug naar het oude, dan geldt de overname van het oude adres meteen weer, en kan de ketel nog een warmtevraag van het nieuwe adres vasthouden.
+Op de EMS-draden heeft elk apparaat een eigen adres. De Hub gebruikt er één. Gebruikt een ander apparaat hetzelfde adres? Dan stuurt de Hub niets meer naar de ketel.
+
+Dat kan een EMS-ESP zijn of het gereedschap van een monteur. De Hub zegt dan *Een ander apparaat aan je ketel gebruikt hetzelfde adres als de Hub*. Daar staat ook een knop Hub herstarten.
+
+Haal eerst de stekker van de ketel eruit en koppel dat apparaat los. Steek de stekker er weer in en tik op Hub herstarten. Twijfel je? Vraag het je installateur.
+
+De Hub probeert het ook zelf opnieuw als dat apparaat tien minuten stil is. Dat doet hij hoogstens drie keer na elke start. Daarna staat de knop Weer regelen op de pagina van de Hub. In Home Assistant staat hij bij het apparaat van de Hub.
+
+Kun je dat apparaat niet loskoppelen? Geef de Hub dan een ander adres. Tik op Adres kiezen, of ga naar Instellingen → Installatie → Installatie doorlopen, bij *Adres van de Hub op EMS*. Na het opslaan herstart de Hub zelf.
+
+Dat veld is er alleen op een Hub met een EMS-ketel. Het kan zolang de Hub de ketel niet regelt. Het kan ook zolang een ander apparaat het adres van de Hub gebruikt. Dan stuurt de Hub toch niets.
+
+Op een nieuw adres moet je opnieuw bevestigen dat de Hub de ketel mag regelen. Pas daarna regelt hij. Een andere verbinding houdt het bewaarde adres.
+
+Ga je terug naar oudere software? Dan geldt weer het oude adres. Een apparaat op dat adres kan de Hub dan weer stilzetten. Na een nieuwe update start de Hub weer op het bewaarde adres.
+
+*Voor de installateur:* ga je onder het slot van het nieuwe adres terug naar het oude? Dan geldt de bevestiging van het oude adres meteen weer. De ketel kan dan nog een warmtevraag van het nieuwe adres vasthouden.

@@ -3,7 +3,7 @@
 One rule for the Hub's page and for Home Assistant, so the same room shows the same sentence in both:
 
 - The amount is shown only while the Hub trusts its model of that room (``learned.rooms[].model.state`` is
-  "trusted": three good days). Before that the sentence says it is too early, with how far the Hub knows the house.
+  "trusted": three good days). Before that the sentence says it is too early, with how far the Hub knows the home.
 - The amounts are rounded as the page rounds them (``Math.round``, half up): gas to 0.1 m³, money to 0.10. A saving
   that rounds to nothing is said in words ("costs about the same"), never as 0.04.
 - "Letting it cool down ... is the cheapest" (the week program is best) is no amount and has no gate.
@@ -13,6 +13,11 @@ The page's own code is ``data/html/house.html`` (``tenth``, ``same``, ``amount``
 from math import floor
 
 TRUSTED = "trusted"
+# 1.4.14: on an OpenTherm boiler the Hub sends no night figures (``plan.night.reason`` "opentherm"): said wherever they stood.
+NOT_ON_OPENTHERM = {
+    "en": "On OpenTherm the Hub cannot work out yet what a lower night temperature saves.",
+    "nl": "Op OpenTherm kan de Hub nog niet uitrekenen wat een lagere nachttemperatuur scheelt.",
+}
 
 
 def tenth(value):
@@ -32,7 +37,7 @@ def amounts(night):
 
 
 def known_percent(knowledge, known_missing):
-    """The Hub's "knows your house for {n} %" as its page shows it, or None without the Hub's knowledge figure.
+    """The Hub's "knows your home for {n} %" as its page shows it, or None without the Hub's knowledge figure.
 
     knowledge: insight.knowledge(summary) ({"pct", "missing", "more"}) or None; known_missing: how many of its missing
     keys this version names (the page draws one line for each, and one for "And {n} more"). Below 100 % while something

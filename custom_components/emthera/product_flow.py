@@ -379,12 +379,14 @@ class ProductOptionsFlow(MenuNavigation, NotificationOptionsSteps, HouseHeatingS
                 save_energy(self.hass, self.config_entry, values)
                 return self.async_abort(reason="energy_saved")
         # A suggested power (gas meter calibration, a known boiler type, else the default), in the description only.
-        from .boiler_power import basis, detected_model, suggestion
+        from .boiler_power import basis, basis_key, detected_model, suggestion
         from .const import DOMAIN
         from .e32_flow import gas_calibration
         hub = (self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id) or {}).get("heating_hub")
         model = detected_model(self.hass, self.config_entry)
         kw, source = suggestion({}, gas_calibration(hub) if hub is not None else None, None, model)
+        from .heating_link import on_opentherm
+        source = basis_key(source, on_opentherm(hub))
         schema = energy_schema(vol, self.config_entry.options, currency(self.hass))
         return self.async_show_form(step_id="energy", data_schema=retained_input_schema(self, schema, user_input),
                                     errors=errors, description_placeholders={

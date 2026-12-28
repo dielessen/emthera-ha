@@ -11,10 +11,12 @@
 // What a failed call says: its message when that is a sentence (one of ours, in words); a bare code or Python text never.
 const failedSentence = e => { const m = String(e?.message || '').trim(); return /\s/.test(m) && /[.!?]$/.test(m) ? m : ''; };
 const TEXT = {
- en: {summer: 'Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.',
+ en: {summer: 'Summer mode: the heating stays off until you switch this off. Hot water stays on and a room below 8 °C still asks for heat.',
+  summer_watching: 'Summer mode: the rooms stay off until you switch this off.',
   off: 'Switch summer mode off', ask: 'Switch summer mode off? The house mode becomes {mode}.', yes: 'Switch off', no: 'Cancel',
   failed: 'Summer mode could not be switched off: {reason}', failed_plain: 'Summer mode could not be switched off. Try again.', modes: {auto: 'Automatic', home: 'At home', away: 'Away', holiday: 'Holiday'}},
- nl: {summer: 'Zomerstand: de verwarming staat uit tot je dit uitzet; warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.',
+ nl: {summer: 'Zomerstand: de verwarming staat uit tot je dit uitzet. Warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.',
+  summer_watching: 'Zomerstand: de ruimtes blijven uit tot je dit uitzet.',
   off: 'Zomerstand uitzetten', ask: 'Zomerstand uitzetten? De huismodus wordt {mode}.', yes: 'Uitzetten', no: 'Annuleren',
   failed: 'Zomerstand uitzetten lukte niet: {reason}', failed_plain: 'Zomerstand uitzetten lukte niet. Probeer het opnieuw.', modes: {auto: 'Automatisch', home: 'Thuis', away: 'Afwezig', holiday: 'Vakantie'}}};
 // Material Design Icons (v7.4.47, Apache 2.0), inline.
@@ -31,7 +33,7 @@ const svgIcon = (name, size) => {
 };
 const STYLE = `:host{display:block;
 --ot-space:8px;--ot-radius:12px;--ot-radius-s:8px;--ot-touch:44px;--ot-motion:150ms ease;
---ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:13px;--ot-line-s:18px;
+--ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:14px;--ot-line-s:20px;
 --ot-bg:var(--card-background-color);--ot-fg:var(--primary-text-color);--ot-fg-2:var(--secondary-text-color);
 --ot-line:var(--divider-color);--ot-accent:var(--primary-color);--ot-on-accent:var(--text-primary-color, #fff);
 --ot-heat-ink:#a1500f;--ot-heat-fill:#fbe9db;--ot-along-ink:#886100;--ot-along-fill:#f8efcf;--ot-water-ink:#1f5fa8;--ot-water-fill:#dde9f8;
@@ -82,7 +84,11 @@ class OpenThermostatHouseBanner extends HTMLElement {
  }
  getCardSize() { return this.kind() ? 1 : 0; }
  getGridOptions() { return {columns: 'full'}; }
+ // 1.4.14: while the Hub only watches along (the select's attribute) the summer sentence says nothing of heat, in the Hub's own words.
+ // Also while it sends the boiler nothing for a while (asks_nothing: after a restart, no contact).
  t(key, values = {}) {
+  const a = this._hass?.states?.[this._config?.entity]?.attributes;
+  if (key === 'summer' && (a?.watching === true || a?.asks_nothing === true)) key = 'summer_watching';
   return (TEXT[lang(this._hass)][key] ?? TEXT.en[key]).replace(/\{(\w+)\}/g, (all, k) => k in values ? values[k] : all);
  }
  // The house-wide state the banner shows, or null: 1.4.1 knows summer mode only.

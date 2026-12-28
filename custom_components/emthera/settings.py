@@ -58,38 +58,40 @@ _LOGGER = logging.getLogger(__name__)
 
 # The panel's module, served and loaded with the dashboard cards (week_planner.card_modules); the release script
 # moves the version in the name (tools/dev/prepare_release.py, "frontend URLs").
-URL = "/emthera/emthera-settings-1.4.13.js"
+URL = "/emthera/emthera-settings-1.4.14.js"
 # 1.4.1: the component kit (frontend/emthera-settings-kit.js) and the section modules are no longer loaded on every
 # Home Assistant page: only the core is (URL above, week_planner.card_modules); the core loads the kit and the sections
 # when the Settings tab opens, from the overview's ``modules`` list (modules()).
-KIT_URL = "/emthera/emthera-settings-kit-1.4.13.js"
+KIT_URL = "/emthera/emthera-settings-kit-1.4.14.js"
 CARD_TYPE = "custom:openthermostat-settings"
 # A section package's own module (frontend/emthera-settings-<section>.js, it calls the kit's defineSection), served
 # with the panel and loaded by it on the first visit of the tab: one (URL, file) line per package, the URL versioned as
 # the panel's.
 SECTION_MODULES: tuple[tuple[str, str], ...] = (
     # ("/emthera/emthera-settings-<section>-<HA version>.js", "emthera-settings-<section>.js"),
-    ("/emthera/emthera-settings-rooms-1.4.13.js", "emthera-settings-rooms.js"),
+    ("/emthera/emthera-settings-rooms-1.4.14.js", "emthera-settings-rooms.js"),
     # 1.4.5: Rooms' part the room's fields (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-rooms_fields-1.4.13.js", "emthera-settings-rooms_fields.js"),
-    ("/emthera/emthera-settings-house-1.4.13.js", "emthera-settings-house.js"),
-    ("/emthera/emthera-settings-heating-1.4.13.js", "emthera-settings-heating.js"),
+    ("/emthera/emthera-settings-rooms_fields-1.4.14.js", "emthera-settings-rooms_fields.js"),
+    ("/emthera/emthera-settings-house-1.4.14.js", "emthera-settings-house.js"),
+    ("/emthera/emthera-settings-heating-1.4.14.js", "emthera-settings-heating.js"),
     # 1.4.5: Heating and boiler's part Boiler settings (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-heating_boiler-1.4.13.js", "emthera-settings-heating_boiler.js"),
+    ("/emthera/emthera-settings-heating_boiler-1.4.14.js", "emthera-settings-heating_boiler.js"),
     # 1.4.13 (MANIFOLD-HA): Heating and boiler's part Manifold, the list and the form of the manifolds (the module budget).
-    ("/emthera/emthera-settings-heating_manifold-1.4.13.js", "emthera-settings-heating_manifold.js"),
-    ("/emthera/emthera-settings-devices-1.4.13.js", "emthera-settings-devices.js"),
+    ("/emthera/emthera-settings-heating_manifold-1.4.14.js", "emthera-settings-heating_manifold.js"),
+    # 1.4.14: Heating and boiler's part Supply and return, the choice of your own sensors (the module budget).
+    ("/emthera/emthera-settings-heating_water-1.4.14.js", "emthera-settings-heating_water.js"),
+    ("/emthera/emthera-settings-devices-1.4.14.js", "emthera-settings-devices.js"),
     # 1.4.5: Devices' part Shelly devices (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-devices_shelly-1.4.13.js", "emthera-settings-devices_shelly.js"),
-    ("/emthera/emthera-settings-energy-1.4.13.js", "emthera-settings-energy.js"),
-    ("/emthera/emthera-settings-notifications-1.4.13.js", "emthera-settings-notifications.js"),
-    ("/emthera/emthera-settings-installation-1.4.13.js", "emthera-settings-installation.js"),
+    ("/emthera/emthera-settings-devices_shelly-1.4.14.js", "emthera-settings-devices_shelly.js"),
+    ("/emthera/emthera-settings-energy-1.4.14.js", "emthera-settings-energy.js"),
+    ("/emthera/emthera-settings-notifications-1.4.14.js", "emthera-settings-notifications.js"),
+    ("/emthera/emthera-settings-installation-1.4.14.js", "emthera-settings-installation.js"),
     # 1.4.5: Installation's part Maintenance (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-installation_maintenance-1.4.13.js", "emthera-settings-installation_maintenance.js"),
+    ("/emthera/emthera-settings-installation_maintenance-1.4.14.js", "emthera-settings-installation_maintenance.js"),
     # TESTER-P2: the tester run is its own part (the module budget); the section registers once it is here.
-    ("/emthera/emthera-settings-installation_tester-1.4.13.js", "emthera-settings-installation_tester.js"),
+    ("/emthera/emthera-settings-installation_tester-1.4.14.js", "emthera-settings-installation_tester.js"),
     # TESTER-AUTO-5: the block "Share data with Emthera" is its own part of Installation (the module budget).
-    ("/emthera/emthera-settings-installation_share-1.4.13.js", "emthera-settings-installation_share.js"),
+    ("/emthera/emthera-settings-installation_share-1.4.14.js", "emthera-settings-installation_share.js"),
 )
 VIEW_PATH = "settings"  # the dashboard view: /<dashboard>/settings#<route>
 CONFIGURE_PATH = "/config/integrations/integration/" + DOMAIN
@@ -224,8 +226,8 @@ async def read_model(hass, entry, section, item=None):
 def language(hass, wanted=None):
     """en or nl: the viewer's language when the panel names one, else Home Assistant's, else English."""
     for value in (wanted, getattr(getattr(hass, "config", None), "language", None)):
-        if type(value) is str and value[:2].lower() in LANGUAGES:
-            return value[:2].lower()
+        if isinstance(value, str) and value[:2].lower() in LANGUAGES:  # not ``type``: from configuration.yaml it is a kind of str
+            return str(value[:2]).lower()
     return "en"
 
 

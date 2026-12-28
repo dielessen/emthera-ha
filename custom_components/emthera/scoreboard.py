@@ -134,6 +134,14 @@ def house_figure(day, key):
     return number(day.get(field), low, high)
 
 
+def least_attributes(hub):
+    """1.4.14: where the lowest flame behind the Hub's gas figure comes from (an OpenTherm boiler), else nothing."""
+    from .burner_load import is_rough
+    from .heating_link import burner_least
+    least = burner_least(hub)
+    return {"burner_least_source": least.source, "burner_least_rough": is_rough(least)} if least is not None else {}
+
+
 class _Scoreboard:
     """Mixin: the hub's scoreboard while the E32 reports; available while the E32 is online, with or without a figure."""
 
@@ -231,6 +239,8 @@ class ScoreboardHouseSensor(_Scoreboard, HubEntity, SensorEntity):
             result["degree_days"] = number((shown or {}).get("degree_days"), 0, 100)
             if (hours := number((shown or {}).get("observed_h"), 0, 48)) is not None:
                 result["observed_hours"] = hours
+        if self.key in ("heating_gas_yesterday", "gas_per_degree_day"):
+            result.update(least_attributes(self.hub))
         reason = (OTHER_DAY if older else PARTIAL_DAY if self.key == "gas_per_degree_day" and partial_day(shown)
                   else NOT_MEASURED)
         return _with_reason(result, self.native_value, reason)

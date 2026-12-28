@@ -18,6 +18,8 @@ import re
 from .energy_input import BOILER_KW_LIMITS, CONF_BOILER_KW
 
 DEFAULT_KW = 22.0
+# 1.4.14, OpenTherm: up to 1.4.13 this measured power came out up to twice too high there; compare it with the type plate.
+GAS_METER_OPENTHERM = "gas_meter_opentherm"
 SOURCES = ("set", "gas_meter", "boiler", "product", "default")
 # Only types whose nominal heating power is in the name and certain; the E32 may only know a product group.
 KNOWN_PRODUCTS = (
@@ -27,9 +29,13 @@ KNOWN_PRODUCTS = (
 )
 # The word after the number in the House → Energy form, per language (the rest of the sentence is translated).
 BASIS = {
-    "en": {"gas_meter": "measured with your gas meter", "boiler": "reported by the boiler",
+    "en": {"gas_meter": "measured with your gas meter",
+           "gas_meter_opentherm": "measured with your gas meter: compare it with the type plate",
+           "boiler": "reported by the boiler",
            "product": "known for this boiler type", "default": "a default value: check the type plate"},
-    "nl": {"gas_meter": "gemeten met je gasmeter", "boiler": "gemeld door de ketel",
+    "nl": {"gas_meter": "gemeten met je gasmeter",
+           "gas_meter_opentherm": "gemeten met je gasmeter: vergelijk dit met het typeplaatje",
+           "boiler": "gemeld door de ketel",
            "product": "bekend voor dit keteltype", "default": "een standaardwaarde: controleer het typeplaatje"},
 }
 
@@ -69,6 +75,11 @@ def suggestion(options, gas=None, nominal_kw=None, model=None):
     if known is not None:
         return known, "product"
     return DEFAULT_KW, "default"
+
+
+def basis_key(source, opentherm):
+    """The source as the texts name it: the gas meter's figure on an OpenTherm boiler has words of its own."""
+    return GAS_METER_OPENTHERM if source == "gas_meter" and opentherm else source
 
 
 def basis(source, language, model=None):

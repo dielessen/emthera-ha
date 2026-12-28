@@ -1,3 +1,108 @@
+# HA 1.4.14
+<!-- user-release-notes:v2:en -->
+
+This goes with Hub 1.4.14. It was only tested on a simulated Hub, not on a real system.
+
+Needs Home Assistant 2026.10.0 or newer.
+
+## New
+
+- Set a manifold's highest water, if the Hub offers it.
+- With floor heating and highest water above 60 °C, Emthera asks to set 60 °C.
+- Raised that water, with radiators and Smart warm-up? "Learn again" is advised.
+- A room not warm enough is shown, with advice.
+- A week program time can set a room's state.
+- With most OpenTherm boilers chosen on the Hub, "Status and faults" lists fault codes.
+- If the Hub stops controlling your boiler, boiler fault recipients get a phone message.
+- So does a device on the Hub's address for 30 minutes, even on Hub 1.4.13.
+- "Control again" shows when it can help.
+- Choose your own supply and return sensors in Settings, Heating and boiler.
+- The heating ignores them.
+- Zigbee valves and thermometers paired on the Hub show in Emthera.
+- A Zigbee thermometer can be a room's source. See "State" and "Last heard".
+- A Zigbee valve uses its own sensor, so the room can get warmer or colder than you chose.
+- After a restore, Emthera names Zigbee devices to pair again.
+- During a radio chip update, the Hub refuses a Bluetooth search and says why.
+- Emthera says when a new version is too large for the Hub.
+- "Radio chip software" can offer an update. You only need it for Zigbee.
+
+## Changed
+
+- A sensor "Reason" now has `warm_up_watching` ("Would warm up") and `away_return_watching` ("Back soon").
+- They replace `warm_up` and `away_return` while the Hub does not control the boiler.
+- `hot_water` and `boiler_pause` are then hidden, also with a lost reading or silent OpenTherm boiler.
+- "Smart warm-up start" then has no time, see `would_start`.
+- `start_now` is then false, see `would_start_now`.
+- `warming_up_for` is then empty, see `would_warm_up_for`.
+- While the Hub watches or has stopped, no screen says it heats.
+- Waiting for a new confirmation below 8 °C, the Hub runs the boiler low. Screens say so.
+- Without boiler contact, a room that wants heat says "Wants heat".
+- An automation on `hvac_action` then sees "idle".
+- A silent EMS boiler shows no "Heating" or burner, and "Boiler activity" is Unknown.
+- A room off by week program shows "Auto", not "Off".
+- Choosing `auto` then does not switch it on, `turn_on` does.
+- "Comfort style" is gone. It did nothing to the heating.
+- Automations using it stop working.
+- In Settings, a holiday without end date gets one a week ahead.
+- When linking the Hub, MQTT fields are under "More".
+- Before boiler wire work, screens ask to unplug the boiler.
+- Attributes have names, most codes read as words. Automation values are the same.
+- The boiler fault message is on by default.
+- A room sensor without unit counts as °C. After ten minutes a repair asks you to fix it.
+- With Zigbee, a radio chip still for ten minutes gives "The radio chip is not running".
+- "Radio chip software" then says "Not running", or "Unknown" if unsure it is current.
+- A supply or return sensor without unit does not count.
+- No night advice when the week program had a room off.
+- As in 1.4.13, the forecast plan does not steer the heating.
+- OpenTherm shows more gas, as the burner's lowest setting now counts. The boiler uses no more.
+- OpenTherm gas can say "rough estimate". No night saving or gas per room.
+- A quiet Zigbee2MQTT or ESPHome thermometer counts ten hours, not three.
+  Its device must report humidity, pressure, battery or voltage. After three hours of asking heat,
+  or with a second working thermometer, three hours stays.
+- If a quiet thermometer reads too low, a floor without its own limit can get too warm.
+- If it sticks at 01:00, we calculated about 2 °C above target, 5 at worst. Before, at most about 1 °C.
+
+## New names
+
+Entity IDs and history stay.
+
+- "Floor circuit" is now "Manifold". "Radiator circuit" is now "Radiator group".
+- A room's "Heating" choice is now "State". "Heats along" is now "Heat along only".
+- "Water temperature by weather compensation" is now "Water temperature for the weather".
+- "Gas for heating yesterday (boiler's estimate)" is now "Heating gas yesterday (estimate)".
+- "Outdoor temperature" is now "Outside temperature".
+- "Warm on time yesterday (minutes late)" is now "Late warm-up yesterday".
+- "Hot water enabled" is now "Hot water on the boiler".
+- "Bluetooth sensors on the Hub" is now "Sensors on the Hub".
+
+## Fixed
+
+- Emthera no longer logs an error every ten minutes, or start-up warnings.
+- The MQTT user name stays after a refused login.
+- An idle boiler in fault counts no burner time or gas.
+- Daily gas no longer jumps back after a restart.
+- "Who controls the boiler" no longer wrongly names the Hub.
+- Large houses can save all plans, valves and Shelly devices.
+- On-time dots no longer skip a repeated result. "Next time earlier" is gone.
+- OpenTherm: boiler power from your gas meter could be twice too high.
+  Took that number in 1.4.13? Compare it with the type plate.
+
+## Updating
+
+- Update the Hub to 1.4.14, then Emthera in the Marketplace. Restart. Reload if cards look old.
+- An older Emthera can remove states when you change the week program there.
+- OpenTherm: update both, or gas differs. Night saving stays until the Hub is updated.
+- Pair a Bluetooth valve from 1.4.13 again on the Hub, under Settings, Devices.
+
+## Limitations
+
+- Own sensors, Zigbee in Emthera, the new gas count and the quiet thermometer rule were not tried for real.
+- Zigbee room control was only tried at our desk, with one valve and a simulated boiler.
+- Days gone wrong after a restart do not return.
+- Without the Hub's password, you can miss the message when another thermostat stops the Hub.
+  A shared address message then never comes at once.
+- Pair valves, set the EMS address and choose the boiler on the Hub.
+
 # HA 1.4.13
 <!-- user-release-notes:v2:en -->
 
@@ -314,8 +419,8 @@ Home Assistant 2026.10.0 or newer.
 - Installed 1.4.7 and the move did not complete: update Emthera in the Marketplace and restart Home Assistant. The
   move then runs by itself within a few minutes, or press Submit again under Settings → Devices & services → Add
   integration → Emthera. It takes about half a minute.
-- Not moved yet: the steps are in the manual, section 9.4:
-  https://github.com/dielessen/emthera-ha/blob/main/docs/INSTALL.md#94-update-from-the-release-before-the-rename-146-and-older
+- Not moved yet: the steps are on the front page of the old repository:
+  https://github.com/dielessen/openthermostat-ha
 - Needs Home Assistant 2026.10.0 or newer, with the MQTT integration. Tested on Home Assistant 2026.10.0, 2026.10.4
   and 2026.11.1.
 
@@ -367,8 +472,8 @@ Updating.
 
 ## Updating
 
-You do not update, you move. The steps are in the manual, section 9.4:
-https://github.com/dielessen/emthera-ha/blob/main/docs/INSTALL.md#94-update-from-the-release-before-the-rename-146-and-older
+You do not update, you move. The steps are on the front page of the old repository:
+https://github.com/dielessen/openthermostat-ha
 
 - Add the new repository to the Marketplace by link, install Emthera and
   restart Home Assistant; the old actions (`open_thermostat.…`) keep working

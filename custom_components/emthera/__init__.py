@@ -661,6 +661,9 @@ async def async_remove_entry(hass, entry):
     # What the shared bookkeeping kept for it: the Repairs groups and the information notes (R4-31).
     from .issue_sync import forget_entry
     forget_entry(hass, entry.entry_id)
+    # Which quiet thermometers fell away (heating_link.source_life, 1.4.14): it outlives a reload, not the entry.
+    from .heating_link import forget_source_life
+    forget_source_life(hass, entry.entry_id)
     from .metrics_reports import async_forget_entry
     await async_forget_entry(hass, entry.entry_id)
     # The password the E32 refused and the last room-group repair: both outlive a reload on purpose,

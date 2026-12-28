@@ -1,14 +1,13 @@
 name: Boiler profile (tester program)
-description: Share what your E32 heard from your boiler, so this boiler model can be tested and verified.
+description: Share what your Hub heard from your boiler, so this boiler model can be tested and verified.
 title: "Boiler profile: "
 labels: ["boiler-profile"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for testing OpenThermostat with your boiler. Home Assistant prepared this form for you
-        (Configure → Advanced and diagnostics → Tester program → Share result). Nothing was sent by itself:
-        you decide what you post here.
+        Thank you for testing Emthera with your boiler. The tester run is in Settings → Installation → Tester
+        program on the Emthera dashboard. Nothing is sent by itself: you decide what you post here.
 
         **Before you post, please know:** a bus recording holds the messages on your boiler's cable. They
         include **room temperatures and the clock of your thermostat**, the boiler's temperatures and
@@ -16,7 +15,15 @@ body:
         public.
 
         A check runs on this issue by itself and answers with one comment. A maintainer then reviews it
-        (`docs/modern-thermostat/boiler-control/REVIEW.md`). Nothing changes in OpenThermostat by itself.
+        (`docs/modern-thermostat/boiler-control/REVIEW.md`). Nothing changes in Emthera by itself.
+  - type: input
+    id: firmware
+    attributes:
+      label: Version of the Hub's software
+      description: As the Hub's About page or Home Assistant shows it, for example v1.4.14.
+      placeholder: v1.4.14
+    validations:
+      required: true
   - type: textarea
     id: summary
     attributes:
@@ -47,10 +54,10 @@ body:
     attributes:
       label: Photos of the boiler
       description: |
-        Please add a photo of the boiler's type plate and a photo of the boiler's display next to the E32
+        Please add a photo of the boiler's type plate and a photo of the boiler's display next to the Hub's
         "My boiler" page, taken at the same moment. The review needs them: the type plate confirms the model,
-        and the display shows whether the E32 reads the boiler's values correctly.
-      placeholder: Drop the photo of the type plate and the photo of the display next to the E32 page here.
+        and the display shows whether the Hub reads the boiler's values correctly.
+      placeholder: Drop the photo of the type plate and the photo of the display next to the page of the Hub here.
   - type: textarea
     id: notes
     attributes:

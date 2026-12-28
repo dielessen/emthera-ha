@@ -53,6 +53,7 @@ from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 
+from . import zigbee_devices as zigbee
 from .const import DOMAIN
 from .failure_log import coded_error
 from .heating_link import ROOM_ID, RoomEntity, add_options, heating_hub, label, track_entities
@@ -86,12 +87,13 @@ MAX_NAME = 64
 HEALTH = ("ok", "low_battery", "offline", "unknown", "message_too_large")
 TOO_LARGE = "message_too_large"
 # A BLU Gateway valve's route problem in its room document (TrvControl.h "link").
-# 1.4.13 (directly paired valves): radio (the radio chip cannot do anything now: as "gateway", the way to the valve is down),
+# 1.4.13 (directly paired valves): radio (the way to the valve is down, as "gateway": since 1.4.14 Bluetooth of the Hub itself,
+# for a Zigbee valve the radio chip or Zigbee), own_network (1.4.14: the Hub broadcasts its own Wi-Fi network, at most 15 minutes),
 # update (the valve lacks the data of software 1.5.0 and was let go), not_paired, pairing_lost, budget (the day's
-# connections are used up: information only, no problem) and no_answer.
-DIRECT_LINKS = ("radio", "update", "not_paired", "pairing_lost", "budget", "no_answer", "listening_off")
+# connections are used up: information only, no problem) and no_answer. 1.4.14: stays_off, a Zigbee valve that answers and stays off.
+DIRECT_LINKS = ("radio", "own_network", "update", "not_paired", "pairing_lost", "budget", "no_answer", "stays_off", "listening_off")
 LINKS = ("gateway", "silent", "missing", "unpaired", "unknown", *DIRECT_LINKS)
-NOTE_LINKS = ("budget",)  # a link that is a note, not a problem
+NOTE_LINKS = ("budget", "own_network")  # a link that is a note, not a problem
 ENTITY_KEYS = ("valve_position", "valve_battery", "valve_problem", "valve_control")
 # A room with one temperature source is no Repairs item (1.4): the room form's help text says what it means.
 ISSUES = ("valve_offline", "valve_gateway_silent", "valve_not_found")
@@ -369,7 +371,9 @@ def direct_valves(answer):
     devices = answer.get("devices") if type(answer) is dict else None
     found = []
     for device in devices if type(devices) is list else []:
-        name = device.get("name") if type(device) is dict else None
+        if type(device) is not dict or device.get("tech", "bluetooth") != "bluetooth":
+            continue  # 1.4.14: a Zigbee valve has its room on the Hub, not in the valve record (zigbee_devices.py)
+        name = device.get("name")
         if (not is_direct(name) or device.get("state") != "paired" or device.get("row") not in (None, GATEWAY_MODEL)
                 or any(v["name"] == name for v in found)):
             continue
@@ -431,9 +435,10 @@ def link_notes(room):
 
 
 def only_direct(room):
-    """True when a room has valves and every one is paired straight with the Hub: none of them reports an opening."""
+    """True when a room has valves and every one is paired straight with the Hub (over Bluetooth or Zigbee): none of them
+    reports an opening."""
     valves = (room or {}).get("valves") or []
-    return bool(valves) and all(type(v) is dict and is_direct(v.get("name")) for v in valves)
+    return bool(valves) and all(type(v) is dict and (is_direct(v.get("name")) or zigbee.is_valve(v)) for v in valves)
 
 
 # A BLU Gateway valve in a sentence: the E32 knows it as g<n>:<id> (the room's own name says where it is).
@@ -445,29 +450,33 @@ LINK_TEXT = {
     "en": {"gateway": "the BLU Gateway does not answer", "silent": "the valve has not reported to the gateway",
            "missing": "the gateway does not know this valve", "unpaired": "the valve is not paired with the gateway",
            "unknown": "the gateway is not among the Hub's Shelly devices",
-           **{"radio": "The radio chip of the Hub is not working now, so this valve gets no new temperature. Wait a moment. "
-                       "If it stays like this, look at Software update on the Hub.",
+           **{"radio": "Bluetooth of the Hub is not working now, so this valve gets no new temperature. If it stays like this, "
+                       "restart the Hub.",
+              "own_network": "The Hub is broadcasting its own Wi-Fi network. This valve gets temperatures again once the Hub is on your network.",
               "update": "This valve has software that is too old, so it is no longer paired with the Hub. Update the valve with "
                         "the Shelly app, then pair it again on the Hub.",
               "not_paired": "This valve is no longer paired with the Hub. Pair it again on the Hub.",
               "pairing_lost": "This valve is no longer paired with the Hub. Pair it again on the Hub.",
-              "budget": "The Hub has already adjusted this valve many times today and waits until tomorrow, to save the battery. "
+              "budget": "The Hub does not adjust this valve any more today, to save the battery. "
                         "The valve keeps its last temperature. You do not need to do anything.",
-              "no_answer": "The Hub tried twice in a row to send this valve a command and got no answer. Check its battery. If that does not help, the valve may be too far from the Hub.",
-              "listening_off": "The Hub is not listening to Bluetooth now, so it does not hear this valve. Under Settings → System → Network → Advanced on the Hub, set the Bluetooth scan time to 1 or more."}},
+              "no_answer": "The Hub sent this valve a command twice in a row and got no answer. Check the battery of the valve. If that does not help, the valve may be too far from the Hub.",
+              "stays_off": "This valve is off and does not take what the Hub sets. Switch it on again at the valve itself.",
+              "listening_off": "The Hub is not listening to Bluetooth now. Under Settings → System → Network → Advanced on the Hub, set the Bluetooth scan time to 30 seconds."}},
     "nl": {"gateway": "de BLU Gateway antwoordt niet", "silent": "de kraan heeft zich niet bij de gateway gemeld",
            "missing": "de gateway kent deze kraan niet", "unpaired": "de kraan is niet gekoppeld aan de gateway",
            "unknown": "de gateway staat niet bij de Shelly-apparaten van de Hub",
-           **{"radio": "De radiochip van de Hub werkt nu niet, dus deze kraan krijgt geen nieuwe temperatuur. Wacht even. "
-                       "Blijft het zo, kijk dan op de Hub bij Software bijwerken.",
+           **{"radio": "Bluetooth van de Hub werkt nu niet, dus deze kraan krijgt geen nieuwe temperatuur. Blijft dat zo, start de "
+                       "Hub dan opnieuw.",
+              "own_network": "De Hub zendt nu zijn eigen wifi-netwerk uit. Deze kraan krijgt weer temperaturen zodra de Hub op je eigen netwerk zit.",
               "update": "Deze kraan heeft te oude software en is daarom niet meer aan de Hub gekoppeld. Werk de kraan bij met de "
                         "app van Shelly en koppel hem daarna opnieuw op de Hub.",
               "not_paired": "Deze kraan is niet meer aan de Hub gekoppeld. Koppel hem opnieuw op de Hub.",
               "pairing_lost": "Deze kraan is niet meer aan de Hub gekoppeld. Koppel hem opnieuw op de Hub.",
-              "budget": "De Hub heeft deze kraan vandaag al vaak bijgestuurd en wacht tot morgen, om de batterij te sparen. "
+              "budget": "De Hub stuurt deze kraan vandaag niet meer bij, om de batterij te sparen. "
                         "De kraan houdt zijn laatste temperatuur. Je hoeft niets te doen.",
-              "no_answer": "De Hub probeerde twee keer achter elkaar deze kraan een opdracht te sturen en kreeg geen antwoord. Controleer de batterij. Helpt dat niet, dan staat de kraan misschien te ver van de Hub.",
-              "listening_off": "De Hub luistert nu niet naar Bluetooth en hoort deze kraan daarom niet. Zet bij Instellingen → Systeem → Netwerk → Geavanceerd op de Hub de Bluetooth-scantijd op 1 of hoger."}},
+              "no_answer": "De Hub stuurde deze kraan twee keer achter elkaar een opdracht en kreeg geen antwoord. Controleer de batterij van de kraan. Helpt dat niet, dan staat de kraan misschien te ver van de Hub.",
+              "stays_off": "Deze kraan staat op uit en neemt de stand van de Hub niet over. Zet hem op de kraan zelf weer aan.",
+              "listening_off": "De Hub luistert nu niet naar Bluetooth. Zet bij Instellingen → Systeem → Netwerk → Geavanceerd op de Hub de Bluetooth-scantijd op 30 seconden."}},
 }
 
 
@@ -476,11 +485,46 @@ DIRECT_SILENT_TEXT = {"en": "The Hub has not heard this valve for a while. Check
                       "nl": "De Hub heeft deze kraan al een tijd niet gehoord. Controleer de batterij. Helpt dat niet, dan staat de kraan misschien te ver van de Hub."}
 
 
+# After a restart of the radio chip a sleeping Zigbee valve joins again only after about an hour (measured 1.4.14).
+AFTER_RESTART = {"en": "After a restart of the radio chip a valve can stay away for over an hour.",
+                 "nl": "Na een herstart van de radiochip kan een kraan ruim een uur wegblijven."}
+
+
 def link_sentence(texts, name, link):
-    """The plain words of a valve's route problem; a valve b1 to b8 never speaks of a gateway."""
-    if link == "silent" and is_direct(name):
+    """The plain words of a valve's route problem; a valve paired straight with the Hub never speaks of a gateway, and a Zigbee
+    valve never of Bluetooth."""
+    if link == "radio" and zigbee.is_name(name):
+        return zigbee.PROBLEMS["nl" if texts is LINK_TEXT["nl"] else "en"]["radio"]
+    if link == "silent" and (is_direct(name) or zigbee.is_name(name)):
         return DIRECT_SILENT_TEXT["nl" if texts is LINK_TEXT["nl"] else "en"]
+    if link == "no_answer" and zigbee.is_name(name):
+        return texts[link] + " " + AFTER_RESTART["nl" if texts is LINK_TEXT["nl"] else "en"]
     return texts[link]
+
+
+# 1.4.14 (HA2): the same problems in a few words, for the valve's own line in a room and on Diagnostics: what it is and what you do.
+LINK_SHORT = {
+    "en": {"gateway": "the BLU Gateway does not answer, check its power", "silent": "not heard, check its battery",
+           "missing": "the gateway does not know it, pair it in the Shelly app", "unpaired": "not paired, pair it in the Shelly app",
+           "unknown": "the gateway is not on the Hub, add it there", "radio": "Bluetooth does not work now, restart the Hub",
+           "update": "its software is too old, update it in the Shelly app", "not_paired": zigbee.SHORT["en"]["pair_again"],
+           "pairing_lost": zigbee.SHORT["en"]["pair_again"], "no_answer": "does not answer, check its battery",
+           "stays_off": "off, switch it on again at the valve itself",
+           "listening_off": "not heard, the Hub does not listen to Bluetooth"},
+    "nl": {"gateway": "de BLU Gateway antwoordt niet, controleer zijn stroom", "silent": "niet gehoord, controleer de batterij",
+           "missing": "de gateway kent hem niet, koppel hem in de Shelly-app", "unpaired": "niet gekoppeld, koppel hem in de Shelly-app",
+           "unknown": "de gateway staat niet op de Hub, voeg hem daar toe", "radio": "Bluetooth werkt nu niet, start de Hub opnieuw",
+           "update": "zijn software is te oud, werk hem bij in de Shelly-app", "not_paired": zigbee.SHORT["nl"]["pair_again"],
+           "pairing_lost": zigbee.SHORT["nl"]["pair_again"], "no_answer": "antwoordt niet, controleer de batterij",
+           "stays_off": "staat op uit, zet hem op de kraan zelf weer aan",
+           "listening_off": "niet gehoord, de Hub luistert niet naar Bluetooth"}}
+
+
+def link_short(lang, name, link):
+    """The few words of a valve's problem, or None without one."""
+    if link == "radio" and zigbee.is_name(name):
+        return zigbee.SHORT[lang]["radio"]
+    return LINK_SHORT[lang].get(link)
 
 
 # The Valves open sensor's note for such a valve (1.3: the E32 decides, the valve opens and closes; never "regulates
@@ -488,11 +532,14 @@ def link_sentence(texts, name, link):
 POSITION_NOTE = {"en": "Driven by temperature; the position cannot be read",
                  "nl": "Gestuurd op temperatuur; de stand is niet uit te lezen"}
 # 1.4.2 (plan 3.1, one role per valve): why the Valve control switch stays off (CONTRACT-1.4.2 device_two_roles, EN).
-TWO_ROLES_TEXT = "A device can be the room's setting device or a radiator valve the Hub drives, not both. Choose one."
+TWO_ROLES_TEXT = "You set the room with a device, or the Hub drives it as a valve. Choose one of the two."
 # 1.4.2 (HC-11): a valve Home Assistant drives (ha_climate) that reports no opening, such as a Sonoff TRV in ZHA, gets
 # the target and regulates on its own sensor: the same kind of note, in the panel and the Valves open attribute.
 SELF_REGULATING_NOTE = {"en": "Regulates itself to the target; the position cannot be read",
-                        "nl": "Regelt zichzelf naar het doel; de stand is niet uit te lezen"}
+                        "nl": "Regelt zichzelf naar de gewenste temperatuur. De stand is niet uit te lezen"}
+# 1.4.14 (B13): a Zigbee valve gets the target and regulates on its own sensor. The same sentence as the Hub's Devices page.
+OWN_SENSOR_NOTE = {"en": "This valve regulates with its own temperature sensor.",
+                   "nl": "Deze kraan regelt met zijn eigen temperatuursensor."}
 # 1.3 (NEXT-RELEASE 1f): the temperature the E32 gave such valves, and in a mixed room how many there are, as
 # sentences the dashboard's valve tile shows (state_content).
 SET_TO_TEXT = {"en": ("Set to {t} °C", "Set to {t} °C (lowest setting)"),
@@ -513,6 +560,8 @@ def shown_name(name, lang="en", labels=None):
         return labels[name]
     if is_direct(name):
         return DIRECT_VALVE_TEXT.get(lang, DIRECT_VALVE_TEXT["en"]).format(n=name[1:])
+    if zigbee.is_name(name):
+        return zigbee.shown_name(name, "valve", lang)
     match = GATEWAY_NAME.fullmatch(name) if type(name) is str else None
     if match is None:
         return name
@@ -525,6 +574,7 @@ def driven(room):
     shortened = (room or {}).get("trimmed") is True  # 1.4.5: a shortened room may have lost a valve's model
     return [v for v in (room or {}).get("valves", []) if type(v.get("position_pct")) not in (int, float) and (
         v.get("model") in NO_POSITION_MODELS or v.get("model") == HA_MODEL and v.get("health") in ("ok", "low_battery")
+        or zigbee.is_valve(v)
         or v.get("model") == GATEWAY_MODEL and is_direct(v.get("name"))  # 1.4.13: a directly paired valve sends no position
         or shortened and "model" not in v and type(v.get("setpoint_c")) in (int, float))]
 
@@ -538,7 +588,9 @@ def position_note(room, lang="en"):
     """The note on the valves of a room document that report no opening, or None: the E32's ("Driven by temperature;
     …"), Home Assistant's ("Regulates itself to the target; …"), or both."""
     found = driven(room)
-    notes = ([POSITION_NOTE.get(lang, POSITION_NOTE["en"])] if any(v.get("model") != HA_MODEL for v in found) else [])         + ([SELF_REGULATING_NOTE.get(lang, SELF_REGULATING_NOTE["en"])] if self_regulating(room) else [])
+    notes = [text.get(lang, text["en"]) for text, there in (
+        (POSITION_NOTE, any(v.get("model") != HA_MODEL and not zigbee.is_valve(v) for v in found)),
+        (SELF_REGULATING_NOTE, bool(self_regulating(room))), (OWN_SENSOR_NOTE, any(map(zigbee.is_valve, found)))) if there]
     return " · ".join(notes) or None
 
 
@@ -655,7 +707,9 @@ def valve_attributes(room, status_room=None, hass=None, labels=None):
     reports now), then own_sensor, put_back, ok.
 
     SH-NAME-4: ``label`` is the one name the E32 shows for a BLU Gateway valve (its owner's name, else its standard text;
-    ``labels`` from e32_devices.valve_labels), only for a valve whose name is known: the key ``name`` ("g1:200") stays."""
+    ``labels`` from e32_devices.valve_labels), only for a valve whose name is known: the key ``name`` ("g1:200") stays.
+
+    1.4.14 (HA2): ``problem``: what is wrong with the way to the valve and what you do, in a few words (LINK_SHORT); only with one."""
     found = {id(v) for v in driven(room)}
     own_program = own_program_names(hass, room)
     given = set_to(room, status_room) if found else None
@@ -675,6 +729,7 @@ def valve_attributes(room, status_room=None, hass=None, labels=None):
                     "battery": _number(v.get("battery_pct")),
                     "held": state, "held_count": count, "held_at": at,
                     **({"bytes": size} if size is not None else {}),
+                    **({"problem": short} if (short := link_short(language(hass), v.get("name"), v.get("link"))) else {}),
                     **({"label": labels[v.get("name")]} if labels and labels.get(v.get("name")) else {})})
     return {"valves": out,
             "control": room.get("control"), "degraded": room.get("degraded"), "single_source": room.get("single_source"),
@@ -711,8 +766,8 @@ class ValveEntity(RoomEntity):
                 if match is not None and gateways.get(int(match.group(1))):
                     valve["gateway_label"] = gateways[int(match.group(1))]
         found = driven(self.valves)
-        own = [shown_name(v["name"], lang, labels) for v in found if v.get("model") != HA_MODEL]
-        itself = [shown_name(v["name"], lang, labels) for v in found if v.get("model") == HA_MODEL]
+        itself = [shown_name(v["name"], lang, labels) for v in found if v.get("model") == HA_MODEL or zigbee.is_valve(v)]
+        own = [shown_name(v["name"], lang, labels) for v in found if v.get("model") != HA_MODEL and not zigbee.is_valve(v)]
         if found:  # these valves are not in the average: say why, and what they were given, in words
             if own:
                 attributes["driven_by_temperature"] = own
@@ -868,11 +923,13 @@ def _valve_rooms(hub):
         room = hub.rooms.get(room_id)
         if room is not None and valves.get("valves"):
             yield room_id, room
-    if hub.status is None:
+    if hub.status is None or hub.zigbee_supported is None:
         # 1.4.2 (HC-03): while the E32's status is not known (Home Assistant started while it is offline), a room's
         # valve entities that existed are made again (heating_link.entity_was_there), unavailable until it reports.
         from .heating_link import entity_was_there
         for room_id, room in hub.known_rooms.items():
+            if hub.status is not None and (hub.valves.get(room_id) or not zigbee.valve_entities_wait(hub, room_id)):
+                continue  # 1.4.14: the Hub is heard, but its Zigbee valves were not asked yet: only a room that may have them
             if entity_was_there(hub, f"e32_room_{room_id}_valve_position") or entity_was_there(
                     hub, f"e32_room_{room_id}_valve_battery"):
                 yield room_id, room
@@ -880,7 +937,8 @@ def _valve_rooms(hub):
 
 def wanted_sensors(hub):
     for room_id, room in _valve_rooms(hub):
-        if not only_direct(hub.valves.get(room_id)):  # 1.4.13: directly paired valves send no position: nothing to show
+        doc = hub.valves.get(room_id)
+        if not only_direct(doc) and not (doc is None and zigbee.valve_entities_wait(hub, room_id)):  # 1.4.13: directly paired valves send no position: nothing to show
             yield ("valve", room_id, "position"), lambda room=room: ValvePositionSensor(hub, room)
         yield ("valve", room_id, "battery"), lambda room=room: ValveBatterySensor(hub, room)
 
@@ -893,6 +951,9 @@ def wanted_binary_sensors(hub):
 def wanted_switches(link):
     def wanted(hub):
         for room_id, room in _valve_rooms(hub):
+            doc = hub.valves.get(room_id)
+            if zigbee.only_valves(doc) or doc is None and zigbee.valve_entities_wait(hub, room_id):
+                continue  # 1.4.14: Zigbee valves alone: the Hub keeps no valve control for them
             yield ("valve", room_id, "control"), lambda room=room: ValveControlSwitch(hub, room, link)
     return wanted
 
@@ -923,7 +984,9 @@ def sync_issues(hass, entry, hub, raised):
         # 1.4.2: a low battery is no Repairs item (the Batteries list and the battery message, device_battery.py).
         gone = [n for n, h in problems(valves) if h == "offline"]
         if gone:
-            wanted[issue_id("valve_offline", entry, room_id)] = ("valve_offline", ir.IssueSeverity.WARNING,
+            # HA12: that the room keeps heating is said only of a room that heats and has a reading now.
+            heats = room.get("state") == "active" and room.get("status") in ("ok", "fallback")
+            wanted[issue_id("valve_offline", entry, room_id)] = ("valve_offline" if heats else "valve_offline_room", ir.IssueSeverity.WARNING,
                                                                  {"room": name, "valves": ", ".join(
                                                                      shown_name(n, lang, labels) for n in gone)})
         # BLU Gateway valves: a gateway that does not answer (one issue for the house, below), a valve the
@@ -937,6 +1000,10 @@ def sync_issues(hass, entry, hub, raised):
     if silent_gateway:
         wanted[f"valve_gateway_silent_{entry.entry_id}"] = ("valve_gateway_silent", ir.IssueSeverity.WARNING,
                                                             {"valves": ", ".join(silent_gateway)})
+    lost = zigbee.pairing_lost(hub)  # HA1
+    if lost is not None:
+        wanted[f"{zigbee.GONE_ISSUE}_{entry.entry_id}"] = (zigbee.GONE_ISSUE, ir.IssueSeverity.WARNING,
+                                                           {"meanwhile": zigbee.MEANWHILE[lang].get(lost, "")})
     for issue in [i for i in raised if i not in wanted]:
         ir.async_delete_issue(hass, DOMAIN, issue)
         raised.discard(issue)
@@ -987,16 +1054,25 @@ def remove_stale_entities(hass, entry, hub):
     else:
         return
     keep = set(listed)
+    with_zigbee = set(zigbee.room_devices(hub)) if hub.zigbee_supported else set()
     head = f"{hub.prefix}_e32_room_"
-    registry = er.async_get(hass)
-    for record in er.async_entries_for_config_entry(registry, entry.entry_id):
-        uid = record.unique_id or ""
-        if record.platform != DOMAIN or not uid.startswith(head):
-            continue
+    registry, waits = er.async_get(hass), {}
+    records = [r for r in er.async_entries_for_config_entry(registry, entry.entry_id)
+               if r.platform == DOMAIN and (r.unique_id or "").startswith(head)]
+    for record in records:  # asked of every room before anything goes: the answer reads the very records that go below
+        uid = record.unique_id
+        if uid.endswith("_valve_battery") or uid.endswith("_valve_problem"):
+            room_id = uid[len(head):-len("_valve_battery")]
+            if room_id not in waits:
+                waits[room_id] = room_id in with_zigbee or zigbee.valve_entities_wait(hub, room_id)
+    for record in records:
+        uid = record.unique_id
         rest = uid[len(head):]
         for key in ENTITY_KEYS:
             room_id = rest[:-len(key) - 1] if rest.endswith("_" + key) else None
             if room_id and ROOM_ID.fullmatch(room_id) and room_id not in keep:
+                if key in ("valve_battery", "valve_problem") and waits[room_id]:
+                    break  # 1.4.14: Zigbee valves are not in the plan's list; the answer that names them may still have to come
                 registry.async_remove(record.entity_id)
                 break
 

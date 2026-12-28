@@ -20,6 +20,12 @@ reset times are checked by the room form's own rules (e32_room_flow.valid_resets
 an E32 without reset times (before 1.4) never gets the key, nor one without the room's Smart warm-up its key.
 ``expected`` is the program the card loaded (1.4) or {"schedule", "resets", "smart_warm_up"} as it loaded them
 (1.4.1): a save only goes through while each of them is still as loaded.
+
+1.4.14 (GitHub #6): a switch point may also set the room's state (program_states). The card gets each room's states
+as the Hub writes them and sends them with every save, moved along with their switch points. A card from before 1.4.14
+that is still open sends none: its save goes through while every state keeps its switch point, and is refused
+("states_unknown") when one would lose it, so an On never goes unnoticed. The answer to a save is read back: the
+new program may give the room another state at once (``state_now``).
 """
 from __future__ import annotations
 
@@ -30,22 +36,25 @@ from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError
 
+from . import program_states
 from .const import DOMAIN
 from .heating_link import heating_hub
 from .e32_comfort import comfort_options, program_levels
+from .hub_controls import hub_watches_along
 from .e32_room_flow import (CELSIUS, SMART_WARM_UP_FEATURE, SMART_WARM_UP_FIELD, FlowError, resets_supported,
                             valid_resets)
 from .room_levels import room_levels, supported, valid_levels
 from .room_plan import has_room_plan, plan_room
 
 MAX_POINTS = 6
-CARD_URL = "/emthera/e32-week-card-1.4.13.js"
-EDITOR_URL = "/emthera/week-editor-1.4.13.js"
+CARD_URL = "/emthera/e32-week-card-1.4.14.js"
+EDITOR_URL = "/emthera/week-editor-1.4.14.js"
 # RoomPlanLink failures -> the short codes the card explains in plain words.
 FAILURES = {"room_plan_changed": "plan_changed", "room_plan_too_large": "plan_too_large",
             "room_plan_storage_full": "storage_full", "room_plan_unconfirmed": "save_unconfirmed",
             "room_plan_room_missing": "room_missing", "room_plan_password": "password_changed",
             "room_plan_rejected": "rejected", "room_plan_invalid": "unreachable", "room_plan_unreachable": "unreachable",
+            "e32_no_own_password": "no_own_password",
             # The E32's web sign-ins (room_plan.SIGN_IN_ERRORS): busy for a while, the card retries.
             "e32_session_capacity": "session_capacity", "e32_try_again_later": "try_again_later",
             "e32_no_free_session": "session_capacity"}
@@ -161,16 +170,27 @@ def _levels(room, settings):
 def week_rooms(plan, settings=None):
     """What the card shows: per room its name, limits, fallback, program, levels, reset times and (an E32 that has
     it) its own Smart warm-up; ``features`` says what the card may edit besides the program."""
-    smart = _smart_supported(plan)
+    smart, states = _smart_supported(plan), program_states.supported(plan)
     return {"revision": plan["revision"], "levels_supported": supported(plan),
-            "features": {"resets": resets_supported(plan), "smart_warm_up": smart}, "rooms": [{
+            "features": {"resets": resets_supported(plan), "smart_warm_up": smart,
+                         **({program_states.KEY: True} if states else {})}, "rooms": [{
                 "id": room["id"], "name": room.get("name") or room["id"],
                 "minimum_centi_c": room.get("minimum_centi_c", 500), "maximum_centi_c": room.get("maximum_centi_c", 3000),
                 "fallback_centi_c": room.get("fallback_centi_c", 2000), "setpoint_entity": room.get("setpoint_entity") or "",
                 "schedule": _program(room), "levels": _levels(room, settings),
                 "schedule_levels": room.get("schedule_levels") if room_levels(room) else None,
-                "resets": _resets(room), **({SMART_WARM_UP_FIELD: _smart(room)} if smart else {})}
+                "resets": _resets(room), **({SMART_WARM_UP_FIELD: _smart(room)} if smart else {}),
+                **({program_states.KEY: program_states.room_states(plan, room["id"])} if states else {})}
                 for room in plan["rooms"]]}
+
+
+def _watching(hass, entry_id):
+    """1.4.14: {"watching": the Hub only watches along}, the room screen's rule (hub_watches_along), so the card promises no heat
+    then; {} while the Hub's status is not known or does not say."""
+    status = _link(hass, entry_id).hub.status
+    if type(status) is not dict or type(status.get("mode")) is not str and type(status.get("active")) is not dict:
+        return {}
+    return {"watching": hub_watches_along(status)}
 
 
 def _settings(hass, entry_id):
@@ -201,13 +221,31 @@ async def read_week(hass, entry_id, fresh=False):
         raise WeekError(_code(err)) from None
 
 
+_UNSAID = object()  # a card from before 1.4.14 says nothing about the states
+
+
+def _wanted_states(plan, room_id, week, given):
+    """The room's states to send with this program: the card's, or (a card that does not know them) the stored ones
+    while each keeps its switch point. No program: no states."""
+    if week is None:
+        return None
+    if given is _UNSAID:
+        stored = program_states.room_states(plan, room_id)
+        if not program_states.fits(stored, week):
+            raise WeekError("states_unknown")
+        return stored
+    if not program_states.fits(given, week):
+        raise WeekError("invalid_schedule")
+    return given
+
+
 async def save_week(hass, entry_id, room_id, schedule, expected, levels=None, schedule_levels=None, resets=None,
-                    smart_warm_up=None):
+                    smart_warm_up=None, schedule_states=_UNSAID):
     """Replace one room's program (and, for an E32 with "plan.levels.v1", its levels and the level of each
     point), and with ``resets`` / ``smart_warm_up`` (1.4.1) its reset times and its own Smart warm-up, as one plan
-    change. WeekError("week_changed") when anything ``expected`` names changed since it was loaded."""
+    change; ``schedule_states`` (1.4.14): the states of its switch points (None: none). WeekError("week_changed") when anything ``expected`` names changed since it was loaded."""
     link = _link(hass, entry_id)
-    wanted = []
+    wanted, before = [], []
     guard = expected if type(expected) is dict else {"schedule": expected}
 
     def change(plan):
@@ -216,15 +254,20 @@ async def save_week(hass, entry_id, room_id, schedule, expected, levels=None, sc
         if room is None:
             raise WeekError("room_missing")
         with_resets, with_smart = resets_supported(plan), _smart_supported(plan)
+        with_states = program_states.supported(plan)
         if (_program(room) != guard.get("schedule")
                 or with_resets and "resets" in guard and _resets(room) != guard["resets"]
-                or with_smart and SMART_WARM_UP_FIELD in guard and _smart(room) != guard[SMART_WARM_UP_FIELD]):
+                or with_smart and SMART_WARM_UP_FIELD in guard and _smart(room) != guard[SMART_WARM_UP_FIELD]
+                or with_states and program_states.KEY in guard
+                and program_states.room_states(plan, room_id) != guard[program_states.KEY]):
             raise WeekError("week_changed")
         week = valid_schedule(schedule, room.get("minimum_centi_c", 500), room.get("maximum_centi_c", 3000))
         if week is None:
             room.pop("schedule", None)  # no program: the room keeps its fallback temperature
         else:
             room["schedule"] = week
+        states = _wanted_states(plan, room_id, week, schedule_states) if with_states else None
+        program_states.place(candidate, room_id, states)
         chosen = valid_levels(levels, room.get("minimum_centi_c", 500), room.get("maximum_centi_c", 3000))
         if supported(plan) and chosen is not None:
             # room_levels.normalize (on every save) makes the marks fit the program, or derives them.
@@ -242,19 +285,20 @@ async def save_week(hass, entry_id, room_id, schedule, expected, levels=None, sc
             room.pop(SMART_WARM_UP_FIELD, None)  # no key: as the house
         elif smart is not None:
             room[SMART_WARM_UP_FIELD] = smart
-        wanted[:] = [week, own, smart]
+        wanted[:], before[:] = [week, own, smart, states], [room.get("state")]
         return candidate
 
     def confirm(stored):
         room = plan_room(stored, room_id)
-        week, own, smart = wanted
+        week, own, smart, states = wanted
         return (room is not None and _program(room) == week and (own is None or _resets(room) == own)
-                and (smart is None or _smart(room) == smart))
+                and (smart is None or _smart(room) == smart) and program_states.room_states(stored, room_id) == states)
     try:
         stored = await link.async_change_plan(change, confirm)
     except HomeAssistantError as err:
         raise WeekError(_code(err)) from None
-    return week_rooms(stored, _settings(hass, entry_id))
+    result, state = week_rooms(stored, _settings(hass, entry_id)), plan_room(stored, room_id).get("state")
+    return {**result, "state_now": state} if state != before[0] else result
 
 
 @websocket_api.websocket_command({vol.Required("type"): "emthera/e32_week/get",
@@ -264,6 +308,7 @@ async def save_week(hass, entry_id, room_id, schedule, expected, levels=None, sc
 async def ws_week_get(hass, connection, msg):
     try:
         result = await read_week(hass, msg["entry_id"], msg.get("fresh", False))
+        result.update(_watching(hass, msg["entry_id"]))
     except WeekError as err:
         connection.send_error(msg["id"], str(err), "The week programs could not be read")
     else:
@@ -281,14 +326,16 @@ async def ws_week_get(hass, connection, msg):
                                   vol.Optional("levels"): vol.Any(None, dict),
                                   vol.Optional("schedule_levels"): vol.Any(None, str),
                                   vol.Optional("resets"): list,
-                                  vol.Optional("smart_warm_up"): vol.In(SMART_WARM_UP_CHOICES)})
+                                  vol.Optional("smart_warm_up"): vol.In(SMART_WARM_UP_CHOICES),
+                                  vol.Optional("schedule_states"): vol.Any(None, str)})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_week_save(hass, connection, msg):
     try:
         result = await save_week(hass, msg["entry_id"], msg["room_id"], msg["schedule"], msg["expected"],
                                  msg.get("levels"), msg.get("schedule_levels"), msg.get("resets"),
-                                 msg.get("smart_warm_up"))
+                                 msg.get("smart_warm_up"), msg.get("schedule_states", _UNSAID))
+        result.update(_watching(hass, msg["entry_id"]))
     except WeekError as err:
         connection.send_error(msg["id"], str(err), "The week program was not saved")
     else:

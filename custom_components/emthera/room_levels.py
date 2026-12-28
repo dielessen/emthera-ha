@@ -60,9 +60,11 @@ def room_levels(room):
 
 def normalize(plan):
     """The plan as HA posts it: levels (and a room's own away temperature, room_away) only for an E32
-    that stores them, marks that fit each program, and without the read-only "features"."""
-    from . import room_away
+    that stores them, marks that fit each program, the states of the switch points only for a Hub that knows them
+    (program_states), and without the read-only "features"."""
+    from . import program_states, room_away
     keep = supported(plan)
+    program_states.normalize(plan, program_states.supported(plan))
     room_away.normalize(plan, room_away.supported(plan))
     plan.pop("features", None)
     for room in plan.get("rooms", []):

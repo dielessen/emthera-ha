@@ -6,6 +6,7 @@ import logging
 
 import probatio as vol
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 
 from .const import DOMAIN
@@ -583,6 +584,8 @@ class ControllerSetupFlow:
         if error is not None:
             errors["base"] = form_error(error, mqtt_fields)
         if user_input is not None:
+            # The MQTT fields come inside the folded section "More"; the flow reads them as one form.
+            user_input = {**user_input, **user_input.get("more", {})}
             try:
                 address = controller_address(user_input["address"])
                 self._controller_form_address = address
@@ -599,6 +602,8 @@ class ControllerSetupFlow:
                 if mqtt_fields:
                     typed = user_input.get("mqtt_broker")
                     self._controller_form_broker = typed.strip() if type(typed) is str and typed.strip() else None
+                    name = user_input.get("mqtt_username")
+                    self._controller_form_username = name.strip() if type(name) is str and name.strip() else None
                     login = _mqtt_login(user_input)
                 elif _mqtt_typed(user_input):
                     # The form had the fields, and meanwhile the Hub began to report (R1): nothing is sent; the next
@@ -633,21 +638,31 @@ class ControllerSetupFlow:
             # No retained/suggested/default password is ever returned to a client.
             vol.Optional("password"): selector.TextSelector({"type": "password"}),
         }
-        line = ""
+        line = steps = ""
+        from .options_navigation import async_flow_texts
+        if errors.get("base") == "controller_source_conflict":
+            steps = (await async_flow_texts(self.hass, "hub_link_text")).get("conflict_steps", "")
         if mqtt is not None:
-            from .options_navigation import async_flow_texts
             if mqtt_fields:
-                fields[vol.Optional("mqtt_username")] = str
-                fields[vol.Optional("mqtt_password")] = selector.TextSelector({"type": "password"})
+                more = {}
+                # A typed user name stays after a refusal; a password is never put back.
+                name = getattr(self, "_controller_form_username", None)
+                more[vol.Optional("mqtt_username", description={"suggested_value": name} if name else None)] = str
+                more[vol.Optional("mqtt_password")] = selector.TextSelector({"type": "password"})
                 # R2: the broker address the Hub gets, shown and filled in (2.2: the user need not know it), open to
                 # change; R3: only one the Hub can use, else empty to fill in. A typed one stays after a refusal.
                 shown = getattr(self, "_controller_form_broker", None) or mqtt.hub_text
-                fields[vol.Optional("mqtt_broker", description={"suggested_value": shown} if shown else None)] = str
+                more[vol.Optional("mqtt_broker", description={"suggested_value": shown} if shown else None)] = str
+                # Open when the user needs a field in it: a first pairing (no login known of yet), the Hub said it has
+                # none, an error names one, or one is typed. A Hub linked before got its login then: folded.
+                closed = not (entry.data.get(CONTROLLER_ID) is None or name
+                              or getattr(self, "_controller_hub_without_broker", False) or "mqtt" in errors.get("base", ""))
+                fields[vol.Optional("more")] = section(vol.Schema(more), {"collapsed": closed})
             texts = await async_flow_texts(self.hass, "hub_link_text")
             line = texts.get("mqtt_line" if mqtt_fields else "mqtt_hub_line", "")
         return self.async_show_form(step_id="controller_connection", data_schema=vol.Schema(fields),
             errors=errors, description_placeholders={
-                "mqtt": line, "broker": getattr(self, "_controller_error_broker", None) or ""})
+                "mqtt": line, "steps": steps, "broker": getattr(self, "_controller_error_broker", None) or ""})
 
     def _start_controller_task(self, entry, address, password, *, confirmed_hub=None):
         self._controller_attempt = (address, password)  # kept in this flow only, for the question about another Hub
@@ -817,11 +832,14 @@ class ControllerSetupFlow:
         if user_input is not None:
             return self.async_abort(reason="controller_connection_complete")
         rooms = len(self._controller_result["room_ids"])
+        from .options_navigation import async_flow_texts
+        texts = await async_flow_texts(self.hass, "hub_link_text")
+        words = texts["rooms_one"] if rooms == 1 else texts["rooms_many"].replace("{n}", str(rooms))
         if rooms == 0 and hasattr(self, "async_step_e32_room_add"):
             # A new installation: the next step is its first room (the same dialog goes on).
             return self.async_show_form(step_id="controller_connected_first_room", data_schema=vol.Schema({}))
         return self.async_show_form(step_id="controller_connected", data_schema=vol.Schema({}),
-            description_placeholders={"rooms": str(rooms)})
+            description_placeholders={"rooms": words})
 
     async def async_step_controller_connected_first_room(self, user_input=None):
         """E32 connected without rooms: submit opens the room form (e32_room_flow.py)."""

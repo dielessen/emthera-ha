@@ -134,8 +134,13 @@ class V1FlowMixin:
                 vol.Required(CONF_TOPIC_PREFIX, default=prefix): str,
             }), {"collapsed": True}),
         })
+        again = ""
+        if getattr(self, "source", None) == config_entries.SOURCE_USER and self._async_current_entries():
+            # "Add hub" a second time: whoever only wants to connect the Hub reads the way first.
+            from .options_navigation import async_flow_texts
+            again = (await async_flow_texts(self.hass, "hub_link_text")).get("again", "")
         return self.async_show_form(step_id="installation", data_schema=retained_input_schema(
-            self, schema, user_input), errors=errors)
+            self, schema, user_input), errors=errors, description_placeholders={"again": again})
 
     async def async_step_shadow(self, user_input=None):
         """Not offered in the UI since 1.1.1 (V12-33: no menu leads here, its texts are gone); kept as the
@@ -200,7 +205,8 @@ class V1FlowMixin:
                 except ControllerLinkError as err:
                     # 429 from the E32: all its web sessions in use, or too many attempts.
                     errors["base"] = {"controller_session_capacity": "reauth_session_capacity",
-                                      "controller_try_again_later": "reauth_try_again_later"}.get(
+                                      "controller_try_again_later": "reauth_try_again_later",
+                                      "controller_no_own_password": "reauth_no_own_password"}.get(
                                           str(err), "reauth_unreachable")
                 else:
                     from .e32_access import save_password

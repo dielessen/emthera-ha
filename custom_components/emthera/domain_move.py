@@ -1730,16 +1730,16 @@ _TEXTS = {
     "en": {"title": "Emthera: your installation was moved",
            "plain": "Your installation now runs under the new name Emthera. Nothing was lost: your devices, entities, "
                     "history, settings and automations are the same.",
-           "folder": " The old folder custom_components/open_thermostat is no longer used. Restart Home Assistant once more; "
+           "folder": "\n\nThe old folder custom_components/open_thermostat is no longer used. Restart Home Assistant once more; "
                      "then the old integration can be removed: uninstall OpenThermostat in the Marketplace if you installed "
                      "it there, or delete that folder if you copied it by hand.",
-           "apple": " One thing could not be kept: Apple Home will show the thermostats of this installation as new accessories, "
+           "apple": "\n\nOne thing could not be kept: Apple Home will show the thermostats of this installation as new accessories, "
                     "so their rooms, scenes and automations in Apple Home must be set up again.",
            "plain_kept": "Your installation now runs under the new name Emthera. Your devices, entities, history, settings and "
                          "automations in Home Assistant are the same.",
-           "left": " Files of the previous version that are not its stored data (for example a damaged copy that Home "
+           "left": "\n\nFiles of the previous version that are not its stored data (for example a damaged copy that Home "
                    "Assistant set aside) were left where they are; Emthera does not use them.",
-           "apple_maybe": " One thing could not be checked: Emthera could not read the list of accessories of a HomeKit bridge. "
+           "apple_maybe": "\n\nOne thing could not be checked: Emthera could not read the list of accessories of a HomeKit bridge. "
                           "If that bridge shows the thermostats of this installation in Apple Home, Apple Home will show them as "
                           "new accessories, and their rooms, scenes and automations there must be set up again.",
            "failed_title": "Emthera: the move did not complete",
@@ -1756,18 +1756,18 @@ _TEXTS = {
            "unreadable": "Emthera could not read its own record of the move. So that nothing gets worse it changed nothing, and "
                          "Emthera does not run until this is solved; the heating keeps running on the device itself. If this "
                          "message comes back after the next start of Home Assistant, open an issue and add the log.",
-           "unsaved": " Emthera could not save its own record of the move. You need not do anything: Emthera completes that "
+           "unsaved": "\n\nEmthera could not save its own record of the move. You need not do anything: Emthera completes that "
                       "record by itself, at the latest at the next start of Home Assistant. Only if Home Assistant could not save "
                       "the rest of the move either (for example because its disk is full), the old name comes back at that start "
                       "instead; then move the installation again under Settings → Devices & services → Add integration → Emthera.",
-           "unsaved_folder": " Emthera could not save its own record of the move. Restart Home Assistant once more and keep the "
+           "unsaved_folder": "\n\nEmthera could not save its own record of the move. Restart Home Assistant once more and keep the "
                              "old integration until then: Emthera completes that record by itself, and at that start it says "
                              "when the old integration can be removed. Only if Home Assistant could not save the rest of the "
                              "move either (for example because its disk is full), the old name comes back at that start instead; "
                              "then move the installation again under Settings → Devices & services → Add integration → Emthera.",
            "undo_title": "Emthera: the move was undone",
            "completed": "Emthera finished the move at this start of Home Assistant.",
-           "completed_folder": " The old integration can be removed now: uninstall OpenThermostat in the Marketplace if you installed "
+           "completed_folder": "\n\nThe old integration can be removed now: uninstall OpenThermostat in the Marketplace if you installed "
                                "it there, or delete the folder custom_components/open_thermostat if you copied it by hand.",
            "undo_unsaved": "Emthera undid the move, but could not save its own record of the undo. You need not do anything: at the next start of Home Assistant Emthera completes that record by itself.",
            "undo_repairs": "Emthera put everything else back, but one or more messages of the previous version under Settings → "
@@ -1791,30 +1791,30 @@ _TEXTS = {
                    "finish it by itself. Emthera is not started, so that nothing gets worse; the heating keeps running on the "
                    "device itself. Put back the Home Assistant backup you made before the move, or open an issue and add the log.",
            "blocked": "Emthera could not move your installation to its new name, because something under the new name is "
-                      "already there. Nothing was changed. If Settings → Devices & services → Emthera also shows this "
+                      "already there. Nothing was changed.\n\nIf Settings → Devices & services → Emthera also shows this "
                       "installation (for example because it was added there once more as a new one), delete it there; then "
                       "move the old one under Settings → Devices & services → Add integration → Emthera. If it does not show "
                       "there, open an issue and add the log.",
            "failed_not_running": "Emthera could not move your installation to its new name. Nothing of yours was changed "
                                  "or lost, but the integration is NOT running now: the previous version's folder is gone "
-                                 "and the move did not complete. Try again under Settings → Devices & services → "
+                                 "and the move did not complete.\n\nTry again under Settings → Devices & services → "
                                  "Add integration → Emthera. If that fails too, install the previous version again: "
                                  "your installation is still there, as it was."},
     "nl": {"title": "Emthera: je installatie is verplaatst",
            "plain": "Je installatie draait nu onder de nieuwe naam Emthera. Er is niets verloren gegaan: je apparaten, "
                     "entiteiten, geschiedenis, instellingen en automatiseringen zijn dezelfde.",
-           "folder": " De oude map custom_components/open_thermostat wordt niet meer gebruikt. Start Home Assistant nog "
+           "folder": "\n\nDe oude map custom_components/open_thermostat wordt niet meer gebruikt. Start Home Assistant nog "
                      "één keer opnieuw op; daarna kan de oude integratie weg: verwijder OpenThermostat in de Marketplace "
                      "als je hem daar hebt geïnstalleerd, of verwijder de map als je hem met de hand hebt gekopieerd.",
-           "apple": " Eén ding kon niet bewaard blijven: in de Woning-app van Apple (Apple Home) verschijnen de thermostaten van deze installatie "
-                    "als nieuwe accessoires, dus hun kamers, scènes en automatiseringen in die app moet je opnieuw instellen.",
+           "apple": "\n\nEén ding kon niet bewaard blijven: in de Woning-app van Apple (Apple Home) verschijnen de thermostaten van deze installatie "
+                    "als nieuwe accessoires, dus hun ruimtes, scènes en automatiseringen in die app moet je opnieuw instellen.",
            "plain_kept": "Je installatie draait nu onder de nieuwe naam Emthera. Je apparaten, entiteiten, geschiedenis, "
                          "instellingen en automatiseringen in Home Assistant zijn dezelfde.",
-           "left": " Bestanden van de vorige versie die geen opgeslagen gegevens van die versie zijn (bijvoorbeeld een beschadigde "
+           "left": "\n\nBestanden van de vorige versie die geen opgeslagen gegevens van die versie zijn (bijvoorbeeld een beschadigde "
                    "kopie die Home Assistant apart heeft gezet), zijn blijven staan waar ze stonden; Emthera gebruikt ze niet.",
-           "apple_maybe": " Eén ding kon niet worden nagekeken: Emthera kon de lijst met accessoires van een HomeKit-brug niet "
+           "apple_maybe": "\n\nEén ding kon niet worden nagekeken: Emthera kon de lijst met accessoires van een HomeKit-brug niet "
                           "lezen. Toont die brug de thermostaten van deze installatie in de Woning-app van Apple (Apple Home), dan "
-                          "verschijnen ze daar als nieuwe accessoires, en moet je hun kamers, scènes en automatiseringen in die app "
+                          "verschijnen ze daar als nieuwe accessoires, en moet je hun ruimtes, scènes en automatiseringen in die app "
                           "opnieuw instellen.",
            "failed_title": "Emthera: het verplaatsen is niet gelukt",
            "failed": "Emthera kon je installatie niet naar de nieuwe naam verplaatsen. Er is niets veranderd en je "
@@ -1832,12 +1832,12 @@ _TEXTS = {
                          "veranderd, en Emthera draait niet tot dit is opgelost; de verwarming blijft op het apparaat zelf "
                          "doorlopen. Komt deze melding na de volgende start van Home Assistant terug, open dan een issue en voeg "
                          "het logboek toe.",
-           "unsaved": " Emthera kon zijn eigen verslag van het verplaatsen niet opslaan. Je hoeft niets te doen: Emthera maakt "
+           "unsaved": "\n\nEmthera kon zijn eigen verslag van het verplaatsen niet opslaan. Je hoeft niets te doen: Emthera maakt "
                       "dat verslag zelf af, uiterlijk bij de volgende start van Home Assistant. Alleen als Home Assistant ook de "
                       "rest van het verplaatsen niet kon opslaan (bijvoorbeeld door een volle schijf), komt bij die start in "
                       "plaats daarvan de oude naam terug; verplaats de installatie dan opnieuw via Instellingen → Apparaten en "
                       "diensten → Integratie toevoegen → Emthera.",
-           "unsaved_folder": " Emthera kon zijn eigen verslag van het verplaatsen niet opslaan. Start Home Assistant nog één keer "
+           "unsaved_folder": "\n\nEmthera kon zijn eigen verslag van het verplaatsen niet opslaan. Start Home Assistant nog één keer "
                              "opnieuw op en laat de oude integratie tot dan staan: Emthera maakt dat verslag zelf af, en bij "
                              "die start zegt Emthera wanneer de oude integratie weg kan. Alleen als Home Assistant ook de rest van het "
                              "verplaatsen niet kon opslaan (bijvoorbeeld door een volle schijf), komt bij die start in plaats "
@@ -1845,7 +1845,7 @@ _TEXTS = {
                              "diensten → Integratie toevoegen → Emthera.",
            "undo_title": "Emthera: het verplaatsen is ongedaan gemaakt",
            "completed": "Emthera heeft het verplaatsen bij deze start van Home Assistant afgemaakt.",
-           "completed_folder": " De oude integratie kan nu weg: verwijder OpenThermostat in de Marketplace als je hem daar hebt "
+           "completed_folder": "\n\nDe oude integratie kan nu weg: verwijder OpenThermostat in de Marketplace als je hem daar hebt "
                                "geïnstalleerd, of verwijder de map custom_components/open_thermostat als je hem met de hand hebt gekopieerd.",
            "undo_unsaved": "Emthera heeft het verplaatsen ongedaan gemaakt, maar kon zijn eigen verslag daarvan niet opslaan. Je hoeft niets te doen: bij de volgende start van Home Assistant maakt Emthera dat verslag zelf af.",
            "undo_repairs": "Emthera heeft verder alles teruggezet, maar een of meer meldingen van de vorige versie onder "
@@ -1871,13 +1871,13 @@ _TEXTS = {
                    "apparaat zelf doorlopen. Zet de back-up van Home Assistant terug die je vóór het verplaatsen hebt gemaakt, "
                    "of open een issue en voeg het logboek toe.",
            "blocked": "Emthera kon je installatie niet naar de nieuwe naam verplaatsen, omdat er onder de nieuwe naam al iets "
-                      "staat. Er is niets veranderd. Staat deze installatie ook onder Instellingen → Apparaten en diensten → "
+                      "staat. Er is niets veranderd.\n\nStaat deze installatie ook onder Instellingen → Apparaten en diensten → "
                       "Emthera (bijvoorbeeld omdat ze daar nog een keer als nieuwe is toegevoegd), verwijder die daar dan; "
                       "verplaats daarna de oude via Instellingen → Apparaten en diensten → Integratie toevoegen → Emthera. "
                       "Staat ze daar niet, open dan een issue en voeg het logboek toe.",
            "failed_not_running": "Emthera kon je installatie niet naar de nieuwe naam verplaatsen. Er is niets van jou "
                                  "veranderd of verloren gegaan, maar de integratie draait nu NIET: de map van de vorige "
-                                 "versie is weg en het verplaatsen is niet gelukt. Probeer het opnieuw via Instellingen → "
+                                 "versie is weg en het verplaatsen is niet gelukt.\n\nProbeer het opnieuw via Instellingen → "
                                  "Apparaten en diensten → Integratie toevoegen → Emthera. Lukt dat ook niet, installeer "
                                  "dan de vorige versie opnieuw: je installatie staat er nog, zoals ze was."},
 }

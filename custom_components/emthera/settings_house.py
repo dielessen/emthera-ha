@@ -33,6 +33,7 @@ from .e32_comfort import AWAY_LIMITS, ComfortError, async_save_presence, comfort
 from .e32_house import (async_comfort_state, holiday_periods, holiday_temperature, house_mode, house_state,
                         supports_holidays)
 from .heating_link import number
+from .hub_controls import SAYS_NOW, hub_asks_nothing, hub_says, hub_warms_nothing_up, hub_watches_along
 from .options_house_heating import (HolidayInputError, async_change_planned_holidays, async_set_holiday_temperature,
                                     async_set_house_mode, holiday_input, holidays_change, house_mode_input,
                                     house_modes)
@@ -119,18 +120,31 @@ def _part(item):
     return item
 
 
+def _watching(hass, entry, model):
+    """1.4.14: while the Hub only watches along the screens say nothing of a room that asks for heat: ``watching`` true (only then);
+    ``asks_nothing`` true while it controls the boiler but sends nothing for a while (hub_asks_nothing);
+    ``waiting`` true while a room below 8 °C may ask but nothing warms up in time for the end of a holiday: it waits for the confirmation,
+    no room is measured (hub_warms_nothing_up), or an EMS boiler is silent (boiler_silent)."""
+    hub = _hub(hass, entry)
+    status = getattr(hub, "status", None)
+    silent = getattr(hub, "boiler_silent", None)
+    waits = hub_warms_nothing_up(status) or hub_says(status, silent is not None and silent()) != SAYS_NOW  # S6 point 12: the one ground
+    return {**model, **({"watching": True} if hub_watches_along(status) else {"asks_nothing": True} if hub_asks_nothing(status)
+                        else {"waiting": True} if waits else {})}
+
+
 async def read_house(hass, entry, item):
     house = _house(hass, entry)
     if item is None:
         return overview_model(hass, entry, house)
     part = _part(item)
     if part == "presence":
-        return presence_model(hass, entry, house)
+        return _watching(hass, entry, presence_model(hass, entry, house))
     if part == "defaults":
-        return defaults_model(entry)
+        return _watching(hass, entry, defaults_model(entry))
     if house is None:  # the E32 reports no house status yet (or its firmware has none): the screen says so
         return {"screen": "mode", "house_mode": None, "unavailable": True}
-    return (await _mode_state(house))[0]
+    return _watching(hass, entry, (await _mode_state(house))[0])
 
 
 # -- saving -------------------------------------------------------------------------------------------------------

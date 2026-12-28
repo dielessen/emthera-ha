@@ -63,17 +63,18 @@ CAUSES = {
         "cold": "The room stays more than 1 °C below its target temperature for over an hour.",
         "sensor": "The room's temperature sensor has not reported for 30 minutes, or a device of the room with a "
                   "battery for 24 hours.",
-        "battery": "A thermometer, radiator valve, window or door contact or the setting device of the room reports "
+        "battery": "A thermometer, radiator valve, window or door contact or the device you set the room with reports "
                    "a battery below the limit under Devices (20 % unless you change it); once more after 7 days.",
-        "boiler_fault": "When the boiler reports a fault.",
+        "boiler_fault": "When the boiler reports a fault or the Hub stops controlling it.",
         "e32_offline": "A second message follows when it is back.",
-        "awaiting_confirmation": "Until you confirm, the Hub does not control the boiler.",
-        "frost": "The Hub then asks the boiler for heat.",
+        "awaiting_confirmation": "Until you confirm, the Hub does not keep your house at temperature. Below 8 °C it sometimes runs "
+                                 "the boiler low.",
+        "frost": "The message says whether the Hub asks the boiler for heat.",
         "pressure_low": "As soon as the water pressure of the heating is too low.",
         "maintenance": "The boiler shows a maintenance code (an H with a number).",
         "update": "For the Hub or for this integration. You can install it when it suits you.",
         "backup": "When there has been no new backup for more than 3 days.",
-        "plan_ready": "The Hub is ready to plan the heating; you confirm once.",
+        "plan_ready": "The Hub can control the heating by its own plan. You confirm once.",
         "season": "Five days above 17 °C outside, or three cold days while summer mode is on.",
     },
     "nl": {
@@ -81,17 +82,18 @@ CAUSES = {
         "cold": "De ruimte blijft langer dan een uur meer dan 1 °C onder de gewenste temperatuur.",
         "sensor": "De temperatuursensor van de ruimte meldt zich al 30 minuten niet, of een apparaat van de ruimte "
                   "met een batterij al 24 uur niet.",
-        "battery": "Een thermometer, radiatorkraan, raam- of deurcontact of het instelapparaat van de ruimte meldt een "
+        "battery": "Een thermometer, radiatorkraan, raam- of deurcontact of het apparaat waarmee je de ruimte instelt meldt een "
                    "batterij onder de grens bij Apparaten (20 % tenzij je die verandert); na 7 dagen nog één keer.",
-        "boiler_fault": "Zodra de ketel een storing meldt.",
+        "boiler_fault": "Zodra de ketel een storing meldt of de Hub stopt met regelen.",
         "e32_offline": "Je krijgt een tweede bericht als hij er weer is.",
-        "awaiting_confirmation": "Tot je bevestigt, regelt de Hub de ketel niet.",
-        "frost": "De Hub vraagt dan de ketel om warmte.",
+        "awaiting_confirmation": "Tot je bevestigt, houdt de Hub je huis niet op temperatuur. Onder 8 °C laat hij de ketel "
+                                 "soms laag stoken.",
+        "frost": "In het bericht staat of de Hub de ketel om warmte vraagt.",
         "pressure_low": "Zodra de waterdruk van de verwarming te laag is.",
         "maintenance": "De ketel laat een onderhoudscode zien (een H met een nummer).",
         "update": "Voor de Hub of voor deze integratie. Installeren kan wanneer het jou uitkomt.",
         "backup": "Zodra er al meer dan 3 dagen geen nieuwe back-up is.",
-        "plan_ready": "De Hub is klaar om de verwarming te plannen; jij bevestigt één keer.",
+        "plan_ready": "De Hub kan de verwarming volgens een eigen plan regelen. Jij bevestigt één keer.",
         "season": "Vijf dagen boven 17 °C buiten, of drie koude dagen terwijl de zomerstand aan staat.",
     },
 }
@@ -114,13 +116,21 @@ STATUS = {
     "en": {"to": "Messages go to {people}", "to_nobody": "No phone chosen yet, so messages show in Home Assistant",
            "without": "{people}: no phone; those messages show in Home Assistant", "gone": "{people}: phone not found",
            "house": "House messages go to {people}", "house_nobody": "House messages go to nobody",
-           "house_off": "House messages are off", "no_people": "No people in Home Assistant yet",
+           "house_off": "House messages are off",
+           "nowhere_one": "{people} has not chosen a phone yet. House messages therefore arrive nowhere",
+           "nowhere": "{people} have not chosen a phone yet. House messages therefore arrive nowhere", "and": " and ",
+           "house_fault": "Boiler faults and Hub stops go to everyone with a phone. Other house messages go to nobody",
+           "no_people": "No people in Home Assistant yet",
            "no_phone": "{name} (no phone: in Home Assistant)"},
     "nl": {"to": "Berichten gaan naar {people}",
            "to_nobody": "Nog geen telefoon gekozen, dus berichten verschijnen in Home Assistant",
            "without": "{people}: geen telefoon; die berichten staan in Home Assistant", "gone": "{people}: telefoon niet gevonden",
            "house": "Huisberichten gaan naar {people}", "house_nobody": "Huisberichten gaan naar niemand",
-           "house_off": "Huisberichten staan uit", "no_people": "Nog geen personen in Home Assistant",
+           "house_off": "Huisberichten staan uit",
+           "nowhere_one": "{people} heeft nog geen telefoon gekozen. Huisberichten komen daarom nergens aan",
+           "nowhere": "{people} hebben nog geen telefoon gekozen. Huisberichten komen daarom nergens aan", "and": " en ",
+           "house_fault": "Ketelstoringen en stops van de Hub gaan naar iedereen met een telefoon. Andere huisberichten gaan naar niemand",
+           "no_people": "Nog geen personen in Home Assistant",
            "no_phone": "{name} (geen telefoon: in Home Assistant)"},
 }
 
@@ -149,7 +159,7 @@ def cause_key(kind):
 # its maintenance row carries these keys (label_key, cause_key) and the panel shows these words (its OPENTHERM; the
 # glossary block "1.4.1 NOTIFY-BACKEND"); an EMS boiler keeps the words with the H code.
 OPENTHERM_WORDS = {
-    "en": {"maintenance_ot": "Boiler asks for maintenance", "cause_maintenance_ot": "The boiler itself says that maintenance is needed."},
+    "en": {"maintenance_ot": "Boiler asks for service", "cause_maintenance_ot": "The boiler itself says that service is needed."},
     "nl": {"maintenance_ot": "Ketel vraagt om onderhoud", "cause_maintenance_ot": "De ketel meldt zelf dat er onderhoud nodig is."},
 }
 
@@ -274,7 +284,7 @@ def _rooms_on(hass, entry, settings):
             + sorted(set(rooms) - {room_id for room_id, _ in known}))
 
 
-def status_line(status, house_on, people_count):
+def status_line(status, house_on, people_count, fault_on=False):
     """{en, nl} of the status line from the status data."""
     reached = [row for row in status["recipients"] if row["phone_kind"] != "gone"]
     gone = [row["name"] for row in status["recipients"] if row["phone_kind"] == "gone"]
@@ -283,6 +293,12 @@ def status_line(status, house_on, people_count):
         words = STATUS[lang]
         if not people_count:
             out[lang] = words["no_people"] + "."
+            continue
+        # Nobody has a phone and nobody is ticked: one thing to say, with the names (P18), not "go to nobody".
+        nobody = status["without_phone"]
+        if house_on and nobody and not reached and not gone and not status["house_recipients"]:
+            names = nobody[0] if len(nobody) == 1 else ", ".join(nobody[:-1]) + words["and"] + nobody[-1]
+            out[lang] = words["nowhere_one" if len(nobody) == 1 else "nowhere"].format(people=names) + "."
             continue
         parts = [words["to"].format(people=", ".join(f"{r['name']} ({r['phone_label']})" for r in reached))
                  if reached else words["to_nobody"]]
@@ -297,8 +313,8 @@ def status_line(status, house_on, people_count):
             parts.append(words["house"].format(people=", ".join(
                 words["no_phone"].format(name=name) if name in without else name
                 for name in status["house_recipients"])))
-        else:
-            parts.append(words["house_nobody"])
+        else:  # A9: with nobody ticked a boiler fault still reaches every phone
+            parts.append(words["house_fault" if fault_on and reached else "house_nobody"])
         out[lang] = " ".join(f"{part}." for part in parts)
     return out
 
@@ -310,7 +326,7 @@ def _overview(hass, entry, settings, people):
               "without_phone": [p["name"] for p in people if not p["phone"]],
               "house_recipients": [p["name"] for p in people if p["house_too"]]}
     house_on = settings["house"]["on"]
-    status["line"] = status_line(status, house_on, len(people))
+    status["line"] = status_line(status, house_on, len(people), "boiler_fault" in settings["house"]["kinds"])
     return {"status": status, "people_count": len(people), "house_on": house_on,
             "rooms_on": _rooms_on(hass, entry, settings)}
 
@@ -326,7 +342,7 @@ def _person_id(hass, entry, item):
 
 
 def read_notifications(hass, entry, item=None):
-    from .notifications import HOUSE_MAINTENANCE, HOUSE_PROBLEMS, notification_options, phone_apps
+    from .notifications import HOUSE_PROBLEMS, HOUSE_SHOWN, notification_options, phone_apps
     from .notifications_flow import notify_rooms, room_recipients, shown_room
     if item is not None and item not in ITEMS and not (type(item) is str and item.startswith((PERSON, ROOM))):
         raise SettingsError("unknown_section")
@@ -341,9 +357,9 @@ def read_notifications(hass, entry, item=None):
         from .v1_ot_fields import boiler_link
         house, opentherm = settings["house"], boiler_link(hass, entry) == "opentherm"
         return {"on": house["on"], "problems": [k for k in house["kinds"] if k in HOUSE_PROBLEMS],
-                "maintenance": [k for k in house["kinds"] if k in HOUSE_MAINTENANCE],
+                "maintenance": [k for k in house["kinds"] if k in HOUSE_SHOWN],
                 "kinds": {"problems": kind_rows(HOUSE_PROBLEMS),
-                          "maintenance": kind_rows(HOUSE_MAINTENANCE, opentherm)}}
+                          "maintenance": kind_rows(HOUSE_SHOWN, opentherm)}}
     if item == "rooms":
         rooms = []
         for room_id, name in notify_rooms(hass, entry):
@@ -385,12 +401,12 @@ def _changed_house(entry, values):
     """The settings after the house's screen (``on``, ``problems``, ``maintenance``; what is left out stays as
     shown), checked as the form notify_house checks them; unchanged: the settings as they are."""
     from .e32_room_flow import FlowError
-    from .notifications import HOUSE_MAINTENANCE, HOUSE_PROBLEMS, notification_options
+    from .notifications import HOUSE_PROBLEMS, HOUSE_SHOWN, notification_options
     from .notifications_flow import changed_house
     settings = notification_options(entry)
     house = settings["house"]
     shown = (house["on"], [k for k in house["kinds"] if k in HOUSE_PROBLEMS],
-             [k for k in house["kinds"] if k in HOUSE_MAINTENANCE])
+             [k for k in house["kinds"] if k in HOUSE_SHOWN])
     wanted = (values.get("on", shown[0]), values.get("problems", shown[1]), values.get("maintenance", shown[2]))
     if wanted == shown:
         return settings

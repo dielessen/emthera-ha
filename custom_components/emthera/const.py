@@ -53,3 +53,13 @@ WARN_ROOM_SLOW_MARGIN_C = 0.5
 WARN_ROOM_SLOW_HOURS = 3
 # Warning: the E32 is online but Home Assistant has no working session with it for this long.
 WARN_SESSION_LOST_MINUTES = 15
+
+# What Home Assistant calls "on time" (the owner's fixed margin): from 20 minutes early up to and including 10 minutes
+# late. Only for what is shown; the Hub's own learning has its own thresholds. The cards' twin: frontend/house-card.js.
+ON_TIME_EARLY_MIN = 20
+ON_TIME_LATE_MIN = 10
+
+
+def on_time(minutes):
+    """True for a warm-up this many minutes late (negative: early) that counts as on time."""
+    return -ON_TIME_EARLY_MIN <= minutes <= ON_TIME_LATE_MIN

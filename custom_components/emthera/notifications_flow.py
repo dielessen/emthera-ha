@@ -2,7 +2,8 @@
 
 - People and phones: per person the phone or app (a ``notify`` service) that gets the messages; the app on
   the person's own phone is suggested. Without a phone, a message shows in Home Assistant instead. And the
-  tick "Also messages about the house" (off by default): only the people with it get the house messages.
+  tick "Also messages about the house" (off by default): only the people with it get the house messages. With nobody
+  ticked a boiler fault and the Hub's stop go to everyone with a phone.
 - The house: one switch and the house messages in two groups, Problems (notifications.HOUSE_PROBLEMS) and
   Maintenance (notifications.HOUSE_MAINTENANCE). With the switch on and nobody ticked, the step says so and the
   messages show in Home Assistant.
@@ -10,7 +11,7 @@
   The room's own recipients get them (1.4.2: chosen on the room's screen on the Settings tab, apart from its
   persons for presence); the step says who in one sentence (settings_notifications.recipients_line).
 
-Nothing is on by default. Saving stores the settings without a reload (notifications.save_notifications).
+By default only the message about a boiler fault is on. Saving stores the settings without a reload (notifications.save_notifications).
 
 The checks and changes of the three forms are module functions (changed_person, changed_house, changed_room,
 phone_choices, notify_rooms), shared with the settings panel's section Notifications (settings_notifications.py, 1.4);
@@ -22,7 +23,7 @@ import probatio as vol
 from homeassistant.helpers import selector
 
 from .const import DOMAIN
-from .notifications import (HOUSE_MAINTENANCE, HOUSE_PROBLEMS, ROOM_KINDS, house_people, notification_options,
+from .notifications import (HOUSE_MAINTENANCE, HOUSE_PROBLEMS, HOUSE_SHOWN, ROOM_KINDS, house_people, notification_options,
                             phone_services, save_notifications, suggested_phone, with_house, with_house_person,
                             with_phone, with_room)
 from .e32_room_flow import FlowError
@@ -87,7 +88,9 @@ def changed_house(settings, on, problems, maintenance):
         raise FlowError("notification_invalid")
     if on and not problems and not maintenance:
         raise FlowError("notification_kinds_needed", "kinds")
-    return with_house(settings, on, [*problems, *maintenance])
+    # A tick that is not offered (1.4.14: plan_ready) stays as it was stored.
+    unshown = [k for k in settings["house"]["kinds"] if k not in (*HOUSE_PROBLEMS, *HOUSE_SHOWN)]
+    return with_house(settings, on, [*problems, *maintenance, *unshown])
 
 
 def shown_room(settings, room_id):
@@ -215,13 +218,15 @@ class NotificationOptionsSteps:
                 save_notifications(self.hass, self.config_entry, changed)
                 return self.async_abort(reason="notifications_saved")
         receivers = [self._person_name(p) for p in settings["house_people"]]
-        who = texts["house_people"].format(people=", ".join(receivers)) if receivers else texts["house_nobody"]
+        fault = settings["phones"] and house["on"] and "boiler_fault" in house["kinds"]
+        who = (texts["house_people"].format(people=", ".join(receivers)) if receivers
+               else texts["house_nobody_fault" if fault else "house_nobody"])
         schema = vol.Schema({
             vol.Required("on", default=house["on"]): selector.BooleanSelector(),
             vol.Required("kinds", default=[k for k in house["kinds"] if k in HOUSE_PROBLEMS]):
                 _kinds_selector("notification_house_kind", HOUSE_PROBLEMS),
-            vol.Required("maintenance", default=[k for k in house["kinds"] if k in HOUSE_MAINTENANCE]):
-                _kinds_selector("notification_house_kind", HOUSE_MAINTENANCE)})
+            vol.Required("maintenance", default=[k for k in house["kinds"] if k in HOUSE_SHOWN]):
+                _kinds_selector("notification_house_kind", HOUSE_SHOWN)})
         if user_input is not None:
             schema = self.add_suggested_values_to_schema(schema, user_input)
         return self.async_show_form(step_id="notify_house", data_schema=schema, errors=errors,

@@ -44,6 +44,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from . import floor_circuits as floors
 from . import valve_learn as vl
 from .const import DOMAIN
+from .device_info_fields import info_fields
 from .failure_log import coded_error
 from .heating_link import CIRCUIT_ID, PROBE_ROLES, HubEntity, add_options, heating_hub, plan_circuits, track_entities
 
@@ -110,8 +111,8 @@ def issue_words(key, circuit, hard=False):
     return key
 
 # Names in a Repairs sentence (placeholders are not translated): the circuit's device and the probe roles.
-CIRCUIT_NAMES = {"en": {"floor": "Floor circuit", "radiators": "Radiator circuit"},
-                 "nl": {"floor": "Vloercircuit", "radiators": "Radiatorcircuit"}}
+CIRCUIT_NAMES = {"en": {"floor": "Manifold", "radiators": "Radiator group"},
+                 "nl": {"floor": "Verdeler", "radiators": "Radiatorgroep"}}
 PROBE_NAMES = {
     "en": {"floor_supply": "Floor supply", "boiler_supply": "Boiler supply", "floor_return": "Floor return",
            **{f"loop_return_{n}": f"Floor loop {n} return" for n in range(1, 9)},
@@ -417,7 +418,7 @@ class CircuitEntity(HubEntity):
             return info
         # A manifold's device carries its own name (never the translated "Floor circuit"); a name the user gave the
         # device in Home Assistant stays (name_by_user is not ours to touch).
-        return DeviceInfo(**{**{k: v for k, v in info.items() if k != "translation_key"}, "name": label})
+        return DeviceInfo(**{**{k: v for k, v in info_fields(info).items() if k != "translation_key"}, "name": label})
 
     @callback
     def _follow_name(self):
@@ -1007,6 +1008,8 @@ class CircuitOptionsSteps:
             return await self.async_step_heating_manifold(None)
         placeholders = {"circuit": CIRCUIT_NAMES[language(self.hass)].get(circuit.get("kind"), circuit_id), "error": "",
                         **floors.place_words(self.hass, self.config_entry, record)}
+        # 1.4.14 S3: with one group no question comes first, so its sentence stands here too.
+        placeholders["earlier"] = floors.earlier_words(placeholders, language(self.hass))
         errors = {}
         shown = dict(current)
         if user_input is not None:
@@ -1034,5 +1037,10 @@ class CircuitOptionsSteps:
             vol.Required("run_on_max_minutes", default=shown["run_on_max_minutes"]): number(
                 RUN_ON_MAX_MINUTES[0], RUN_ON_MAX_MINUTES[1], "min"),
         })
-        return self.async_show_form(step_id="heating_circuit", data_schema=schema, errors=errors,
+        step = "heating_circuit_radiators" if circuit.get("kind") == "radiators" else "heating_circuit"
+        return self.async_show_form(step_id=step, data_schema=schema, errors=errors,
                                     description_placeholders=placeholders)
+
+    async def async_step_heating_circuit_radiators(self, user_input=None):
+        """The same screen for a radiator group, with its own words for the highest water temperature."""
+        return await self.async_step_heating_circuit(user_input)

@@ -1,5 +1,5 @@
 name: Add or fix a device
-description: A radiator valve, thermostat, sensor or boiler that OpenThermostat does not read well, or one you want to add. Send what it reports, so it can become a test.
+description: A radiator valve, thermostat, sensor or boiler that Emthera does not read well, or one you want to add. Send what it reports, so it can become a test.
 title: "Device: "
 labels: ["device"]
 body:
@@ -34,7 +34,7 @@ body:
     id: connection
     attributes:
       label: How it is connected
-      description: For example "Zigbee2MQTT on the same MQTT broker as the E32", "ZHA in Home Assistant", "Bluetooth", "EMS bus behind a Bosch EasyControl Adapter".
+      description: For example "Zigbee2MQTT on the same MQTT broker as the Hub", "ZHA in Home Assistant", "Bluetooth", "EMS bus behind a Bosch EasyControl Adapter".
     validations:
       required: true
   - type: input
@@ -68,16 +68,16 @@ body:
   - type: input
     id: diagnostics
     attributes:
-      label: E32 Diagnostics line
+      label: Hub Diagnostics line
       description: |
-        "Messages the E32 could not read" on the E32's Diagnostics page, or in Home Assistant under Diagnostics →
-        Connection with the E32 (E32 1.4.4 and newer). Write "none" when it is not there.
+        "Messages the Hub could not read since it started", as Home Assistant shows it on the Hub's device page.
+        Write "none" when it is not there.
   - type: input
     id: versions
     attributes:
-      label: E32 firmware and Home Assistant integration
-      description: As the E32's About page and Settings → Devices & services → OpenThermostat show them.
-      placeholder: "v1.4.4-e32v2, 1.4.4"
+      label: Hub software and Home Assistant integration
+      description: As the Hub's About page and Settings → Devices & services → Emthera show them.
+      placeholder: "v1.4.14, 1.4.14"
   - type: textarea
     id: what
     attributes:

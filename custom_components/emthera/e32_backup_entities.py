@@ -22,6 +22,7 @@ PRESS_ERRORS = {
     "controller_auth_failed": "e32_backup_password",
     "controller_session_capacity": "e32_session_capacity",
     "controller_try_again_later": "e32_try_again_later",
+    "controller_no_own_password": "e32_no_own_password",
     "controller_update_required": "e32_backup_update_required",
     "busy": "e32_backup_busy",
 }

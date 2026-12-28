@@ -102,7 +102,7 @@ function restoreChecked(ctx, m, el) {
  const created = c.created ? when(ctx, c.created) : r.file?.name || '–';
  const back = () => { r.phase = 'choose'; r.check = null; r.error = null; redraw(); };
  const parts = [h('div', {class: 'iv-check', 'data-check': ''}, h('p', {class: 'iv-check-of', text: w(ctx, 'confirm_of', {created})}),
-  h('p', {class: 'iv-summary', text: c.summary || ''}))];
+  h('p', {class: 'iv-summary', text: c.summary || ''}), ...(c.why ? [kit.more(c.why, ctx.lang)] : []))];
  if (r.address_used) parts.push(h('p', {class: 'help', text: w(ctx, 'other_e32_text', {address: r.address_used})}));
  if (c.nothing && !c.adopt) {
   parts.push(notice(ctx, ctx.t(ERRORS.e32_restore_nothing), 'info'), actions(ctx, kit.button(w(ctx, 'another'), back, 'text', {'data-action': 'another'})));

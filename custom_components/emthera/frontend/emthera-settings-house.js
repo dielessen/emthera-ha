@@ -8,7 +8,11 @@
 const TEXTS = {
  nl: {
   'Summer mode': 'Zomerstand',
-  'Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.': 'Zomerstand: de verwarming staat uit tot je dit uitzet; warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.',
+  'Summer mode: the heating stays off until you switch this off. Hot water stays on and a room below 8 °C still asks for heat.': 'Zomerstand: de verwarming staat uit tot je dit uitzet. Warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.',
+  'Summer mode: the rooms stay off until you switch this off.': 'Zomerstand: de ruimtes blijven uit tot je dit uitzet.',
+  'Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C).': 'Elke ruimte wordt hoogstens zo warm zolang iedereen weg is, in huismodus Afwezig en op vakantie (5–25 °C).',
+  'Minutes a window must stay open before a room pauses, so airing briefly does not stop the heating.': 'Minuten dat een raam open moet blijven voordat een ruimte pauzeert, zodat kort luchten de verwarming niet stopt.',
+  'Every room stays at most this warm during a holiday (5–25 °C). Until you change it, it is the temperature when nobody is home.': 'Elke ruimte blijft tijdens een vakantie hoogstens zo warm (5–25 °C). Tot je hem verandert, is dit de temperatuur als niemand thuis is.',
   'House': 'Huis',
   'Presence and away temperature': 'Aanwezigheid en afwezigheidstemperatuur',
   'Room defaults': 'Standaardwaarden voor ruimtes',
@@ -21,7 +25,7 @@ const TEXTS = {
   'Next holiday: {from} – {until}': 'Volgende vakantie: {from} – {until}',
   'No holidays planned.': 'Geen vakanties gepland.',
   'The Hub does not report the house mode yet.': 'De Hub meldt de huismodus nog niet.',
-  'In the house mode Automatic the rooms go to the away temperature when everyone is away. Someone home, or someone whose place is not known, keeps the house warm.': 'In de huismodus Automatisch gaan de ruimtes naar de afwezigheidstemperatuur als iedereen weg is. Iemand thuis, of iemand van wie niet bekend is waar die is, houdt het huis warm.',
+  'In the house mode Automatic the rooms go to the away temperature when everyone is away. The house counts as occupied if someone is home, or if that is not known.': 'In de huismodus Automatisch gaan de ruimtes naar de afwezigheidstemperatuur als iedereen weg is. Is iemand thuis, of is dat van iemand niet bekend, dan telt het huis als bewoond.',
   'Who lives here': 'Wie hier woont',
   'Optional. The people of the house, or a group, zone (for example zone.home), device tracker or switch that is on while someone is home.': 'Optioneel. De mensen van het huis, of een groep, zone (bijvoorbeeld zone.home), apparaattracker of schakelaar die aan is als er iemand thuis is.',
   'Away after': 'Afwezig na',
@@ -48,14 +52,15 @@ const TEXTS = {
   'Holiday ends': 'Vakantie eindigt',
   'Only for Holiday: the day and time you are back. At most a year ahead.': 'Alleen voor Vakantie: dag en tijd waarop je terug bent. Hoogstens een jaar vooruit.',
   'Planned holidays': 'Geplande vakanties',
-  'On holiday every room stays at most the temperature on holiday and the house is warm again when you are back; then the house mode is as before. Holidays that overlap become one.': 'Op vakantie blijft elke ruimte hoogstens op de temperatuur op vakantie en is het huis weer warm als je terugkomt; daarna staat de huismodus weer zoals ervoor. Vakanties die overlappen, worden één vakantie.',
+  'On holiday every room stays at most the temperature on holiday until you are back. The Hub starts warming up in time for the house mode that follows. Then the house mode is as before. Holidays that overlap become one.': 'Op vakantie blijft elke ruimte hoogstens op de temperatuur op vakantie tot je terug bent. De Hub begint op tijd met opwarmen voor de huismodus van daarna. Daarna staat de huismodus weer zoals ervoor. Vakanties die overlappen, worden één vakantie.',
+  'On holiday every room stays at most the temperature on holiday until you are back. Then the house mode is as before. Holidays that overlap become one.': 'Op vakantie blijft elke ruimte hoogstens op de temperatuur op vakantie tot je terug bent. Daarna staat de huismodus weer zoals ervoor. Vakanties die overlappen, worden één vakantie.',
   'Plan a holiday': 'Vakantie plannen',
   'Holiday {n}': 'Vakantie {n}',
   'Remove holiday {n}': 'Vakantie {n} verwijderen',
   'Starts': 'Begint',
   'Ends (back home)': 'Eindigt (weer thuis)',
   'At most 8 holidays can be planned.': 'Er kunnen hoogstens 8 vakanties gepland worden.',
-  'Temperature on holiday': 'Temperatuur op vakantie',
+  'Temperature on holiday': 'Vakantietemperatuur',
   'Every room stays at most this warm during a holiday (5–25 °C; a room below 8 °C asks for heat). Until you change it, it is the temperature when nobody is home.': 'Elke ruimte blijft tijdens een vakantie hoogstens zo warm (5–25 °C; een ruimte onder 8 °C vraagt warmte). Tot je hem verandert, is dit de temperatuur als niemand thuis is.',
   'Search by name': 'Zoek op naam',
   'Choose a person, group, zone or switch that exists.': 'Kies een bestaande persoon, groep, zone of schakelaar.',
@@ -88,7 +93,8 @@ const TEXTS = {
   'New rooms start with these values; each room can change them on its own screen.': 'Nieuwe ruimtes beginnen met deze waarden; elke ruimte kan ze op haar eigen scherm aanpassen.',
   'The people of the house, or a group, zone or switch.': 'De mensen van het huis, of een groep, zone of schakelaar.',
   'Every room stays at most this warm while everyone is away.': 'Elke ruimte wordt hoogstens zo warm zolang iedereen weg is.',
-  'The house is warm again when you are back.': 'Het huis is weer warm als je terug bent.',
+  'Plan when you leave and when you are back. The Hub starts warming up in time for the house mode that follows.': 'Plan wanneer je weggaat en wanneer je terug bent. De Hub begint op tijd met opwarmen voor de huismodus van daarna.',
+  'Plan when you leave and when you are back.': 'Plan wanneer je weggaat en wanneer je terug bent.',
   'Every room stays at most this warm during a holiday.': 'Elke ruimte wordt hoogstens zo warm tijdens een vakantie.',
   'The pause delay lies between 0 and 30 minutes.': 'De pauzevertraging ligt tussen 0 en 30 minuten.'}};
 const ERRORS = {
@@ -123,7 +129,13 @@ const ERRORS = {
 const PARTS = [['presence', 'Presence and away temperature', 'account'], ['mode', 'House mode and holiday', 'calendar'], ['defaults', 'Room defaults', 'home']];
 const MODES = {auto: ['Automatic', 'The people you set under Presence decide.'], home: ['At home', 'Always the week programs.'],
  away: ['Away', 'Every room at most the away temperature.'], holiday: ['Holiday', 'From now until the day and time below.'],
- summer: ['Summer mode', 'Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.']};
+ summer: ['Summer mode', 'Summer mode: the heating stays off until you switch this off. Hot water stays on and a room below 8 °C still asks for heat.']};
+// 1.4.14: while the Hub only watches along (the model's ``watching``) the same helps say nothing of a room that asks for heat: the Hub's own words.
+// Also while it sends the boiler nothing for a while (``asks_nothing``: after a restart, no contact).
+const SUMMER_WATCHING = 'Summer mode: the rooms stay off until you switch this off.';
+const quiet = m => m.watching === true || m.asks_nothing === true;
+// It does not warm up for the end of a holiday: also not while it waits for the confirmation, measures no room or hears no boiler (``waiting``).
+const cold = m => quiet(m) || m.waiting === true;
 // The values each screen edits, by the name its model gives (model.screen, CONTRACT-1.4.2 §2), never by a field it has.
 const FIELDS = {presence: ['presence_entities', 'away_delay', 'away_temperature'],
  defaults: ['comfort_temperature', 'eco_temperature', 'contact_delay', 'door_delay'],
@@ -217,7 +229,8 @@ function presence(ctx) {
    help: t('Minutes everyone must be away before the house counts as away, so a short errand does not cool the house. 0: at once.')}),
   ctx.model.has_away ? ctx.field('stepper', 'away_temperature', {label: t('Temperature when nobody is home'), unit: unitOf(ctx.model), step: 0.5, min: 5, max: 25,
    help: t('Every room stays at most this warm while everyone is away.'),
-   more: t('Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; a room below 8 °C asks for heat).')}) : null);
+   more: t(quiet(ctx.model) ? 'Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C).'
+    : 'Every room stays at most this warm while everyone is away, in house mode Away and on holiday (5–25 °C; a room below 8 °C asks for heat).')}) : null);
 }
 
 function defaults(ctx) {
@@ -229,7 +242,8 @@ function defaults(ctx) {
   field('eco_temperature', t('Night without a week program'), {unit: unitOf(ctx.model), step: 0.5, min: 5, max: 30,
    more: t('Night for a room without a week program. With a week program, Night is its coolest temperature.')}),
   field('contact_delay', t('Pause after a window opens'), {unit: 'min', step: 0.5, min: 0, max: 30,
-   more: t('Minutes a window must stay open before a room pauses, so airing briefly does not stop the heating. A paused room still asks for heat below 8 °C.')}),
+   more: t(quiet(ctx.model) ? 'Minutes a window must stay open before a room pauses, so airing briefly does not stop the heating.'
+    : 'Minutes a window must stay open before a room pauses, so airing briefly does not stop the heating. A paused room still asks for heat below 8 °C.')}),
   field('door_delay', t('Pause after a door opens'), {unit: 'min', step: 0.5, min: 0, max: 30,
    more: t('The same for doors, usually longer, so letting the dog out or walking through the front door does not stop the heating. Default 5 minutes.')}));
 }
@@ -237,7 +251,8 @@ function defaults(ctx) {
 function mode(ctx) {
  const {kit, t, model: m, hass} = ctx, {h} = kit;
  if (m.unavailable) return h('div', {}, kit.notice(t('The Hub does not report the house mode yet.'), 'info'));
- const until = ctx.field('moment', 'holiday_until', {label: t('Holiday ends'), help: t('Only for Holiday: the day and time you are back. At most a year ahead.')});
+ const ends = () => ctx.field('moment', 'holiday_until', {label: t('Holiday ends'), help: t('Only for Holiday: the day and time you are back. At most a year ahead.')});
+ let until = ends();
  until.hidden = ctx.values.house_mode !== 'holiday';
  const parts = [];
  // A holiday that runs now: one status line and "Stop holiday" (the house goes back to the mode it had before).
@@ -248,14 +263,24 @@ function mode(ctx) {
    {title: t('Stop the holiday now?'), text: t('The house goes back to the mode it had before the holiday.'), confirm: t('Stop holiday')}), 'outlined', {'data-stop-holiday': ''});
   parts.push(h('div', {class: 'hh-now'}, kit.statusLine(t('Holiday until {until}', {until: kit.time.moment(hass, end)}), 'water'), stop));
  }
- parts.push(ctx.field('radio', 'house_mode', {label: t('House mode'), options: m.modes.map(value => ({value, label: modeName(ctx, value), help: MODES[value] ? t(MODES[value][1]) : null})),
-  onChange: v => { until.hidden = v !== 'holiday'; }}), until);
+ parts.push(ctx.field('radio', 'house_mode', {label: t('House mode'), options: m.modes.map(value => ({value, label: modeName(ctx, value), help: MODES[value] ? t(value === 'summer' && quiet(m) ? SUMMER_WATCHING : MODES[value][1]) : null})),
+  onChange: v => {
+   // Choosing Holiday with no end ahead: a week from today, as "Plan a holiday" fills it (never a day that has gone by).
+   if (v === 'holiday' && !(Date.parse(ctx.values.holiday_until) > Date.now())) {
+    ctx.values.holiday_until = ahead(7, 18);
+    const next = ends();
+    until.replaceWith(next); until = next;
+   }
+   until.hidden = v !== 'holiday';
+  }}), until);
  if (m.planning) {
-  parts.push(ctx.field(holidaysField(ctx), 'holidays', {label: t('Planned holidays'), help: t('The house is warm again when you are back.'),
-   more: t('On holiday every room stays at most the temperature on holiday and the house is warm again when you are back; then the house mode is as before. Holidays that overlap become one.')}));
+  parts.push(ctx.field(holidaysField(ctx), 'holidays', {label: t('Planned holidays'), help: t(cold(m) ? 'Plan when you leave and when you are back.' : 'Plan when you leave and when you are back. The Hub starts warming up in time for the house mode that follows.'),
+   more: t(cold(m) ? 'On holiday every room stays at most the temperature on holiday until you are back. Then the house mode is as before. Holidays that overlap become one.'
+    : 'On holiday every room stays at most the temperature on holiday until you are back. The Hub starts warming up in time for the house mode that follows. Then the house mode is as before. Holidays that overlap become one.')}));
   parts.push(ctx.field('stepper', 'holiday_temperature', {label: t('Temperature on holiday'), unit: unitOf(m), step: 0.5, min: 5, max: 25,
    help: t('Every room stays at most this warm during a holiday.'),
-   more: t('Every room stays at most this warm during a holiday (5–25 °C; a room below 8 °C asks for heat). Until you change it, it is the temperature when nobody is home.')}));
+   more: t(quiet(m) ? 'Every room stays at most this warm during a holiday (5–25 °C). Until you change it, it is the temperature when nobody is home.'
+    : 'Every room stays at most this warm during a holiday (5–25 °C; a room below 8 °C asks for heat). Until you change it, it is the temperature when nobody is home.')}));
  }
  return h('div', {class: 'fields'}, ...parts);
 }
@@ -271,7 +296,7 @@ const STYLE = `.hh-overview{border:0;border-radius:0;background:none;margin:-4px
  title: (model, item) => titleOf(item) || 'House',
  // No intro sentence on the House itself (plan chapter 4: no filler); its three rows say what is set.
  subtitle: (model, item) => (item == null ? null
-  : part(item) === 'presence' ? 'In the house mode Automatic the rooms go to the away temperature when everyone is away. Someone home, or someone whose place is not known, keeps the house warm.'
+  : part(item) === 'presence' ? 'In the house mode Automatic the rooms go to the away temperature when everyone is away. The house counts as occupied if someone is home, or if that is not known.'
    : part(item) === 'defaults' ? 'New rooms start with these values; each room can change them on its own screen.' : null),
  texts: TEXTS,
  errors: ERRORS,

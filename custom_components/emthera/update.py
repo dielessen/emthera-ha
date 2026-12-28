@@ -1,6 +1,7 @@
 """Update platform: E32 firmware through Home Assistant (firmware_update.py)."""
 from .firmware_update import async_setup_firmware_update
 from .radio_update import async_setup_radio_update
+from .update_picture import async_serve
 
 # Home Assistant may run this platform's actions in parallel (R4-15): every E32 sign-in of the integration,
 # the firmware entity's version read and install included, passes one gate (controller_link.SessionGate: at
@@ -15,5 +16,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
     if is_product(entry):
         from .installation_group import ensure_installation_group
         options["config_subentry_id"] = ensure_installation_group(hass, entry)
+    await async_serve(hass)
     await async_setup_firmware_update(hass, entry, async_add_entities, **options)
     await async_setup_radio_update(hass, entry, async_add_entities, **options)  # only with a radio chip that takes firmware

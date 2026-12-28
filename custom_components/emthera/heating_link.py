@@ -72,8 +72,12 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_TOPIC_PREFIX, DOMAIN, identifier_pairs
+from .const import CONF_TOPIC_PREFIX, DOMAIN, SHARED, identifier_pairs
+from .zigbee_devices import (is_source, own_source, shape as zigbee_shape, wanted_sensors as wanted_zigbee, with_valves,
+                             works as zigbee_works)
+from .device_info_fields import info_fields
 from .failure_log import log_failure_once
+from .hub_controls import lets_go_or_waits, hub_stopped
 
 _LOGGER = logging.getLogger(__name__)
 REFRESH_SECONDS = 300
@@ -81,7 +85,15 @@ REFRESH_SECONDS = 300
 # unavailable): the five-minute refresh no longer sends it as fresh, so the E32 ages it out after 15 minutes and
 # uses the room's next source. Polled thermostats and sensors report far more often; event-driven ones (a generic
 # thermostat, a valve) at least on every change. A setpoint helper (input_number/number) is a setting, never silent.
+# 1.4.14 (H25): MQTT and ESPHome drop a report with the same value before Home Assistant notes it, so a good
+# thermometer in a room that stays the same looks silent. Another measurement of its device from the same integration
+# entry, one of LIFE_SIGNS, that reported within this time keeps it alive (device_alive), within the brakes of
+# kept_alive: at the latest SOURCE_LOST_S after its own last report it is gone.
 SOURCE_SILENT_S = 3 * 3600
+SOURCE_LOST_S = 10 * 3600
+BLE_FRESH_S = 900  # a reading of the Hub's own Bluetooth sensor older than this is not used (RoomDemand.h maxAgeMs)
+SOURCE_LIFE = "source_life"  # hass.data[SHARED]: {entry id: SourceLife}
+LIFE_SIGNS = frozenset({"humidity", "atmospheric_pressure", "battery", "voltage"})
 MAX_ENTITIES = 40  # the E32 plan: 8 rooms x (4 sources + setpoint entity)
 # fw/heartbeat every 60 s: unavailable after three missed ones, counted from the last sign of life (a heartbeat or a
 # live "online"). 1.4.10 (EISEN-HAPERING-HA-1410 H1): the broker sends the E32's last will ("offline") some 20 s after
@@ -101,6 +113,7 @@ HEATING_STALE_SECONDS = 900
 # learned/<room> at least every 15 (learnedCadence). Older than these they are dropped (R4-32): old advice never
 # shows as live while the heartbeat continues.
 SUMMARY_STALE_SECONDS = 900
+LEAST_MISSING_S = 1800  # fresh summaries this long without the lowest flame: it is forgotten (_keep_least)
 LEARNED_STALE_SECONDS = 3600
 # fw/state/circuit/<id> and fw/state/probes come at least every 5 minutes (stateCadence). Three missed while the
 # E32 runs: a retained one left behind (firmware without Shelly after a downgrade) is not current any more.
@@ -154,6 +167,7 @@ BLE_TOPIC = "fw/state/ble/"
 TRV_TOPIC = "fw/state/trv/"
 CIRCUIT_TOPIC = "fw/state/circuit/"
 PROBES_TOPIC = "fw/state/probes"
+WATER_TOPIC = "fw/state/water"  # 1.4.14: the owner's own sensors on the supply and the return (own_water.py)
 PLAN_TOPIC = "fw/config/plan"
 ENTITIES_TOPIC = "fw/config/entities"
 LEARNED_TOPIC = "fw/telemetry/learned/"
@@ -188,7 +202,7 @@ AVAILABILITY_TOPIC = "fw/availability"
 # What only the hub reads: the shadow session (v1_mqtt.NativeShadowConnection, subscribed to fw/#)
 # drops these at once instead of decoding every E32 message a second time (R4-03).
 _HUB_ONLY = (HEATING_TOPIC, PLAN_TOPIC, ENTITIES_TOPIC, SUMMARY_TOPIC, FLOW_TOPIC, TUNING_TOPIC, SCOREBOARD_TOPIC,
-             INSIGHT_TOPIC, SHADOW_TOPIC, READINESS_TOPIC, PROBES_TOPIC, HEATING_PLAN_TOPIC)
+             INSIGHT_TOPIC, SHADOW_TOPIC, READINESS_TOPIC, PROBES_TOPIC, WATER_TOPIC, HEATING_PLAN_TOPIC)
 _HUB_ONLY_PARTS = (ROOM_TOPIC, BLE_TOPIC, TRV_TOPIC, CIRCUIT_TOPIC, LEARNED_TOPIC, MODEL_TOPIC, ENTITIES_TOPIC + "/")
 
 
@@ -287,8 +301,10 @@ def decode_circuit(payload, topic_id):
     """One ``fw/state/circuit/<id>`` document whose id is the topic's, or None (E32 1.1, CircuitControl::json).
 
     {"id","kind","demand","heat","pump"?:{"state","wanted","reason","control","acting","power_w"?,"manual"?,"warm"?},
-    "supply_c"?,"supply_health"?,"return_c"?,"return_health"?,"delta_c"?,"fault"?,"valve_health"?,"valve_pos_pct"?};
+    "supply_c"?,"supply_health"?,"return_c"?,"return_health"?,"delta_c"?,"fault"?,"valve_health"?,"valve_pos_pct"?,"valve_battery_pct"?};
     reasons and faults are short codes (a later firmware's new one is kept; e32_shelly shows it as unknown).
+    ``valve_battery_pct`` (Hub 1.4.14): the manifold valve's battery, 0 to 100, or null when a valve is set but has
+    not reported one; absent on an older Hub and on a circuit without a valve (device_battery lists it as a row).
     """
     value = decode_document(payload)
     if (value is None or type(topic_id) is not str or not CIRCUIT_ID.fullmatch(topic_id) or value.get("id") != topic_id
@@ -315,6 +331,9 @@ def decode_circuit(payload, topic_id):
     del value["schema"]
     if "valve_pos_pct" in value and (type(value["valve_pos_pct"]) not in (int, float) or number(value["valve_pos_pct"], 0, 100) is None):
         del value["valve_pos_pct"]    # 1.4.12: no stand rather than a wrong one (the valve's health still says what it is)
+    battery = value.get("valve_battery_pct", 0)
+    if "valve_battery_pct" in value and battery is not None and (type(battery) not in (int, float) or number(battery, 0, 100) is None):
+        del value["valve_battery_pct"]  # 1.4.14: no figure rather than a wrong one; null (no report yet) stays
     return value
 
 
@@ -532,6 +551,26 @@ def label(item):
     return name.strip()[:64] if type(name) is str and name.strip() else item["id"]
 
 
+def not_warm(room):
+    """H4 (1.4.14): the room's ``not_warm_enough`` ({limit, limit_c, emitter, at_maximum only when true}) while the Hub says it is not getting warm
+    enough, else None (a Hub of 1.4.13 and the old gateway never send it)."""
+    value = room.get("not_warm_enough") if type(room) is dict else None
+    if type(value) is not dict:
+        return None
+    limit, limit_c, emitter = (value.get(key) for key in ("limit", "limit_c", "emitter"))
+    if (limit not in ("highest_water", "boiler", "manifold") or emitter not in ("radiator", "floor")
+            or type(limit_c) is not int or not 20 <= limit_c <= 90):
+        return None
+    # R8: only a manifold's limit can stand at its top, and only true says so.
+    top = {"at_maximum": True} if limit == "manifold" and value.get("at_maximum") is True else {}
+    # The house's limit stands at the same water, or how far it may go up before the Hub holds this floor's pump off.
+    also, up_to = value.get("also"), value.get("up_to_c")
+    more = ({"also": also} if limit == "manifold" and not top and also in ("highest_water", "boiler")
+            else {"up_to_c": up_to} if limit != "manifold" and emitter == "floor" and type(up_to) is int and 20 <= up_to <= 90
+            else {})
+    return {"limit": limit, "limit_c": limit_c, "emitter": emitter, **top, **more}
+
+
 # A broadcast name: letters, then the end of the sensor's address (BTE_A3E8DB, ATC_E8DB, LYWSD03MMC excluded).
 _BROADCAST_NAME = re.compile(r"[A-Za-z][A-Za-z0-9]{1,11}[ _-]?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{4})")
 _THERMOMETER = "Thermometer "  # the same word in English and Dutch
@@ -584,7 +623,7 @@ def ble_planned_rooms(hub, sensor_id):
     plan = getattr(getattr(hub, "plan", None), "plan", None)
     rooms = plan.get("rooms") if type(plan) is dict else None
     return tuple(label(room) for room in rooms or () if type(room) is dict and type(room.get("id")) is str and any(
-        type(s) is dict and s.get("type") == "ble" and s.get("id") == sensor_id for s in room.get("sources") or ()))
+        type(s) is dict and own_source(s) and s.get("id") == sensor_id for s in room.get("sources") or ()))
 
 
 TEMPERATURE_UNITS = (UnitOfTemperature.CELSIUS, UnitOfTemperature.FAHRENHEIT, UnitOfTemperature.KELVIN)
@@ -612,6 +651,16 @@ def input_payload(state, temperature_unit=UnitOfTemperature.CELSIUS, target=True
     """
     if state is None or state.state in ("unavailable", "unknown"):
         return None
+    temperature, value = source_values(state, temperature_unit)
+    if not target:
+        value = None
+    if temperature is None and value is None:
+        return None
+    return json.dumps({"entity": state.entity_id, "temperature": temperature, "target": value})
+
+
+def source_values(state, temperature_unit):
+    """(temperature, target) in °C of a climate, temperature sensor or setpoint number state; None for what it lacks."""
     if state.domain == "climate":
         temperature = celsius(state.attributes.get("current_temperature"), temperature_unit, -40, 85)
         # 1.4.4: a thermostat with only a temperature range (the Bosch BTH-RM of issue #16) carries its target in
@@ -624,11 +673,7 @@ def input_payload(state, temperature_unit=UnitOfTemperature.CELSIUS, target=True
     else:
         unit = state.attributes.get("unit_of_measurement")
         temperature, value = celsius(state.state, unit, -40, 85), None
-    if not target:
-        value = None
-    if temperature is None and value is None:
-        return None
-    return json.dumps({"entity": state.entity_id, "temperature": temperature, "target": value})
+    return temperature, value
 
 
 def target_kept(hass, entry, entity_id):
@@ -650,12 +695,174 @@ def target_kept(hass, entry, entity_id):
     return found is not None and entity_id in found
 
 
-def silent_source(state, now):
-    """True for a source state that reported nothing for SOURCE_SILENT_S (``last_reported``, else ``last_updated``)."""
+def silent_source(hass, hub, state, now, record=False):
+    """True for a source that froze: silent for its limit itself, and nothing else says it lives (``kept_alive``).
+
+    The limit (own_water.silence_limit) is SOURCE_SILENT_S, or one hour for a sensor that only the supply or the return
+    uses. Such a sensor is in no room, so ``kept_alive`` never keeps it: no brake (L15 to L17, L20) could judge it.
+
+    The one rule for the five-minute refresh, the repair (HeatingInputWatch) and the diagnostics download. Only the
+    refresh gives ``record``: it notes a thermometer that fell away, the others just look (L18). The registry is read
+    only for a source that is long silent itself.
+    """
     if state is None or state.domain in ("input_number", "number"):
         return False
-    reported = getattr(state, "last_reported", None) or state.last_updated
-    return (now - reported).total_seconds() > SOURCE_SILENT_S
+    from .own_water import silence_limit
+    return (_silent_s(state, now) > silence_limit(hub, state.entity_id)
+            and not kept_alive(hass, hub, state, now, record))
+
+
+def _reported(state):
+    """When a state was last reported (``last_reported``, else ``last_updated``)."""
+    return getattr(state, "last_reported", None) or state.last_updated
+
+
+def _silent_s(state, now):
+    return (now - _reported(state)).total_seconds()
+
+
+class SourceLife:
+    """What the rule for a silent thermometer remembers, in memory only (a restart of Home Assistant gives every state
+    a new time, so it all starts again). ``asks``: {room id: (the source that leads, since when the room asks for heat
+    on end)}. ``fallen``: {entity id: its last own report} of a thermometer that fell away while its room asked."""
+
+    def __init__(self):
+        self.asks, self.fallen = {}, {}
+        self.empties = {}  # {entity id: own_water.Emptied}: the empty message of a water sensor that fell away (1.4.14)
+
+    @callback
+    def note(self, hub, now):
+        """Every message of the Hub: which rooms ask for heat (``_asks``), and with which source. What the Hub does not
+        say leaves a count standing: no message, no field, and no source that leads. That last one is a Hub without a
+        reading (after its restart, or half an hour after the reading went): its ``demand`` false means nothing then."""
+        listed = hub.config["rooms"] if hub.config is not None else hub.rooms
+        for room_id in [r for r in self.asks if r not in listed]:
+            del self.asks[room_id]
+        for room_id, room in hub.rooms.items():
+            source, asks = room.get("source"), _asks(room)
+            if type(source) is not str or asks is None:
+                continue
+            if not asks:
+                self.asks.pop(room_id, None)
+            elif self.asks.get(room_id, ("",))[0] != source:
+                self.asks[room_id] = (source, now)
+
+    def asked_s(self, entity_id, now):
+        """For how long a room this source leads has asked for heat on end; the longest of its rooms, else 0."""
+        return max(((now - since).total_seconds() for source, since in self.asks.values() if source == entity_id),
+                   default=0)
+
+
+def _asks(room):
+    """Whether the Hub heats this room for its temperature; None when it does not say.
+
+    ``demand`` is not all of it: the Hub judges it by the program's target while it warms the room up ahead, and by the
+    frost limit for a room on Heat along only (RoomEngine.h step, 1.4.13). Both are heated while the temperature is
+    below the target the Hub shows, which is the coming one during the warm-up.
+    """
+    if type(room.get("demand")) is not bool:
+        return None
+    if room["demand"] or not (room.get("setpoint_source") == "warmup" or room.get("state") == "follow"):
+        return room["demand"]
+    temperature, setpoint = room.get("temperature"), room.get("setpoint")
+    return type(temperature) in (int, float) and type(setpoint) in (int, float) and temperature < setpoint
+
+
+def source_life(hass, entry_id):
+    """The entry's SourceLife. Outside the entry's own data: loading the entry again (a changed option) changes no time
+    in Home Assistant, so what fell away stays away."""
+    return hass.data.setdefault(SHARED, {}).setdefault(SOURCE_LIFE, {}).setdefault(entry_id, SourceLife())
+
+
+def forget_source_life(hass, entry_id):
+    """A removed installation (async_remove_entry)."""
+    hass.data.get(SHARED, {}).get(SOURCE_LIFE, {}).pop(entry_id, None)
+
+
+def kept_alive(hass, hub, state, now, record=False):
+    """Whether a thermometer that is long silent itself still counts (H25): its device lives and no brake holds.
+
+    The brakes, for a device that reports while only its temperature is stuck: its room asks for heat for
+    SOURCE_SILENT_S on end (then it stays away until its own next report), SOURCE_LOST_S without an own report, or
+    another thermometer of one of its rooms works. Without the room plan or the Hub's word about each of its rooms the
+    brakes cannot be judged: then nothing keeps it.
+    """
+    entity_id = state.entity_id
+    rooms = _rooms_with(hub, entity_id)
+    if not rooms or hub.source_life.fallen.get(entity_id) == _reported(state):
+        return False
+    # Before the device: one that is silent too at this moment may report later, its stuck temperature does not (L17).
+    if hub.source_life.asked_s(entity_id, now) > SOURCE_SILENT_S:
+        if record:
+            hub.source_life.fallen[entity_id] = _reported(state)
+        return False
+    return _silent_s(state, now) < SOURCE_LOST_S and device_alive(hass, entity_id, now) and not any(
+        _source_works(hass, hub, source, now) for room in rooms for source in room["sources"]
+        if source["id"] != entity_id)
+
+
+def _rooms_with(hub, entity_id):
+    """The rooms of the plan that list this Home Assistant source; None unless the plan is whole and the Hub's own of now
+    and the Hub says of each of them whether it asks for heat and which source leads."""
+    plan = getattr(getattr(hub, "plan", None), "plan", None)
+    if type(plan) is not dict or hub.revision is None or plan.get("revision") != hub.revision:
+        return None
+    if type(plan.get("rooms")) is not list or not all(map(_readable_room, plan["rooms"])):
+        return None
+    rooms = [room for room in plan["rooms"] if any(
+        s.get("type") == "ha" and s["id"] == entity_id for s in room.get("sources") or [])]
+    told = [hub.rooms.get(room["id"]) or {} for room in rooms]
+    return rooms if all(type(room.get("demand")) is bool and "source" in room for room in told) else None
+
+
+def _readable_room(room):
+    """Whether a room of the plan can be read: an id, and sources that each have one."""
+    if type(room) is not dict or type(room.get("id")) is not str:
+        return False
+    sources = room.get("sources") or []
+    return type(sources) is list and all(type(s) is dict and type(s.get("id")) is str for s in sources)
+
+
+def _source_works(hass, hub, source, now):
+    """Whether another source of the room gives a temperature of its own of the last SOURCE_SILENT_S. A Bluetooth
+    sensor of the Hub: as fresh as the Hub wants it (BLE_FRESH_S), and yes when the Hub does not say."""
+    if is_source(source["id"]):  # 1.4.14: a Zigbee thermometer of the Hub; yes when the Hub does not say, as for Bluetooth
+        return zigbee_works(hub, source["id"]) is not False
+    if source.get("type") != "ha":
+        sensor = hub.ble.get(source["id"]) or {}
+        if "temperature" not in sensor or "age_s" not in sensor:
+            return True
+        return sensor["temperature"] is not None and (type(sensor["age_s"]) is not int or sensor["age_s"] <= BLE_FRESH_S)
+    from .device_battery import usable
+    state = hass.states.get(source["id"])
+    return (usable(state) and source_values(state, hass.config.units.temperature_unit)[0] is not None
+            and _silent_s(state, now) <= SOURCE_SILENT_S)
+
+
+def device_alive(hass, entity_id, now):
+    """True when another measurement (LIFE_SIGNS) of the thermometer's device reported within SOURCE_SILENT_S.
+
+    Only a ``sensor`` of the same integration entry: what a person, Home Assistant or Emthera changes (a button, a
+    setting, a climate, a template) and what is about the radio says nothing about the thermometer. Never on a device
+    with more than one thermometer (an ESPHome box that passes on several): one would keep the other alive. A
+    diagnostic temperature (the chip's) is no thermometer; a disabled one is, for its humidity may still report.
+    """
+    from homeassistant.helpers import entity_registry as er
+    from . import device_battery
+    others = [e for e in device_battery.device_entities(hass, entity_id, disabled=True) if e.domain == "sensor"]
+    if not others:
+        return False
+    own = er.async_get(hass).async_get(entity_id)
+    kinds = {e.entity_id: device_battery.device_class(hass, e) for e in others}
+    # A source may give only its unit (source_values), so another thermometer may too.
+    thermometers = [e for e in others if e.entity_category != EntityCategory.DIAGNOSTIC and (
+        kinds[e.entity_id] == "temperature"
+        or (kinds[e.entity_id] is None and e.unit_of_measurement in TEMPERATURE_UNITS))]
+    if len(thermometers) + (own.domain == "sensor") > 1 or own.config_entry_id is None:
+        return False
+    states = [hass.states.get(e.entity_id) for e in others if e.disabled_by is None
+              and e.config_entry_id == own.config_entry_id and kinds[e.entity_id] in LIFE_SIGNS]
+    return any(device_battery.usable(state) and _silent_s(state, now) <= SOURCE_SILENT_S for state in states)
 
 
 class HeatingHub:
@@ -676,6 +883,7 @@ class HeatingHub:
         # fw/config/boiler_link); set by heating_hub. An EMS Hub never says it (1.4.9 to 1.4.11), so None lasts. An OpenTherm Hub sorts no
         # tank and no temperature drop (1.4.11): see dhw_entity_wanted and DhwTodaySensor. ``started``: when Home Assistant began this Hub.
         self.boiler_link = lambda: "ems"
+        self.boiler_silent = lambda: False  # no contact with the boiler (hub_controls.boiler_silent); set by heating_hub
         self.started = clock()
         # devices(kind): {id: device name} of this entry's E32 room ("room") or Bluetooth ("ble") devices, so the
         # trackers know them while nothing of the E32 is known yet (known_rooms, 1.4.2 HC-03); set by heating_hub.
@@ -684,6 +892,7 @@ class HeatingHub:
         # The E32's active-control block (``fw/state/heating`` ``active``), or None (heating_problem reads it).
         self.active = None
         self.rooms = {}
+        self.source_life = SourceLife()  # the entry's own (source_life), set by heating_hub
         self.ble = {}
         self.ble_unused_since = {}  # {sensor id: monotonic time no room used it since} (ble_device_name)
         self.valves = {}  # {room id: fw/state/trv/<room>}, empty without radiator valves
@@ -695,6 +904,11 @@ class HeatingHub:
         # (hub_reads.py: at start-up and after each reconnect), and why the takeover ended last (Hub only, else None).
         self.device_names = {}
         self.takeover_ended = None
+        self.takeover_end_boots = None  # ``boots`` when takeover_ended was read in the Hub's state of now (hub_reads); None: not yet
+        # 1.4.14 (zigbee_devices.py): what the Hub said last of its Zigbee devices and when. zigbee_supported: None before it was asked,
+        # False for a Hub without Zigbee.
+        self.zigbee_supported = None
+        self.zigbee_block, self.zigbee_devices, self.zigbee_read_at = None, {}, None
         self.ha_valves = None  # ha_valves.HaValveDriver: Home Assistant's own valves (e32_valves.watch)
         self.learned = {}
         self.warmup = {}
@@ -755,6 +969,16 @@ class HeatingHub:
         self.probes = None
         self.probes_received = None
         self.probes_expired = False  # the last probes document expired (SHELLY_STALE_SECONDS): not a message
+        # 1.4.14 (own_water.py): what fw/state/water says of the owner's own sensors (own_water.decode; None: nothing chosen), its
+        # text and when it came. water_chosen: {pipe: a sensor is chosen}, None while that is not known. water_supported: whether
+        # this Hub answers /config/water (hub_reads.py), None before it was asked. water_sensors: {pipe: the Home Assistant sensor
+        # chosen there or None} of that same answer.
+        self.water = None
+        self.water_payload = None
+        self.water_received = None
+        self.water_chosen = None
+        self.water_supported = None
+        self.water_sensors = {}
         self.config = None
         self.config_received = None  # when the last fw/config/plan message arrived (monotonic)
         # The first plan message without ``trv`` while the heating document had no valve block either
@@ -785,6 +1009,10 @@ class HeatingHub:
         # time) the E32 has said the opposite of that decision.
         self.dhw_tank = None
         self.dhw_tank_since = None
+        # 1.4.14: the last lowest flame the Hub sent (burner_load.Least), kept while a message leaves it out; energy_use.py
+        # stores it over a restart of Home Assistant. Read it with burner_least(hub), never here.
+        self.least_kept = None
+        self.least_missing = None  # (since, last): the fresh summaries in a row without it (_keep_least)
         self.heartbeat_received = None
         self.started = clock()
         self._listeners = []
@@ -1024,12 +1252,16 @@ class HeatingHub:
         self.active = active if type(active) is dict else None
         self.rooms = status_rooms(status)
         self.ble = status_ble(status)
-        self.valves = status_valves(status)
+        self.refresh_valves()
         self.received = self.clock() if status is not None else None
         if status is not None:
             self.last_seen = self.received
         self._merge_learned()
         self.notify()
+
+    def refresh_valves(self):
+        """The rooms' radiator valves: those of the telemetry, and the Zigbee valves of the Hub's last answer (1.4.14)."""
+        self.valves = with_valves(self, status_valves(self.status)) if self.status is not None else {}
 
     def _assemble(self):
         """The status from the parts, or None while the E32 is not alive or a part is missing."""
@@ -1038,7 +1270,8 @@ class HeatingHub:
             return None
         parts = [self.entity_parts.get(k) for k in range(config["entity_parts"])]
         if all(p is not None and p["parts"] == config["entity_parts"] and p["revision"] == config["revision"] for p in parts):
-            entities = [e for p in parts for e in p["entities"]]
+            # A Zigbee thermometer of the Hub is no entity: a Hub that went back to 1.4.13 lists it here (1.4.14).
+            entities = [e for p in parts for e in p["entities"] if not is_source(e)]
             if len(entities) <= MAX_ENTITIES:
                 self.entities = entities
         status = {key: value for key, value in heating.items() if key not in ("rooms", "ble_sensors", "ha_entities", "shadow", "trv")}
@@ -1157,6 +1390,8 @@ class HeatingHub:
         elif suffix == PROBES_TOPIC:
             self.probes = None if empty else decode_probes(payload)
             self.probes_received, self.probes_expired = self.clock(), False  # empty or broken: none any more
+        elif suffix == WATER_TOPIC:
+            self._receive_water(payload, empty, retained)
         elif suffix.startswith(LEARNED_TOPIC):
             room_id = suffix[len(LEARNED_TOPIC):]
             if empty:
@@ -1200,6 +1435,7 @@ class HeatingHub:
                 self.insight_live = self.insight_doc is not None and (self.insight_live or not retained)
             summary = self.summary = self._merged_summary()
             self.summary_received = self.clock() if summary is not None else None
+            self._keep_least(suffix == SUMMARY_TOPIC and not retained)
         elif suffix == SHADOW_TOPIC:
             self.shadow = None if empty else decode_document(payload)
             self.shadow_received = self.clock()
@@ -1219,6 +1455,23 @@ class HeatingHub:
         if not retained and suffix != AVAILABILITY_TOPIC:
             self.last_seen = self.clock()
         self.refresh()
+
+    def _receive_water(self, payload, empty, retained):
+        """fw/state/water. Empty: nothing is chosen. The broker hands the same kept message out again after every reconnect:
+        that is no news, so it neither renews an old one nor brings one back that ran out."""
+        from .own_water import SIDES, decode
+        if retained and not empty and payload == self.water_payload:
+            return
+        water = None if empty else decode(payload)
+        self.water, self.water_payload, self.water_received = water, payload, self.clock()
+        if water is not None:
+            self.water_chosen = {name: water[name]["chosen"] for name in SIDES}
+            if not retained:
+                self.water_supported = True
+        elif empty:
+            self.water_chosen = dict.fromkeys(SIDES, False)
+        if self.status is None:
+            self.notify()  # without a heating status refresh() tells nobody; the pipes have their own message
 
     def _status_outdoor(self):
         """The outdoor reading in the last heating status (request.outdoor_c) to 0.1 °C, or None."""
@@ -1284,7 +1537,25 @@ class HeatingHub:
             return
         self.summary = summary
         self.summary_received = self.clock() if summary is not None else None
+        self._keep_least()
         self.notify()
+
+    def _keep_least(self, fresh=True):
+        """1.4.14: remember the lowest flame of this summary; one without it keeps what the Hub sent before.
+
+        After LEAST_MISSING_S of fresh summaries (``fresh``: the summary itself, not a retained one) without it, it is
+        forgotten, whatever the link is called: the broker may still hold "opentherm" of before the Hub went to EMS, and an
+        OpenTherm Hub sends it within some minutes after its start. A longer silence between two starts the count anew."""
+        if (least := reported_least(self)) is not None:
+            self.least_kept, self.least_missing = least, None
+        elif fresh and learned_inputs(self.learned_header):
+            now = self.clock()
+            since, last = self.least_missing or (now, now)
+            if not 0 <= now - last <= SUMMARY_STALE_SECONDS:
+                since = now
+            self.least_missing = (since, now)
+            if now - since >= LEAST_MISSING_S:
+                self.least_kept = None
 
     def _expire(self):
         """Drop the learned rooms, summary, shadow and readiness that are too old (R4-32); True when one went."""
@@ -1314,6 +1585,9 @@ class HeatingHub:
             expired = True
         if self.probes is not None and old(self.probes_received, SHELLY_STALE_SECONDS):
             self.probes, self.probes_expired = None, True
+            expired = True
+        if self.water is not None and old(self.water_received, SHELLY_STALE_SECONDS):
+            self.water = None  # what is chosen (water_chosen) stands: only its value is not current
             expired = True
         return expired
 
@@ -1353,6 +1627,7 @@ INPUT_LINK = "heating_input_link"  # hass.data[DOMAIN][entry id][INPUT_LINK]: th
 INPUT_LOST_S = 900
 INPUT_CHECK = timedelta(seconds=60)
 INPUT_ISSUE = "heating_input_lost"
+INPUT_ISSUE_VALUES = "heating_input_lost_values"  # 1.4.14: the same item where certainly no room uses a value of Home Assistant
 # rc.7 (R2-11): the repair names one likely cause in the Home Assistant language (the placeholders of a repair are
 # not translated): the E32 refused the values (HeatingInput.h's reasons), or Home Assistant's own sending failed (the
 # kind of failure, HeatingInputLink.error_kind), or nothing ("" leaves the sentence out).
@@ -1362,14 +1637,14 @@ INPUT_CAUSES = {
            "waiting": "Too many messages are waiting for the MQTT broker.",
            "too_large": "the message was too long", "invalid_json": "it could not read the message",
            "no_entity": "the message named no Home Assistant entity",
-           "unknown_kind": "it does not know that kind of value; update the Hub",
+           "unknown_kind": "it does not know that kind of value. Update the Hub",
            "invalid_value": "the value was outside what it accepts", "unknown_room": "it does not know that room"},
     "nl": {"refused": "De Hub weigerde ze: {reason}.", "not_accepted": "hij nam de waarde niet aan", "timeout": "De MQTT-broker neemt ze niet op tijd aan.",
            "unreachable": "Home Assistant bereikt de MQTT-broker niet.",
            "waiting": "Er wachten te veel berichten op de MQTT-broker.",
            "too_large": "het bericht was te lang", "invalid_json": "hij kon het bericht niet lezen",
            "no_entity": "het bericht noemde geen Home Assistant-entiteit",
-           "unknown_kind": "hij kent dat soort waarde niet; werk de Hub bij",
+           "unknown_kind": "hij kent dat soort waarde niet. Werk de Hub bij",
            "invalid_value": "de waarde lag buiten wat hij aanneemt", "unknown_room": "hij kent die ruimte niet"}}
 REFUSAL_REASONS = ("too_large", "invalid_json", "no_entity", "unknown_kind", "invalid_value", "unknown_room")
 
@@ -1426,11 +1701,12 @@ class HeatingInputLink:
                             "where the Hub reports", e32, own)
         return (e32 or own) + "ha/heating_input"
 
-    def send(self, payload, watched=True):
+    def send(self, payload, watched=True, sent=None):
         """Send one message in the background: never raises, never blocks, also from a worker thread.
 
         watched: a value the E32 counts in its ``ha.input_age_s`` (rooms and energy), so HeatingInputWatch may
         expect it to arrive; contacts and presence pass False (E32 rc.4 does not count them).
+        sent: called once the connection took the message.
         """
         hass = self.hass
         if threading.get_ident() != hass.loop_thread_id:
@@ -1439,7 +1715,7 @@ class HeatingInputLink:
                 _LOGGER.warning("Emthera: a value for the Hub came from a worker thread; "
                                 "it is sent from the event loop instead")
             try:
-                hass.loop.call_soon_threadsafe(self.send, payload, watched)
+                hass.loop.call_soon_threadsafe(self.send, payload, watched, sent)
             except RuntimeError:  # the event loop has stopped: Home Assistant shuts down
                 pass
             return
@@ -1451,12 +1727,12 @@ class HeatingInputLink:
             self.dropped += 1
             self._failed(f"{len(self._tasks)} messages still wait for the MQTT broker", dropped=True, kind="waiting")
             return
-        task = hass.async_create_task(self._publish(self.topic, payload), "Emthera heating_input")
+        task = hass.async_create_task(self._publish(self.topic, payload, sent), "Emthera heating_input")
         if not task.done():
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
 
-    async def _publish(self, topic, payload):
+    async def _publish(self, topic, payload, sent=None):
         try:
             async with asyncio.timeout(PUBLISH_TIMEOUT_S):
                 await mqtt.async_publish(self.hass, topic, payload, 0, False)
@@ -1469,6 +1745,8 @@ class HeatingInputLink:
             if self.failing or self._saturated:
                 _LOGGER.info("Emthera sends room values to the Hub again")
             self.failing = self._saturated = False
+            if sent is not None:
+                sent()
 
     def _failed(self, error, dropped=False, kind="unreachable"):
         """One warning per episode (a broker that is down, or one that keeps every place busy), then debug."""
@@ -1575,12 +1853,14 @@ class HeatingInputWatch:
         """Home Assistant sends now (the last five minutes), or has a value for an entity the E32 reads."""
         if self.link.attempted is not None and now - self.link.attempted <= REFRESH_SECONDS + 60:
             return True
+        from .own_water import does_not_count
         unit, wall = self.hass.config.units.temperature_unit, dt_util.utcnow()
         entities = (self.hub.status or {}).get("ha_entities") or []
         # A frozen source is not sent (silent_source), nor the target of a setting device (target_kept, 1.4.2):
-        # nothing for the E32 to accept, so no repair for it. The same rule as the forwarding (publish).
+        # nothing for the E32 to accept, so no repair for it. The same rule as the forwarding (publish), also for a water
+        # sensor without a unit (does_not_count).
         return any(input_payload(state, unit, not target_kept(self.hass, self.entry, entity_id)) is not None
-                   and not silent_source(state, wall)
+                   and not silent_source(self.hass, self.hub, state, wall) and not does_not_count(self.hub, state)
                    for entity_id, state in ((e, self.hass.states.get(e)) for e in entities))
 
     def state(self, age):
@@ -1646,6 +1926,7 @@ class HeatingInputWatch:
 
     def _issue(self, age):
         from homeassistant.helpers import issue_registry as ir
+        from .own_water import rooms_use_values
         try:
             if age is None:
                 ir.async_delete_issue(self.hass, DOMAIN, self.issue_id)
@@ -1660,7 +1941,8 @@ class HeatingInputWatch:
                     else f"{since.day} {months[since.month - 1]} {since:%H:%M}")
             ir.async_create_issue(
                 self.hass, DOMAIN, self.issue_id, is_fixable=False, is_persistent=False,
-                severity=ir.IssueSeverity.WARNING, translation_key=INPUT_ISSUE,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=INPUT_ISSUE_VALUES if rooms_use_values(self.hub) is False else INPUT_ISSUE,
                 translation_placeholders={"since": text, "cause": self.cause(age)})
         except Exception:  # noqa: BLE001 - a repair that cannot be shown never stops the check or the sending
             _LOGGER.debug("Emthera: the heating input repair could not be updated", exc_info=True)
@@ -1729,13 +2011,19 @@ def heating_hub(hass, entry):
         hub = state["heating_hub"] = HeatingHub(entry.data[CONF_TOPIC_PREFIX])
         hub.has_record = registry_records(hass, entry)
         hub.boiler_link = lambda: _boiler_link(hass, entry)
+        from .hub_controls import boiler_silent
+        from .v1_boiler_fields import boiler_cache
+        hub.boiler_silent = lambda: boiler_silent(hub.status, hub.boiler_link(), boiler_cache(hass, entry.entry_id))
         hub.devices = registry_devices(hass, entry)
+        hub.source_life = source_life(hass, entry.entry_id)
         from .room_plan import RoomPlanLink
         hub.plan = RoomPlanLink.for_entry(hass, entry, hub)
         entry.async_on_unload(hub.stop)
         if hub.plan is not None:  # the Hub's Shelly names and why its takeover ended (hub_reads.py): no timer
             from .hub_reads import start_reads
             entry.async_on_unload(start_reads(hass, hub))
+            from .resume import start_resume  # 1.4.14: Control again, read only during a stop or lock
+            entry.async_on_unload(start_resume(hass, entry, hub))
         from .room_groups import attach_hub
         attach_hub(hass, entry, hub)  # product entries: each room's entities in its own group
         from .e32_access import clear
@@ -1948,6 +2236,7 @@ def hub_shape(hub):
             tuple((sensor_id, tuple(metric for metric in BLE_METRICS if sensor.get(metric) is not None))
                   for sensor_id, sensor in ble.items()),
             tuple((room_id, bool(item.get("valves"))) for room_id, item in valves.items() if type(item) is dict),
+            zigbee_shape(hub),  # 1.4.14: which Zigbee thermometers there are and what each reports
             # 1.4.2 (HA-DHW): a storage tank or not (DhwTankWatch decides it without a new summary).
             getattr(hub, "dhw_tank", None),
             # 1.4.11: an OpenTherm Hub shows keeping warm and the gas split only once something is sorted (dhw_entity_wanted).
@@ -2069,13 +2358,13 @@ class HubEntity:
         item = self._named_item()
         if item is not None:
             # The same name _follow_name keeps: adding the entity again (a restart) never resets it.
-            current = registry.async_get_device_by_identifier(next(iter(info["identifiers"])), entry.entry_id)
+            current = registry.async_get_device_by_identifier(next(iter(info_fields(info)["identifiers"])), entry.entry_id)
             name = self._device_name(item, current.name if current is not None else None)
             if name is None and current is not None:
                 name = current.name
             if name is not None:
                 extra["name"] = name
-        return DeviceInfo(**{**info, **extra})  # a DeviceInfo, never a plain mapping (deprecated in 2026.11)
+        return DeviceInfo(**{**info_fields(info), **extra})  # a DeviceInfo, never a plain mapping (Home Assistant 2026.12 warns about a plain mapping)
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
@@ -2160,9 +2449,19 @@ def state_token(entity):
     return calculated.state, calculated.attributes
 
 
-def _own_device(identifier, item):
+def _own_device(identifier, item, name=None):
     """A device of its own (one room, one Bluetooth sensor); device_info adds the product device link."""
-    return DeviceInfo(identifiers={identifier}, name=label(item), manufacturer="Emthera")
+    return DeviceInfo(identifiers={identifier}, name=name or label(item), manufacturer="Emthera")
+
+
+# 1.4.14 (C13): the Hub does not know who made a Bluetooth sensor, so Home Assistant names no maker; the model says what it is.
+BLE_MODEL = {"en": "Bluetooth sensor", "nl": "Bluetooth-sensor"}
+
+
+def _ble_device(hub, identifier, item, name):
+    from .e32_valves import language
+    return DeviceInfo(identifiers={identifier}, name=name or label(item),
+                      model=BLE_MODEL.get(language(getattr(hub, "hass", None)), BLE_MODEL["en"]))
 
 
 class RoomEntity(HubEntity):
@@ -2193,13 +2492,13 @@ class RoomEntity(HubEntity):
             return info
         from .room_device import device_fields
         try:
-            current = dr.async_get(self.hass).async_get_device_by_identifier(next(iter(info["identifiers"])),
+            current = dr.async_get(self.hass).async_get_device_by_identifier(next(iter(info_fields(info)["identifiers"])),
                                                                              entry.entry_id)
             fields = device_fields(self.hass, entry.entry_id, self.hub, self.room_id, current)
         except Exception:  # the model is a label: it never stops the entity from being added
             _LOGGER.debug("No model for the device of Hub room %s", self.room_id, exc_info=True)
             return info
-        return DeviceInfo(**{**info, **fields})
+        return DeviceInfo(**{**info_fields(info), **fields})
 
     @callback
     def _follow_name(self):
@@ -2246,7 +2545,7 @@ class RoomEntity(HubEntity):
                 or entities.async_get_entity_id(platform.domain, platform.platform_name, self.unique_id)
                 or getattr(getattr(entities, "settings", None), "entity_id_parts", None) is not None):
             return None
-        info = self.device_info or {}
+        info = info_fields(self.device_info)
         device = dr.async_get(self.hass).async_get_device_by_identifier(
             next(iter(info.get("identifiers") or ())), entry.entry_id)
         device_name = (device.name_by_user or device.name) if device is not None else info.get("name")
@@ -2295,7 +2594,7 @@ class HeatRequestSensor(HubEntity, SensorEntity):
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
     # Live only, not in the history: whether the E32 gets Home Assistant's values (HeatingInputWatch.attributes),
     # every room's state (the room entities keep their own history) and the plan revision.
-    _unrecorded_attributes = frozenset({"ha_input", "rooms", "revision", "takeover_ended_text"})
+    _unrecorded_attributes = frozenset({"ha_input", "rooms", "revision", "takeover_ended_text", "hub_page"})
 
     def __init__(self, hub):
         self._attach(hub, "hub_heat_request")
@@ -2324,17 +2623,66 @@ class HeatRequestSensor(HubEntity, SensorEntity):
                       "control": active.get("state") if type(active.get("state")) is str else None,
                       "ha_input": watch.attributes() if watch is not None else None}
         request = status["request"]
+        from .controller_setup_flow import CONTROLLER_ADDRESS
+        from .hub_controls import (SAYS_NOW, SAYS_WOULD, halted, hub_asks_boiler, hub_asks_nothing, hub_controls_boiler, hub_says_of,
+                                   hub_warms_nothing_up, hub_watches_along, no_ask, stopped_not_watching, watching_line)
+        if hub_asks_boiler(status):  # the Boiler card says what a boiler in fault then means (boiler-now-card.js)
+            attributes["asks_boiler"] = True
+        if status["mode"] == "active" and not hub_controls_boiler(status):  # the card "who controls" then says so
+            attributes["not_controlling"] = True
+        if hub_watches_along(status):  # 1.4.14: the cards then say the Hub only watches along; a Hub that regulates has no such attribute
+            attributes["watching"] = True
+            attributes["watching_line"] = watching_line(status)  # P8: what the Hub knows, never "your own thermostat"
+        elif hub_asks_nothing(status):  # it sends nothing now (just after a restart, no contact): the holiday on the Overview, as Settings
+            attributes["asks_nothing"] = True
+        # an EMS boiler without contact, also beside watching along (the Hub sends no word of it): the Hub keeps its figure
+        # (hub_controls.boiler_silent), the same sentences go and the house card says it. On OpenTherm an empty figure is all there
+        # is, and a Hub that sends nothing has that too.
+        if self.hub.boiler_silent() and (self.hub.boiler_link() != "opentherm"
+                                         or not (hub_watches_along(status) or hub_asks_nothing(status))):
+            attributes["boiler_silent"] = True
+        if stopped_not_watching(status):  # the dashboard's lines then say "would" without "watching only"
+            attributes["stopped"] = True
+        if lets_go_or_waits(status, getattr(self.hub, "takeover_ended", None)):  # V2: then it does not watch along
+            attributes["lets_go"] = True
+        if halted(status, getattr(self.hub, "takeover_ended", None)):  # P1, P2: the house card's red box says what it means
+            attributes["halted"] = True
+            entry = getattr(getattr(self.hub, "plan", None), "entry", None)
+            address = entry.data.get(CONTROLLER_ADDRESS) if entry is not None else None
+            if type(address) is str and address.startswith(("http://", "https://")):
+                attributes["hub_page"] = address
+        if hub_warms_nothing_up(status):  # only the holiday on the Overview reads it
+            attributes["warms_nothing_up"] = True
+        says = hub_says_of(self.hub)  # S6 point 12: the dashboard's warm-up lines read it
+        if says != SAYS_NOW:  # a Hub that warms up as usual has no such attribute
+            attributes["warm_up_says"] = says
+        if no_ask(status, self.hub.boiler_silent()):  # S6 point 14: no line lists rooms that want heat
+            attributes["no_ask"] = True
+            # it only would and sends nothing, without watching along (letting the boiler go): the house card says the sentence of watching along
+            if says == SAYS_WOULD and not request.get("sent_flow_c"):
+                attributes["would_line"] = watching_line(status)
         for key, low, high in (("sent_flow_c", 0, FLOW_REQUEST_MAX_C), ("outdoor_c", -60, 60)):
             if key in request:  # E32 SL-A
                 attributes[key] = number(request[key], low, high)
+        stopped = hub_stopped(status)
+        if stopped:  # 1.4.14 N5: the EMS+ route stopped itself until a restart (the dashboard's sentences read it)
+            attributes["demoted"] = stopped
         if getattr(self.hub, "takeover_ended", None) is not None:
             # Why the Hub stopped controlling the boiler (its /status setup.takeover_ended, hub_reads.py): only a Hub
             # that reports one; the old gateway and a takeover that holds have neither attribute.
             from .e32_valves import language
             from .hub_reads import takeover_ended_text
             attributes["takeover_ended"] = self.hub.takeover_ended
-            attributes["takeover_ended_text"] = takeover_ended_text(self.hub.takeover_ended,
-                                                                    language(getattr(self, "hass", None)))
+            said = language(getattr(self, "hass", None))
+            from .heating_problem import kept_burning, kept_burning_values, render, stop_values
+            from .resume import stop_step
+            # 1.4.14: ask for kept_burning first; the Hub reports "owner" then too, and "You handed control back" is not true.
+            if kept_burning(self.hub):
+                attributes["takeover_ended_text"] = render([("kept_burning", kept_burning_values(self.hub))], said)[0]
+            elif stopped:  # "confirm the takeover again" would not lift the stop: the stop's own message
+                attributes["takeover_ended_text"] = render([("active_stop_" + stopped, stop_step(self.hub) or stop_values(status))], said)[0]
+            else:
+                attributes["takeover_ended_text"] = takeover_ended_text(self.hub.takeover_ended, said)
         return attributes
 
 
@@ -2440,15 +2788,25 @@ class BleSensor(HubEntity, SensorEntity):
 
     def __init__(self, hub, sensor, metric):
         self.sensor_id, self.metric = sensor["id"], metric
-        device = _own_device(ble_device_identifier(hub.prefix, self.sensor_id), sensor)
         # A new device's first name (the rooms known while the E32 is offline, so the name stays: HC-03; the plan's
         # rooms that list it, plan 3.9).
-        device["name"] = ble_device_name(sensor, hub.known_rooms,
-                                         planned=ble_planned_rooms(hub, self.sensor_id)) or label(sensor)
-        self._attach(hub, f"e32_ble_{self.sensor_id}_{metric}", device)
+        suffix, device = self._own_identity(hub, sensor)
+        self._attach(hub, f"e32_{suffix}_{metric}", device)
         self._attr_device_class, self._attr_native_unit_of_measurement, self._low, self._high = BLE_METRICS[metric]
         self._attr_suggested_display_precision = BLE_PRECISION[metric]
         self._attr_translation_key = f"ble_{metric}"
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        device = getattr(self, "device_entry", None)
+        if device is not None and device.manufacturer == "Emthera":  # what an older release put there (C13)
+            dr.async_get(self.hass).async_update_device(device.id, manufacturer=None)
+
+    def _own_identity(self, hub, sensor):
+        """(the sensor's part of the unique IDs, its device); a Zigbee thermometer has its own (zigbee_sensor.py)."""
+        return f"ble_{self.sensor_id}", _ble_device(
+            hub, ble_device_identifier(hub.prefix, self.sensor_id), sensor,
+            ble_device_name(sensor, hub.known_rooms, planned=ble_planned_rooms(hub, self.sensor_id)))
 
     def _device_name(self, item, current):
         return ble_device_name(item, self.hub.rooms, current, ble_planned_rooms(self.hub, self.sensor_id),
@@ -2636,6 +2994,10 @@ class BoilerActivitySensor(HubEntity, SensorEntity):
 
     @property
     def native_value(self):
+        # 1.4.14 S4: an EMS Hub keeps saying what a silent boiler last did (control/DhwEpisodes.h activity() never forgets
+        # it); on OpenTherm the Hub forgets it itself.
+        if self.hub.boiler_link() != "opentherm" and self.hub.boiler_silent():
+            return None
         burner = burner_status(self.hub.status)
         value = burner.get("activity") if burner else None
         return value if value in BOILER_ACTIVITIES else None
@@ -2889,11 +3251,22 @@ class RoomHeatingStartSensor(RoomEntity, SensorEntity):
 
     @property
     def native_value(self):
+        # 1.4.14 S6 point 9: a time cannot say "would": empty then, the time the Hub would pick in ``would_start``.
+        from .hub_controls import hub_only_would
+        return None if hub_only_would(self.hub) else self._picked()
+
+    def _picked(self):
+        """The start of the Hub's plan, or None: no planned start, or the Hub warms nothing up."""
         start = _dict(self.warmup, "optimum_start")
         # E32 1.3: a room on Heat along only takes no part in Smart warm-up (the E32 still predicts every room);
         # E32 1.4 (#8): nor does a room with Smart warm-up off (it starts heating at its switch time).
         room = self.room or {}
         if start.get("reason") != "planned" or room.get("state") == "follow" or room.get("smart_warm_up") == "off":
+            return None
+        # 1.4.14 S5, S6: the Hub plans a start also with every measurement lost (control/WarmupPlanner.h) or a silent
+        # boiler, and then warms nothing up (hub_controls.no_start).
+        from .hub_controls import hub_no_start
+        if hub_no_start(self.hub):
             return None
         if (exact := _utc(start.get("predicted_start_utc"))) is not None:
             # The start the E32 really uses: later by what the free heat gives (rc7, sentences review R1-2).
@@ -2917,11 +3290,15 @@ class RoomHeatingStartSensor(RoomEntity, SensorEntity):
                   "night_recommended_c": _whole(recommended_c, 0, 35),
                   "night_saving_m3": number(night.get("saving_m3"), 0, 100),
                   "night_saving_eur": number(night.get("saving_eur"), 0, 1000)}
+        from .hub_controls import hub_only_would
+        if hub_only_would(self.hub) and (picked := self._picked()) is not None:
+            result["would_start"] = picked.isoformat()
         if "confidence" in night:
             result["night_confidence"] = _text(night, "confidence")
         if "estimate" in start:  # E32 rc.4: a start from the standard warm-up time (it learns from the mornings)
             result["estimate"] = _flag(start, "estimate")
-        if (later := self._free_heat_min()) and (begin := self.native_value) is not None:
+        # _picked, not native_value: a Hub that only "would" has no state, but its later start counts just the same.
+        if (later := self._free_heat_min()) and (begin := self._picked()) is not None:
             # E32 rc.5: the free heat moves the start later (the state is that later start); the E32's start_now is for
             # the start without it, so it heats now only once the later start has come.
             result["free_heat_min"] = later
@@ -2930,6 +3307,12 @@ class RoomHeatingStartSensor(RoomEntity, SensorEntity):
             result["reachable"] = None
             if result["start_now"] is True and begin > datetime.now(timezone.utc):
                 result["start_now"] = False
+        # S6 point 9 and 11: where the Hub makes no start itself, "start_now" is not true; Today reads what it would do.
+        from .hub_controls import hub_no_start
+        if result["start_now"] is True and (hub_only_would(self.hub) or hub_no_start(self.hub)):
+            if hub_only_would(self.hub):
+                result["would_start_now"] = True
+            result["start_now"] = False
         if type(start.get("next_switch")) is dict:
             switch = start["next_switch"]
             at = _utc(switch.get("utc"))
@@ -3024,6 +3407,53 @@ def hub_link(hub):
 def is_opentherm(hub):
     """Whether the Hub says its boiler bus is OpenTherm (1.4.11)."""
     return hub_link(hub) == "opentherm"
+
+
+def reported_least(hub):
+    """The lowest flame in the Hub's summary now (burner_load.Least), or None."""
+    from .burner_load import from_inputs
+    return from_inputs(learned_inputs(getattr(hub, "learned_header", None)))
+
+
+def burner_least(hub):
+    """1.4.14: the lowest flame to count this boiler's gas with (burner_load.Least), or None: count as before.
+
+    The last good one the Hub sent, also from before a restart of Home Assistant. Not on an EMS Hub: a remembered one is
+    from the boiler before. While the link is not known yet the remembered one counts; an EMS Hub never names its link, so
+    after LINK_WAIT_S only a Hub that sends the field now is an OpenTherm one."""
+    kept = getattr(hub, "least_kept", None)
+    if kept is None:
+        return None
+    link = hub_link(hub)
+    if link == "opentherm" or (link is None and (link_pending(hub) or reported_least(hub) is not None)):
+        return kept
+    return None
+
+
+def forget_burner_least(hub):
+    """Drop a remembered lowest flame once the Hub is an EMS one: so said, or its link still unknown after LINK_WAIT_S while
+    it sends a summary without the field. Else the first minutes after every restart would count with it."""
+    if getattr(hub, "least_kept", None) is None:
+        return
+    link = hub_link(hub)
+    if link == "ems" or (link is None and not link_pending(hub) and hub.fresh and hub.summary is not None
+                         and reported_least(hub) is None):
+        hub.least_kept = None
+
+
+def on_opentherm(hub):
+    """Whether this is an OpenTherm boiler: the Hub's link says so, or it sent its lowest flame."""
+    return hub is not None and (is_opentherm(hub) or burner_least(hub) is not None)
+
+
+def night_not_on_opentherm(hub):
+    """Whether the Hub gives no night figures because the boiler is an OpenTherm one (``plan.night.reason`` "opentherm",
+    1.4.14): not a fault and not "still learning". Also while it is silent, from the lowest flame it sent before."""
+    if hub is None:
+        return False
+    plans = hub.warmup.values() if hub.fresh else ()
+    return (any(_dict(plan, "night").get("reason") == "opentherm" for plan in plans)
+            or burner_least(hub) is not None)
 
 
 def link_pending(hub):
@@ -3370,6 +3800,7 @@ def wanted_sensors(hub):
             # stays ("unknown" until the next reading after an E32 restart).
             if sensor.get(metric) is not None or entity_was_there(hub, f"e32_ble_{sensor_id}_{metric}"):
                 yield ("ble", sensor_id, metric), lambda sensor=sensor, metric=metric: BleSensor(hub, sensor, metric)
+    yield from wanted_zigbee(hub)  # 1.4.14: the Zigbee thermometers paired with the Hub
     # Yesterday's scoreboard (E32 rc.4): each figure once the E32 reported a value for it, then for good.
     from .scoreboard import wanted_scoreboard
     yield from wanted_scoreboard(hub)
@@ -3400,7 +3831,7 @@ def removable_device(hass, entry, device):
         present = listed(hass, entry, complete=True)  # never from the partial list of a starting E32
         return present is not None and address not in present
     for domain, identifier in identifier_pairs(device.identifiers):
-        for kind, reported in (("room", hub.rooms), ("ble", hub.ble)):
+        for kind, reported in (("room", hub.rooms), ("ble", hub.ble), ("zigbee", getattr(hub, "zigbee_devices", None) or {})):
             head = f"{hub.prefix}_e32_{kind}_"
             if domain == DOMAIN and identifier.startswith(head):
                 return identifier.removeprefix(head) not in reported
@@ -3487,17 +3918,22 @@ async def async_setup_heating_link(hass, entry, async_add_entities, **options):
     was_fresh = False
     # Room, energy and comfort values all leave through the entry's link (P22: per entry, never stuck).
     send = heating_input_link(hass, entry, hub).send
+    from .own_water import WaterWatch, does_not_count, has_value, send_empty
 
-    def publish(entity_id, now=None):
-        """Send one entity's values; ``now`` (the refresh): not a source that froze (silent_source)."""
+    def publish(entity_id, now=None, fell=False):
+        """Send one entity's values; ``now`` (the refresh): not a source that froze (silent_source). ``fell``: it had a value
+        until this change. Without one the Hub is told so for a sensor only the water uses (own_water.send_empty)."""
         state = hass.states.get(entity_id)
-        if now is not None and silent_source(state, now):
+        if now is not None and silent_source(hass, hub, state, now, record=True):
             return
         # 1.4.2: a room's setting device sends its temperature only (target_kept); the link writes the room's target
         # to it and takes its knob as a manual change.
         payload = input_payload(state, hass.config.units.temperature_unit, not target_kept(hass, entry, entity_id))
-        if payload is not None:
+        if payload is not None and not does_not_count(hub, state):
+            has_value(hub, entity_id)
             send(payload)
+        elif now is not None or fell:
+            send_empty(hass, hub, entity_id, send)
 
     # The optional gas meter, gas price, outdoor temperature and boiler power
     # (energy options) go the same route as typed payloads.
@@ -3511,7 +3947,8 @@ async def async_setup_heating_link(hass, entry, async_add_entities, **options):
 
     @callback
     def state_changed(event):
-        publish(event.data["entity_id"])
+        publish(event.data["entity_id"], fell=input_payload(
+            event.data.get("old_state"), hass.config.units.temperature_unit) is not None)
 
     @callback
     def refresh(_now=None):
@@ -3545,6 +3982,7 @@ async def async_setup_heating_link(hass, entry, async_add_entities, **options):
         was_fresh = status is not None
         if status is None:
             return
+        hub.source_life.note(hub, dt_util.utcnow())
         returned, seen = back and seen, True
         restarted, boots = hub.boots != boots, hub.boots
         reconnected, reconnects = hub.reconnects != reconnects, hub.reconnects
@@ -3596,7 +4034,8 @@ async def async_setup_heating_link(hass, entry, async_add_entities, **options):
     await async_subscribe_all(hass, entry, [base + topic for topic in (
         AVAILABILITY_TOPIC, HEARTBEAT_TOPIC, HEATING_TOPIC, ROOM_TOPIC + "+", BLE_TOPIC + "+", TRV_TOPIC + "+", PLAN_TOPIC,
         ENTITIES_TOPIC, ENTITIES_TOPIC + "/+", LEARNED_TOPIC + "+", MODEL_TOPIC + "+", SUMMARY_TOPIC, FLOW_TOPIC, TUNING_TOPIC, SCOREBOARD_TOPIC,
-        INSIGHT_TOPIC, SHADOW_TOPIC, READINESS_TOPIC, CIRCUIT_TOPIC + "+", PROBES_TOPIC, HEATING_PLAN_TOPIC)], receive)
+        INSIGHT_TOPIC, SHADOW_TOPIC, READINESS_TOPIC, CIRCUIT_TOPIC + "+", PROBES_TOPIC, WATER_TOPIC,
+        HEATING_PLAN_TOPIC)], receive)
     entry.async_on_unload(async_track_time_interval(hass, refresh, timedelta(seconds=REFRESH_SECONDS)))
     entry.async_on_unload(async_track_time_interval(hass, hub.check_stale, STALE_CHECK))
     entry.async_on_unload(unload)
@@ -3604,6 +4043,7 @@ async def async_setup_heating_link(hass, entry, async_add_entities, **options):
     watch = hub.input_watch = HeatingInputWatch(hass, entry, hub, heating_input_link(hass, entry, hub), resend)
     entry.async_on_unload(async_track_time_interval(hass, watch.check, INPUT_CHECK))
     entry.async_on_unload(watch.stop)
+    entry.async_on_unload(WaterWatch(hass, entry, hub).start())
     if is_product(entry) and hub.plan is not None:  # a renamed source follows; a removed one gets a repair (R2-4)
         from .room_plan import RoomSourceWatch
         entry.async_on_unload(RoomSourceWatch(hass, entry, hub).start())

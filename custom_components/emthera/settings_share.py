@@ -11,7 +11,7 @@ Assistant ships (the list of types of the Hub's "Kies je ketel"), grouped by bra
 
 Actions (administrators only, like every action of the panel; ``values`` may carry ``language``):
 
-- ``share_state`` -> ``{"share": None | {"doc", "text", "version", "boilers"[, "readout"]}}``; ``{"share": None, "unreadable": True}`` for a Hub that has the
+- ``share_state`` -> ``{"share": None | {"doc", "text", "version", "boilers"[, "readout"][, "old_hub"]}}`` (``old_hub``: the Hub does not know this text, T7); ``{"share": None, "unreadable": True}`` for a Hub that has the
   routes but whose answer cannot be read (the block then says so in one line, as the Hub's own page does); ``readout`` (1.4.11, only when known) is what the Heating page knows of the
   round that reads an OpenTherm boiler out: "running", "auto", "never", "unavailable" or "stopped"
 - ``share_permission {on: bool, text_version}`` -> the same; ``on: true`` carries the version of the text the panel showed (``version`` of
@@ -24,10 +24,8 @@ from __future__ import annotations
 
 import re
 
-from .settings import SettingsError, language
-
 # The members of the Hub's document the panel may see (the contract's names, unchanged; `row` names a control-table row and stays on the Hub).
-DOC_KEYS = ("supported", "configured", "link", "expired", "permission", "boiler", "state", "seen", "waiting_for", "days_left", "sent_at", "last_try", "reference", "forget", "days_sent")
+DOC_KEYS = ("supported", "configured", "link", "expired", "permission", "boiler", "state", "seen", "waiting_for", "days_left", "sent_at", "last_try", "reference", "forget", "days_sent", "agreed_text")
 OTHER_MAX = 40
 PHRASE = re.compile(r"^[A-Za-z0-9 \-/.]{1,40}$")  # what the Hub accepts for a brand, a model or a free text
 
@@ -59,7 +57,22 @@ def _choice(hass, entry):
     if cache is None or not getattr(cache, "choice", None) or not cache.choice.active:
         return None
     shown = cache.shown()
-    return {"link": cache.link, "name": shown["name"], "other": shown["other"], "type": shown["type"], "words": pick_words(shown["type"]) if shown["type"] else None}
+    found = {"link": cache.link, "name": shown["name"], "other": shown["other"], "type": shown["type"], "words": pick_words(shown["type"]) if shown["type"] else None}
+    why = _no_name(cache.choice.type(), found)
+    return {**found, "no_name": why} if why else found
+
+
+def _no_name(saved, choice):
+    """AA7: why the name of the type the Hub keeps does not go along: "unread" (an id this list does not know), "old" (a type that can no longer be chosen) or
+    "twin" (an old one called exactly like a type of the list, C4: the Hub's own page says nothing then). None: it goes, or no type was saved."""
+    if not saved or choice["words"] is not None:
+        return None
+    if choice["type"] is None:
+        return "unread"
+    from .boiler_choice import models
+    mine = models()[choice["type"]]
+    return "twin" if any(item.get("selectable", True) is not False and (item.get("brand"), item.get("name")) == (mine.get("brand"), mine.get("name"))
+                         for item in models().values() if type(item) is dict and item is not mine) else "old"
 
 
 def _boilers():
@@ -132,9 +145,11 @@ async def _view(hass, entry, doc, values):
     # the boiler catalogue is a packaged file (ems_devices.products): read once, never in the event loop
     view = {"doc": clean, "text": text, "version": await hass.async_add_executor_job(_version),
             "boilers": await hass.async_add_executor_job(_boilers)}
+    if "agreed_text" not in clean:  # T7: a Hub that writes no `agreed_text` does not know this text and refuses its yes (400 text_version)
+        view["old_hub"] = True
     choice = await hass.async_add_executor_job(_choice, hass, entry)
     if choice is not None:  # only on a Hub that says the choice: the block then asks for no boiler (D1); the words of the pick stay here
-        view["choice"] = {key: choice[key] for key in ("link", "name", "other", "type")}
+        view["choice"] = {key: choice[key] for key in ("link", "name", "other", "type", "no_name") if key in choice}
     readout = await _readout(hass, entry, clean)
     if readout is not None:  # only where the Hub's own page has one; else the key is not there (the page then promises nothing)
         view["readout"] = readout
@@ -160,6 +175,8 @@ async def _call(hass, entry, call, write):
                else "share_forget_pending" if err.error == "forget_pending" else "share_forget_not_arrived" if err.error == "forget_not_arrived" else "share_busy")
         raise SettingsError(key, error=err.error) from None
     except ControllerLinkError as err:
+        if write and str(err) == "controller_no_own_password":
+            raise SettingsError("e32_no_own_password") from None
         if write:
             raise SettingsError("share_refused", error="unreachable") from None
         # no such route (the old gateway, an older Hub), a Hub that cannot be reached now or is not signed in: the block is simply not shown (as before); an answer
@@ -233,6 +250,12 @@ async def share_pick(hass, entry, item, values):
         document = {"brand": brand, "model": model}
     else:
         document = {}
+    if other is not None:
+        # AA8: only an older Hub, which never says its own choice, still has the panel's chooser. Text 7 says that what a person types is not sent, and a Hub that
+        # knows that text (it writes `agreed_text`) would send the mark "not in the list" for it.
+        now = _clean(await _call(hass, entry, lambda c: c.async_share(), False))
+        if now is None or "agreed_text" in now:
+            raise SettingsError("setup_invalid", "other")
     from .controller_link import SHARE_PICK
     doc = await _call(hass, entry, lambda c: c.async_share(SHARE_PICK, document), True)
     return {"share": await _view(hass, entry, doc, values)}
@@ -245,3 +268,7 @@ async def share_forget(hass, entry, item, values):
 
 
 ACTIONS = {"share_state": share_state, "share_permission": share_permission, "share_pick": share_pick, "share_forget": share_forget}
+
+# At the end on purpose: settings.py loads Installation, which reads ACTIONS above. Imported first, this module must
+# already have them (tests_native/test_settings_load_first.py).
+from .settings import SettingsError, language  # noqa: E402

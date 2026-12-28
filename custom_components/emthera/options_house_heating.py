@@ -26,7 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .e32_comfort import AWAY_LIMITS, MAX_AWAY_DAYS
-from .e32_flow import (COMFORT_STYLE_KEY, COMFORT_STYLES, DESIGN_FLOW_AUTOMATIC, DESIGN_FLOW_KEY, DESIGN_FLOW_LIMITS,
+from .e32_flow import (DESIGN_FLOW_AUTOMATIC, DESIGN_FLOW_KEY, DESIGN_FLOW_LIMITS,
                        flow_link)
 from .e32_house import (async_comfort_state, holiday_periods, holiday_temperature, holiday_until, house_mode,
                         offered_modes, supports_holidays)
@@ -401,31 +401,6 @@ class HouseHeatingSteps:
             return None, self._e32_abort_failure(err)
 
     @staticmethod
-    def _comfort_field(stored):
-        """{the comfort style field} for firmware that has it (1.1.1 stage B), else {}."""
-        if stored.get(COMFORT_STYLE_KEY) not in COMFORT_STYLES:
-            return {}
-        return {vol.Required("comfort_style", default=stored[COMFORT_STYLE_KEY]): selector.SelectSelector({
-            "options": list(COMFORT_STYLES), "translation_key": "comfort_style_choice", "mode": "list"})}
-
-    @staticmethod
-    def _comfort_change(stored, user_input, changes, shown=None):
-        """Adds the comfort style to ``changes`` when the user changed it; False for a value the E32 would refuse.
-
-        ``shown``: the options the form showed (plan item 1b): a style left as shown is not sent, so a style
-        chosen on the E32's own page meanwhile stays.
-        """
-        if stored.get(COMFORT_STYLE_KEY) not in COMFORT_STYLES or "comfort_style" not in user_input:
-            return True
-        style = user_input.get("comfort_style")
-        if style not in COMFORT_STYLES:
-            return False
-        was = (shown or stored).get(COMFORT_STYLE_KEY, stored[COMFORT_STYLE_KEY])
-        if style != was and style != stored[COMFORT_STYLE_KEY]:
-            changes[COMFORT_STYLE_KEY] = style
-        return True
-
-    @staticmethod
     def _option_change(changes, key, value, shown, stored):
         """Plan item 1b: ``value`` goes to the E32 only when the user changed it against what the form showed
         (and it is not what the E32 has now): Home Assistant never puts its copy back over an E32 edit."""
@@ -439,7 +414,7 @@ class HouseHeatingSteps:
         return await async_save_options(link, changes)
 
     async def async_step_heating_flow(self, user_input=None):
-        """Smart warm-up and weather compensation in one form (1.1.1, V12-31): the two switches, the water
+        """Smart warm-up and heating curve in one form (1.1.1, V12-31): the two switches, the water
         temperature in hard frost under Advanced. The old rows heating_warm_up and heating_weather stay as steps
         (aliases), so a link to either still works."""
         link, stored = await self._heating_options()
@@ -452,13 +427,12 @@ class HouseHeatingSteps:
             was = shown_value(self, "heating_options", stored)
             warm_up, on = user_input.get("smart_warm_up"), user_input.get("weather_compensation")
             choice = (user_input.get("advanced") or {}).get("hard_frost_water_temperature", shown)
-            # 1.4: the same check as the settings panel (e32_flow.option_changes); the comfort style first, as before.
+            # 1.4: the same check as the settings panel (e32_flow.option_changes).
             from .e32_flow import option_changes
             try:
                 if type(warm_up) is not bool or type(on) is not bool or choice not in DESIGN_CHOICES:
                     raise ValueError("e32_flow_options_failed")
-                style = {COMFORT_STYLE_KEY: user_input.get("comfort_style")} if "comfort_style" in user_input else {}
-                changes = option_changes(stored, was, {**style, "apply_learned": warm_up, "weather_curve": on,
+                changes = option_changes(stored, was, {"apply_learned": warm_up, "weather_curve": on,
                                                        DESIGN_FLOW_KEY: 0 if choice == DESIGN_FLOW_AUTOMATIC else int(choice)})
             except ValueError:
                 errors["base"] = "e32_flow_options_failed"
@@ -471,7 +445,6 @@ class HouseHeatingSteps:
         remember_shown(self, "heating_options", dict(stored))
         schema = vol.Schema({
             vol.Required("smart_warm_up", default=stored["apply_learned"]): selector.BooleanSelector(),
-            **self._comfort_field(stored),
             vol.Required("weather_compensation", default=stored["weather_curve"]): selector.BooleanSelector(),
             vol.Optional("advanced"): section(vol.Schema({
                 vol.Required("hard_frost_water_temperature", default=shown): selector.SelectSelector({
@@ -488,20 +461,17 @@ class HouseHeatingSteps:
         if user_input is not None:
             was = shown_value(self, "heating_options", stored)
             value, changes = user_input.get("smart_warm_up"), {}
-            if type(value) is not bool or not self._comfort_change(stored, user_input, changes, was):
+            if type(value) is not bool:
                 errors["base"] = "e32_flow_options_failed"
             else:
-                first = {}
-                self._option_change(first, "apply_learned", value, was, stored)
-                changes = {**first, **changes}
+                self._option_change(changes, "apply_learned", value, was, stored)
                 if not changes:
                     return self.async_abort(reason="e32_room_unchanged")
                 if (error := await self._heating_save(link, changes)) is None:
                     return self.async_abort(reason="e32_flow_options_saved")
                 errors["base"] = error
         remember_shown(self, "heating_options", dict(stored))
-        schema = vol.Schema({vol.Required("smart_warm_up", default=stored["apply_learned"]): selector.BooleanSelector(),
-                             **self._comfort_field(stored)})
+        schema = vol.Schema({vol.Required("smart_warm_up", default=stored["apply_learned"]): selector.BooleanSelector()})
         return self.async_show_form(step_id="heating_warm_up", data_schema=schema, errors=errors)
 
     async def async_step_heating_weather(self, user_input=None):

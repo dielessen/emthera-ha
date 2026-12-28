@@ -114,24 +114,24 @@ WORDS = {
            "leaves": "When you save, this room leaves manifold {name}.",
            "leaves_removed": "When you save, this room leaves manifold {name}, and the manifold is removed: no other "
                              "room uses it.",
-           "plug_off": "The pump of this manifold goes off within half an hour, and then the floor stays cold. If you want the floor to be warm, take away the smart plug between the pump and the socket. If the pump had its own pump switch, connect the pump to it again.",
-           "plug_on": "The Hub no longer controls the pump of this manifold: that pump goes on within half an hour and stays on. You do not need to do anything.",
+           "plug_off": "Within half an hour the pump of this manifold goes off and the floor stays cold. For a warm floor, take away the smart plug between the pump and the socket. If the pump had its own pump switch, connect the pump to it again.",
+           "plug_on": "The Hub no longer controls the pump of this manifold, but you need not do anything. That pump goes on within half an hour and stays on.",
            "manifold_line": "Manifold {name}: {facts}",
            "set_at": "A Smart manifold (valve, probe and plug) is set on the Hub: {place}.",
            "in_manifold": "In manifold {name}", "valve_of": "Valve of manifold {name}",
-           "pump_of": "Switches the pump of manifold {name}."},
+           "pump": "Pump of manifold {name}."},
     "nl": {"manifold": "Verdeler", "manifold_n": "Verdeler {n}", "place": "Instellingen → Verwarming en ketel → Verdeler",
            "room_place": "Ruimtes → de ruimte → Verwarmingstype", "no_place": "de eigen pagina's van de Hub",
            "not_mounted": "nog niet gemonteerd", "in_use": "in gebruik", "smart": "Slim",
            "leaves": "Bij het opslaan gaat deze ruimte van verdeler {name} af.",
            "leaves_removed": "Bij het opslaan gaat deze ruimte van verdeler {name} af, en de verdeler wordt "
                              "verwijderd: geen andere ruimte gebruikt hem.",
-           "plug_off": "De pomp van deze verdeler gaat binnen een half uur uit, en dan blijft de vloer koud. Wil je dat de vloer warm wordt, haal dan de slimme plug tussen de pomp en het stopcontact weg. Had de pomp een eigen pompschakelaar, sluit de pomp daar dan weer op aan.",
-           "plug_on": "De Hub regelt de pomp van deze verdeler niet meer: die pomp gaat binnen een half uur aan en blijft aan. Je hoeft niets te doen.",
+           "plug_off": "Binnen een half uur gaat de pomp van deze verdeler uit en blijft de vloer koud. Voor een warme vloer haal je de slimme plug tussen de pomp en het stopcontact weg. Had de pomp een eigen pompschakelaar, sluit de pomp daar dan weer op aan.",
+           "plug_on": "De Hub regelt de pomp van deze verdeler niet meer, maar je hoeft niets te doen. Die pomp gaat binnen een half uur aan en blijft aan.",
            "manifold_line": "Verdeler {name}: {facts}",
            "set_at": "Een verdeler op Slim (kraan, sonde en plug) stel je op de Hub in: {place}.",
            "in_manifold": "In verdeler {name}", "valve_of": "Kraan van verdeler {name}",
-           "pump_of": "Schakelt de pomp van verdeler {name}."},
+           "pump": "Pomp van verdeler {name}."},
 }
 
 
@@ -172,6 +172,64 @@ def state_word(circuit, lang):
 
 
 
+def pump_not_switched(circuit):
+    """Whether the Hub may not switch this circuit's pump (\"pump control\" off in the Shelly record)."""
+    pump = circuit.get("pump") if type(circuit) is dict else None
+    return type(pump) is dict and pump.get("control") is False
+
+
+def pump_only_read(record, device):
+    """Whether this plug is the pump of a mounted manifold the Hub does not switch. Not a manifold that is not yet
+    mounted: the Hub keeps its pump control off until it is, and the screen says "not yet mounted" then."""
+    return any(is_manifold(c) and c.get("in_use") is not False and pump_not_switched(c) and c["pump"].get("device") == device
+               for c in circuits_of(record))
+
+
+def not_switched(record, device, status=None):
+    """Why the Hub does not switch this plug now: "unused" (no circuit has it), "not_mounted", "off" (pump control off),
+    "idle" (pump control on, but the Hub does not drive the boiler now: CircuitControl's ``acting`` is plug, pump control
+    and that); None: it switches it, or the Hub's status does not say."""
+    mine = [c for c in circuits_of(record) if type(c.get("pump")) is dict and c["pump"].get("device") == device]
+    if not mine:
+        return "unused"
+    mounted = [c for c in mine if c.get("in_use") is not False]
+    if not mounted:
+        return "not_mounted"
+    if all(pump_not_switched(c) for c in mounted):
+        return "off"
+    said = status.get("circuits") if type(status) is dict else None
+    acting = [c["pump"].get("acting") for c in (said if type(said) is list else [])
+              if type(c) is dict and type(c.get("pump")) is dict and c["pump"].get("device") == device]
+    return "idle" if acting and all(a is False for a in acting) else None
+
+
+def _device_state(status, device):
+    said = status if type(status) is dict else {}
+    return next((d for d in said.get("devices") or [] if type(d) is dict and d.get("n") == device), {})
+
+
+def by_hand(device, status):
+    """{"mode": "on"|"off", "left_s"} while someone switched the plug by hand (on the Hub, or from Home Assistant: the pump's
+    mode, e32_shelly), else None."""
+    said = _device_state(status, device).get("switch")
+    if type(said) is not dict or said.get("manual") not in ("on", "off"):
+        return None
+    left = said.get("manual_left_s")
+    return {"mode": said["manual"], "left_s": left if type(left) in (int, float) else 0}
+
+
+def switching(device, status):
+    """What the Hub does now with a plug it may switch (``not_switched`` gives None), as its status says it: "on" it switches it;
+    "unreachable" it would, but the plug does not answer (yet) as it should; "unread" its status does not say."""
+    said = status if type(status) is dict else {}
+    acting = any(type(c) is dict and type(c.get("pump")) is dict and c["pump"].get("device") == device
+                 and c["pump"].get("acting") is True for c in said.get("circuits") or [])
+    health = _device_state(status, device).get("health")
+    if not acting or health is None:
+        return "unread"
+    return "on" if health == "ok" else "unreachable"
+
+
 def holder(record, lang, *, pump=None, role=None, valve=None):
     """(label, mounted) of the manifold that holds a plug (device n), a probe role or a gateway valve (\"g<n>:<id>\"),
     or None: no manifold holds it (an old circuit keeps today's words)."""
@@ -196,7 +254,8 @@ def kept_for(record, lang, **part):
         return ""
     words = WORDS[lang]
     name, mounted = found
-    text = (words["pump_of"] if "pump" in part else words["valve_of"] if "valve" in part else words["in_manifold"])
+    # A plug's line says whose pump it is, whatever the Hub does with it now (A-K1: the device screen says that).
+    text = words["pump"] if "pump" in part else words["valve_of"] if "valve" in part else words["in_manifold"]
     text = text.format(name=name).rstrip(".")
     return text + ("" if mounted else " · " + words["not_mounted"])
 
@@ -312,15 +371,21 @@ OLD_SENTENCES = {
            "same_switch": " Dezelfde schakelaar als op de pagina Huis → Verwarming van de Hub.",
            "same_setting": " Dezelfde instelling als op de Home-pagina van de Hub, Verwarmingscircuits."}}
 HUB_SENTENCES = {
-    "en": {"on_hub": "", "circuits_set": "These circuits were made before the manifolds. You change their pump here.",
+    "en": {"on_hub": "", "circuits_set": "These were set up earlier. You change their pump here.",
            "same_switch": "", "same_setting": ""},
-    "nl": {"on_hub": "", "circuits_set": "Deze circuits zijn gemaakt vóór de verdelers. Je wijzigt hun pomp hier.",
+    "nl": {"on_hub": "", "circuits_set": "Deze zijn eerder ingesteld. Je wijzigt hun pomp hier.",
            "same_switch": "", "same_setting": ""}}
 
 
 def old_circuit_words(lang, on_a_hub):
     """The placeholders of the sentences about a circuit from before (S1): {on_hub, circuits_set, same_switch, same_setting}."""
     return dict((HUB_SENTENCES if on_a_hub else OLD_SENTENCES)[lang])
+
+
+def earlier_words(words, lang):
+    """1.4.14 S3: the Hub's sentence about a circuit from before as a paragraph for its form, "" on the old gateway."""
+    said = HUB_SENTENCES[lang]["circuits_set"]
+    return "\n\n" + said if words.get("circuits_set") == said else ""
 
 
 def place_words(hass, entry, record=None):

@@ -188,13 +188,13 @@ def setting_hint(device, language):
     if not device:
         return ""
     if str(language or "").startswith("nl"):
-        return (f"\n\n**Instelapparaat?** {device} gebruiken als instelapparaat van deze ruimte? Home Assistant "
+        return (f"\n\n**Instellen met?** Deze ruimte instellen met {device}? Home Assistant "
                 "houdt het op de temperatuur van de ruimte; eraan draaien verandert de ruimte (met een weekprogramma "
                 "tot de volgende schakeltijd, zonder weekprogramma voorgoed). Kies het daarvoor zelf bij "
-                "Instelapparaat.")
-    return (f"\n\n**Setting device?** Use {device} as this room's setting device? Home Assistant keeps it at the "
+                "Instellen met.")
+    return (f"\n\n**Set with?** Set this room with {device}? Home Assistant keeps it at the "
             "room's temperature; turning it changes the room (until the next switch time with a week program, for "
-            "good without one). To do so, choose it under Setting device.")
+            "good without one). To do so, choose it under Set with.")
 
 
 def half_up(value):

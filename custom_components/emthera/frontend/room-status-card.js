@@ -8,8 +8,8 @@
    - one line "what it does now": the reason's sentence (its short word where the sentence would only repeat the figures
      above it), then the week program's step ("Comfort until 22:30, then Night 18.0 °C");
    - the next reset time in one muted line ("Resets at 22:00 to 14 °C", the room thermostat's next_reset);
-   - 1.4.2: a room that is Off until a moment says when and what it returns to ("Off until 14:00, then on again" / "then
-     heating along again"); a room on Heat along only keeps its label while a boost or a manual change runs ("Heat along
+   - 1.4.2: a room that is Off until a moment says when and what comes after it ("Off until 14:00. Then the room follows
+     its program." / "then heating along again"); a room on Heat along only keeps its label while a boost or a manual change runs ("Heat along
      only" beside "Boost until 21:00", the Reason sensor's room_state); an end on another day carries its day;
    - labels only for deviations: Smart warm-up off (or on) for this room against the house switch, a radiator valve
      with a problem; the valves' opening as a quiet line; the text button "Settings" at the bottom right, which opens
@@ -23,11 +23,13 @@
    browser's colour scheme. */
 const KEY = 'component.emthera.entity.sensor.room_reason.state_attributes.';
 // The reason in one word (state_attributes.chip): the English last resort, key for key as strings.json.
+// 1.4.14 S6 point 11: "warm_up_watching" and "away_return_watching" draw as the state they would be (the words come from ``watching``).
+const asWould = st => st && typeof st.state === 'string' && /^(warm_up|away_return)_watching$/.test(st.state) ? {...st, state: st.state.slice(0, -9)} : st;
 const CHIP = {off: 'Off', window_open: 'Paused', window_pending: 'Pausing soon', no_measurement: 'No measurement', hot_water: 'Waiting',
  boiler_pause: 'Waiting', warm_up: 'Warming up', away_return: 'Warming up', holiday: 'Holiday', away: 'Away', room_away: 'Away',
  house_away: 'Away', boost: 'Boost', temporary: 'Temporary', follow: 'Heats along', heating: 'Heating', wants_heat: 'Wants heat', warm_enough: 'At temperature', summer: 'Summer mode'};
 // The sentence of each variant (state_attributes.line): the English last resort, key for key as strings.json.
-const LINE = {off: 'Off. It only asks for heat if it gets colder than 8 °C here.', off_until: 'Off until {until}, then on again',
+const LINE = {off: 'Off. It only asks for heat if it gets colder than 8 °C here.', off_no_measurement: 'Off. No measurement in this room.', off_until: 'Off until {until}. Then the room follows its program.',
  off_until_follow: 'Off until {until}, then heating along again', window_open: 'Paused: a window or door is open',
  window_open_contact: 'Paused: {contact} open since {since}', window_open_window: 'Paused: a window is open',
  window_open_door: 'Paused: a door is open', window_pending: 'A window or door is open: the room pauses soon',
@@ -42,12 +44,15 @@ const LINE = {off: 'Off. It only asks for heat if it gets colder than 8 °C here
  room_away: 'Away: nobody of this room is home ({target} °C)',
  house_away: 'Away: everyone is away ({target} °C)', boost: 'Boost active', boost_until: 'Boost until {until}',
  temporary: 'Temporarily {target} °C', temporary_until: 'Temporarily {target} °C until {until}',
- follow: 'Heats along: it never asks for heat itself',
- follow_frost: 'Heats along; below 8 °C it asks for heat', heating: 'Heating: {temperature} → {target} °C',
+ follow: 'Heats along: it asks for heat only below 8 °C',
+ follow_frost: 'Heats along. Below 8 °C it asks for heat', follow_warm: 'Warm enough, not heating along.', heating: 'Heating: {temperature} → {target} °C',
  wants_heat: 'Wants heat: {temperature} → {target} °C',
  warm_enough: 'Warm enough: {temperature} °C (target {target} °C)', no_heat_needed: 'No heat needed',
  warm_up: 'Smart warm-up: heating early for {time} ({target} °C)', warm_up_for: 'Warming up for {time}',
- summer: 'Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.'};
+ off_watching: 'Off', summer_watching: 'Summer mode', no_measurement_watching: 'No measurement in this room', follow_watching: 'Heat along only',
+ wants_heat_watching: 'Too cold', away_return_watching: 'It would warm up for your return',
+ warm_up_watching: 'Smart warm-up: it would warm up early for {time} ({target} °C)', warm_up_for_watching: 'Smart warm-up: it would warm up early for {time}',
+ summer: 'Summer mode: the heating stays off until you switch this off. Hot water stays on and a room below 8 °C still asks for heat.'};
 // The card's words (state_attributes.card): the same, for the labels and the button.
 const WORDS = {smart_on: 'Smart warm-up on', home: 'At home', away: 'Away', holiday: 'Holiday', window_open: 'Window open',
  door_open: 'Door open', window_pending: 'Window open, pausing soon', door_pending: 'Door open, pausing soon', settings: 'Settings'};
@@ -61,10 +66,12 @@ const FALLBACK = {temperature: 'Now', setpoint: 'Target', valve_position: 'Radia
 // Summer as the summer mode design §5, the deviation labels, the summer and unknown lines.
 const TEXT = {
  en: {on: 'On', follow: 'Heat along only', off: 'Off', summer: 'Summer mode', smart_off: 'Smart warm-up off', smart_on: 'Smart warm-up on',
-  summer_line: 'Summer mode: the heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.', unknown: 'The Hub reports something this card does not know yet',
+  along_warm: 'Warm enough, not heating along.',
+  summer_line: 'Summer mode: the heating stays off until you switch this off. Hot water stays on and a room below 8 °C still asks for heat.', unknown: 'The Hub reports something this card does not know yet',
   unavailable: 'Unavailable', missing: 'Entity not available: {entity}'},
  nl: {on: 'Aan', follow: 'Alleen meeverwarmen', off: 'Uit', summer: 'Zomerstand', smart_off: 'Slim opwarmen uit', smart_on: 'Slim opwarmen aan',
-  summer_line: 'Zomerstand: de verwarming staat uit tot je dit uitzet; warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.', unknown: 'De Hub meldt iets wat deze kaart nog niet kent',
+  along_warm: 'Warm genoeg, verwarmt niet mee.',
+  summer_line: 'Zomerstand: de verwarming staat uit tot je dit uitzet. Warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.', unknown: 'De Hub meldt iets wat deze kaart nog niet kent',
   unavailable: 'Niet beschikbaar', missing: 'Entiteit niet beschikbaar: {entity}'}};
 // The next reset time's line: [a temperature, a state, On, Heat along only, Off], as the room's settings say them.
 const RESET = {en: ['Resets at {time} to {value}', 'At {time} to {value}', 'On', 'Heat along only', 'Off'],
@@ -96,7 +103,7 @@ const svgIcon = (name, size) => {
 };
 const STYLE = `:host{display:block;
 --ot-space:8px;--ot-radius:12px;--ot-radius-s:8px;--ot-touch:44px;--ot-motion:150ms ease;
---ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:13px;--ot-line-s:18px;
+--ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:14px;--ot-line-s:20px;
 --ot-bg:var(--card-background-color);--ot-fg:var(--primary-text-color);--ot-fg-2:var(--secondary-text-color);
 --ot-line:var(--divider-color);--ot-accent:var(--primary-color);--ot-on-accent:var(--text-primary-color, #fff);
 --ot-heat-ink:#a1500f;--ot-heat-fill:#fbe9db;--ot-along-ink:#886100;--ot-along-fill:#f8efcf;--ot-water-ink:#1f5fa8;--ot-water-fill:#dde9f8;
@@ -247,7 +254,7 @@ class OpenThermostatRoomStatus extends HTMLElement {
   const states = this._hass?.states || {}, climate = states[this.climate()], c = climate?.attributes || {};
   if (st.state === 'summer' || c.reason === 'summer' || states[this._config.mode]?.state === 'summer') return 'summer';
   const along = c.preset_mode === 'heat_along' || st.attributes?.room_state === 'follow';
-  if (climate && ['off', 'heat', 'auto'].includes(climate.state)) return climate.state === 'off' ? 'off' : along ? 'follow' : 'on';
+  if (climate && ['off', 'heat', 'auto'].includes(climate.state)) return climate.state === 'off' || c.program_state && c.hvac_action === 'off' ? 'off' : along ? 'follow' : 'on';
   if (st.state === 'off' || st.state === 'follow') return st.state;
   return Object.hasOwn(CHIP, st.state) ? 'on' : null;
  }
@@ -255,12 +262,17 @@ class OpenThermostatRoomStatus extends HTMLElement {
  // would repeat the figures beside it; the summer line; a plain sentence for a key the card does not know.
  sentence(st) {
   const a = st.attributes || {}, v = a.values && typeof a.values === 'object' ? a.values : {}, hass = this._hass;
-  if (st.state === 'summer') return this._text('line.state.summer') || this.own('summer_line');
+  // 1.4.14: while the Hub only watches along (the sensor's attribute) a room says nothing of heat: the Hub's own words.
+  const watching = a.watching === true;
+  if (st.state === 'summer') return watching || a.line === 'summer_watching' ? this._text('line.state.summer_watching') || LINE.summer_watching : this._text('line.state.summer') || this.own('summer_line');
+  // Heat along only, and warmer than the room heats along to: it takes no part now (P15).
+  if (st.state === 'follow' && !watching && a.no_ask !== true && a.line !== 'follow_watching' && Number(a.temperature) > (typeof a.setpoint === 'number' ? a.setpoint : Infinity)) return this.own('along_warm');
   if (!(Object.hasOwn(CHIP, st.state))) return this._text('line.state.' + a.line) || this.own('unknown');
+  if ((watching || a.no_ask === true) && st.state === 'wants_heat') return this._text('line.state.wants_heat_watching') || LINE.wants_heat_watching;
   if (RESTATED.has(st.state)) return this._text('chip.state.' + st.state) || CHIP[st.state];
   const values = {contact: typeof v.contact === 'string' ? v.contact : '', since: moment(hass, v.since), time: moment(hass, v.time), until: moment(hass, v.until),
    temperature: degrees(hass, v.temperature, true) ?? '–', target: degrees(hass, v.target) ?? '–'};
-  const line = typeof a.line === 'string' ? this._text('line.state.' + a.line, values) : '';
+  const line = typeof a.line === 'string' ? this._text('filled.state.' + a.line, values) || this._text('line.state.' + a.line, values) : '';
   if (line) return together(line);
   const english = (Object.hasOwn(LINE, a.line) && LINE[a.line]) || LINE[st.state];
   return english ? together(english.replace(/\{(\w+)\}/g, (all, k) => k in values ? values[k] : all)) : this._text('chip.state.' + st.state) || CHIP[st.state];
@@ -278,6 +290,9 @@ class OpenThermostatRoomStatus extends HTMLElement {
    return text || PROGRAM[key].replace(/\{(\w+)\}/g, (all, k) => k in values ? values[k] : all);
   };
   const level = key => ['comfort', 'eco', 'night', 'holiday'].includes(key) ? word(key) : '';
+  // 1.4.14: a step that gives the room another state names it; with Off there is no temperature.
+  const own = ['active', 'follow', 'inactive'].indexOf(p.next_state), stateWord = own < 0 ? '' : RESET[lang(hass)][own + 2];
+  if (stateWord) return together(word('step', {level: level(p.level) || now + ' °C', time, next: p.next_state === 'inactive' ? stateWord : stateWord + ' ' + next + ' °C'}));
   const nowLevel = level(p.level), nextLevel = level(p.next_level);
   // A level by its name ("Comfort"), its next one with the temperature ("Night 18.0 °C"); a point without a level by its
   // temperature alone. The program's temperatures are the E32's, in °C.
@@ -294,7 +309,7 @@ class OpenThermostatRoomStatus extends HTMLElement {
    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
    return e;
   };
-  const card = el('ha-card', null, {tabindex: '0', role: 'button'}), wrap = el('div', null, {class: 'wrap'}), st = hass.states?.[config.entity];
+  const card = el('ha-card', null, {tabindex: '0', role: 'button'}), wrap = el('div', null, {class: 'wrap'}), st = asWould(hass.states?.[config.entity]);
   const head = el('div', null, {class: 'head'}), titles = el('div', null, {class: 'titles'}), body = el('div', null, {class: 'body'});
   const type = el('span', null, {class: 'type', 'aria-hidden': 'true', 'data-type': TYPE[config.emitter] ? config.emitter : 'room'});
   type.append(svgIcon(TYPE[config.emitter] || 'thermostat', 24));

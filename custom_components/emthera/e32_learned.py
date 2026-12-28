@@ -93,7 +93,8 @@ def _failure_key(err):
         return "e32_relearn_update_required", None
     return {"e32_password_changed": ("room_plan_password", None),
             "e32_settings_no_free_session": ("e32_no_free_session", None),
-            "e32_settings_password_default": ("e32_password_change_required", None)}.get(
+            "e32_settings_password_default": ("e32_password_change_required", None),
+            "e32_no_own_password": ("e32_no_own_password", None)}.get(
         key, ("e32_relearn_failed", {"error": placeholders.get("error", key)}))
 
 

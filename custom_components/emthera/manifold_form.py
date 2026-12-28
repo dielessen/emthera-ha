@@ -78,18 +78,18 @@ REMOVAL = {"en": {
                     "last_room_save": "If you save this, {what} is removed too, because this is the last room on it.",
                     "removed": "{what} is removed."},
            "plug": {
-                    "off": "The pump of this manifold goes off within half an hour, and then the floor stays cold. If you want the floor to be warm, take away the smart plug between the pump and the socket. If the pump had its own pump switch, connect the pump to it again.",
-                    "on": "The Hub no longer controls the pump of this manifold: that pump goes on within half an hour and stays on. You do not need to do anything."},
+                    "off": "Within half an hour the pump of this manifold goes off and the floor stays cold. For a warm floor, take away the smart plug between the pump and the socket. If the pump had its own pump switch, connect the pump to it again.",
+                    "on": "The Hub no longer controls the pump of this manifold, but you need not do anything. That pump goes on within half an hour and stays on."},
            "restore": {
                     "removed": "{what} is removed when you restore this backup."},
            "plug_before": {
-                    "off": "The pump of this manifold then goes off within half an hour, and then the floor stays cold.",
-                    "on": "The Hub then no longer controls the pump of this manifold: that pump goes on within half an hour and stays on.",
-                    "radiators_off": "The pump of these radiators then goes off within half an hour, and then these radiators stay cold.",
-                    "radiators_on": "The Hub then no longer controls the pump of these radiators: that pump goes on within half an hour and stays on."},
+                    "off": "The pump of this manifold then goes off within half an hour. Then the floor stays cold.",
+                    "on": "The Hub then no longer controls the pump of this manifold. That pump goes on within half an hour and stays on.",
+                    "radiators_off": "The pump of these radiators then goes off within half an hour. Then these radiators stay cold.",
+                    "radiators_on": "The Hub then no longer controls the pump of these radiators. That pump goes on within half an hour and stays on."},
            "radiator_plug": {
-                    "off": "The pump of these radiators goes off within half an hour, and then these radiators stay cold. If you want the radiators to be warm, take away the smart plug between the pump and the socket.",
-                    "on": "The Hub no longer controls the pump of these radiators: that pump goes on within half an hour and stays on. You do not need to do anything."}},
+                    "off": "Within half an hour the pump goes off and these radiators stay cold. For warm radiators, take away the smart plug between the pump and the socket.",
+                    "on": "The Hub no longer controls the pump of these radiators, but you need not do anything. That pump goes on within half an hour and stays on."}},
     "nl": {
            "what": {
                     "manifold": "verdeler '{name}'",
@@ -111,18 +111,18 @@ REMOVAL = {"en": {
                     "last_room_save": "Sla je dit op, dan wordt ook {what} verwijderd, want dit is de laatste ruimte eraan.",
                     "removed": "{what} is verwijderd."},
            "plug": {
-                    "off": "De pomp van deze verdeler gaat binnen een half uur uit, en dan blijft de vloer koud. Wil je dat de vloer warm wordt, haal dan de slimme plug tussen de pomp en het stopcontact weg. Had de pomp een eigen pompschakelaar, sluit de pomp daar dan weer op aan.",
-                    "on": "De Hub regelt de pomp van deze verdeler niet meer: die pomp gaat binnen een half uur aan en blijft aan. Je hoeft niets te doen."},
+                    "off": "Binnen een half uur gaat de pomp van deze verdeler uit en blijft de vloer koud. Voor een warme vloer haal je de slimme plug tussen de pomp en het stopcontact weg. Had de pomp een eigen pompschakelaar, sluit de pomp daar dan weer op aan.",
+                    "on": "De Hub regelt de pomp van deze verdeler niet meer, maar je hoeft niets te doen. Die pomp gaat binnen een half uur aan en blijft aan."},
            "restore": {
                     "removed": "{what} wordt verwijderd als je deze back-up terugzet."},
            "plug_before": {
-                    "off": "De pomp van deze verdeler gaat daarna binnen een half uur uit, en dan blijft de vloer koud.",
-                    "on": "De Hub regelt de pomp van deze verdeler dan niet meer: die pomp gaat binnen een half uur aan en blijft aan.",
-                    "radiators_off": "De pomp van deze radiatoren gaat daarna binnen een half uur uit, en dan blijven deze radiatoren koud.",
-                    "radiators_on": "De Hub regelt de pomp van deze radiatoren dan niet meer: die pomp gaat binnen een half uur aan en blijft aan."},
+                    "off": "De pomp van deze verdeler gaat daarna binnen een half uur uit. Dan blijft de vloer koud.",
+                    "on": "De Hub regelt de pomp van deze verdeler dan niet meer. Die pomp gaat binnen een half uur aan en blijft aan.",
+                    "radiators_off": "De pomp van deze radiatoren gaat daarna binnen een half uur uit. Dan blijven deze radiatoren koud.",
+                    "radiators_on": "De Hub regelt de pomp van deze radiatoren dan niet meer. Die pomp gaat binnen een half uur aan en blijft aan."},
            "radiator_plug": {
-                    "off": "De pomp van deze radiatoren gaat binnen een half uur uit, en dan blijven deze radiatoren koud. Wil je dat de radiatoren warm worden, haal dan de slimme plug tussen de pomp en het stopcontact weg.",
-                    "on": "De Hub regelt de pomp van deze radiatoren niet meer: die pomp gaat binnen een half uur aan en blijft aan. Je hoeft niets te doen."}}}
+                    "off": "Binnen een half uur gaat de pomp uit en blijven deze radiatoren koud. Voor warme radiatoren haal je de slimme plug tussen de pomp en het stopcontact weg.",
+                    "on": "De Hub regelt de pomp van deze radiatoren niet meer, maar je hoeft niets te doen. Die pomp gaat binnen een half uur aan en blijft aan."}}}
 # V13 (the director's finding): before a room that is not the last one leaves its manifold, the Hub's sentence (floor.js, its Dutch in
 # ui-messages-manifold.js), with the name between quotes (Z5).
 LEAVES = {"en": "When you save, this room leaves {what}.", "nl": "Bij het opslaan gaat deze ruimte van {what} af."}

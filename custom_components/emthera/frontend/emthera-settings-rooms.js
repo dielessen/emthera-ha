@@ -12,7 +12,7 @@ const TEXTS = {
   'Valve control': 'Radiatorkranen aansturen',
   'Use limits between {range} with the minimum not above the maximum, and a temperature without a week program within them.': 'Gebruik grenzen tussen {range} met het minimum niet boven het maximum, en een temperatuur zonder weekprogramma daartussen.',
   'A temperature of the week program is outside the room\'s temperature limits.': 'Een temperatuur van het weekprogramma ligt buiten de temperatuurgrenzen van de ruimte.',
-  'A valve paired straight with the Hub can only be a radiator valve in this version.': 'Een kraan die rechtstreeks aan de Hub gekoppeld is, kan in deze versie alleen een radiatorkraan zijn.',
+  'A valve paired directly with the Hub can only be a radiator valve in this version.': 'Een kraan die rechtstreeks aan de Hub gekoppeld is, kan in deze versie alleen een radiatorkraan zijn.',
   'The valve of the manifold stays on the Shelly gateway in this version.': 'De kraan van de verdeler blijft in deze versie via de Shelly-gateway lopen.',
   'The name of the valve is too long or has a character that is not allowed.': 'De naam van de kraan is te lang of bevat een teken dat niet mag.',
   'Keeping open only works for a valve behind a Shelly gateway. Switch it off for this valve first.': 'Openhouden kan alleen bij een kraan achter een Shelly-gateway. Zet het eerst uit bij deze kraan.',
@@ -20,28 +20,38 @@ const TEXTS = {
   'This needs newer Hub software. Update the Hub first (Settings → Updates → Emthera Hub Software), then try again. Nothing has been changed.': 'Hiervoor is nieuwere Hub-software nodig. Werk de Hub eerst bij (Instellingen → Updates → Emthera Hub Software) en probeer het opnieuw. Er is niets gewijzigd.',
   'Something in the form was not valid. Try again.': 'Iets in het formulier klopte niet. Probeer het opnieuw.',
   'Rooms': 'Ruimtes',
-  'No room that asks for heat has a thermometer the Hub reads itself. When Home Assistant is away the week program keeps running, but after a while the boiler gets no heat request until a reading returns. Give one of these rooms such a thermometer, preferably the living room.': 'Geen enkele ruimte die warmte vraagt heeft een thermometer die de Hub zelf leest. Als Home Assistant wegvalt blijft het weekprogramma doorlopen, maar na een tijdje krijgt de ketel geen warmtevraag tot er weer een meting is. Geef een van deze ruimtes zo\'n thermometer, het liefst de woonkamer.',
+  'No room that asks for heat has a thermometer the Hub reads itself. Give one of these rooms such a thermometer, preferably the living room.': 'Geen ruimte die warmte vraagt heeft een thermometer die de Hub zelf leest. Geef een van die ruimtes zo\'n thermometer, het liefst de woonkamer.',
+  'If Home Assistant drops out, your week program carries on.': 'Valt Home Assistant weg, dan loopt je weekprogramma door.',
+  'After a while without a reading the Hub asks no heat for these rooms.': 'Na een tijdje zonder meting vraagt de Hub voor deze ruimtes geen warmte meer.',
   'New room': 'Nieuwe ruimte',
   'Add room': 'Ruimte toevoegen',
   'The Hub holds at most {max} rooms. Remove a room first.': 'De Hub heeft plaats voor hoogstens {max} ruimtes. Verwijder eerst een ruimte.',
   'On': 'Aan',
   'Heat along only': 'Alleen meeverwarmen',
   'Off': 'Uit',
-  'Off until {moment}, then on again': 'Uit tot {moment}, daarna weer aan',
+  'Off until {moment}. Then the room follows its program.': 'Uit tot {moment}. Daarna volgt de ruimte haar programma.',
   'Off until {moment}, then heating along again': 'Uit tot {moment}, daarna weer meeverwarmen',
   'Radiators': 'Radiatoren',
   'Floor heating': 'Vloerverwarming',
   'No temperature yet': 'Nog geen temperatuur',
   'Room name': 'Naam van de ruimte',
   'The name you see in Home Assistant and on the Hub. Up to 40 letters (fewer with accents or emoji); renaming keeps the room and its history.': 'De naam die je in Home Assistant en op de Hub ziet. Maximaal 40 tekens (minder met accenten of emoji); hernoemen behoudt de ruimte en haar geschiedenis.',
-  'Heating': 'Verwarmen',
-  'The room can ask for heat.': 'De ruimte kan warmte vragen.',
-  'The room keeps its target and its radiator valves open for it, but it never asks for heat; it warms while the boiler runs for other rooms.': 'De ruimte houdt de gewenste temperatuur en de radiatorkranen gaan ervoor open, maar ze vraagt nooit warmte; ze warmt mee zolang de ketel voor andere ruimtes stookt.',
-  'The room asks for no heat.': 'De ruimte vraagt geen warmte.',
+  'State': 'Status',
+  'On: the room heats as set.': 'Aan: de ruimte verwarmt zoals ingesteld.',
+  'This applies when the Hub controls the boiler. Heat along only: the valves open up to the target temperature. The room asks for heat itself only below 8 °C and otherwise warms along with other rooms.': 'Dit geldt als de Hub de ketel regelt. Alleen meeverwarmen: de kranen gaan open tot de gewenste temperatuur. De ruimte vraagt alleen onder 8 °C zelf warmte en warmt verder mee met andere ruimtes.',
+  'This applies when the Hub controls the boiler. Off: the room asks for heat only below 8 °C.': 'Dit geldt als de Hub de ketel regelt. Uit: de ruimte vraagt alleen warmte onder 8 °C.',
+  'With Heat along only, the room keeps its target. It warms along once the Hub controls the boiler.': 'Bij Alleen meeverwarmen houdt de ruimte haar gewenste temperatuur. Ze warmt mee zodra de Hub regelt.',
+  'The room is switched off.': 'De ruimte staat uit.',
   'Off until (optional)': 'Uit tot (optioneel)',
-  'The date and time the room heats again by itself. Empty: off until you turn it on.': 'Het moment waarop de ruimte vanzelf weer verwarmt. Leeg: uit tot je haar weer aanzet.',
+  'After this moment the room follows its program. Empty: off until you or its program turns it on.': 'Na dit moment volgt de ruimte haar programma. Leeg: uit tot jij of haar programma haar weer aanzet.',
   'Heating type': 'Verwarmingstype',
-  'Radiators or floor heating. Floor heating warms up slowly and needs cooler water, so each type gets its own water temperature.': 'Radiatoren of vloerverwarming. Vloerverwarming warmt langzaam op en wil koeler water, dus elk type krijgt een eigen watertemperatuur.',
+  'Radiators or floor heating. Floor heating warms up slowly.': 'Radiatoren of vloerverwarming. Vloerverwarming warmt langzaam op.',
+  'Highest water for the floor': 'Hoogste water voor de vloer',
+  'This room gets floor heating. The highest water is now {max}.': 'Deze ruimte krijgt vloerverwarming. Het hoogste water staat nu op {max}.',
+  'If you choose 60 °C, the Hub asks the boiler for 60 °C at most. That goes for the radiators too.': 'Kies je 60 °C, dan vraagt de Hub de ketel hoogstens 60 °C. Dat geldt ook voor de radiatoren.',
+  'If you leave it, the Hub can ask the boiler for up to {max}. That goes for the floor too.': 'Laat je het staan, dan kan de Hub de ketel tot {max} vragen. Dat geldt ook voor de vloer.',
+  'To 60 °C': 'Naar 60 °C',
+  'Leave it': 'Zo laten',
   'Manifold {name}: {facts}': 'Verdeler {name}: {facts}',
   'Smart': 'Slim',
   'in use': 'in gebruik',
@@ -61,8 +71,8 @@ const TEXTS = {
   'just now': 'zojuist',
   '{n} min ago': '{n} min geleden',
   '{n} h ago': '{n} uur geleden',
-  'Setting device (optional)': 'Instelapparaat (optioneel)',
-  'A thermostat or radiator valve (for example a tado or TV02), or a number with a target, to set the room with. Home Assistant keeps it at the room\'s temperature; turning it changes the room (until the next switch time with a week program, for good without one). Turn off the device\'s own schedule (manual mode), otherwise it changes the temperature by itself.': 'Een thermostaat of radiatorkraan (bijvoorbeeld een tado of TV02), of een getal met een doel, om de ruimte mee in te stellen. Home Assistant houdt het op de temperatuur van de ruimte; eraan draaien verandert de ruimte (met een weekprogramma tot de volgende schakeltijd, zonder weekprogramma voorgoed). Zet het eigen programma van het apparaat uit (handmatige stand), anders verandert het de temperatuur zelf.',
+  'Set with (optional)': 'Instellen met (optioneel)',
+  'A thermostat or radiator valve (for example a tado or TV02), or a number with a target, to set the room with. Home Assistant keeps it at the room\'s temperature; turning it changes the room (until the next switch time with a week program, for good without one). Turn off the device\'s own schedule (manual mode), otherwise it changes the temperature by itself.': 'Kies iets om de ruimte mee in te stellen. Dat is een thermostaat of radiatorkraan, zoals een tado of TV02. Een getal met de gewenste temperatuur kan ook. Home Assistant houdt het op de temperatuur van de ruimte; eraan draaien verandert de ruimte (met een weekprogramma tot de volgende schakeltijd, zonder weekprogramma voorgoed). Zet het eigen programma van het apparaat uit (handmatige stand), anders verandert het de temperatuur zelf.',
   'With On, this valve regulates on its own sensor and often closes before the room is warm; consider valve control with a separate thermometer instead.': 'Op Aan regelt deze kraan op zijn eigen sonde en sluit hij vaak vóór de ruimte warm is; overweeg kraansturing met een losse thermometer.',
   'Last written: {temperature} at {time}': 'Laatst geschreven: {temperature} om {time}',
   'Last turned on the device: {temperature} at {time}': 'Laatst aan het apparaat gedraaid: {temperature} om {time}',
@@ -70,7 +80,7 @@ const TEXTS = {
   'Temperature without a week program': 'Temperatuur zonder weekprogramma',
   'The temperature the room keeps when it has no week program, and while the Hub\'s clock is not set yet. Without a week program a manual change becomes this temperature.': 'De temperatuur die de ruimte aanhoudt als ze geen weekprogramma heeft, en zolang de klok van de Hub nog niet gezet is. Zonder weekprogramma wordt een handmatige wijziging deze temperatuur.',
   'Heat along up to': 'Meeverwarmen tot',
-  'The valve opens up to this temperature; the room asks for no heat itself. This is the same setting as the temperature without a week program.': 'De kraan gaat open tot deze temperatuur; de ruimte vraagt zelf geen warmte. Dit is dezelfde instelling als de temperatuur zonder weekprogramma.',
+  'This is the same setting as the temperature without a week program.': 'Dit is dezelfde instelling als de temperatuur zonder weekprogramma.',
   'This room follows its week program; the valve gets those temperatures.': 'Deze ruimte volgt haar weekprogramma; de kraan krijgt die temperaturen.',
   'Use one fixed temperature': 'Gebruik één vaste temperatuur',
   'Use one fixed temperature?': 'Eén vaste temperatuur gebruiken?',
@@ -103,7 +113,7 @@ const TEXTS = {
   'The Hub forgets this room and its week program. The room also disappears in Home Assistant. This cannot be undone.': 'De Hub vergeet deze ruimte en haar weekprogramma. Ook in Home Assistant verdwijnt de ruimte. Dit kan niet ongedaan worden gemaakt.',
   '\'{name}\' is removed.': '\'{name}\' is verwijderd.',
   'Give the room a name of up to 40 letters (fewer with accents or emoji).': 'Geef de ruimte een naam van hoogstens 40 tekens (minder met accenten of emoji).',
-  '{source} cannot be used here. Choose a thermostat or a temperature sensor; for the setting device a thermostat, radiator valve or number.': '{source} kan hier niet gebruikt worden. Kies een thermostaat of temperatuursensor; als instelapparaat een thermostaat, radiatorkraan of getal.',
+  '{source} cannot be used here. Choose a thermostat or a temperature sensor; to set the room with, a thermostat, radiator valve or number.': '{source} kan hier niet gebruikt worden. Kies een thermostaat of temperatuursensor; om mee in te stellen een thermostaat, radiatorkraan of getal.',
   '{source} cannot be used: its name in Home Assistant is longer than 80 characters.': '{source} kan niet gebruikt worden: de naam in Home Assistant is langer dan 80 tekens.',
   '{source} does not exist in Home Assistant.': '{source} bestaat niet in Home Assistant.',
   '{source} reports no current temperature. Choose a thermostat that measures the room, or a temperature sensor.': '{source} meldt geen actuele temperatuur. Kies een thermostaat die de ruimte meet, of een temperatuursensor.',
@@ -111,7 +121,7 @@ const TEXTS = {
   'Choose 1 to 4 temperature sources.': 'Kies 1 tot 4 temperatuurbronnen.',
   'A source is in the list twice.': 'Een bron staat twee keer in de lijst.',
   'Another room has this name.': 'Een andere ruimte heeft deze naam.',
-  'The Hub cannot use this setting device. Choose another one.': 'De Hub kan dit instelapparaat niet gebruiken. Kies een ander.',
+  'The Hub cannot set the room with this device. Choose another one.': 'De Hub kan niet met dit apparaat instellen. Kies een ander.',
   'Reset time {line}: choose a time, at least one day and a temperature in whole or half degrees.': 'Terugzetmoment {line}: kies een tijd, minstens één dag en een temperatuur in hele of halve graden.',
   'Reset time {line}: the temperature is outside the room\'s temperature limits.': 'Terugzetmoment {line}: de temperatuur ligt buiten de temperatuurgrenzen van de ruimte.',
   'Reset time {line}: another reset time is already set for that day and time.': 'Terugzetmoment {line}: op die dag en dat tijdstip staat al een terugzetmoment.',
@@ -134,7 +144,7 @@ const TEXTS = {
   'The rooms were changed on the Hub twice while saving. Nothing was saved; try again.': 'De ruimtes zijn tijdens het opslaan twee keer op de Hub gewijzigd. Er is niets opgeslagen; probeer het opnieuw.',
   'The rooms no longer fit on the Hub (4 KB). Use shorter names, fewer sources or fewer switch times. Nothing was saved.': 'De ruimtes passen niet meer op de Hub (4 KB). Gebruik kortere namen, minder bronnen of minder schakeltijden. Er is niets opgeslagen.',
   'The Hub has no storage space left for its rooms. Remove a room you no longer use, or a few switch times, and save again. Nothing was saved.': 'De Hub heeft geen opslagruimte meer voor zijn ruimtes. Verwijder een ruimte die je niet meer gebruikt, of een paar schakeltijden, en sla opnieuw op. Er is niets opgeslagen.',
-  'A device can be the room\'s setting device or a radiator valve the Hub drives, not both. Choose one.': 'Een apparaat kan het instelapparaat van de ruimte zijn óf een kraan die de Hub aanstuurt, niet allebei. Kies er één.',
+  'You set the room with a device, or the Hub drives it as a valve. Choose one of the two.': 'Met een apparaat stel je de ruimte in, of de Hub stuurt het als kraan aan. Kies een van de twee.',
   'Choose one of the people in the list.': 'Kies een van de personen in de lijst.',
   'The Hub could not confirm the change. Reload the page to see what is saved.': 'De Hub kon de wijziging niet bevestigen. Laad de pagina opnieuw om te zien wat er is opgeslagen.',
   'The Hub could not be reached. Nothing was saved.': 'De Hub was niet bereikbaar. Er is niets opgeslagen.',
@@ -166,7 +176,7 @@ const TEXTS = {
   '{temperature} now': 'nu {temperature}',
   '1 source': '1 bron',
   '{n} sources': '{n} bronnen',
-  'setting device {name}': 'instelapparaat {name}',
+  'set with {name}': 'instellen met {name}',
   'No week program': 'Geen weekprogramma',
   'Reset times': 'Terugzetmomenten',
   'Windows: {n}': 'Ramen: {n}',
@@ -188,7 +198,7 @@ const TEXTS = {
   'Choose window, door or opening sensors only.': 'Kies alleen raam-, deur- of openingssensoren.',
   'A sensor is a window or a door, not both: choose it in one of the two fields.': 'Een sensor is een raam of een deur, niet allebei: kies hem in een van de twee velden.',
   'The pause delay lies between 0 and 30 minutes.': 'De pauzevertraging ligt tussen 0 en 30 minuten.',
-  'This valve is already used (here or in another room).': 'Deze kraan is al in gebruik (hier of in een andere ruimte).',
+  'This valve is already used, here or in another room.': 'Deze kraan is al in gebruik, hier of in een andere ruimte.',
   'Choose the valve\'s model.': 'Kies het model van de kraan.',
   'The Hub drives at most 16 radiator valves, 24 with the BLU Gateway (Hub 1.1).': 'De Hub stuurt hoogstens 16 radiatorkranen aan, 24 met de BLU Gateway (Hub 1.1).',
   'Choose a radiator valve from the list (not an Emthera thermostat or this room\'s temperature source).': 'Kies een radiatorkraan uit de lijst (geen Emthera-thermostaat of temperatuurbron van deze ruimte).',
@@ -196,8 +206,8 @@ const TEXTS = {
   'The Hub did not accept the radiator valves.': 'De Hub heeft de radiatorkranen niet aangenomen.',
   'The Hub could not store a room\'s manifold, so it saved nothing. Try again.': 'De Hub kon de verdeler van een ruimte niet opslaan en heeft daarom niets opgeslagen. Probeer het opnieuw.',
   'The Hub has no room for this manifold. Use shorter names, or remove a Shelly device you no longer use.': 'De Hub heeft geen ruimte voor deze verdeler. Gebruik kortere namen, of haal een Shelly-apparaat weg dat je niet meer gebruikt.',
-  'A manifold uses this valve. Change the manifold first (Settings → Heating and boiler → Manifold on the dashboard).': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (Instellingen → Verwarming en ketel → Verdeler op het dashboard).',
-  'A manifold uses this valve. Change the manifold first (on the Hub: {place}).': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler (op de Hub: {place}).',
+  'A manifold uses this valve. Change the manifold first on the dashboard: Settings → Heating and boiler → Manifold.': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler op het dashboard: Instellingen → Verwarming en ketel → Verdeler.',
+  'A manifold uses this valve. Change the manifold first on the Hub: {place}.': 'Een verdeler gebruikt deze kraan. Wijzig eerst de verdeler op de Hub: {place}.',
   'A room uses this valve as a radiator valve. Choose another valve or take it out of that room first.': 'Een ruimte gebruikt deze kraan als radiatorkraan. Kies een andere kraan of haal hem eerst uit die ruimte.',
   'Choose a temperature between {away_range}, or leave it empty for the house away temperature.': 'Kies een temperatuur tussen {away_range}, of laat het veld leeg voor de afwezigheidstemperatuur van het huis.',
   'Choose a person, group, zone or switch that exists.': 'Kies een bestaande persoon, groep, zone of schakelaar.',
@@ -205,7 +215,7 @@ const TEXTS = {
 // The sentence of each code; Configure's own (strings.json options.error), the new parts' as ROOM-BACKEND sends them.
 const ERRORS = {
  e32_name_invalid: 'Give the room a name of up to 40 letters (fewer with accents or emoji).',
- e32_source_wrong_domain: '{source} cannot be used here. Choose a thermostat or a temperature sensor; for the setting device a thermostat, radiator valve or number.',
+ e32_source_wrong_domain: '{source} cannot be used here. Choose a thermostat or a temperature sensor; to set the room with, a thermostat, radiator valve or number.',
  e32_source_invalid_id: '{source} cannot be used: its name in Home Assistant is longer than 80 characters.',
  e32_source_not_found: '{source} does not exist in Home Assistant.',
  e32_source_no_temperature: '{source} reports no current temperature. Choose a thermostat that measures the room, or a temperature sensor.',
@@ -214,7 +224,7 @@ const ERRORS = {
  e32_rejected_sources: 'Choose 1 to 4 temperature sources.',
  e32_rejected_duplicate_source: 'A source is in the list twice.',
  e32_rejected_duplicate_room: 'Another room has this name.',
- e32_rejected_setpoint: 'The Hub cannot use this setting device. Choose another one.',
+ e32_rejected_setpoint: 'The Hub cannot set the room with this device. Choose another one.',
  e32_limits_invalid: 'Use limits between {range} with the minimum not above the maximum, and a temperature without a week program within them.',
  e32_program_outside_limits: 'A temperature of the week program is outside the room\'s temperature limits.',
  e32_valve_keep_open_loop: 'A floor loop valve cannot be kept open as the water\'s path: choose it in one of the two lists only.',
@@ -241,7 +251,7 @@ const ERRORS = {
  not_contact_sensor: 'Choose window, door or opening sensors only.',
  contact_window_and_door: 'A sensor is a window or a door, not both: choose it in one of the two fields.',
  contact_delay_invalid: 'The pause delay lies between 0 and 30 minutes.',
- e32_valve_duplicate: 'This valve is already used (here or in another room).',
+ e32_valve_duplicate: 'This valve is already used, here or in another room.',
  e32_valve_model_missing: 'Choose the valve\'s model.',
  e32_valve_limit: 'The Hub drives at most 16 radiator valves, 24 with the BLU Gateway (Hub 1.1).',
  e32_valve_entity_invalid: 'Choose a radiator valve from the list (not an Emthera thermostat or this room\'s temperature source).',
@@ -249,11 +259,11 @@ const ERRORS = {
  e32_valves_rejected: 'The Hub did not accept the radiator valves.',
  e32_manifold_not_stored: 'The Hub could not store a room\'s manifold, so it saved nothing. Try again.',
  e32_manifold_no_room: 'The Hub has no room for this manifold. Use shorter names, or remove a Shelly device you no longer use.',
- e32_valve_is_manifold_valve: 'A manifold uses this valve. Change the manifold first (Settings → Heating and boiler → Manifold on the dashboard).',
+ e32_valve_is_manifold_valve: 'A manifold uses this valve. Change the manifold first on the dashboard: Settings → Heating and boiler → Manifold.',
  // ronde 4 (V13): a Hub without the manifolds' form: the place on that Hub
- e32_valve_is_manifold_valve_hub: 'A manifold uses this valve. Change the manifold first (on the Hub: {place}).',
+ e32_valve_is_manifold_valve_hub: 'A manifold uses this valve. Change the manifold first on the Hub: {place}.',
  e32_manifold_valve_in_room: 'A room uses this valve as a radiator valve. Choose another valve or take it out of that room first.',
- e32_direct_valve_no_loop: 'A valve paired straight with the Hub can only be a radiator valve in this version.',
+ e32_direct_valve_no_loop: 'A valve paired directly with the Hub can only be a radiator valve in this version.',
  e32_manifold_valve_via_gateway: 'The valve of the manifold stays on the Shelly gateway in this version.',
  e32_valve_label_invalid: 'The name of the valve is too long or has a character that is not allowed.',
  e32_keep_open_via_gateway: 'Keeping open only works for a valve behind a Shelly gateway. Switch it off for this valve first.',
@@ -261,7 +271,7 @@ const ERRORS = {
  presence_entity_invalid: 'Choose a person, group, zone or switch that exists.',
  notification_kinds_needed: 'Choose at least one message, or switch notifications off.',
  // 1.4.2: one role per valve (HA-SETDEV's check, on the field setpoint_entity), the recipients and the advice button.
- device_two_roles: 'A device can be the room\'s setting device or a radiator valve the Hub drives, not both. Choose one.',
+ device_two_roles: 'You set the room with a device, or the Hub drives it as a valve. Choose one of the two.',
  notification_person_invalid: 'Choose one of the people in the list.',
  advice_changed: 'The advice changed in the meantime. Reload the page.',
  advice_unavailable: 'There is no advice to use for this room right now. Reload the page.',
@@ -272,17 +282,17 @@ const ERRORS = {
 
 const NEW = 'new-room';
 // A room's state: its word, the label's tone (orange heats, amber heats along, grey off) and its one-line explanation
-// (Configure's sentence, split per state, word for word).
-const STATES = {active: ['On', 'heat', 'The room can ask for heat.', 'fire'],
- follow: ['Heat along only', 'along', 'The room keeps its target and its radiator valves open for it, but it never asks for heat; it warms while the boiler runs for other rooms.', 'thermometer'],
- inactive: ['Off', 'rest', 'The room asks for no heat.', 'close']};
-// "Off until 14:00, then on again" / "then heating along again" (CONTRACT-1.4.2 §3, the room card's words): what the room
-// returns to (the model's ``after``, 1.4.2 P10).
-const OFF_UNTIL = {active: 'Off until {moment}, then on again', follow: 'Off until {moment}, then heating along again'};
+// (as the week planner's).
+const STATES = {active: ['On', 'heat', 'On: the room heats as set.', 'fire'],
+ follow: ['Heat along only', 'along', 'This applies when the Hub controls the boiler. Heat along only: the valves open up to the target temperature. The room asks for heat itself only below 8 °C and otherwise warms along with other rooms.', 'thermometer'],
+ inactive: ['Off', 'rest', 'This applies when the Hub controls the boiler. Off: the room asks for heat only below 8 °C.', 'close']};
+const WATCHING_HELP = {follow: 'With Heat along only, the room keeps its target. It warms along once the Hub controls the boiler.', inactive: 'The room is switched off.'};
+// What comes after Off until (the model's ``after``; 'program': the program decides), in the room card's words.
+const OFF_UNTIL = {active: 'Off until {moment}. Then the room follows its program.', follow: 'Off until {moment}, then heating along again'};
 const offUntil = (kit, hass, t, moment, after) => t(OFF_UNTIL[after] || OFF_UNTIL.active, {moment: kit.time.moment(hass, moment)});
 // What a room that is Off returns to as the screen shows it: the stored one while it is Off, else the state it is
 // switched off from (the E32 remembers Heat along only).
-const afterOf = (model, values) => (model.state === 'inactive' ? model.after || 'active' : values.state === 'inactive' && model.state === 'follow' ? 'follow' : 'active');
+const afterOf = (model, values) => (model.after === 'program' ? 'program' : model.state === 'inactive' ? model.after || 'active' : values.state === 'inactive' && model.state === 'follow' ? 'follow' : 'active');
 const EMITTERS = {radiator: ['Radiators', 'radiator'], floor: ['Floor heating', 'floor']};
 const WARM_UP = {house: 'As the house', on: 'On', off: 'Off'};
 const KIND_SHORT = {window: 'window open', cold: 'too cold', sensor: 'sensor silent', battery: 'battery low'};
@@ -294,7 +304,7 @@ const FOLDS = [['general', 'General', 'thermostat'], ['temperature', 'Temperatur
  ['contacts', 'Windows and doors', 'window'], ['valves', 'Radiator valves', 'radiator'], ['persons', 'People', 'account'],
  ['notifications', 'Notifications for this room', 'bell'], ['limits', 'Temperature limits', 'limits'], ['learning', 'Learning', 'clock']];
 // The values of a room's screen (save keys, CONTRACT-1.4.1 §1); the planner saves the program, reset times and Smart warm-up.
-const PLAIN = ['name', 'state', 'emitter', 'sources', 'setpoint_entity', 'fallback_temperature', 'inactive_until', 'standard_program'];
+const PLAIN = ['name', 'state', 'emitter', 'sources', 'setpoint_entity', 'fallback_temperature', 'inactive_until', 'standard_program', 'highest_to_sixty'];
 
 /* ---- small helpers ---- */
 const copy = v => JSON.parse(JSON.stringify(v));
@@ -341,7 +351,7 @@ function doing(kit, hass, st) {
  const values = {contact: typeof v.contact === 'string' ? v.contact : '', since: kit.time.moment(hass, v.since), time: kit.time.moment(hass, v.time),
   until: kit.time.moment(hass, v.until), temperature: fixed(v.temperature), target: num(v.target) == null ? '–' : kit.number(num(v.target), hass)};
  let line = '';
- try { line = typeof a.line === 'string' ? hass?.localize?.(REASON + 'line.state.' + a.line, values) || '' : ''; } catch (e) { line = ''; }
+ try { line = typeof a.line === 'string' ? hass?.localize?.(REASON + 'filled.state.' + a.line, values) || hass?.localize?.(REASON + 'line.state.' + a.line, values) || '' : ''; } catch (e) { line = ''; }
  if (line) return line;
  try { const text = hass?.formatEntityState?.(st); return text && text !== st.state ? text : ''; } catch (e) { return ''; }
 }
@@ -364,7 +374,7 @@ function card(ctx, room, {compact, current} = {}) {
   const now = measured(hass, room.entities), target = num(hass?.states?.[room.entities?.climate]?.attributes?.temperature), unit = ctx.model?.unit || '°C';
   const [word, tone, , icon] = STATES[room.state] || STATES.active;
   const reason = doing(kit, hass, hass?.states?.[reasonOf(hass, room)]);
-  // The Reason sensor says "Off until 17:00, then on again" in the same words: say it once.
+  // The Reason sensor says "Off until 17:00. Then …" in the same words: say it once.
   const until0 = room.state === 'inactive' && room.inactive_until ? offUntil(kit, hass, t, room.inactive_until, room.after) : '';
   const until = until0 && until0 !== reason ? until0 : '';
   const lines = compact ? [] : [reason || (now == null ? t('No temperature yet') : ''), until, resetLine(kit, hass, room.entities?.climate, t, unit)];
@@ -387,18 +397,18 @@ function roomList(ctx) {
   h('div', {class: 'rr-cards'}, ...model.rooms.map(room => card(ctx, room))),
   !model.can_add && !ctx.readOnly ? h('p', {class: 'help rr-full', text: t('The Hub holds at most {max} rooms. Remove a room first.', {max: model.max_rooms})}) : null,
   // HA-AWAY-4C: the requirement, as a quiet note (never a refusal): the Hub says no active room has a thermometer it reads itself.
-  model.own_rooms === 0 ? h('div', {class: 'rr-own', 'data-own-room-note': ''}, kit.notice(t('No room that asks for heat has a thermometer the Hub reads itself. When Home Assistant is away the week program keeps running, but after a while the boiler gets no heat request until a reading returns. Give one of these rooms such a thermometer, preferably the living room.'), 'info')) : null);
+  model.own_rooms === 0 ? h('div', {class: 'rr-own', 'data-own-room-note': ''}, kit.notice(t('No room that asks for heat has a thermometer the Hub reads itself. Give one of these rooms such a thermometer, preferably the living room.'), 'info'), h('p', {class: 'help', 'data-own-room-more': '', text: t('If Home Assistant drops out, your week program carries on.') + ' ' + t('After a while without a reading the Hub asks no heat for these rooms.')})) : null);
 }
 // The open sections of each room, kept per viewer (and in memory when the browser keeps nothing).
 const opened = new Map();
 function summaries(ctx) {
  const {kit, t, model: m, values: v, hass} = ctx, unit = m.unit || '°C', out = {};
- const state = v.state === 'inactive' && v.inactive_until ? offUntil(kit, hass, t, v.inactive_until, afterOf(m, v)) : t(STATES[v.state]?.[0] || 'On');
+ const state = v.state === 'inactive' && v.inactive_until ? offUntil(kit, hass, t, v.inactive_until, afterOf(m, v)).replace(/\.$/, '') : t(STATES[v.state]?.[0] || 'On');
  out.general = `${state} · ${t(EMITTERS[v.emitter]?.[0] || 'Radiators')}`;
  const now = measured(hass, m.entities);
  out.temperature = [now == null ? t('No temperature yet') : t('{temperature} now', {temperature: kit.degrees(now, unit, hass)}),
   (v.sources || []).length === 1 ? t('1 source') : t('{n} sources', {n: (v.sources || []).length}),
-  v.setpoint_entity ? t('setting device {name}', {name: nameOf(hass, v.setpoint_entity)}) : ''].filter(Boolean).join(' · ');
+  v.setpoint_entity ? t('set with {name}', {name: nameOf(hass, v.setpoint_entity)}) : ''].filter(Boolean).join(' · ');
  // The week program, its reset times and Smart warm-up are read values (live, 1.4.2 P1): the planner saves them.
  const live = m.live || {}, groups = live.program || [];
  out.week = [groups.length ? groups.slice(0, 2).map(g => `${dayText(g.days, kit, hass, t)} ${g.points.map(([at]) => kit.time.format(hass, at)).join(', ')}`).join(' · ')
@@ -406,9 +416,9 @@ function summaries(ctx) {
   live.smart_warm_up ? `${t('Smart warm-up')}: ${t(WARM_UP[live.smart_warm_up] || 'As the house')}` : ''].filter(Boolean).join(' · ');
  const c = v.contacts;
  if (c) out.contacts = c.windows.length || c.doors.length ? [t('Windows: {n}', {n: c.windows.length}), t('doors: {n}', {n: c.doors.length})].join(' · ') : t('No window or door contacts');
- const rv = v.radiator_valves;
- if (rv) out.valves = rv.list.length ? [rv.list.length === 1 ? t('1 valve') : t('{n} valves', {n: rv.list.length}),
-  rv.control === true || rv.control === false ? `${t('Valve control')}: ${t(rv.control ? 'On' : 'Off')}` : ''].filter(Boolean).join(' · ') : t('No radiator valves');
+ const rv = v.radiator_valves, its = rv?.list.length, all = its + (live.zigbee?.valves.length || 0);
+ if (rv) out.valves = all ? [all === 1 ? t('1 valve') : t('{n} valves', {n: all}),
+  its && typeof rv.control === 'boolean' ? `${t('Valve control')}: ${t(rv.control ? 'On' : 'Off')}` : ''].filter(Boolean).join(' · ') : t('No radiator valves');
  else if (live.radiator_valves_error) out.valves = t('Could not be read');
  const p = v.persons;
  if (p) out.persons = p.entity_ids.length ? p.entity_ids.map(e => nameOf(hass, e, m.persons.choices)).join(', ') : t('Follows the house');
@@ -504,9 +514,11 @@ function roomPage(ctx) {
  };
  // 1. General
  const until = ctx.field('moment', 'inactive_until', {label: t('Off until (optional)'), optional: true,
-  help: t('The date and time the room heats again by itself. Empty: off until you turn it on.')});
+  help: t('After this moment the room follows its program. Empty: off until you or its program turns it on.')});
  until.hidden = v.state !== 'inactive';
- const states = (m.states || ['active', 'inactive']).map(s => ({value: s, label: t(STATES[s][0]), help: t(STATES[s][2]), tone: STATES[s][1]}));
+ // Watching along (the model's ``watching``): the Hub's own helps.
+ const states = (m.states || ['active', 'inactive']).map(s => ({value: s, label: t(STATES[s][0]), tone: STATES[s][1],
+  help: m.watching ? (WATCHING_HELP[s] ? t(WATCHING_HELP[s]) : null) : t(STATES[s][2])}));
  // The temperature without a week program: on Heat along only it is "Heat along up to" in General, right under the state
  // (plan 3.3, one field, not two); otherwise in Temperature. It moves with the state you choose.
  const fixed = h('div', {class: 'rr-fixed', 'data-fixed': ''}), inGeneral = h('div', {class: 'rr-slot'}), inTemperature = h('div', {class: 'rr-slot'});
@@ -536,16 +548,17 @@ function roomPage(ctx) {
  const parts = [fold('general',
   ctx.field('text', 'name', {label: t('Room name'), maxlength: 40, required: true,
    more: t('The name you see in Home Assistant and on the Hub. Up to 40 letters (fewer with accents or emoji); renaming keeps the room and its history.')}),
-  ctx.field('segmented', 'state', {label: t('Heating'), options: states, onChange: s => { until.hidden = s !== 'inactive'; placeFixed(); drawHint(); }}),
+  ctx.field('segmented', 'state', {label: t('State'), options: states, onChange: s => { until.hidden = s !== 'inactive'; placeFixed(); drawHint(); }}),
   until, inGeneral,
-  ctx.field('segmented', 'emitter', {label: t('Heating type'), options: Object.entries(EMITTERS).map(([value, [label, icon]]) => ({value, label: t(label), icon})), onChange: () => drawFloor(true),
-   more: t('Radiators or floor heating. Floor heating warms up slowly and needs cooler water, so each type gets its own water temperature.')}),
+  ctx.field('segmented', 'emitter', {label: t('Heating type'), options: Object.entries(EMITTERS).map(([value, [label, icon]]) => ({value, label: t(label), icon})),
+   onChange: e => { drawFloor(true); },
+   more: t('Radiators or floor heating. Floor heating warms up slowly.')}),
   floorNote)];
  // 2. Temperature
  parts.push(fold('temperature',
   ctx.field(sourcesField(ctx), 'sources', {label: t('Temperature sources'), help: t('The first one with a fresh value is used; the others are backups.'),
    more: t('The first one with a fresh value is used; the others are backups. With one source: if it fails, the room stops asking for heat after 30 minutes. A second source, for example a Bluetooth sensor, covers that.')}),
-  ctx.field('entity', 'setpoint_entity', {label: t('Setting device (optional)'), domains: ['climate', 'input_number', 'number'], placeholder: t('Search by name'),
+  ctx.field('entity', 'setpoint_entity', {label: t('Set with (optional)'), domains: ['climate', 'input_number', 'number'], placeholder: t('Search by name'),
    filter: (st, eid) => !(m.own || []).includes(eid), help: t('A thermostat or valve you set the room with.'), onChange: drawHint,
    more: t('A thermostat or radiator valve (for example a tado or TV02), or a number with a target, to set the room with. Home Assistant keeps it at the room\'s temperature; turning it changes the room (until the next switch time with a week program, for good without one). Turn off the device\'s own schedule (manual mode), otherwise it changes the temperature by itself.')}),
   hint, isNew ? null : settingLine(ctx), inTemperature));
@@ -559,7 +572,8 @@ function roomPage(ctx) {
  if (!isNew && m.radiator_valves) parts.push(fold('valves', ctx.field(valvesField(ctx), 'radiator_valves', {})));
  // P12: the valve record could not be read now: the block stays, says why and offers a new read (HA-DEVICES' key).
  else if (!isNew && m.features?.radiator_valves !== false && m.live?.radiator_valves_error) parts.push(fold('valves',
-  kit.notice(t('The radiator valves could not be read. Reload.', {error: m.live.radiator_valves_error}), 'warning',
+  kit.notice(m.live.radiator_valves_error === 'controller_no_own_password' ? ctx.errorText('e32_no_own_password')
+    : t('The radiator valves could not be read. Reload.', {error: m.live.radiator_valves_error}), 'warning',
    kit.button(t('Reload'), () => ctx.reload(), 'text', {'data-reload-valves': ''}))));
  if (!isNew && m.persons) parts.push(fold('persons', ctx.field(personsField(ctx), 'persons', {})));
  if (!isNew && m.notifications) parts.push(fold('notifications', ctx.field(notificationsField(ctx), 'notifications', {})));
@@ -672,7 +686,7 @@ function fixedBlock(ctx, follow) {
    'text', {'data-remove-program': ''})));
  } else {
   parts.push(ctx.field('stepper', 'fallback_temperature', {label: t(follow ? 'Heat along up to' : 'Temperature without a week program'), unit, step: unit === '°F' ? 1 : 0.5,
-   min: m.limits?.minimum, max: m.limits?.maximum, help: follow ? t('The valve opens up to this temperature; the room asks for no heat itself. This is the same setting as the temperature without a week program.') : null,
+   min: m.limits?.minimum, max: m.limits?.maximum, help: follow ? t('This is the same setting as the temperature without a week program.') : null,
    more: follow ? null : t('The temperature the room keeps when it has no week program, and while the Hub\'s clock is not set yet. Without a week program a manual change becomes this temperature.')}));
  }
  return [...parts, sourceLine(ctx), adviceBlock(ctx)].filter(Boolean);
@@ -704,7 +718,7 @@ const PLANNER_FRESH_MS = 5 * 60000;
 const planners = new Map();
 const forgetPlanners = id => { for (const key of [...planners.keys()]) if (key.endsWith('/' + id)) planners.delete(key); };
 function planner(ctx) {
- const {kit, t, model: m} = ctx, {h} = kit, key = ctx.entry_id + '/' + m.id, program = JSON.stringify(m.live?.program || []);
+ const {kit, t, model: m} = ctx, {h} = kit, key = ctx.entry_id + '/' + m.id, program = JSON.stringify([m.live?.program || [], m.live?.schedule_states || '']);
  if (!customElements.get('openthermostat-e32-week')) {
   // The dashboard's Week program view is gone (1.4.1): no link to it, only the plain fact.
   return h('div', {class: 'rr-week'}, kit.notice(t('The week planner is not loaded on this page.'), 'warning'));
@@ -713,14 +727,20 @@ function planner(ctx) {
  if (!entry) {
   const el = document.createElement('openthermostat-e32-week');
   entry = {el, dirty: false, loaded: Date.now(), program};
+  // 1.4.14: a saved program may give the room another state at once; the screen's own State field is read again.
+  el.addEventListener('openthermostat-week-state', () => { entry.saved = true; entry.reload(); });
+  el.addEventListener('openthermostat-week-open', e => entry.open(e.detail.route));
   el.addEventListener('openthermostat-week-dirty', e => { entry.dirty = !!e.detail?.dirty; });
   el.setConfig({type: 'custom:openthermostat-e32-week', entry_id: ctx.entry_id, room_id: m.id, embedded: true});
   planners.set(key, entry);
- } else if (!(entry.dirty || entry.el.dirty === true || entry.el.anyDirty === true)
+ } else if (!entry.saved && !(entry.dirty || entry.el.dirty === true || entry.el.anyDirty === true)
   && (Date.now() - entry.loaded > PLANNER_FRESH_MS || entry.program !== program)) {
   entry.loaded = Date.now(); entry.program = program;
   if (ctx.hass) entry.el.load?.();  // Home Assistant answers from the plan it holds: no E32 sign-in
  }
+ if (entry.saved) Object.assign(entry, {saved: false, program});  // the planner already shows what it saved
+ entry.reload = () => ctx.reload();
+ entry.open = route => ctx.navigate(route);
  entry.el.hass = ctx.hass;
  ctx.guard(() => (entry.dirty || entry.el.dirty === true || entry.el.anyDirty === true ? {title: t('Leave without saving the week program?'),
   text: t('What you changed in the week program of {name} is lost.', {name: m.name}), confirm: t('Leave'), danger: true} : null));
@@ -770,6 +790,7 @@ const STYLE = `.rr-toolbar{display:flex;align-items:center;justify-content:space
 .rr-list .pick-name{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.rr-twin{display:grid;justify-items:start;gap:0;margin:-4px 0 0 12px}
 .rr-fixed{display:grid}.rr-fixed>.field{padding:var(--ot-s3) 0;margin:0;border:0}.rr-source{margin:-8px 0 0;padding-bottom:var(--ot-s3)}
 .rr-advice{display:grid;justify-items:start;gap:4px;padding-bottom:var(--ot-s3)}.rr-reach{font-weight:500}
+.rr-advice .ot-more-text{white-space:pre-line}
 .rr-relearn{display:grid;justify-items:start;gap:var(--ot-s2);max-width:560px}.rr-relearn-said:empty{display:none}.rr-program-note{display:grid;justify-items:start;gap:4px}
 .rr-hint .notice{margin:0 0 var(--ot-s3)}.rr-recipients{margin:0}.rr-floor [data-floor-setup]{display:inline-flex;align-items:center;min-height:44px}
 .rr-setting{margin:-8px 0 0;padding-bottom:var(--ot-s3)}.rr-why{padding:var(--ot-s3) 0 0}
@@ -803,6 +824,16 @@ function register() {
  skeleton: 'cards',
  values: valuesOf,
  // Only what differs from the room as shown, with the place of its manifold and the manifold the screen said is removed.
+ // 1.4.14 (D): a room that gets floor heating while the highest water is above 60 °C: the Hub's own window as one question with two
+ // answers, both save the room ("To 60 °C" also sets the highest water, "Leave it" leaves it).
+ confirm: (values, model, ctx) => {
+  if (!('highest_to_sixty' in model) || values.emitter !== 'floor' || typeof model.live?.highest_now !== 'number') return null;
+  const {t, hass, kit} = ctx, max = kit.degrees(model.live.highest_now, model.unit || '°C', hass);
+  return {title: t('Highest water for the floor'), text: [t('This room gets floor heating. The highest water is now {max}.', {max}),
+   t('If you choose 60 °C, the Hub asks the boiler for 60 °C at most. That goes for the radiators too.'),
+   t('If you leave it, the Hub can ask the boiler for up to {max}. That goes for the floor too.', {max})].map(kit.together),
+   confirm: kit.together(t('To 60 °C')), cancel: t('Leave it'), pick: {yes: {highest_to_sixty: true}, no: {highest_to_sixty: false}}};
+ },
  toSave: (values, model) => withManifolds(changed(values, model), model, values),
  // ronde 8 (S2): the Hub would remove a manifold nobody named: its one question (the manifolds' part); S6: open sections move along
  wouldGo: (...a) => manifoldPart()?.wouldGo(...a),

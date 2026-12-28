@@ -28,7 +28,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .failure_log import log_failure
 from .e32_boiler_settings import (
-    FAILED_ISSUE, REVERTED, ROWS, SWITCHES_OFF_WARNED, SettingsCall, boiler_settings_state, choices,
+    FAILED_ISSUE, REVERTED, ROWS, SWITCHES_OFF_WARNED, SettingsCall, boiler_settings_state, choices, reads_only,
     decode_document, range_text, read_only_text, remember_watch, result_of, settled_for, setting_name,
     value_text, verification_text, warning_of, warning_text, watch_of, watching_for, advanced_about)
 
@@ -279,6 +279,9 @@ class BoilerSettingsSteps:
         options = []
         if watch_of(self.hass, self.config_entry, doc) is not None and doc["phase"] == "watching":
             options.append("boiler_settings_watch")
+        if reads_only(self.hass, self.config_entry):   # EMS+: the values to read and the Hub's own sentence, no change
+            return self.async_show_menu(step_id="boiler_settings_plus", menu_options=options,
+                                        description_placeholders={"settings": self._bs_list(texts, doc, read=True)})
         nothing = nothing_to_change(doc)   # nothing to allow, pick or change: the menu says so in one sentence
         if doc["persistent"]:
             options += ["boiler_settings_stop", *([] if nothing else ["boiler_settings_pick", "boiler_settings_advanced"])]
@@ -286,6 +289,8 @@ class BoilerSettingsSteps:
             options.append("boiler_settings_allow")
         return self.async_show_menu(step_id="boiler_settings", menu_options=options, description_placeholders={
             "state": self._bs_state(texts, doc), "settings": self._bs_list(texts, doc)})
+
+    async_step_boiler_settings_plus = async_step_boiler_settings
 
     @staticmethod
     def _bs_state(texts, doc):
@@ -297,13 +302,17 @@ class BoilerSettingsSteps:
         return texts["state_" + state]
 
     @staticmethod
-    def _bs_list(texts, doc):
+    def _bs_list(texts, doc, read=False):
+        """The everyday settings, a line each; ``read``: the value alone (nothing is chosen, so no range)."""
         lines = []
         for setting, row in ROWS.items():
             item = doc["settings"].get(setting)
             if row.level != "user" or item is None:
                 continue
             # The same layout in every language: the pieces are translated.
+            if read:
+                lines.append(f"- **{setting_name(texts, setting)}**: {value_text(texts, setting, item['value'])}")
+                continue
             if item["read_only"]:   # a row the boiler does not let the Hub change: its value and why
                 lines.append(f"- **{setting_name(texts, setting)}**: {value_text(texts, setting, item['value'])} · "
                              f"{read_only_text(texts, item['read_only'])}")
@@ -311,7 +320,7 @@ class BoilerSettingsSteps:
             lines.append(f"- **{setting_name(texts, setting)}**: {value_text(texts, setting, item['value'])} "
                          f"({range_text(texts, setting, item['user_minimum'], item['user_maximum'])}) · "
                          f"{verification_text(texts, item['verification'])}")
-        if nothing_to_change(doc):
+        if nothing_to_change(doc) and not read:
             return "\n\n".join([texts["nothing_changeable"], *(["\n".join(lines)] if lines else [])])
         return "\n".join(lines)
 

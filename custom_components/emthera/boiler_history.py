@@ -114,7 +114,7 @@ TABLE_CLASSES = ("fault", "blocking", "locking", "service")
 CLASSES = (*TABLE_CLASSES, "maintenance")
 GAPS = ("unwatched", "ha", "device")
 MAINTENANCE_WORD = ("maintenance message", "onderhoudsmelding")
-MAINTENANCE_MEANING = ("The boiler asks for maintenance", "De ketel vraagt om onderhoud")
+MAINTENANCE_MEANING = ("The boiler asks for service", "De ketel vraagt om onderhoud")
 MAINTENANCE_ADVICE = ("Make an appointment with your installer.", "Maak een afspraak met je installateur.")
 # Why part of a message was not seen (in the middle of a sentence; the card makes a sentence of each).
 NOTES = {"unwatched": ("Emthera could not follow the boiler for part of this time",

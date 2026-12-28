@@ -17,7 +17,7 @@ const TEXTS = {
   'A room can be on one manifold only.': 'Een ruimte kan maar aan één verdeler hangen.',
   'A manifold takes at most eight rooms.': 'Een verdeler kan hoogstens acht ruimtes aan.',
   'The Hub takes at most two manifolds.': 'De Hub kan hoogstens twee verdelers aan.',
-  'Use a name of at most 32 bytes (letters with accents count as two), without quotes or backslashes.': 'Gebruik een naam van hoogstens 32 bytes (letters met accenten tellen dubbel), zonder aanhalingstekens of backslashes.',
+  'Use a name of at most 32 bytes, without quotes or backslashes. Letters with accents count as two.': 'Gebruik een naam van hoogstens 32 bytes, zonder aanhalingstekens of backslashes. Letters met accenten tellen dubbel.',
   'Choose the valve, the probe and the plug.': 'Kies de kraan, de sonde en de plug.',
   'Choose a highest temperature from 30 to 50 °C.': 'Kies een hoogste temperatuur van 30 tot 50 °C.',
   'The highest temperature in the manifold is at most 50 °C.': 'De hoogste temperatuur in de verdeler is hoogstens 50 °C.',
@@ -27,7 +27,7 @@ const TEXTS = {
   'The Pill has no free place for this probe.': 'De Pill heeft geen vrije plek voor deze sonde.',
   'Not every part answers yet.': 'Nog niet alle delen antwoorden.',
   'The Hub does not control the boiler yet. The manifold can be switched on once it does.': 'De Hub regelt de ketel nog niet. De verdeler kan aan zodra hij dat doet.',
-  'Learning the valve needs a manifold in use with a valve, a probe and a plug that the Hub switches.': 'Voor het leren van de kraan heeft de verdeler een kraan, een sonde en een plug nodig die de Hub schakelt, en moet hij in gebruik zijn.',
+  'Learning the valve needs a manifold in use. It needs a valve, a probe and a plug that the Hub switches.': 'Voor het leren van de kraan moet de verdeler in gebruik zijn. Hij heeft een kraan, een sonde en een plug nodig die de Hub schakelt.',
   'Another manifold already uses this plug.': 'Een andere verdeler gebruikt deze plug al.',
   'Another manifold already uses this valve.': 'Een andere verdeler gebruikt deze kraan al.',
   'This plug is no longer in the Shelly devices. Reload the page.': 'Deze plug staat niet meer bij de Shelly-apparaten. Laad de pagina opnieuw.',
@@ -37,7 +37,7 @@ const TEXTS = {
   'With a manifold in use, the Hub switches the pump. If you do not want that, choose Without a smart manifold for its rooms.': 'Bij een verdeler die in gebruik is, schakelt de Hub de pomp. Wil je dat niet, kies dan Zonder slimme verdeler voor zijn ruimtes.',
   'A room uses this valve as a radiator valve. Choose another valve or take it out of that room first.': 'Een ruimte gebruikt deze kraan als radiatorkraan. Kies een andere kraan of haal hem eerst uit die ruimte.',
   'The valve has not reported yet. Wait until it reports, then try again.': 'De kraan heeft zich nog niet gemeld. Wacht tot hij zich meldt en probeer het dan opnieuw.',
-  'Open the valve first (at least 40 %); then the Hub can learn it.': 'Zet de kraan eerst open (minstens 40 %); dan kan de Hub hem leren kennen.',
+  'Open the valve first (at least 40 %). Then the Hub can learn it.': 'Zet de kraan eerst open (minstens 40 %). Dan kan de Hub hem leren kennen.',
   'The Hub has no room for this manifold. Use shorter names, or remove a Shelly device you no longer use.': 'De Hub heeft geen ruimte voor deze verdeler. Gebruik kortere namen, of haal een Shelly-apparaat weg dat je niet meer gebruikt.',
   'The Hub could not confirm the save. Reload the page and check.': 'De Hub kon het opslaan niet bevestigen. Laad de pagina opnieuw en controleer.',
   'Meanwhile something about the manifolds was changed elsewhere. Nothing was saved. Reload the page.': 'Intussen is er ergens anders iets aan de verdelers veranderd. Er is niets opgeslagen. Laad de pagina opnieuw.',
@@ -59,19 +59,19 @@ const TEXTS = {
   'The probe does not report yet: {why}': 'De sonde meldt zich nog niet: {why}',
   'The plug does not report yet: {why}': 'De plug meldt zich nog niet: {why}',
   'The Hub takes at most two manifolds: there is no room for a new one.': 'De Hub kan hoogstens twee verdelers aan: er is geen plek voor een nieuwe.',
-  'The Hub takes two groups with their own pump, and one is a radiator group: there is no room for a second manifold.': 'De Hub kan twee groepen met een eigen pomp aan, en één daarvan is een radiatorgroep: er is geen plek voor een tweede verdeler.',
+  'The Hub takes two groups with their own pump, and one is a radiator group. There is no room for a second manifold.': 'De Hub kan twee groepen met een eigen pomp aan, en één daarvan is een radiatorgroep. Er is geen plek voor een tweede verdeler.',
   'No room with floor heating is free. Choose Floor heating at a room first, without a smart manifold.': 'Er is geen ruimte met vloerverwarming vrij. Kies eerst bij een ruimte vloerverwarming, zonder slimme verdeler.',
   'A new manifold needs a free valve, probe and plug. Add the missing one at the Shelly devices first.': 'Een nieuwe verdeler heeft een vrije kraan, sonde en plug nodig. Voeg wat ontbreekt eerst toe bij de Shelly-apparaten.',
   'in manifold {name}': 'in verdeler {name}',
   'measures the boiler\'s water': 'meet het water van de ketel',
   'measures the return of floor loop {n}': 'meet de retour van vloergroep {n}',
-  'This manifold also had a probe on the return; the Hub no longer uses it after you save.': 'Deze verdeler had ook een sonde op de retour; de Hub gebruikt die niet meer na het opslaan.',
-  'This manifold also switched the pump on from water of {n} °C; that ends when you save.': 'Deze verdeler zette de pomp ook aan vanaf water van {n} °C; dat vervalt na het opslaan.',
+  'This manifold also had a probe on the return. The Hub no longer uses it after you save.': 'Deze verdeler had ook een sonde op de retour. De Hub gebruikt die niet meer na het opslaan.',
+  'This manifold also switched the pump on from water of {n} °C. That ends when you save.': 'Deze verdeler zette de pomp ook aan vanaf water van {n} °C. Dat vervalt na het opslaan.',
   'Your earlier answer about a maximum thermostat is no longer kept after you save.': 'Je eerdere antwoord over een maximaalthermostaat wordt na het opslaan niet meer bewaard.',
-  'The pump of this manifold goes off within half an hour, and then the floor stays cold. If you want the floor to be warm, take away the smart plug between the pump and the socket. If the pump had its own pump switch, connect the pump to it again.': 'De pomp van deze verdeler gaat binnen een half uur uit, en dan blijft de vloer koud. Wil je dat de vloer warm wordt, haal dan de slimme plug tussen de pomp en het stopcontact weg. Had de pomp een eigen pompschakelaar, sluit de pomp daar dan weer op aan.',
-  'The Hub no longer controls the pump of this manifold: that pump goes on within half an hour and stays on. You do not need to do anything.': 'De Hub regelt de pomp van deze verdeler niet meer: die pomp gaat binnen een half uur aan en blijft aan. Je hoeft niets te doen.',
-  'Until you switch the manifold on, the Hub does not switch its pump\'s plug: the plug switches the pump on within half an hour and leaves it on.': 'Tot je de verdeler aanzet, schakelt de Hub de plug van de pomp niet: de plug zet de pomp binnen een half uur aan en laat hem aan.',
-  'If the Hub drops out, the pump goes off within half an hour and the floor stays cold until the Hub is back.': 'Valt de Hub weg, dan gaat de pomp binnen een half uur uit en blijft de vloer koud tot de Hub terug is.',
+  'Within half an hour the pump of this manifold goes off and the floor stays cold. For a warm floor, take away the smart plug between the pump and the socket. If the pump had its own pump switch, connect the pump to it again.': 'Binnen een half uur gaat de pomp van deze verdeler uit en blijft de vloer koud. Voor een warme vloer haal je de slimme plug tussen de pomp en het stopcontact weg. Had de pomp een eigen pompschakelaar, sluit de pomp daar dan weer op aan.',
+  'The Hub no longer controls the pump of this manifold, but you need not do anything. That pump goes on within half an hour and stays on.': 'De Hub regelt de pomp van deze verdeler niet meer, maar je hoeft niets te doen. Die pomp gaat binnen een half uur aan en blijft aan.',
+  'Until you switch the manifold on, the Hub does not switch its pump\'s plug. The plug switches the pump on within half an hour and leaves it on.': 'Tot je de verdeler aanzet, schakelt de Hub de plug van de pomp niet. De plug zet de pomp binnen een half uur aan en laat hem aan.',
+  'If the Hub drops out, the pump goes off within half an hour. The floor then stays cold until the Hub is back.': 'Valt de Hub weg, dan gaat de pomp binnen een half uur uit. De vloer blijft dan koud tot de Hub terug is.',
   'Manifold': 'Verdeler',
   'Manifold {n}': 'Verdeler {n}',
   'Name of the manifold': 'Naam van de verdeler',
@@ -85,11 +85,11 @@ const TEXTS = {
   'Open the Shelly devices': 'Open de Shelly-apparaten',
   'Stored is {n} °C. A manifold now takes at most 50 °C: choose 50 or lower to save.': 'Opgeslagen is {n} °C. Een verdeler kan nu hoogstens 50 °C: kies 50 of lager om op te slaan.',
   'A maximum thermostat at the pump remains advisable.': 'Een maximaalthermostaat bij de pomp blijft aan te raden.',
-  'If the Hub drops out, the plug switches the pump back on by itself within half an hour.': 'Valt de Hub weg, dan zet de plug de pomp binnen een half uur zelf weer aan.',
+  'Does the Hub drop out? Then the plug switches the pump back on by itself within half an hour.': 'Valt de Hub weg? Dan zet de plug de pomp binnen een half uur zelf weer aan.',
   'Everything is mounted: switch on': 'Alles is gemonteerd: zet aan',
   'Not yet mounted.': 'Nog niet gemonteerd.',
-  'The Hub does not watch the highest water temperature of this manifold yet. The boiler\'s water can be up to {max} °C. The number below at \'Highest temperature in the manifold\' only counts once you tap Save. Choose what your floor can take.': 'De Hub let nog niet op de hoogste watertemperatuur van deze verdeler. Het water van de ketel kan tot {max} °C warm zijn. Het getal dat hieronder bij \'Hoogste temperatuur in de verdeler\' staat, geldt pas als je op Opslaan tikt. Kies wat je vloer aankan.',
-  'The Hub now asks the boiler for water up to {max} °C for this floor. The number below at \'Highest temperature in the manifold\' only counts once you tap Save.': 'De Hub vraagt de ketel voor deze vloer nu water tot {max} °C. Het getal dat hieronder bij \'Hoogste temperatuur in de verdeler\' staat, geldt pas als je op Opslaan tikt.',
+  'The Hub does not watch the highest water temperature of this manifold yet. The boiler\'s water can be up to {max} °C. Choose below what your floor can take and tap Save.': 'De Hub let nog niet op de hoogste watertemperatuur van deze verdeler. Het water van de ketel kan tot {max} °C warm zijn. Kies hieronder wat je vloer aankan en tik op Opslaan.',
+  'The Hub now asks the boiler for water up to {max} °C for this floor. The number below at \'Highest temperature in the manifold\' only counts once you tap Save.': 'De Hub vraagt de ketel voor deze vloer nu water tot {max} °C. Het getal hieronder bij \'Hoogste temperatuur in de verdeler\' geldt pas als je op Opslaan tikt.',
   'All parts answer.': 'Alle delen antwoorden.',
   'Rooms on this manifold': 'Ruimtes op deze verdeler',
   'The manifold is removed when the last room leaves it.': 'De verdeler wordt verwijderd als de laatste ruimte eraf gaat.',
@@ -111,12 +111,12 @@ const TEXTS = {
   'Yes, remove both': 'Ja, allebei verwijderen',
   'No, keep them': 'Nee, laat ze staan',
   'If you save this, {what} is removed too, because this is the last room on it.': 'Sla je dit op, dan wordt ook {what} verwijderd, want dit is de laatste ruimte eraan.',
-  'The pump of this manifold then goes off within half an hour, and then the floor stays cold.': 'De pomp van deze verdeler gaat daarna binnen een half uur uit, en dan blijft de vloer koud.',
-  'The Hub then no longer controls the pump of this manifold: that pump goes on within half an hour and stays on.': 'De Hub regelt de pomp van deze verdeler dan niet meer: die pomp gaat binnen een half uur aan en blijft aan.',
-  'The pump of these radiators then goes off within half an hour, and then these radiators stay cold.': 'De pomp van deze radiatoren gaat daarna binnen een half uur uit, en dan blijven deze radiatoren koud.',
-  'The Hub then no longer controls the pump of these radiators: that pump goes on within half an hour and stays on.': 'De Hub regelt de pomp van deze radiatoren dan niet meer: die pomp gaat binnen een half uur aan en blijft aan.',
-  'The pump of these radiators goes off within half an hour, and then these radiators stay cold. If you want the radiators to be warm, take away the smart plug between the pump and the socket.': 'De pomp van deze radiatoren gaat binnen een half uur uit, en dan blijven deze radiatoren koud. Wil je dat de radiatoren warm worden, haal dan de slimme plug tussen de pomp en het stopcontact weg.',
-  'The Hub no longer controls the pump of these radiators: that pump goes on within half an hour and stays on. You do not need to do anything.': 'De Hub regelt de pomp van deze radiatoren niet meer: die pomp gaat binnen een half uur aan en blijft aan. Je hoeft niets te doen.',
+  'The pump of this manifold then goes off within half an hour. Then the floor stays cold.': 'De pomp van deze verdeler gaat daarna binnen een half uur uit. Dan blijft de vloer koud.',
+  'The Hub then no longer controls the pump of this manifold. That pump goes on within half an hour and stays on.': 'De Hub regelt de pomp van deze verdeler dan niet meer. Die pomp gaat binnen een half uur aan en blijft aan.',
+  'The pump of these radiators then goes off within half an hour. Then these radiators stay cold.': 'De pomp van deze radiatoren gaat daarna binnen een half uur uit. Dan blijven deze radiatoren koud.',
+  'The Hub then no longer controls the pump of these radiators. That pump goes on within half an hour and stays on.': 'De Hub regelt de pomp van deze radiatoren dan niet meer. Die pomp gaat binnen een half uur aan en blijft aan.',
+  'Within half an hour the pump goes off and these radiators stay cold. For warm radiators, take away the smart plug between the pump and the socket.': 'Binnen een half uur gaat de pomp uit en blijven deze radiatoren koud. Voor warme radiatoren haal je de slimme plug tussen de pomp en het stopcontact weg.',
+  'The Hub no longer controls the pump of these radiators, but you need not do anything. That pump goes on within half an hour and stays on.': 'De Hub regelt de pomp van deze radiatoren niet meer, maar je hoeft niets te doen. Die pomp gaat binnen een half uur aan en blijft aan.',
   'Yes, remove it': 'Ja, verwijderen',
   'No, keep it': 'Nee, laat hem staan',
   'Add manifold': 'Verdeler toevoegen',
@@ -124,7 +124,7 @@ const TEXTS = {
   'probe {n}': 'sonde {n}',
   'The BLU Gateway does not answer.': 'De BLU Gateway antwoordt niet.',
   'Waiting for a report': 'Wacht op een melding',
-  'Reports': 'Meldt zich',
+  'Reporting': 'Meldt zich',
   'Silent since {time}': 'Meldt zich niet sinds {time}',
   'Not paired with the gateway': 'Niet gekoppeld aan de gateway',
   'Not found at the gateway': 'Niet gevonden bij de gateway',
@@ -174,7 +174,7 @@ const ERRORS = {
  mf_duplicate_circuit_room: 'A room can be on one manifold only.',
  mf_invalid_circuit_rooms: 'A manifold takes at most eight rooms.',
  mf_invalid_circuits: 'The Hub takes at most two manifolds.',
- mf_invalid_manifold_name: 'Use a name of at most 32 bytes (letters with accents count as two), without quotes or backslashes.',
+ mf_invalid_manifold_name: 'Use a name of at most 32 bytes, without quotes or backslashes. Letters with accents count as two.',
  mf_manifold_needs_parts: 'Choose the valve, the probe and the plug.',
  mf_invalid_max_supply: 'Choose a highest temperature from 30 to 50 °C.',
  mf_manifold_above_limit: 'The highest temperature in the manifold is at most 50 °C.',
@@ -184,7 +184,7 @@ const ERRORS = {
  mf_manifold_probe_no_place: 'The Pill has no free place for this probe.',
  mf_manifold_parts_not_reporting: 'Not every part answers yet.',
  mf_manifold_hub_not_controlling: 'The Hub does not control the boiler yet. The manifold can be switched on once it does.',
- mf_valve_learn_needs_parts: 'Learning the valve needs a manifold in use with a valve, a probe and a plug that the Hub switches.',
+ mf_valve_learn_needs_parts: 'Learning the valve needs a manifold in use. It needs a valve, a probe and a plug that the Hub switches.',
  mf_duplicate_pump: 'Another manifold already uses this plug.',
  mf_duplicate_manifold_valve: 'Another manifold already uses this valve.',
  mf_unknown_pump_device: 'This plug is no longer in the Shelly devices. Reload the page.',
@@ -196,7 +196,7 @@ const ERRORS = {
  mf_invalid_valve_learn: 'The Hub refused this. Reload the page and try again.',
  mf_manifold_valve_in_room: 'A room uses this valve as a radiator valve. Choose another valve or take it out of that room first.',
  mf_valve_learn_needs_report: 'The valve has not reported yet. Wait until it reports, then try again.',
- mf_valve_learn_valve_not_open: 'Open the valve first (at least 40 %); then the Hub can learn it.',
+ mf_valve_learn_valve_not_open: 'Open the valve first (at least 40 %). Then the Hub can learn it.',
  mf_record_too_large: 'The Hub has no room for this manifold. Use shorter names, or remove a Shelly device you no longer use.',
  mf_save_unconfirmed: 'The Hub could not confirm the save. Reload the page and check.',
  mf_manifold_would_go: 'Meanwhile something about the manifolds was changed elsewhere. Nothing was saved. Reload the page.',
@@ -219,11 +219,11 @@ const SWITCH_ON = {
  plug_not_reporting: 'The plug does not report yet: {why}',
  hub_not_controlling: 'The Hub does not control the boiler yet. The manifold can be switched on once it does.'};
 const LEARN_SWITCH = {
- not_in_use: 'Learning the valve needs a manifold in use with a valve, a probe and a plug that the Hub switches.',
- needs_parts: 'Learning the valve needs a manifold in use with a valve, a probe and a plug that the Hub switches.'};
+ not_in_use: 'Learning the valve needs a manifold in use. It needs a valve, a probe and a plug that the Hub switches.',
+ needs_parts: 'Learning the valve needs a manifold in use. It needs a valve, a probe and a plug that the Hub switches.'};
 const ADD = {
  no_slot: 'The Hub takes at most two manifolds: there is no room for a new one.',
- no_slot_radiator_group: 'The Hub takes two groups with their own pump, and one is a radiator group: there is no room for a second manifold.',
+ no_slot_radiator_group: 'The Hub takes two groups with their own pump, and one is a radiator group. There is no room for a second manifold.',
  no_free_room: 'No room with floor heating is free. Choose Floor heating at a room first, without a smart manifold.',
  no_parts: 'A new manifold needs a free valve, probe and plug. Add the missing one at the Shelly devices first.'};
 const BUSY = {
@@ -231,8 +231,8 @@ const BUSY = {
  boiler: 'measures the boiler\'s water',
  loop: 'measures the return of floor loop {n}'};
 const DROPS = {
- return_probe: 'This manifold also had a probe on the return; the Hub no longer uses it after you save.',
- min_supply: 'This manifold also switched the pump on from water of {n} °C; that ends when you save.',
+ return_probe: 'This manifold also had a probe on the return. The Hub no longer uses it after you save.',
+ min_supply: 'This manifold also switched the pump on from water of {n} °C. That ends when you save.',
  limiter: 'Your earlier answer about a maximum thermostat is no longer kept after you save.'};
 // Ronde 8 (Z1 to Z5; V13 after the reading test): the Hub's words of a removal: a circuit in a sentence and the question when the Hub
 // would remove one nobody named (manifold-refusals.json what, would_go; word for word: test_manifold_round8.py).
@@ -256,21 +256,21 @@ const WOULD_GO = {
  two_no: 'No, keep them',
  last_room_save: 'If you save this, {what} is removed too, because this is the last room on it.'};
 const PLUG = {
- off: 'The pump of this manifold goes off within half an hour, and then the floor stays cold. If you want the floor to be warm, take away the smart plug between the pump and the socket. If the pump had its own pump switch, connect the pump to it again.',
- on: 'The Hub no longer controls the pump of this manifold: that pump goes on within half an hour and stays on. You do not need to do anything.',
- idle: 'Until you switch the manifold on, the Hub does not switch its pump\'s plug: the plug switches the pump on within half an hour and leaves it on.',
- rest_off: 'If the Hub drops out, the pump goes off within half an hour and the floor stays cold until the Hub is back.'};
+ off: 'Within half an hour the pump of this manifold goes off and the floor stays cold. For a warm floor, take away the smart plug between the pump and the socket. If the pump had its own pump switch, connect the pump to it again.',
+ on: 'The Hub no longer controls the pump of this manifold, but you need not do anything. That pump goes on within half an hour and stays on.',
+ idle: 'Until you switch the manifold on, the Hub does not switch its pump\'s plug. The plug switches the pump on within half an hour and leaves it on.',
+ rest_off: 'If the Hub drops out, the pump goes off within half an hour. The floor then stays cold until the Hub is back.'};
 // Ronde 8, the slot (V2, V8; V13: the pump of this manifold, of these radiators): before a removal one sentence of what the pump does;
 // after it the full sentence (PLUG; a radiator group: RADIATOR_PLUG), in the message where the user is then (manifold-refusals.json
 // plug_before, radiator_plug).
 const PLUG_BEFORE = {
- off: 'The pump of this manifold then goes off within half an hour, and then the floor stays cold.',
- on: 'The Hub then no longer controls the pump of this manifold: that pump goes on within half an hour and stays on.',
- radiators_off: 'The pump of these radiators then goes off within half an hour, and then these radiators stay cold.',
- radiators_on: 'The Hub then no longer controls the pump of these radiators: that pump goes on within half an hour and stays on.'};
+ off: 'The pump of this manifold then goes off within half an hour. Then the floor stays cold.',
+ on: 'The Hub then no longer controls the pump of this manifold. That pump goes on within half an hour and stays on.',
+ radiators_off: 'The pump of these radiators then goes off within half an hour. Then these radiators stay cold.',
+ radiators_on: 'The Hub then no longer controls the pump of these radiators. That pump goes on within half an hour and stays on.'};
 const RADIATOR_PLUG = {
- off: 'The pump of these radiators goes off within half an hour, and then these radiators stay cold. If you want the radiators to be warm, take away the smart plug between the pump and the socket.',
- on: 'The Hub no longer controls the pump of these radiators: that pump goes on within half an hour and stays on. You do not need to do anything.'};
+ off: 'Within half an hour the pump goes off and these radiators stay cold. For warm radiators, take away the smart plug between the pump and the socket.',
+ on: 'The Hub no longer controls the pump of these radiators, but you need not do anything. That pump goes on within half an hour and stays on.'};
 // V13: Remove manifold with rooms on it: what the Hub then no longer watches and how warm the boiler's water can be
 // (manifold-refusals.json remove_manifold).
 const REMOVE_MANIFOLD = {
@@ -308,7 +308,7 @@ for (const en of Object.values(ERRORS)) TEXTS.nl[ROOM + ' ' + en] = TEXTS.nl[ROO
 // 50 °C); "nothing" says nothing. As the Hub's page (floor-manifold.js oldAnswer), when the number is known; V17 (5): also while its
 // valve, probe or plug is missing (the line of the parts then says what to choose, and the Hub refuses the save in those words).
 const OLD_ANSWER = {
- none: 'The Hub does not watch the highest water temperature of this manifold yet. The boiler\'s water can be up to {max} °C. The number below at \'Highest temperature in the manifold\' only counts once you tap Save. Choose what your floor can take.',
+ none: 'The Hub does not watch the highest water temperature of this manifold yet. The boiler\'s water can be up to {max} °C. Choose below what your floor can take and tap Save.',
  manifold: 'The Hub now asks the boiler for water up to {max} °C for this floor. The number below at \'Highest temperature in the manifold\' only counts once you tap Save.'};
 const oldAnswer = m => {
  const it = m?.live?.manifold;
@@ -408,7 +408,7 @@ function partNow(ctx, part, key, quiet) {
   const [, n] = /^g(\d+):/.exec(key) || [], gw = now.devices?.[n], v = now.valves?.[key];
   if (gw && gw.health !== 'ok' && gw.health !== 'waiting') return [bad, t('The BLU Gateway does not answer.'), false];
   if (!v || v.health === 'waiting') return ['rest', t('Waiting for a report'), false];
-  if (v.health === 'ok') return ['ok', t('Reports') + (known(v.pos) ? ' · open ' + v.pos + ' %' : ''), true];   // "open {pct} %": the same in both languages
+  if (v.health === 'ok') return ['ok', t('Reporting') + (known(v.pos) ? ' · open ' + v.pos + ' %' : ''), true];   // "open {pct} %": the same in both languages
   if (v.health === 'silent' || v.health === 'offline') return [bad, t('Silent since {time}', {time: since(v.age_s)}), false];
   return [bad, t(v.health === 'unpaired' ? 'Not paired with the gateway' : 'Not found at the gateway'), false];
  }
@@ -519,7 +519,7 @@ function manifoldForm(ctx) {
  };
  const line = part => { nows[part] = h('div', {class: 'mf-now', 'data-now': part}); drawNow(part); return nows[part]; };
  // 0. V14: an old circuit's earlier answer: what the Hub asks of the boiler now, at the top.
- // V16: who cannot save (not an administrator) gets it without the sentences about saving: only those before "The number below"
+ // V16: who cannot save (not an administrator) gets it without the sentences about saving: only those before the one that says to save
  // (never answered: the first two; "the manifold limits the water itself": the first).
  const oldSaid = oldNotice(m);
  if (oldSaid) {
@@ -577,8 +577,8 @@ function manifoldForm(ctx) {
   h('p', {class: 'help mf-parts', 'data-parts-hint': ''}, t('Is your valve, probe or plug not listed?') + ' ',
    h('a', {href: '#devices/shelly', on: {click: e => { e.preventDefault(); ctx.navigate('#devices/shelly'); }}, text: t('Open the Shelly devices')})),
   field('stepper', 'max_c', {label: t('Highest temperature in the manifold'), unit: '°C', step: 1, min: 30, max: 50, help: kit.together(t('30 to 50 °C.')),
-   more: [t('A maximum thermostat at the pump remains advisable.'), it?.switched && !it?.rest_off ? t('If the Hub drops out, the plug switches the pump back on by itself within half an hour.')
-    : t('If the Hub drops out, the pump goes off within half an hour and the floor stays cold until the Hub is back.')].join(' ')}));
+   more: [t('A maximum thermostat at the pump remains advisable.'), it?.switched && !it?.rest_off ? t('Does the Hub drop out? Then the plug switches the pump back on by itself within half an hour.')
+    : t('If the Hub drops out, the pump goes off within half an hour. The floor then stays cold until the Hub is back.')].join(' ')}));
  if (known(it?.max_c) && it.max_c > 50) fields.push(h('p', {class: 'help', 'data-above': ''}, t('Stored is {n} °C. A manifold now takes at most 50 °C: choose 50 or lower to save.', {n: it.max_c})));
  const said = (save.drops || []).map(k => t(DROPS[k] || '', {n: save.min_supply_c})).filter(Boolean);
  notes.append(plugNote, ...said.map(text => kit.notice(text, 'warning')));

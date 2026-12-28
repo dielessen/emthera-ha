@@ -22,7 +22,7 @@ const TEXTS = {
   'The Hub checks the backup and compares it with its own settings. This takes a few seconds; nothing is changed yet.': 'De Hub controleert de back-up en vergelijkt hem met zijn eigen instellingen. Dit duurt een paar seconden; er verandert nog niets.',
   'Restore these settings?': 'Deze instellingen terugzetten?',
   'Backup of {created}, as the Hub checked it:': 'Back-up van {created}, zoals de Hub hem heeft gecontroleerd:',
-  'The rooms keep the mode of the backup. The takeover of the boiler is not part of a backup. After the restore, every Hub has to confirm again that it may control your boiler. Until you do that on the Hub page, it does not ask your boiler for heat. Before the restore Home Assistant also saves a backup of the Hub as it is now.': 'De ruimtes houden de modus uit de back-up. De overname van de ketel zit niet in een back-up. Na het terugzetten moet elke Hub opnieuw bevestigen dat hij je ketel mag regelen. Tot je dat doet op de pagina van de Hub, vraagt hij je ketel geen warmte. Vóór het terugzetten bewaart Home Assistant ook een back-up van de Hub zoals hij nu is.',
+  'The rooms keep the mode of the backup. Your confirmation for the boiler is not part of a backup. After the restore, every Hub has to confirm again that it may control your boiler. Until you do that on the Hub page, it does not ask your boiler for heat. Before the restore Home Assistant also saves a backup of the Hub as it is now.': 'De ruimtes houden de modus uit de back-up. Je bevestiging voor de ketel zit niet in een back-up. Na het terugzetten moet elke Hub opnieuw bevestigen dat hij je ketel mag regelen. Tot je dat doet op de pagina van de Hub, vraagt hij je ketel geen warmte. Vóór het terugzetten bewaart Home Assistant ook een back-up van de Hub zoals hij nu is.',
   'Restore these settings on this Hub': 'Deze instellingen op deze Hub terugzetten',
   'Use this Hub from now on?': 'Deze Hub voortaan gebruiken?',
   'Use this Hub from now on': 'Deze Hub voortaan gebruiken',
@@ -89,10 +89,10 @@ const TEXTS = {
   'Tidy': 'Opruimen',
   'Rename {count} entities?': '{count} entiteiten hernoemen?',
   'Remove the old Home Assistant rooms?': 'De oude Home Assistant-ruimtes verwijderen?',
-  'Read the list again': 'Lijst opnieuw lezen',
+  'Read the list again': 'Lees de lijst opnieuw',
   'Sends to {server}': 'Stuurt naar {server}',
   'In use for this restore: {address}': 'Gebruikt voor dit terugzetten: {address}',
-  'The Hub controls the boiler, or a boiler test or boiler setting change is running, so nothing was restored. First give control back on the Hub\'s page: Settings → Heating and boiler → Boiler test and takeover (on the old gateway: the Rooms page), or let it finish. Wait a minute, then try again.': 'De Hub regelt de ketel, of er loopt een keteltest of ketelinstelling, dus er is niets teruggezet. Geef eerst de regeling terug op de pagina van de Hub: Instellingen → Verwarming en ketel → Keteltest en overname (bij de oude gateway: de pagina Ruimtes), of laat die aflopen. Wacht een minuut en probeer het opnieuw.',
+  'The Hub controls the boiler, or a boiler test or boiler setting change is running, so nothing was restored. Is a test running? Let it finish first. Does the Hub control the boiler? Then choose “Stop Hub control” on the Hub page, under Who controls the boiler. Wait a minute, then try again.': 'De Hub regelt de ketel, of er loopt een keteltest of ketelinstelling, dus er is niets teruggezet. Loopt er een test? Laat die eerst aflopen. Regelt de Hub de ketel? Kies dan “Regeling door de Hub stoppen” op de Hub, bij Wie de ketel regelt. Wacht een minuut en probeer het opnieuw.',
   'The Hub is busy (a software update, or it is short of memory). Wait a minute and try again.': 'De Hub is bezig (een software-update, of hij heeft te weinig geheugen). Wacht een minuut en probeer het opnieuw.',
   'The settings on the Hub changed after the check. Choose the backup again so that the Hub checks it once more.': 'De instellingen op de Hub zijn na de controle veranderd. Kies de back-up opnieuw, zodat de Hub hem nog een keer controleert.',
   'The Hub could not open the passwords and keys in this backup. Choose another backup.': 'De Hub kon de wachtwoorden en sleutels in deze back-up niet openen. Kies een andere back-up.',
@@ -110,6 +110,7 @@ const TEXTS = {
   'Enter the Hub administrator password. A saved password can only be reused for the same address.': 'Vul het beheerderswachtwoord van de Hub in. Een bewaard wachtwoord wordt alleen voor hetzelfde adres hergebruikt.',
   'The Hub did not accept this password. Use the password of the Hub web page (user admin).': 'De Hub accepteert dit wachtwoord niet. Gebruik het wachtwoord van de webpagina van de Hub (gebruiker admin).',
   'The Hub cannot be reached. Check its address and network connection.': 'De Hub is niet bereikbaar. Controleer het adres en de netwerkverbinding.',
+  'The Hub has no password of its own.\nPress the button with the gear briefly. Then choose a password on the Hub first.': 'De Hub heeft geen eigen wachtwoord.\nDruk kort op de knop met het tandwiel. Kies daarna eerst een wachtwoord op de Hub.',
   'The software on this Hub is too old for this version of the integration. Update the Hub first: on its web page open Settings → System → Software update and install the latest release, then connect again.': 'De software op deze Hub is te oud voor deze versie van de integratie. Werk de Hub eerst bij: open op zijn webpagina Instellingen → Systeem → Software bijwerken en installeer de nieuwste release; verbind daarna opnieuw.',
   'The Hub has too many open sign-ins. Sign out on the Hub web page (or sign in there with “End previous web sessions and sign in”) or restart the Hub, then try again.': 'De Hub heeft te veel open aanmeldingen. Meld je af op de webpagina van de Hub (of meld je daar aan met “Eerdere websessies beëindigen en aanmelden”) of herstart de Hub, en probeer het daarna opnieuw.',
   'Too many sign-in attempts on the Hub. Wait 30 seconds, then try again.': 'Te veel aanmeldpogingen op de Hub. Wacht 30 seconden en probeer het daarna opnieuw.',
@@ -144,7 +145,7 @@ const TEXTS = {
   'This installation still uses an older Home Assistant room profile, which belongs to the previous Hub. Remove the old Home Assistant rooms first (below, under Maintenance), then restore.': 'Deze installatie gebruikt nog een ouder ruimteprofiel van Home Assistant, dat bij de vorige Hub hoort. Verwijder eerst de oude Home Assistant-ruimtes (hieronder, bij Onderhoud) en zet daarna terug.',
   'Give a name of 1 to 80 characters.': 'Geef een naam van 1 tot 80 tekens.',
   'Connect the Hub first: Configure → Hub connection.': 'Verbind eerst de Hub: Configureren → Hub-verbinding.',
-  'Enter the IPv4 address of the syslog server, for example 192.168.1.10.': 'Vul het IPv4-adres van de syslog-server in, bijvoorbeeld 192.168.1.10.',
+  'Enter the IPv4 address of the log server, for example 192.168.1.10.': 'Vul het IPv4-adres van de logserver in, bijvoorbeeld 192.168.1.10.',
   'Use a whole number within the range shown.': 'Gebruik een heel getal binnen het getoonde bereik.',
   'Choose a time zone from the list.': 'Kies een tijdzone uit de lijst.',
   'The Hub has no free web session: close Hub pages you do not use, or wait two minutes, then try again.': 'De Hub heeft geen vrije websessie: sluit Hub-pagina\'s die je niet gebruikt, of wacht twee minuten, en probeer het opnieuw.',
@@ -160,22 +161,22 @@ const TEXTS = {
   'Hub time zone': 'Tijdzone van de Hub',
   'Tester program': 'Testerprogramma',
   'Status of the room setup': 'Status van de ruimte-instellingen',
-  'Send the Hub\'s log to a syslog server on your network, for example to look into a problem.': 'Stuur het log van de Hub naar een syslog-server in je netwerk, bijvoorbeeld om een probleem uit te zoeken.',
+  'Send the Hub\'s log to a log server, for example when there is a problem.': 'Stuur het log van de Hub naar een logserver, bijvoorbeeld bij een probleem.',
   'The Hub keeps its own log as well (Diagnostics → Diagnostics and system log).': 'De Hub houdt ook zelf een log bij (Diagnose → Diagnose en systeemlog).',
   'The Hub runs the week programs in its own time zone.': 'De Hub voert de weekprogramma\'s uit in zijn eigen tijdzone.',
   'Help test Emthera with your boiler.': 'Help Emthera testen met je ketel.',
-  'The checks of the old Home Assistant rooms, read only.': 'De controles van de oude Home Assistant-ruimtes, alleen lezen.',
-  'Send to a syslog server': 'Naar een syslog-server sturen',
+  'Here you see what Home Assistant checks for your old rooms. You cannot change anything here.': 'Hier zie je wat Home Assistant voor je oude ruimtes controleert. Je kunt hier niets wijzigen.',
+  'Send to a log server': 'Naar een logserver sturen',
   'Off: the Hub keeps its log only on its own page.': 'Uit: de Hub bewaart zijn log alleen op zijn eigen pagina.',
-  'Syslog server': 'Syslog-server',
-  'The IPv4 address of the syslog server, for example 192.168.1.10. Needed when sending is on.': 'Het IPv4-adres van de syslog-server, bijvoorbeeld 192.168.1.10. Nodig als sturen aan staat.',
+  'Log server': 'Logserver',
+  'The IPv4 address of the log server, for example 192.168.1.10. Needed when sending is on.': 'Het IPv4-adres van de logserver, bijvoorbeeld 192.168.1.10. Nodig als sturen aan staat.',
   'UDP port': 'UDP-poort',
   'Usually 514.': 'Meestal 514.',
   'Send up to level': 'Sturen tot en met niveau',
-  'Error is enough for normal use; Debug and Trace send a lot.': 'Fout is genoeg voor normaal gebruik; Debug en Trace sturen veel.',
+  'Error is enough for normal use. Debug and Everything send a lot.': 'Fout is genoeg voor normaal gebruik. Debug en Alles sturen veel.',
   'Send the Hub\'s own messages': 'Eigen berichten van de Hub sturen',
   'Messages of the Hub itself: network, heating, updates.': 'Berichten van de Hub zelf: netwerk, verwarming, updates.',
-  'Send EMS logs to syslog': 'EMS-logs naar syslog sturen',
+  'Send EMS logs to the log server': 'EMS-logs naar de logserver sturen',
   'The EMS messages the Hub hears; useful to look into a boiler problem.': 'De EMS-berichten die de Hub hoort; handig om een probleem met de ketel uit te zoeken.',
   'Keep on the Hub up to level': 'Op de Hub bewaren tot en met niveau',
   'The most detailed level the Hub keeps for its own log page.': 'Het meest gedetailleerde niveau dat de Hub voor zijn eigen logpagina bewaart.',
@@ -185,7 +186,7 @@ const TEXTS = {
   'Warning': 'Waarschuwing',
   'Info': 'Informatie',
   'Debug': 'Foutzoeken',
-  'Trace': 'Alles (trace)',
+  'Everything': 'Alles',
   'Time zone': 'Tijdzone',
   'Now on the Hub: {e32}. Home Assistant: {home}.': 'Nu op de Hub: {e32}. Home Assistant: {home}.',
   'After saving, the Hub restarts once to use the new time zone; the heating continues after about a minute.': 'Na opslaan start de Hub één keer opnieuw om de nieuwe tijdzone te gebruiken; de verwarming gaat na ongeveer een minuut verder.',
@@ -211,7 +212,7 @@ const WORDS = {
  checking: 'The Hub checks the backup and compares it with its own settings. This takes a few seconds; nothing is changed yet.',
  confirm_title: 'Restore these settings?',
  confirm_of: 'Backup of {created}, as the Hub checked it:',
- confirm_rest: 'The rooms keep the mode of the backup. The takeover of the boiler is not part of a backup. After the restore, every Hub has to confirm again that it may control your boiler. Until you do that on the Hub page, it does not ask your boiler for heat. Before the restore Home Assistant also saves a backup of the Hub as it is now.',
+ confirm_rest: 'The rooms keep the mode of the backup. Your confirmation for the boiler is not part of a backup. After the restore, every Hub has to confirm again that it may control your boiler. Until you do that on the Hub page, it does not ask your boiler for heat. Before the restore Home Assistant also saves a backup of the Hub as it is now.',
  confirm_button: 'Restore these settings on this Hub',
  adopt_title: 'Use this Hub from now on?',
  adopt_button: 'Use this Hub from now on',
@@ -283,7 +284,7 @@ const WORDS = {
 };
 // The sentence of each code and closing state (Configure's options.error / options.abort, word for word).
 const ERRORS = {
- e32_restore_boiler_owned: 'The Hub controls the boiler, or a boiler test or boiler setting change is running, so nothing was restored. First give control back on the Hub\'s page: Settings → Heating and boiler → Boiler test and takeover (on the old gateway: the Rooms page), or let it finish. Wait a minute, then try again.',
+ e32_restore_boiler_owned: 'The Hub controls the boiler, or a boiler test or boiler setting change is running, so nothing was restored. Is a test running? Let it finish first. Does the Hub control the boiler? Then choose “Stop Hub control” on the Hub page, under Who controls the boiler. Wait a minute, then try again.',
  e32_restore_busy: 'The Hub is busy (a software update, or it is short of memory). Wait a minute and try again.',
  e32_restore_settings_changed: 'The settings on the Hub changed after the check. Choose the backup again so that the Hub checks it once more.',
  e32_restore_wrong_passphrase: 'The Hub could not open the passwords and keys in this backup. Choose another backup.',
@@ -301,6 +302,7 @@ const ERRORS = {
  controller_password_required: 'Enter the Hub administrator password. A saved password can only be reused for the same address.',
  controller_auth_failed: 'The Hub did not accept this password. Use the password of the Hub web page (user admin).',
  controller_unreachable: 'The Hub cannot be reached. Check its address and network connection.',
+ controller_no_own_password: 'The Hub has no password of its own.\nPress the button with the gear briefly. Then choose a password on the Hub first.',
  controller_update_required: 'The software on this Hub is too old for this version of the integration. Update the Hub first: on its web page open Settings → System → Software update and install the latest release, then connect again.',
  controller_session_capacity: 'The Hub has too many open sign-ins. Sign out on the Hub web page (or sign in there with “End previous web sessions and sign in”) or restart the Hub, then try again.',
  controller_try_again_later: 'Too many sign-in attempts on the Hub. Wait 30 seconds, then try again.',
@@ -335,7 +337,7 @@ const ERRORS = {
  e32_restore_other_e32: 'This installation still uses an older Home Assistant room profile, which belongs to the previous Hub. Remove the old Home Assistant rooms first (below, under Maintenance), then restore.',
  invalid_name: 'Give a name of 1 to 80 characters.',
  connect_e32: 'Connect the Hub first: Configure → Hub connection.',
- e32_log_server_invalid: 'Enter the IPv4 address of the syslog server, for example 192.168.1.10.',
+ e32_log_server_invalid: 'Enter the IPv4 address of the log server, for example 192.168.1.10.',
  e32_log_number_invalid: 'Use a whole number within the range shown.',
  e32_time_zone_invalid: 'Choose a time zone from the list.',
  e32_settings_no_free_session: 'The Hub has no free web session: close Hub pages you do not use, or wait two minutes, then try again.',
@@ -350,11 +352,11 @@ const ERRORS = {
 };
 // The screens of the E32's own settings (1.4's Advanced, Configure's words).
 const TITLES = {logging: 'Hub system log', 'time-zone': 'Hub time zone', tester: 'Tester program', status: 'Status of the room setup'};
-const SUBTITLES = {logging: 'Send the Hub\'s log to a syslog server on your network, for example to look into a problem.',
+const SUBTITLES = {logging: 'Send the Hub\'s log to a log server, for example when there is a problem.',
  'time-zone': 'The Hub runs the week programs in its own time zone.', tester: 'Help test Emthera with your boiler.',
- status: 'The checks of the old Home Assistant rooms, read only.'};
+ status: 'Here you see what Home Assistant checks for your old rooms. You cannot change anything here.'};
 // The log levels (Configure's selector e32_log_level).
-const LEVELS = {0: 'Off', 1: 'Error', 2: 'Warning', 3: 'Info', 4: 'Debug', 5: 'Trace'};
+const LEVELS = {0: 'Off', 1: 'Error', 2: 'Warning', 3: 'Info', 4: 'Debug', 5: 'Everything'};
 // A kept backup's kind (e32_backup: daily, manual, pre_restore), and the closing states of a restore that went well.
 // Material Design Icons (Apache-2.0), inline: the rows and parts the kit has no icon for.
 const ICONS = {
@@ -479,14 +481,14 @@ function logging(ctx) {
  const {kit, t, model: m, values: v} = ctx, {h} = kit;
  const levels = Object.entries(LEVELS).map(([value, label]) => ({value, label: t(label)}));
  const sending = h('div', {class: 'fields iv-sending', 'data-part': 'sending'},
-  ctx.field('text', 'server', {label: t('Syslog server'), maxlength: 15, placeholder: '192.168.1.10',
-   help: t('The IPv4 address of the syslog server, for example 192.168.1.10. Needed when sending is on.')}),
+  ctx.field('text', 'server', {label: t('Log server'), maxlength: 15, placeholder: '192.168.1.10',
+   help: t('The IPv4 address of the log server, for example 192.168.1.10. Needed when sending is on.')}),
   ctx.field('number', 'port', {label: t('UDP port'), min: 1, max: 65535, step: 1, help: t('Usually 514.')}),
-  ctx.field('select', 'syslog_level', {label: t('Send up to level'), options: levels, help: t('Error is enough for normal use; Debug and Trace send a lot.')}),
+  ctx.field('select', 'syslog_level', {label: t('Send up to level'), options: levels, help: t('Error is enough for normal use. Debug and Everything send a lot.')}),
   'syslog_esp' in m ? ctx.field('toggle', 'syslog_esp', {label: t('Send the Hub\'s own messages'), help: t('Messages of the Hub itself: network, heating, updates.')}) : null,
-  'syslog_ems' in m ? ctx.field('toggle', 'syslog_ems', {label: t('Send EMS logs to syslog'),
+  'syslog_ems' in m ? ctx.field('toggle', 'syslog_ems', {label: t('Send EMS logs to the log server'),
    help: t('The EMS messages the Hub hears; useful to look into a boiler problem.')}) : null);
- const toggle = ctx.field('toggle', 'syslog_enabled', {label: t('Send to a syslog server'), help: t('Off: the Hub keeps its log only on its own page.'), onChange: () => show()});
+ const toggle = ctx.field('toggle', 'syslog_enabled', {label: t('Send to a log server'), help: t('Off: the Hub keeps its log only on its own page.'), onChange: () => show()});
  // The help follows the switch: the "Off: …" line only while it is off.
  const show = () => { sending.hidden = !v.syslog_enabled; const help = toggle.querySelector('.help'); if (help) help.hidden = !!v.syslog_enabled; };
  show();

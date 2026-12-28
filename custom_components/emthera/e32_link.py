@@ -168,7 +168,8 @@ def mqtt_left_alone(mqtt, hub_status):
 
 
 async def async_read_hub_status(client):
-    """The Hub's /status/heating, read for mqtt_left_alone only; None when the Hub does not answer it in a form Home
+    """The Hub's /status/heating, read for mqtt_left_alone and for the first save of a plan
+    (e32_room_flow.first_save, 1.4.14); None when the Hub does not answer it in a form Home
     Assistant can read (an older Hub). Any other failure (away, signed out, too large) is raised as it is."""
     try:
         status = await client.async_read(link.HUB_STATUS)

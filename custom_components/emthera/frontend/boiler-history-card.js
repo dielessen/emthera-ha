@@ -32,7 +32,7 @@ const ICON_PATHS = {
  'check-circle-outline': 'M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.6 20 4 16.4 4 12S7.6 4 12 4 20 7.6 20 12 16.4 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z'};
 const STYLE = `:host{display:block;
 --ot-space:8px;--ot-radius:12px;--ot-radius-s:8px;--ot-touch:44px;--ot-motion:150ms ease;
---ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:13px;--ot-line-s:18px;
+--ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:14px;--ot-line-s:20px;
 --ot-bg:var(--card-background-color);--ot-fg:var(--primary-text-color);--ot-fg-2:var(--secondary-text-color);
 --ot-line:var(--divider-color);--ot-accent:var(--primary-color);--ot-on-accent:var(--text-primary-color, #fff);
 --ot-heat-ink:#a1500f;--ot-heat-fill:#fbe9db;--ot-along-ink:#886100;--ot-along-fill:#f8efcf;--ot-water-ink:#1f5fa8;--ot-water-fill:#dde9f8;
@@ -312,7 +312,102 @@ const ensureDefined = (name, cls) => {
  document.addEventListener('visibilitychange', check);
  return check;
 };
+// 1.4.14 (C12): the fault codes of the chosen OpenTherm family, as the Hub's page Boiler shows them (data/html/ot-boiler.js,
+// makeFaultList): one closed line, a search field, eight codes and a button for the rest, in the maker's words. The list is
+// asked from the integration when the line opens. The words are the Hub's own (test_ot_fault_codes.py).
+const CODES_TEXT = {en: {title: 'Fault codes of this boiler', look: "Look up the code on your boiler's display.",
+  search: 'Search a code or word', all: 'Show all {n}', none: "No code found. Also check your boiler's manual.",
+  from: "From the maker's manual.", loading: 'Loading the list…', failed: 'The list could not be loaded.',
+  severity: ['Normal', 'Waiting', 'Service', 'Boiler waits', 'Reset needed', 'Fault']},
+ nl: {title: 'Storingscodes van deze ketel', look: 'Zoek de code die op het display van je ketel staat.',
+  search: 'Zoek een code of woord', all: 'Toon alle {n}', none: 'Geen code gevonden. Kijk ook in de handleiding van je ketel.',
+  from: 'Uit de handleiding van de maker.', loading: 'De lijst wordt geladen…', failed: 'De lijst is niet te laden.',
+  severity: ['Normaal', 'Wacht', 'Service', 'Ketel wacht', 'Reset nodig', 'Storing']}};
+const FIRST_CODES = 8;
+const plain = s => s.toLowerCase().replace(/[^a-z0-9]/g, ''), lead = s => plain(s.replace(/(^|\D)0+(?=\d)/g, '$1'));  // F28 finds F.028
+// The codes that fit a search, the exact one first (the Hub's own rule).
+const findCodes = (rows, typed) => {
+ const q = typed.trim(), qn = plain(q), ql = lead(q);
+ const rank = r => !q || plain(r[0]) === qn || lead(r[0]) === ql ? 0 : plain(r[0]).startsWith(qn) ? 1 : 2;
+ return rows.filter(r => !q || (qn && plain(r[0]).includes(qn)) || (/\d/.test(q) && ql === qn && lead(r[0]).startsWith(ql))
+  || r[2].toLowerCase().includes(q.toLowerCase())).sort((a, b) => rank(a) - rank(b));
+};
+const CODES_STYLE = `:host{display:block;color:var(--primary-text-color)}
+ha-card{display:block;border-radius:12px;font-size:15px;line-height:22px}p{margin:0}
+summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;cursor:pointer;font-weight:500}
+summary::-webkit-details-marker{display:none}.ic{display:flex;flex:none;width:20px;height:20px}.ic svg{width:100%;height:100%}
+.chev{margin-left:auto;color:var(--secondary-text-color)}[open] .chev{transform:rotate(180deg)}
+.body{display:grid;gap:8px;padding:0 16px 16px}
+input{width:100%;box-sizing:border-box;min-height:44px;padding:0 14px;border:1px solid var(--divider-color);border-radius:10px;
+background:var(--secondary-background-color);color:inherit;font:inherit;font-size:16px}
+ul{list-style:none;margin:0;padding:0}li{display:grid;gap:2px;padding:9px 0;border-top:1px solid var(--divider-color)}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px}.code{font-weight:700;font-size:17px}
+.sev,.small{font-size:14px;line-height:20px;color:var(--secondary-text-color)}
+.sev[data-sv="4"],.sev[data-sv="5"]{color:var(--error-color)}.sev[data-sv="2"],.sev[data-sv="3"]{color:var(--warning-color)}
+.text{overflow-wrap:anywhere}
+button{min-height:44px;border:1px solid var(--divider-color);border-radius:10px;background:var(--secondary-background-color);
+color:inherit;font:inherit;font-weight:600;cursor:pointer}[hidden]{display:none!important}`;
+
+class OpenThermostatFaultCodes extends HTMLElement {
+ constructor() { super(); this.attachShadow({mode: 'open'}); this._lang = null; this._rows = null; this._all = false; this._busy = false; }
+ setConfig(config) {
+  if (!config || !Number.isInteger(config.family))
+   throw new Error('This card needs the boiler family (family); the Emthera dashboard adds it for you.');
+  this._config = {family: config.family};
+  this._lang = null;
+  if (this._hass) this.render();
+ }
+ set hass(hass) {
+  this._hass = hass;
+  if (this._config && base(hass) !== this._lang) this.render();  // only the language redraws: what is typed stays
+ }
+ getCardSize() { return 1; }
+ getGridOptions() { return {columns: 'full'}; }
+ t(key) { return (CODES_TEXT[this._lang] || CODES_TEXT.en)[key]; }
+ render() {
+  this._lang = base(this._hass); this._rows = null; this._all = false; this._busy = false;
+  const card = make('ha-card'), fold = make('details'), body = make('div', {class: 'body'});
+  const input = make('input', {type: 'search', placeholder: this.t('search'), 'aria-label': this.t('search'), autocomplete: 'off',
+   enterkeyhint: 'search', spellcheck: 'false'});
+  const state = make('p', {class: 'small', 'data-state': ''}, this.t('loading')), list = make('ul');
+  const more = make('button', {type: 'button'}), none = make('p', {role: 'status'}, this.t('none'));
+  more.hidden = true; none.hidden = true;
+  body.append(make('p', {}, this.t('look')), input, state, list, more, none, make('p', {class: 'small'}, this.t('from')));
+  const chev = icon('chevron-down'), summary = make('summary', {}, this.t('title'));
+  chev.classList.add('chev'); summary.append(chev);
+  fold.append(summary, body);
+  card.append(fold);
+  const draw = () => {
+   if (!this._rows) return;
+   const hit = findCodes(this._rows, input.value);
+   list.replaceChildren(...(this._all ? hit : hit.slice(0, FIRST_CODES)).map(([code, severity, text]) => {
+    const row = make('li'), head = make('div', {class: 'head'});
+    head.append(make('span', {class: 'code'}, code), make('span', {class: 'sev', 'data-sv': severity}, this.t('severity')[severity]));
+    row.append(head, make('span', {class: 'text'}, text));
+    return row;
+   }));
+   more.hidden = this._all || hit.length <= FIRST_CODES; more.textContent = this.t('all').replace('{n}', hit.length);
+   none.hidden = hit.length > 0;
+  };
+  const load = async () => {
+   if (this._rows || this._busy || typeof this._hass?.callWS !== 'function') return;
+   const lang = this._lang;
+   this._busy = true; state.hidden = false; state.textContent = this.t('loading');
+   try {
+    const answer = await this._hass.callWS({type: 'emthera/fault_codes', family: this._config.family, language: lang});
+    if (lang !== this._lang) return;
+    this._rows = answer.codes; state.hidden = true; draw();
+   } catch (e) { state.textContent = this.t('failed'); }  // opening the line again tries again
+   this._busy = false;
+  };
+  fold.addEventListener('toggle', () => { if (fold.open) load(); });
+  input.addEventListener('input', () => { this._all = false; draw(); });
+  more.addEventListener('click', () => { this._all = true; draw(); });
+  this.shadowRoot.replaceChildren(make('style', {}, CODES_STYLE), card);
+ }
+}
 ensureDefined('openthermostat-boiler-history', OpenThermostatBoilerHistory);
+ensureDefined('openthermostat-fault-codes', OpenThermostatFaultCodes);
 window.customCards = window.customCards || [];
 if (!window.customCards.some(c => c.type === 'openthermostat-boiler-history'))
  window.customCards.push({type: 'openthermostat-boiler-history', name: 'Emthera boiler messages',

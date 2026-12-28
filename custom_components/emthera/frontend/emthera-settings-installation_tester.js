@@ -41,7 +41,7 @@ const TEXTS = {
   'You opened a hot water tap, {when}.': 'Je hebt een warmwaterkraan opengezet, {when}.',
   'You set everything back, {when}.': 'Je hebt alles teruggezet, {when}.',
   'after {n} minutes': 'na {n} minuten', 'after 1 minute': 'na 1 minuut', 'within the first minute': 'binnen de eerste minuut',
-  'Without a photo your report cannot count as tested. You can still send it.': 'Zonder foto kan je melding niet als getest meetellen. Je kunt hem wel nog versturen.',
+  'You can also send without a photo, but then your boiler does not count as tested.': 'Je kunt ook zonder foto versturen, maar dan telt je ketel niet als getest.',
   'The photo you chose': 'De foto die je koos',
   'Set back and wait': 'Terugzetten en wachten',
   'Set everything back as it was, and close the tap.': 'Zet alles terug zoals het was en sluit de kraan.',
@@ -64,12 +64,12 @@ const TEXTS = {
   'The tester program is off. Its run and its files are removed from Home Assistant.': 'Het testerprogramma staat uit. De testronde en zijn bestanden zijn uit Home Assistant verwijderd.',
   'The run could not be read just now. Check that the Hub is on, then open this page again.': 'De testronde kon nu niet gelezen worden. Controleer of de Hub aan staat en open deze pagina dan opnieuw.',
   'Yes, I take part': 'Ja, ik doe mee', 'No, do not take part': 'Nee, niet meedoen',
-  'Before you start': 'Voor je begint',
+  'Before you start': 'Voordat je begint',
   'Seen: {seen} of {total}': 'Gezien: {seen} van {total}',
   'What helps now': 'Wat nu helpt',
   'What the Hub has seen': 'Wat de Hub heeft gezien',
   'Seen': 'Gezien', 'Still open': 'Nog open', 'Seen, but not believable': 'Gezien maar niet geloofwaardig',
-  'Recording: {minutes} {minutes:minute|minutes} recorded; {needed} are needed.': 'Opname loopt: {minutes} {minutes:minuut|minuten} opgenomen; er zijn er {needed} nodig.',
+  'Recording: {minutes} {minutes:minute|minutes} recorded. {needed} are needed.': 'Opname loopt: {minutes} {minutes:minuut|minuten} opgenomen. Er zijn er {needed} nodig.',
   'Recording: {minutes} {minutes:minute|minutes} recorded, which is enough.': 'Opname loopt: {minutes} {minutes:minuut|minuten} opgenomen, dat is genoeg.',
   'No recording on this run: your report will be marked incomplete.': 'Geen opname in deze testronde: je melding wordt als onvolledig gemarkeerd.',
   'The Hub could not be reached just now. The run waits; it continues when the Hub answers.': 'De Hub was nu niet te bereiken. De testronde wacht en gaat door zodra de Hub antwoordt.',
@@ -85,7 +85,8 @@ const TEXTS = {
   'The temperature in degrees': 'De temperatuur in graden',
   'Your country (optional)': 'Je land (niet verplicht)', 'Not telling': 'Zeg ik niet',
   'Answer saved.': 'Antwoord bewaard.',
-  'Needed to count as tested, not needed to send. You may cover the serial number. What a phone adds to a photo (where, when, which camera) is removed before it is kept, and the original is never kept.': 'Nodig om als getest te tellen, niet om te versturen. Het serienummer mag je afdekken. Wat een telefoon aan een foto toevoegt (waar, wanneer, welke camera) wordt verwijderd voordat hij bewaard wordt, en het origineel wordt nooit bewaard.',
+  'You may cover the serial number.': 'Het serienummer mag je afdekken.',
+  'A phone adds where, when and which camera to a photo. That is removed before the photo is kept. The original is never kept.': 'Een telefoon zet bij een foto waar, wanneer en met welke camera. Dat wordt verwijderd voordat de foto bewaard wordt. Het origineel wordt nooit bewaard.',
   'Take or choose a photo': 'Maak of kies een foto', 'Choose another photo': 'Kies een andere foto', 'Remove the photo': 'Haal de foto weg',
   'Photo kept: {kb} KB, without its hidden data.': 'Foto bewaard: {kb} KB, zonder verborgen gegevens.',
   'No photo yet.': 'Nog geen foto.',
@@ -93,7 +94,7 @@ const TEXTS = {
   'Start the boiler test': 'Start de keteltest',
   'The run does not make its own test: it reads the one the Hub keeps. The test opens on the Hub\'s own page.': 'De testronde maakt geen eigen test: hij leest de test die de Hub bewaart. De test opent op de eigen pagina van de Hub.',
   'Finish': 'Afronden',
-  'Finish stops the recording and shows everything that will be sent. Nothing is sent yet.': 'Afronden stopt de opname en toont alles wat er verstuurd wordt. Er wordt nog niets verstuurd.',
+  'Finish stops the recording and shows everything that will be sent. This report has not been sent yet.': 'Afronden stopt de opname en toont alles wat er verstuurd wordt. Deze melding is nog niet verstuurd.',
   'This run ends by itself in about {h} hours if it is not finished.': 'Deze testronde stopt vanzelf over ongeveer {h} uur als hij niet is afgerond.',
   'Not complete yet. What is missing:': 'Nog niet compleet. Wat er mist:',
   'Show the whole file': 'Toon het hele bestand',
@@ -101,6 +102,8 @@ const TEXTS = {
   'Save the file': 'Bewaar het bestand',
   'Open the public form': 'Open het openbare formulier',
   'Save it as incomplete': 'Bewaar het als onvolledig',
+  'Is "Share data with Emthera" on? Then the Hub still sends its report every night, and sometimes boiler messages.': 'Staat "Gegevens delen met Emthera" aan? Dan stuurt de Hub los hiervan elke nacht zijn verslag, en soms berichten van je ketel.',
+  'This is not "Share data with Emthera", where the Hub sends reports by itself.': 'Dit is iets anders dan "Gegevens delen met Emthera", waarbij de Hub vanzelf verslagen stuurt.',
   'Saving keeps the files in Home Assistant for {days} days. You send the file yourself; Home Assistant sends nothing.': 'Als je bewaart, blijven de bestanden {days} dagen in Home Assistant staan. Jij stuurt het bestand zelf; Home Assistant verstuurt niets.',
   'Your report is saved': 'Je melding is bewaard',
   'Your report is saved as incomplete': 'Je melding is bewaard als onvolledig',
@@ -118,7 +121,7 @@ const TEXTS = {
   'Tick that you understand and take part first.': 'Vink eerst aan dat je het begrijpt en meedoet.',
   'The Hub is not ready for a run yet. Read the list at the top, fix the first thing and try again.': 'De Hub is nog niet klaar voor een testronde. Lees de lijst bovenaan, los het eerste op en probeer het opnieuw.',
   'That answer is not valid. Try again.': 'Dat antwoord is niet geldig. Probeer het opnieuw.',
-  'Type the one to three characters the display shows (letters, digits, - or similar).': 'Typ de één tot drie tekens die het display toont (letters, cijfers, - of iets dergelijks).',
+  'Type the one to three characters the display shows, such as letters, digits or a dash.': 'Typ de één tot drie tekens die het display toont, bijvoorbeeld letters, cijfers of een streepje.',
   'Type the temperature in whole degrees, from 0 to 100.': 'Typ de temperatuur in hele graden, van 0 tot 100.',
   'That file is not a photo Home Assistant can use. Choose a photo (JPEG) of the type plate.': 'Dat bestand is geen foto die Home Assistant kan gebruiken. Kies een foto (JPEG) van het typeplaatje.',
   'That photo is too large. Take it again at a lower quality or choose another.': 'Die foto is te groot. Maak hem opnieuw in lagere kwaliteit of kies een andere.',
@@ -128,7 +131,7 @@ const TEXTS = {
   'The Hub\'s own page has a tester run going. Finish or delete it there first, then start here.': 'De eigen pagina van de Hub heeft een testronde lopen. Rond die daar eerst af of verwijder hem en begin dan hier.',
   'The Hub is already recording a run. Finish or delete it first, or wait until it ends by itself, then try again.': 'De Hub neemt al een testronde op. Rond die eerst af of verwijder hem, of wacht tot hij vanzelf stopt, en probeer het dan opnieuw.',
   'The Hub was busy for a moment. Try again.': 'De Hub was even bezig. Probeer het opnieuw.',
-  'The Hub has no connection to your boiler to read. Check the boiler cable, then open this page again.': 'De Hub heeft geen verbinding met je ketel om te lezen. Controleer de ketelkabel en open deze pagina dan opnieuw.'
+  'The Hub has no connection to your boiler to read.\nUnplug the boiler and check the cable between Hub and boiler.\nPlug the boiler in again and open this page again.': 'De Hub heeft geen verbinding met je ketel om te lezen.\nHaal de stekker van de ketel eruit en controleer de kabel tussen Hub en ketel.\nSteek de stekker van de ketel er weer in en open deze pagina dan opnieuw.'
  }
 };
 const ERRORS = {
@@ -137,7 +140,7 @@ const ERRORS = {
  tester_consent_needed: 'Tick that you understand and take part first.',
  tester_not_ready: 'The Hub is not ready for a run yet. Read the list at the top, fix the first thing and try again.',
  tester_input_invalid: 'That answer is not valid. Try again.',
- tester_display_code: 'Type the one to three characters the display shows (letters, digits, - or similar).',
+ tester_display_code: 'Type the one to three characters the display shows, such as letters, digits or a dash.',
  tester_display_temp: 'Type the temperature in whole degrees, from 0 to 100.',
  tester_photo_unreadable: 'That file is not a photo Home Assistant can use. Choose a photo (JPEG) of the type plate.',
  tester_photo_too_large: 'That photo is too large. Take it again at a lower quality or choose another.',
@@ -146,7 +149,7 @@ const ERRORS = {
  tester_hub_run_owns: 'The Hub\'s own page has a tester run going. Finish or delete it there first, then start here.',
  tester_run_elsewhere: 'The Hub is already recording a run. Finish or delete it first, or wait until it ends by itself, then try again.',
  tester_hub_busy: 'The Hub was busy for a moment. Try again.',
- tester_no_link: 'The Hub has no connection to your boiler to read. Check the boiler cable, then open this page again.'
+ tester_no_link: 'The Hub has no connection to your boiler to read.\nUnplug the boiler and check the cable between Hub and boiler.\nPlug the boiler in again and open this page again.'
 };
 
 
@@ -315,7 +318,7 @@ const build = ({ERRORS: errors, notice, actions, bar, upload, errorText}) => {
   const minutes = Math.floor((rec.seconds || 0) / 60), needed = rec.needed_min || 25;
   const say = (text, vars) => t(text, vars).replace(/\{(\w+):([^{}|:]*)\|([^{}|:]*)\}/g, (m, k, one, other) => (vars[k] === 1 ? one : other));   // `{minutes:minute|minutes}`: the first word at exactly 1
   return minutes >= needed ? say('Recording: {minutes} {minutes:minute|minutes} recorded, which is enough.', {minutes})
-   : say('Recording: {minutes} {minutes:minute|minutes} recorded; {needed} are needed.', {minutes, needed});
+   : say('Recording: {minutes} {minutes:minute|minutes} recorded. {needed} are needed.', {minutes, needed});
  }
  // The quiet way to stop and delete the run, with its question inside the page.
  function restartRow(ctx) {
@@ -400,7 +403,7 @@ const build = ({ERRORS: errors, notice, actions, bar, upload, errorText}) => {
   const recording = kit.card({cls: 'it-recording', data: {part: 'recording-choice'}}, h('p', {class: 'it-without', text: c.recording_without}),
    kit.fields.toggle({key: 'it-recording', hass: ctx.hass, label: c.recording_tick, value: local.recording && run.recording_available !== false,
     disabled: ctx.readOnly || local.working || run.recording_available === false, onChange: v => { local.recording = v; }}).el);
-  const content = [text, kit.card({cls: 'form'}, h('div', {class: 'fields'}, consent.el))];
+  const content = [h('p', {class: 'help', 'data-part': 'not-sharing', text: t('This is not "Share data with Emthera", where the Hub sends reports by itself.')}), text, kit.card({cls: 'form'}, h('div', {class: 'fields'}, consent.el))];
   if (!ot) content.push(recording);
   if (!local.consent) content.push(h('p', {class: 'help it-why', 'data-part': 'why', text: t('Tick that you understand and take part first.')}));
   return {intro: ot ? t('It takes about half an hour. Read what you agree to first.') : t('It takes about half an hour. Read what you agree to first. Then you choose whether the recording is part of it.'), content,
@@ -480,10 +483,11 @@ const build = ({ERRORS: errors, notice, actions, bar, upload, errorText}) => {
   });
   const pick = () => input.click();
   const card = kit.card({cls: 'it-photo', data: {part: 'photo'}},
-   h('p', {class: 'help', text: t('Needed to count as tested, not needed to send. You may cover the serial number. What a phone adds to a photo (where, when, which camera) is removed before it is kept, and the original is never kept.')}),
+   h('p', {class: 'help', text: t('You may cover the serial number.')}),
+   kit.more(t('A phone adds where, when and which camera to a photo. That is removed before the photo is kept. The original is never kept.'), ctx.lang),
    p && local.preview ? h('img', {class: 'it-preview', src: local.preview, alt: t('The photo you chose')}) : null,
    p ? h('p', {class: 'it-saved', text: t('Photo kept: {kb} KB, without its hidden data.', {kb: Math.max(1, Math.round(p.bytes / 1024))})}) : h('p', {class: 'it-saved', text: t('No photo yet.')}),
-   !p ? h('p', {class: 'help', 'data-part': 'photo-cost', text: t('Without a photo your report cannot count as tested. You can still send it.')}) : null,
+   !p ? h('p', {class: 'help', 'data-part': 'photo-cost', text: t('You can also send without a photo, but then your boiler does not count as tested.')}) : null,
    p ? actions(ctx, kit.button(t('Choose another photo'), pick, 'outlined', {'data-action': 'photo-again', disabled: ctx.readOnly || local.working}),
     kit.button(t('Remove the photo'), async () => { forget(); await call(ctx, 'tester_photo_remove'); }, 'text', {'data-action': 'photo-remove', disabled: ctx.readOnly || local.working})) : null, input);
   // Without a photo the thing we want is the main action; going on without one is the quiet second action.
@@ -522,7 +526,7 @@ const build = ({ERRORS: errors, notice, actions, bar, upload, errorText}) => {
    rec.chosen ? h('div', {class: 'it-progress it-rec', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(needed), 'aria-valuenow': String(Math.min(minutes, needed)),
     'aria-label': t('The recording')}, h('span', {style: `width:${Math.min(100, minutes * 100 / needed)}%`})) : null,
    h('p', {class: 'help', text: t('You may close this screen. The recording goes on without it.')}),
-   h('p', {class: 'help', text: t('Finish stops the recording and shows everything that will be sent. Nothing is sent yet.')}),
+   h('p', {class: 'help', text: t('Finish stops the recording and shows everything that will be sent. This report has not been sent yet.')}),
    h('p', {class: 'help', text: t('This run ends by itself in about {h} hours if it is not finished.', {h: run.abandon_in_h ?? 24})}));
   const open = lacking(run), groups = openGroups(open);
   const lead = open.some(i => i.action === run.next) ? null : h('p', {class: 'it-next-text', text: run.next || ''});
@@ -549,6 +553,7 @@ const build = ({ERRORS: errors, notice, actions, bar, upload, errorText}) => {
    local.file ? h('pre', {class: 'it-file', 'data-part': 'file', text: s.file_text}) : null,
    kit.button(local.file ? t('Hide the file') : t('Show the whole file'), () => { local.file = !local.file; local.redraw(); }, 'text', {'data-action': 'file'})));
   content.push(h('p', {class: 'help', text: t('Saving keeps the files in Home Assistant for {days} days. You send the file yourself; Home Assistant sends nothing.', {days: run.bounds.keep_days})}));
+  content.push(h('p', {class: 'help', 'data-part': 'sharing-goes-on', text: t('Is "Share data with Emthera" on? Then the Hub still sends its report every night, and sometimes boiler messages.')}));   // AA2: the Hub sends its own report all the same
   content.push(h('p', {class: 'help it-form-note', text: s.form_note}));
   return {content, main: kit.button(s.complete ? t('Save the file') : t('Save it as incomplete'), () => call(ctx, 'tester_save'), 'filled', {'data-action': 'save', disabled: ctx.readOnly || local.working}),
    quiet: [kit.button(t('Open the public form'), () => window.open(s.form_url, '_blank', 'noopener'), 'outlined', {'data-action': 'form', disabled: local.working})]};
@@ -593,7 +598,7 @@ const build = ({ERRORS: errors, notice, actions, bar, upload, errorText}) => {
 .it-items{display:grid;gap:var(--ot-s2);margin:0;padding:0;list-style:none}
 .it-item{display:grid;grid-template-columns:1fr;justify-items:start;gap:var(--ot-s2);padding:var(--ot-s2) 0;border-top:1px solid var(--ot-divider)}.it-item:first-child{border-top:0}
 .it-item-body{display:grid;gap:2px;min-width:0;justify-self:stretch;justify-items:start}.it-item-body strong{font-weight:500}.it-text,.it-do{overflow-wrap:anywhere}.it-do{color:var(--ot-muted)}
-.it-mark{min-height:56px;width:100%;justify-content:flex-start;text-align:left}
+.it .ot-status span,.it .notice-body p{white-space:pre-line}.it-mark{min-height:56px;width:100%;justify-content:flex-start;text-align:left}
 .it-done{display:flex;align-items:center;gap:var(--ot-s2);margin:0}.it-done .ot-icon{flex:none;color:var(--ot-tone-ink)}.it-seen{display:grid;gap:var(--ot-s2)}
 .it-stop{display:flex;justify-content:flex-start;margin-top:var(--ot-s5)}.it-stop .btn{padding-left:0;font-size:var(--ot-text-s);color:var(--ot-muted)}
 .it-lines{display:grid;gap:var(--ot-s2);margin:0;padding-left:20px}.it-lines li{overflow-wrap:anywhere}.it-files{margin:var(--ot-s3) 0 0;padding-left:20px;color:var(--ot-muted);font-size:var(--ot-text-s)}

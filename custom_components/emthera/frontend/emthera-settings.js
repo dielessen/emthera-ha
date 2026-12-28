@@ -13,9 +13,9 @@
    HA-INSTELPANEEL-FASE2.nl.md chapter 4. */
 // The overview's seven entries: [route, title, icon].
 const ENTRIES = [['rooms', 'Rooms', 'thermostat'], ['house', 'House', 'home'], ['heating', 'Heating and boiler', 'fire'], ['devices', 'Devices', 'devices'],
- ['notifications', 'Notifications', 'bell'], ['energy', 'Energy and outdoor temperature', 'flash'], ['installation', 'Installation', 'wrench']];
+ ['notifications', 'Notifications', 'bell'], ['energy', 'Energy and outside temperature', 'flash'], ['installation', 'Installation', 'wrench']];
 const TITLES = {rooms: 'Rooms', house: 'House', heating: 'Heating and boiler', devices: 'Devices', notifications: 'Notifications',
- energy: 'Energy and outdoor temperature', installation: 'Installation'};
+ energy: 'Energy and outside temperature', installation: 'Installation'};
 // Routes of earlier versions and where they lead now (1.4's Dashboard and name and Advanced are Installation's).
 const MOVED = {general: () => '#installation', advanced: item => '#installation' + (item ? '/' + encodeURIComponent(item) : '')};
 const WIDE = 960;
@@ -24,7 +24,7 @@ const TEXTS = {
  nl: {
   'Settings': 'Instellingen',
   'Rooms': 'Ruimtes', 'House': 'Huis', 'Heating and boiler': 'Verwarming en ketel', 'Devices': 'Apparaten', 'Notifications': 'Meldingen',
-  'Energy and outdoor temperature': 'Energie en buitentemperatuur', 'Installation': 'Installatie',
+  'Energy and outside temperature': 'Energie en buitentemperatuur', 'Installation': 'Installatie',
   'Only an administrator of Home Assistant can change this.': 'Alleen een beheerder van Home Assistant kan dit wijzigen.',
   'Loading…': 'Laden…', 'Saving…': 'Opslaan…', 'Saved.': 'Opgeslagen.', 'You changed something.': 'Je hebt iets gewijzigd.',
   'Save': 'Opslaan', 'Undo': 'Ongedaan maken', 'Not saved': 'Niet opgeslagen',
@@ -37,6 +37,7 @@ const TEXTS = {
   'Changed by you; elsewhere it is now {value}.': 'Door jou gewijzigd; elders is het nu {value}.',
   'On': 'Aan', 'Off': 'Uit', 'Heat along only': 'Alleen meeverwarmen',
   'The Hub cannot be reached. Check the connection and try again.': 'De Hub is niet bereikbaar. Controleer de verbinding en probeer het opnieuw.',
+  'The Hub has no password of its own.\nPress the button with the gear briefly. Then choose a password on the Hub first.': 'De Hub heeft geen eigen wachtwoord.\nDruk kort op de knop met het tandwiel. Kies daarna eerst een wachtwoord op de Hub.',
   'The change could not be confirmed. Reload the page to see what is saved.': 'De wijziging kon niet worden bevestigd. Laad de pagina opnieuw om te zien wat er is opgeslagen.',
   'This installation is not available. Look under Settings → Devices & services → Emthera.': 'Deze installatie is niet beschikbaar. Kijk bij Instellingen → Apparaten en diensten → Emthera.',
   'This page does not match the installed Emthera. Reload the page.': 'Deze pagina past niet bij de geïnstalleerde Emthera. Laad de pagina opnieuw.',
@@ -58,13 +59,14 @@ const TEXTS = {
   'The week program of this room could not be read. Save it again under Week program, then save here.': 'Het weekprogramma van deze ruimte kon niet gelezen worden. Sla het opnieuw op bij Weekprogramma en sla daarna hier op.',
   'A day of the week program has more than 6 switch times. Remove some under Week program, then save again.': 'Een dag van het weekprogramma heeft meer dan 6 schakeltijden. Verwijder er een paar bij Weekprogramma en sla daarna opnieuw op.',
   'The Hub has no storage space left for the room plan. Remove a room you no longer use, or a few switch times from the week programs, and save again. Nothing was saved.': 'De Hub heeft geen opslagruimte meer voor het ruimteplan. Verwijder een ruimte die je niet meer gebruikt, of een paar schakeltijden uit de weekprogramma\'s, en sla opnieuw op. Er is niets opgeslagen.',
-  'A device can be the room\'s setting device or a radiator valve the Hub drives, not both. Choose one.': 'Een apparaat kan het instelapparaat van de ruimte zijn óf een kraan die de Hub aanstuurt, niet allebei. Kies er één.',
+  'You set the room with a device, or the Hub drives it as a valve. Choose one of the two.': 'Met een apparaat stel je de ruimte in, of de Hub stuurt het als kraan aan. Kies een van de twee.',
   'This room is no longer on the Hub.': 'Deze ruimte staat niet meer op de Hub.',
   'These settings could not be read from the Hub.': 'Deze instellingen konden niet van de Hub worden gelezen.',
   'Try again': 'Opnieuw proberen'}};
 // The sentence of each error code the backend sends (settings.py); a section adds its own (spec.errors).
 const ERRORS = {
  e32_unreachable: 'The Hub cannot be reached. Check the connection and try again.',
+ e32_no_own_password: 'The Hub has no password of its own.\nPress the button with the gear briefly. Then choose a password on the Hub first.',
  e32_settings_no_free_session: 'The Hub has no free web session: close Hub pages you do not use, or wait two minutes, then try again.',
  e32_settings_busy: 'The Hub is updating or restarting. Try again once its web page opens normally.',
  save_uncertain: 'The change could not be confirmed. Reload the page to see what is saved.',
@@ -83,7 +85,7 @@ const ERRORS = {
  e32_program_too_many: 'A day of the week program has more than 6 switch times. Remove some under Week program, then save again.',
  e32_storage_full: 'The Hub has no storage space left for the room plan. Remove a room you no longer use, or a few switch times from the week programs, and save again. Nothing was saved.',
  // One role per valve (CONTRACT-1.4.2 §2, HA-SETDEV): the room screen's save and Configure's room step refuse it.
- device_two_roles: 'A device can be the room\'s setting device or a radiator valve the Hub drives, not both. Choose one.',
+ device_two_roles: 'You set the room with a device, or the Hub drives it as a valve. Choose one of the two.',
  // A room another screen names (Notifications → a room) that the E32 no longer has.
  e32_room_missing: 'This room is no longer on the Hub.'};
 // 1.4.10: a read that fails when a section opens, with one of these codes ("the Hub did not answer", the catch-all of the
@@ -418,7 +420,13 @@ class OpenThermostatSettings extends HTMLElement {
   const p = this._page;
   if (!p || p.status !== 'ready' || p.saving || p.reload || !(act || this._dirty() || this._unsaved()) || !this.admin) return false;
   if (!act && !again) question = p.spec.confirm?.(clone(p.values), p.model, this._ctx(p));
-  if (question && !(await KIT.confirm(this.shadowRoot, {...question, lang: this.lang}))) return false;
+  if (question) {
+   const yes = await KIT.confirm(this.shadowRoot, {...question, lang: this.lang});
+   // 1.4.14 (D): a question whose two answers both save (question.pick: the values each answer sets), like the Hub's "To 60 °C" / "Leave it"
+   if (!yes && !question.pick) return false;
+   if (this._page !== p) return false;
+   if (question.pick) p.values = {...p.values, ...question.pick[yes ? 'yes' : 'no']};
+  }
   if (this._page !== p) return false;
   const draft = act && this._dirty() ? {values: clone(p.values), original: clone(p.original), token: p.token} : null;
   p.saving = true; p.baseError = null; this._said = null; this._renderBar();
@@ -428,7 +436,7 @@ class OpenThermostatSettings extends HTMLElement {
    const result = await this._ws({type: 'emthera/settings/save', section: p.section, item: p.item, token: p.token, values});
    if (this._page !== p) return true;
    this._ready(p, result, draft);
-   const said = done || question?.done || (!act && p.spec.done?.(values, before, (k, v) => this.t(k, v))) || null;
+   const said = done || question?.done || ((!act || p.spec.doneActs) && p.spec.done?.(values, before, (k, v) => this.t(k, v), result.model)) || null;
    // spec.saved: a route after the save (a new room's own page).
    const next = p.spec.saved?.(result.model, p.item);
    if (said?.length) { const to = next ? this._parse(next) : p; this._said = {key: to.section + '/' + (to.item ?? ''), text: said, tone: 'success'}; }
@@ -686,7 +694,9 @@ class OpenThermostatSettings extends HTMLElement {
    // A sentence that says to reload the page gets the button for it.
    const english = spec?.errors?.[p.baseError] || ERRORS[p.baseError] || 'These settings could not be read. Reload the page.';
    const text = english === 'These settings could not be read. Reload the page.' ? this.t(english) : this._error(p.baseError, p.basePlaceholders);
-   body.append(KIT.notice(text, 'error', english.includes('Reload the page') ? button(this.t('Reload'), reload, 'outlined', {'data-reload': ''}) : null));
+   // X15: a Hub without a password of its own keeps the button it had (the read works again after the choice on the Hub).
+   body.append(KIT.notice(text, 'error', english.includes('Reload the page') ? button(this.t('Reload'), reload, 'outlined', {'data-reload': ''})
+    : p.baseError === 'e32_no_own_password' ? button(this.t('Try again'), () => this._openPage(), 'outlined', {'data-retry': ''}) : null));
   } else {
    // On a wide screen the list beside it says it already, at the top of the panel.
    if (!this.admin && !this._wide) body.append(notice(this.t('Only an administrator of Home Assistant can change this.'), 'info'));

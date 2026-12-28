@@ -16,9 +16,10 @@ from .settings import SettingsError, register_section
 
 
 def read_energy(hass, entry, item=None):
-    from .boiler_power import detected_model, suggestion
+    from .boiler_power import basis_key, detected_model, suggestion
     from .e32_flow import gas_calibration
     from .energy_input import FIELDS, currency
+    from .heating_link import on_opentherm
     from .weather_forecast import forecast_entity
     options = entry.options
     model = {field: options.get(key) for field, key in FIELDS.items()}
@@ -28,7 +29,8 @@ def read_energy(hass, entry, item=None):
     hub = (hass.data.get(DOMAIN, {}).get(entry.entry_id) or {}).get("heating_hub")
     detected = detected_model(hass, entry)
     kw, source = suggestion({}, gas_calibration(hub) if hub is not None else None, None, detected)
-    model["live"] = {"boiler_kw_suggested": kw, "boiler_kw_basis": source, "boiler_model": detected}
+    model["live"] = {"boiler_kw_suggested": kw, "boiler_kw_basis": basis_key(source, on_opentherm(hub)),
+                     "boiler_model": detected}
     return model
 
 

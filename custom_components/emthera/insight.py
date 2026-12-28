@@ -65,30 +65,47 @@ TEXT = {
         "missing.curve": "It is still learning how much warmer the water must be when it gets colder outside.",
         "missing.boiler_minimum": "It is still finding out from which water temperature your boiler starts heating.",
         "missing.boiler_response": "It is still listening to how your boiler holds its temperature.",
-        "missing.house": "It is still working out how fast your house loses heat.",
+        "missing.house": "It is still working out how fast your home loses heat.",
         # 1.1.1 stage B: the E32 House page's words.
         "missing.model": "It is still checking its model of {room}.",
         "missing.track": "Its predictions for {room} still have to be good for a few days.",
-        "missing.plant": "It is still finding out your boiler's lowest flame and the water temperature at which it burns steadily.",
-        "missing.outlook": "It still needs a weather forecast or a few days of outdoor temperatures.",
-        "boiler.learned_both": "Your boiler holds about {flow} °C and rests {rest}. Normally the Hub does not ask "
-                               "for more than {ceiling} °C. If a room with radiators is still too cold, it asks for "
-                               "warmer water for a while. You do not need to do anything.",
-        "boiler.learned_ceiling": "Your boiler holds about {flow} °C. Normally the Hub does not ask for more than "
-                                  "{ceiling} °C. If a room with radiators is still too cold, it asks for warmer "
-                                  "water for a while. You do not need to do anything.",
-        "boiler.learned_held_rest": "Your boiler holds about {flow} °C and rests {rest}.",
-        "boiler.learned_held": "Your boiler holds about {flow} °C.",
-        "boiler.learned_rest": "Your boiler rests {rest} each time it reaches its temperature.",
+        "missing.plant": "It is still finding out your boiler's lowest setting and the water temperature at which it burns steadily.",
+        "missing.outlook": "It still needs a weather forecast or a few days of outside temperatures.",
+        "boiler.learned_both": "When the Hub asks for about {flow} °C water, your boiler stops by itself and pauses "
+                               "{rest}. Normally the Hub asks at most {ceiling} °C. If a room is 1 °C too cold it "
+                               "can ask for more, with radiators sometimes sooner.",
+        "boiler.learned_ceiling": "When the Hub asks for about {flow} °C water, your boiler stops by itself. Normally "
+                                  "the Hub asks at most {ceiling} °C. If a room is 1 °C too cold it can ask for more, "
+                                  "with radiators sometimes sooner.",
+        "boiler.learned_held_rest": "When the Hub asks for about {flow} °C water, your boiler stops by itself and "
+                                    "pauses {rest}.",
+        "boiler.learned_held": "When the Hub asks for about {flow} °C water, your boiler stops by itself.",
+        "boiler.learned_rest": "Your boiler pauses {rest} each time it reaches its temperature.",
+        # 1.4.14: a Hub that only "would" speaks conditionally; one that cannot know tells of the boiler alone.
+        "boiler.would.learned_both": "If the Hub asked for about {flow} °C water, your boiler would pause {rest}. Normally "
+                                     "the Hub would ask at most {ceiling} °C.",
+        "boiler.would.learned_ceiling": "If the Hub asked for about {flow} °C water, your boiler would stop by itself. Normally "
+                                        "the Hub would ask at most {ceiling} °C.",
+        "boiler.would.learned_held_rest": "If the Hub asked for about {flow} °C water, your boiler would pause {rest}.",
+        "boiler.would.learned_held": "If the Hub asked for about {flow} °C water, your boiler would stop by itself.",
+        "boiler_more.would.warmer": "If a room were 1 °C too cold, it could ask for more, with radiators sometimes sooner.",
+        "boiler.none.learned_held_rest": "At about {flow} °C water your boiler stops by itself and pauses {rest}.",
+        "boiler.none.learned_held": "At about {flow} °C water your boiler stops by itself.",
+        "boiler.none.collecting": "How your boiler holds its temperature is not known yet.",
+        "boiler.none.collecting_output": "Your boiler has not held a water temperature by itself yet.",
+        "boiler.none.no_return": "Your boiler does not report the water coming back.",
         "boiler.learned": "The Hub has learned how your boiler holds its temperature.",
-        "boiler.ceiling_off": "With Smart warm-up on, the Hub would normally not ask for more than {ceiling} °C. If "
-                              "a room with radiators is still too cold, it would ask for warmer water for a while. "
-                              "You do not need to do anything.",
+        "boiler.ceiling_off": "With Smart warm-up on, the Hub would normally ask for no more than {ceiling} °C. You "
+                              "do not need to do anything.",
         "boiler.collecting": "The Hub is still listening to how your boiler holds its temperature.",
-        "boiler.collecting_output": "Your boiler has not held a water temperature by itself yet; every degree the water "
-                                    "is warmer than the rooms gives your house about {kw} kW. The Hub keeps listening.",
-        "boiler.no_return": "Your boiler does not report the water coming back, so the Hub cannot see how much heat your "
-                            "house takes; it still learns how your boiler holds its temperature.",
+        "boiler.collecting_output": "Your boiler has not held a water temperature by itself yet. The Hub keeps "
+                                    "listening.",
+        "boiler.no_return": "Your boiler does not report the water coming back. The Hub still learns how your boiler "
+                            "holds its temperature.",
+        # 1.4.14 (shorter screen texts): the Hub page's explanation behind one tap, and the figure on its own line.
+        "boiler_more.ceiling_off": "If a radiator room stays too cold, it would ask for warmer water for a while.",
+        "boiler_more.no_return": "So the Hub cannot see how much heat your house takes.",
+        "boiler_figure.per_degree": "Heat per degree the water is warmer than the rooms: about {kw} kW",
         "boiler.not_driving": "The Hub listens to your boiler once it controls the boiler itself.",
         "minute.one": "{n} minute", "minute.other": "{n} minutes",
         "insight.gas_per_dd_up": "Yesterday used {pct} % more gas per degree of cold than usual.",
@@ -103,7 +120,7 @@ TEXT = {
         "title.warmup_slower": "{room} warmed up more slowly",
         "mean.gas_per_dd_up": "A window or door left open, or a room set warmer, can cause this.",
         "mean.gas_per_dd_down": "Sun, a cooler setting or fewer hours at home can cause this.",
-        "mean.starts_up": "Fewer, longer burns are gentler on the boiler; the Hub watches this.",
+        "mean.starts_up": "Fewer, longer burns are gentler on the boiler. The Hub watches this.",
         "mean.hours_per_dd_up": "A window or door left open, or a room set warmer, can cause this.",
         "mean.warmup_slower": "A window left open, a closed radiator valve or furniture in front of the radiator can "
                               "slow a room down.",
@@ -114,7 +131,7 @@ TEXT = {
         "title.loop_warm": "Floor loop {loop} returns warmer",
         "title.loop_cold": "Floor loop {loop} returns cooler",
         "mean.loop_warm": "It may be set too open: the other loops then get less water.",
-        "mean.loop_cold": "It may get too little water: open its valve on the manifold a little further, or the others "
+        "mean.loop_cold": "It may get too little water. Open its valve on the manifold a little further, or the others "
                           "a little less.",
         "note.loop": "The Hub compares the water coming back from the floor loops over hours of floor heating. It "
                      "changes nothing itself.",
@@ -123,7 +140,7 @@ TEXT = {
         "path.model": "Model of {room}", "path.track": "Predictions {room}",
         "path.curve": "Weather compensation", "path.boiler_minimum": "Boiler's start temperature",
         "path.boiler_response": "Boiler response", "path.house": "How fast the house cools",
-        "path.plant": "Lowest flame of the boiler", "path.outlook": "Weather outlook",
+        "path.plant": "Lowest setting of the boiler", "path.outlook": "Weather outlook",
         "detail.of": "{n} of {m}", "detail.days": "{n} of {m} days good", "detail.mornings": "{n} more mornings",
         "detail.morning": "1 more morning",
         # 1.4.6: the lead guard's state (learned_overview.lead_guard), for the morning check "Warm on time {room}"
@@ -140,27 +157,42 @@ TEXT = {
         "missing.house": "Hij rekent nog uit hoe snel je huis warmte verliest.",
         "missing.model": "Hij controleert zijn model van {room} nog.",
         "missing.track": "Zijn voorspellingen voor {room} moeten nog een paar dagen goed zijn.",
-        "missing.plant": "Hij zoekt nog uit wat de kleinste vlam van je ketel is en bij welke watertemperatuur hij rustig doorbrandt.",
+        "missing.plant": "Hij zoekt nog uit wat de laagste stand van je ketel is en bij welke watertemperatuur hij rustig doorbrandt.",
         "missing.outlook": "Hij heeft nog een weersverwachting of een paar dagen buitentemperaturen nodig.",
-        "boiler.learned_both": "Je ketel houdt ongeveer {flow} °C vast en rust {rest}. Normaal vraagt de Hub niet "
-                               "meer dan {ceiling} °C. Is een ruimte met radiatoren nog te koud, dan vraagt hij "
-                               "tijdelijk warmer water. Daar hoef je niets voor te doen.",
-        "boiler.learned_ceiling": "Je ketel houdt ongeveer {flow} °C vast. Normaal vraagt de Hub niet meer dan "
-                                  "{ceiling} °C. Is een ruimte met radiatoren nog te koud, dan vraagt hij tijdelijk "
-                                  "warmer water. Daar hoef je niets voor te doen.",
-        "boiler.learned_held_rest": "Je ketel houdt ongeveer {flow} °C vast en rust {rest}.",
-        "boiler.learned_held": "Je ketel houdt ongeveer {flow} °C vast.",
-        "boiler.learned_rest": "Je ketel rust {rest} telkens als hij zijn temperatuur bereikt.",
+        "boiler.learned_both": "Vraagt de Hub ongeveer {flow} °C water, dan stopt je ketel vanzelf en pauzeert "
+                               "{rest}. Normaal vraagt de Hub hoogstens {ceiling} °C. Is een ruimte 1 °C te koud, "
+                               "dan kan hij meer vragen, bij radiatoren soms al eerder.",
+        "boiler.learned_ceiling": "Vraagt de Hub ongeveer {flow} °C water, dan stopt je ketel vanzelf. Normaal vraagt "
+                                  "de Hub hoogstens {ceiling} °C. Is een ruimte 1 °C te koud, dan kan hij meer "
+                                  "vragen, bij radiatoren soms al eerder.",
+        "boiler.learned_held_rest": "Vraagt de Hub ongeveer {flow} °C water, dan stopt je ketel vanzelf en pauzeert "
+                                    "{rest}.",
+        "boiler.learned_held": "Vraagt de Hub ongeveer {flow} °C water, dan stopt je ketel vanzelf.",
+        "boiler.learned_rest": "Je ketel pauzeert {rest} telkens als hij zijn temperatuur bereikt.",
+        "boiler.would.learned_both": "Zou de Hub ongeveer {flow} °C water vragen, dan zou je ketel {rest} pauzeren. Normaal "
+                                     "zou de Hub hoogstens {ceiling} °C vragen.",
+        "boiler.would.learned_ceiling": "Zou de Hub ongeveer {flow} °C water vragen, dan zou je ketel vanzelf stoppen. "
+                                        "Normaal zou de Hub hoogstens {ceiling} °C vragen.",
+        "boiler.would.learned_held_rest": "Zou de Hub ongeveer {flow} °C water vragen, dan zou je ketel {rest} pauzeren.",
+        "boiler.would.learned_held": "Zou de Hub ongeveer {flow} °C water vragen, dan zou je ketel vanzelf stoppen.",
+        "boiler_more.would.warmer": "Is een ruimte 1 °C te koud, dan zou hij meer kunnen vragen, bij radiatoren soms eerder.",
+        "boiler.none.learned_held_rest": "Bij ongeveer {flow} °C water stopt je ketel vanzelf en pauzeert {rest}.",
+        "boiler.none.learned_held": "Bij ongeveer {flow} °C water stopt je ketel vanzelf.",
+        "boiler.none.collecting": "Hoe je ketel zijn temperatuur vasthoudt, is nog niet bekend.",
+        "boiler.none.collecting_output": "Je ketel heeft nog niet zelf een watertemperatuur vastgehouden.",
+        "boiler.none.no_return": "Je ketel meldt het terugkomende water niet.",
         "boiler.learned": "De Hub heeft geleerd hoe je ketel zijn temperatuur vasthoudt.",
-        "boiler.ceiling_off": "Met Slim opwarmen aan zou de Hub normaal niet meer dan {ceiling} °C vragen. Is een "
-                              "ruimte met radiatoren nog te koud, dan zou hij tijdelijk warmer water vragen. Daar "
-                              "hoef je niets voor te doen.",
+        "boiler.ceiling_off": "Met Slim opwarmen aan zou de Hub normaal niet meer dan {ceiling} °C vragen. Je hoeft "
+                              "niets te doen.",
         "boiler.collecting": "De Hub luistert nog hoe je ketel zijn temperatuur vasthoudt.",
-        "boiler.collecting_output": "Je ketel heeft nog niet zelf een watertemperatuur vastgehouden; elke graad dat het "
-                                    "water warmer is dan de ruimtes, geeft je huis ongeveer {kw} kW. De Hub blijft "
+        "boiler.collecting_output": "Je ketel heeft nog niet zelf een watertemperatuur vastgehouden. De Hub blijft "
                                     "luisteren.",
-        "boiler.no_return": "Je ketel meldt het terugkomende water niet, dus de Hub kan niet zien hoeveel warmte je huis "
-                            "opneemt; hij leert wel hoe je ketel zijn temperatuur vasthoudt.",
+        "boiler.no_return": "Je ketel meldt het terugkomende water niet. De Hub leert wel hoe je ketel zijn "
+                            "temperatuur vasthoudt.",
+        "boiler_more.ceiling_off": "Is een ruimte met radiatoren nog te koud, dan zou hij tijdelijk warmer water "
+                                   "vragen.",
+        "boiler_more.no_return": "Daardoor kan de Hub niet zien hoeveel warmte je huis opneemt.",
+        "boiler_figure.per_degree": "Warmte per graad dat het water warmer is dan de ruimtes: ongeveer {kw} kW",
         "boiler.not_driving": "De Hub luistert naar je ketel zodra hij de ketel zelf regelt.",
         "minute.one": "{n} minuut", "minute.other": "{n} minuten",
         "insight.gas_per_dd_up": "Gisteren ging er {pct} % meer gas per graad kou door dan normaal.",
@@ -175,7 +207,7 @@ TEXT = {
         "title.warmup_slower": "{room} warmde langzamer op",
         "mean.gas_per_dd_up": "Een raam of deur die openstond, of een ruimte die warmer is ingesteld, kan dit veroorzaken.",
         "mean.gas_per_dd_down": "Zon, een lagere instelling of minder uren thuis kan dit veroorzaken.",
-        "mean.starts_up": "Minder en langer branden is beter voor de ketel; de Hub houdt dit in de gaten.",
+        "mean.starts_up": "Minder en langer branden is beter voor de ketel. De Hub houdt dit in de gaten.",
         "mean.hours_per_dd_up": "Een raam of deur die openstond, of een ruimte die warmer is ingesteld, kan dit veroorzaken.",
         "mean.warmup_slower": "Een open raam, een dichte radiatorkraan of meubels voor de radiator kunnen een ruimte "
                               "vertragen.",
@@ -186,7 +218,7 @@ TEXT = {
         "title.loop_warm": "Vloergroep {loop} komt warmer terug",
         "title.loop_cold": "Vloergroep {loop} komt kouder terug",
         "mean.loop_warm": "Misschien staat hij te ver open: de andere groepen krijgen dan minder water.",
-        "mean.loop_cold": "Misschien krijgt hij te weinig water: draai zijn kraan op de verdeler iets verder open, of die "
+        "mean.loop_cold": "Misschien krijgt hij te weinig water. Draai zijn kraan op de verdeler iets verder open, of die "
                           "van de andere iets minder.",
         "note.loop": "De Hub vergelijkt het water dat terugkomt uit de vloergroepen over uren vloerverwarming. Zelf "
                      "verandert hij niets.",
@@ -194,7 +226,7 @@ TEXT = {
         "path.model": "Model van {room}", "path.track": "Voorspellingen {room}",
         "path.curve": "Weerafhankelijke regeling", "path.boiler_minimum": "Starttemperatuur van de ketel",
         "path.boiler_response": "Reactie van de ketel", "path.house": "Hoe snel het huis afkoelt",
-        "path.plant": "Kleinste vlam van de ketel", "path.outlook": "Weersverwachting",
+        "path.plant": "Laagste stand van de ketel", "path.outlook": "Weersverwachting",
         "detail.of": "{n} van {m}", "detail.days": "{n} van {m} dagen goed", "detail.mornings": "nog {n} ochtenden",
         "detail.morning": "nog 1 ochtend",
         "detail.lead_collecting": "{n} van 5 ochtenden tellen mee", "detail.lead_none": "nog geen ochtend telt mee",
@@ -422,7 +454,26 @@ def minutes(count, lang):
 HELD_ABOVE_CEILING_C = 2
 
 
-def boiler_sentence(values, lang, cap=None, smart=None):
+def boiler_figure(values, lang):
+    """The figure that stands on its own line beside the sentence (a boiler still "collecting"), or None."""
+    if values.get("state") != "collecting" or values.get("kw_per_k") is None:
+        return None
+    return TEXT[lang]["boiler_figure.per_degree"].format(kw=decimal(values["kw_per_k"], lang, 2))
+
+
+def boiler_explanation(values, lang, cap=None, smart=None, says="now"):
+    """The explanation behind one tap that goes with boiler_sentence (the Hub page's own), or None."""
+    state, ceiling = values.get("state"), values.get("ceiling_c")
+    if state == "no_return":
+        return TEXT[lang]["boiler_more.no_return"]
+    if state != "learned" or ceiling is None or says == "none":
+        return None
+    if says == "would" and cap is not None:
+        return TEXT[lang]["boiler_more.would.warmer"]
+    return TEXT[lang]["boiler_more.ceiling_off"] if cap is None and smart is False else None
+
+
+def boiler_sentence(values, lang, cap=None, smart=None, says="now"):
     """The boiler's response in one sentence (two when the learned ceiling waits for Smart warm-up), or None while
     its state is unknown.
 
@@ -434,21 +485,25 @@ def boiler_sentence(values, lang, cap=None, smart=None):
     K is already known (it counts as learned in Knowledge) says that figure.
     """
     t, state = TEXT[lang], values.get("state")
+
+    def told(key):  # ``says``: hub_says of the Hub now ("now", "would" or "none"), S6 point 17
+        return t.get(f"boiler.{says}.{key}") or t["boiler." + key]
+
     if state == "collecting" and values.get("kw_per_k") is not None:
-        return t["boiler.collecting_output"].format(kw=decimal(values["kw_per_k"], lang, 2))
+        return told("collecting_output")
     if state != "learned":
-        return t["boiler." + state] if state in BOILER_STATES else None
+        return told(state) if state in BOILER_STATES else None
     # Whole minutes, halves up (as the E32 page's Math.round), so both say the same.
     rest = minutes(max(1, int(values["rest_s"] / 60 + 0.5)), lang) if values.get("rest_s") else None
     ceiling = values.get("ceiling_c")
     held = decimal(ceiling + HELD_ABOVE_CEILING_C, lang, 0) if ceiling is not None else None
-    if ceiling is not None and cap is not None:
+    if ceiling is not None and cap is not None and says != "none":
         key = "learned_both" if rest else "learned_ceiling"
-        return t["boiler." + key].format(rest=rest, flow=held, ceiling=decimal(cap, lang, 0))
+        return told(key).format(rest=rest, flow=held, ceiling=decimal(cap, lang, 0))
     key = ("learned_held_rest" if rest and ceiling is not None else "learned_held" if ceiling is not None
            else "learned_rest" if rest else "learned")
-    sentence = t["boiler." + key].format(rest=rest, flow=held)
-    if ceiling is not None and smart is False:
+    sentence = told(key).format(rest=rest, flow=held)
+    if ceiling is not None and smart is False and says != "none":
         sentence += " " + t["boiler.ceiling_off"].format(ceiling=decimal(ceiling, lang, 0))
     return sentence
 
@@ -565,7 +620,7 @@ class BoilerResponseSensor(_InsightSensor):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = BOILER_STATES
     # The heat the house takes now changes all the time; shown, not kept in the history.
-    _unrecorded_attributes = frozenset({"absorbed_kw", "sentence"})
+    _unrecorded_attributes = frozenset({"absorbed_kw", "sentence", "figure", "explanation"})
 
     def __init__(self, hub, entry_id=None):
         self._attach(hub, "hub_boiler_response")
@@ -593,7 +648,11 @@ class BoilerResponseSensor(_InsightSensor):
         values = self._values()
         if values is None:
             return None
-        sentence = boiler_sentence(values, self._lang(), ceiling_in_effect(self.summary), self._smart())
+        lang, cap, smart = self._lang(), ceiling_in_effect(self.summary), self._smart()
+        from .hub_controls import hub_says_of
+        says = hub_says_of(self.hub)
+        sentence = boiler_sentence(values, lang, cap, smart, says)
+        extra = {"figure": boiler_figure(values, lang), "explanation": boiler_explanation(values, lang, cap, smart, says)}
         if values.get("state") in ("collecting", "not_driving"):
             # E4: a boiler the E32 may not control (not recognised yet, reading only, another boiler) says why,
             # where it would say that the E32 is still listening.
@@ -601,9 +660,10 @@ class BoilerResponseSensor(_InsightSensor):
             doc = current(getattr(self, "hass", None), self.entry_id)
             if listening_replaced(doc):
                 sentence = state_sentence(doc, self._lang(), is_hub(getattr(self, "hass", None), self.entry_id))
+                extra = {}
         return {**{key: values[key] for key in ("held_today", "rest_min", "ceiling_c", "absorbed_kw", "kw_per_k",
                                                 "return_reported")},
-                "sentence": sentence}
+                "sentence": sentence, **{key: text for key, text in extra.items() if text is not None}}
 
 
 # -- the notifications ------------------------------------------------------------------------------------------

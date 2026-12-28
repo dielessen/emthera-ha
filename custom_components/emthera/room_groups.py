@@ -42,11 +42,12 @@ from types import MappingProxyType
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import callback
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
-from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_TOPIC_PREFIX, DOMAIN, identifier_pairs
+from .device_info_fields import info_field
 from .product import configuration_subentries
+from .zigbee_devices import NAME as ZIGBEE_NAME, PREFIX as ZIGBEE_SOURCE, is_source, own_source
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -59,16 +60,11 @@ REPAIRS_KEY = f"{DOMAIN}_room_group_repairs"  # hass.data: {entry id: its last r
 
 
 def _info_field(info, key):
-    """One field of a device info in any form, None when unset: a dict (DeviceInfo up to Home Assistant
-    2026.10 is a TypedDict), the DeviceInfo dataclass of 2026.11 (not a dict), or another mapping."""
-    if info is None:
-        return None
+    """One field of a device info in any form (a dict up to Home Assistant 2026.10, a dataclass from 2026.11), None when unset."""
     try:
-        getter = getattr(info, "get", None)
-        value = getter(key) if callable(getter) else getattr(info, key, None)
+        return info_field(info, key)
     except Exception:  # an odd device info: unknown
         return None
-    return None if value is UNDEFINED else value
 
 
 def _device_identity(entity):
@@ -172,9 +168,24 @@ class RoomGroups:
     def _ble_head(self):
         return f"{self.prefix}_e32_ble_"
 
+    def _zigbee_head(self):
+        return f"{self.prefix}_e32_zigbee_"
+
+    def _sensor_id(self, identifiers):
+        """The source of the room plan a thermometer device of the Hub is: a Bluetooth sensor's id or "zigbee.<name>"."""
+        if sensor_id := self._own(identifiers, self._ble_head()):
+            return sensor_id
+        name = self._own(identifiers, self._zigbee_head())
+        return ZIGBEE_SOURCE + name if name else None
+
+    def _sensor_device(self, source_id):
+        if is_source(source_id):
+            return self._device(self._zigbee_head(), source_id.removeprefix(ZIGBEE_SOURCE))
+        return self._device(self._ble_head(), source_id)
+
     def _own(self, identifiers, head):
         from .heating_link import BLE_ID, ROOM_ID
-        pattern = ROOM_ID if head == self._room_head() else BLE_ID
+        pattern = {self._room_head(): ROOM_ID, self._zigbee_head(): ZIGBEE_NAME}.get(head, BLE_ID)
         for domain, identifier in identifier_pairs(identifiers):
             if domain == DOMAIN and type(identifier) is str and identifier.startswith(head):
                 item = identifier.removeprefix(head)
@@ -219,7 +230,7 @@ class RoomGroups:
         if plan is None:
             return False, None
         users = [room for room in plan["rooms"] if type(room) is dict and any(
-            type(source) is dict and source.get("type") == "ble"
+            own_source(source)
             and str(source.get("id", "")).lower() == sensor_id.lower()
             for source in (room.get("sources") if type(room.get("sources")) is list else []))]
         return True, (users[0]["id"] if len(users) == 1 and type(users[0].get("id")) is str else None)
@@ -275,7 +286,7 @@ class RoomGroups:
             if owner in rooms:
                 return self.ensure_room(owner, rooms[owner])
         if not known:
-            device = self._device(self._ble_head(), sensor_id)
+            device = self._sensor_device(sensor_id)
             if device is not None and device.config_subentry_id in self.entry.subentries:
                 return device.config_subentry_id  # where it is until the plan says otherwise
         return self.installation_id
@@ -292,7 +303,7 @@ class RoomGroups:
         identifiers, name = _device_identity(entity)
         if room_id := self._own(identifiers, self._room_head()):
             return self.ensure_room(room_id, name)
-        if sensor_id := self._own(identifiers, self._ble_head()):
+        if sensor_id := self._sensor_id(identifiers):
             return self._ble_group(sensor_id)
         device = self._existing_device(identifiers)
         if device is not None and device.config_subentry_id in self.entry.subentries:
@@ -381,7 +392,7 @@ class RoomGroups:
         """The group this setup keeps a room or sensor device in (no change made), None when it has no say."""
         if room_id := self._own(device.identifiers, self._room_head()):
             return room_group_ids(self.entry).get(room_id)
-        if sensor_id := self._own(device.identifiers, self._ble_head()):
+        if sensor_id := self._sensor_id(device.identifiers):
             known, owner = self._ble_owner(sensor_id)
             if not known:
                 return None  # where it is until the plan says otherwise
@@ -443,7 +454,7 @@ class RoomGroups:
         rooms = getattr(self.hub, "rooms", None) or {}
         return (id(plan), plan.get("revision") if plan else None,
                 tuple(sorted((room_id, str(room.get("name"))) for room_id, room in rooms.items())),
-                tuple(sorted(getattr(self.hub, "ble", None) or {})),
+                tuple(sorted(getattr(self.hub, "ble", None) or {})), tuple(getattr(self.hub, "zigbee_devices", None) or ()),
                 tuple((key, sub.title) for key, sub in self.entry.subentries.items()))
 
     @callback
@@ -463,7 +474,9 @@ class RoomGroups:
         for room_id, name in rooms.items():
             if room_id in groups or room_id in room_devices:
                 self.ensure_room(room_id, name)
-        for sensor_id, device in self._devices(self._ble_head()).items():
+        sensors = {**self._devices(self._ble_head()),
+                   **{ZIGBEE_SOURCE + name: device for name, device in self._devices(self._zigbee_head()).items()}}
+        for sensor_id, device in sensors.items():
             target = self._ble_group(sensor_id)
             if device.config_subentry_id != target:
                 self._move(device, target)

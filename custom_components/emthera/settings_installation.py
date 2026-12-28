@@ -49,6 +49,7 @@ import time
 from typing import Any
 
 
+from .e32_care import standard_leads_of
 from .const import CONF_CREATE_DASHBOARD
 from .settings import (LIVE, SettingsError, commit_general, general_unchanged, general_values, language, read_general,
                        register_section)
@@ -241,7 +242,7 @@ def _refusal(err, uploaded):
 async def restore_check(hass, entry, item, values):
     from .controller_link import ControllerLinkError
     from .controller_setup_flow import CONTROLLER_ADDRESS
-    from .e32_backup import backups, other_e32, summary_text
+    from .e32_backup import backups, note_why, other_e32, summary_text
     from .e32_backup_flow import check_outcome, restore_login
     state = _state(hass, entry)
     if _running(state.restore_task):
@@ -266,7 +267,9 @@ async def restore_check(hass, entry, item, values):
         raise SettingsError(outcome)
     state.restore_source, state.restore_record, state.restore_check = source, uploaded, check
     state.restore_outcome, state.restore_at, state.restore_result = outcome, time.monotonic(), None
-    return {"summary": summary_text(check.summary, _language(hass, values)),
+    why = note_why(check.summary, _language(hass, values))
+    return {"summary": summary_text(check.summary, _language(hass, values), bool(standard_leads_of(hass, entry)), fold=False),
+            **({"why": why} if why else {}),
             "adopt": outcome == "adopt" or (outcome == "confirm" and other_e32(entry, check)),
             "nothing": outcome in ("adopt", "nothing"), "restart": check.summary["restart"],
             "created": record.get("created"), "changes": len(check.summary["changes"]),
@@ -286,7 +289,8 @@ def _restore_finished(state, task):
     except Exception as err:  # noqa: BLE001 - every failure becomes the form's named error
         state.restore_result = {"state": "failed", "error": restore_error(err)}
         return
-    state.restore_result = {"state": done_reason(result), "reenter": list(result["reenter"])}
+    state.restore_result = {"state": done_reason(result), "reenter": list(result["reenter"]),
+                            "zigbee_devices": result.get("zigbee_devices")}
 
 
 async def restore_apply(hass, entry, item, values):
@@ -341,7 +345,7 @@ def restore_progress(hass, entry, item, values):
     if "error" in result:
         answer["error"] = result["error"]
     if "reenter" in result:
-        answer["reenter"] = reenter_text(result["reenter"], _language(hass, values))
+        answer["reenter"] = reenter_text(result["reenter"], _language(hass, values), result.get("zigbee_devices"))
     return answer
 
 

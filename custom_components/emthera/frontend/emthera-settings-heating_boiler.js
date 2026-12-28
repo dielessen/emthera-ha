@@ -6,6 +6,7 @@
 const TEXTS = {
  nl: {
   'Boiler settings': 'Ketelinstellingen',
+  'This is an EMS+ boiler: the Hub can read its settings, not change them. Change them on the boiler itself.': 'Dit is een EMS+-ketel: de Hub kan de instellingen lezen, niet wijzigen. Wijzig ze op de ketel zelf.',
   'Off': 'Uit',
   'On': 'Aan',
   'Check the boiler': 'Controleer de ketel',
@@ -15,7 +16,7 @@ const TEXTS = {
   'The boiler does not accept this value: choose one in the range shown.': 'De ketel accepteert deze waarde niet: kies er een binnen het getoonde bereik.',
   'This is above the highest water temperature of your room plan: raise that first (Water temperature limits).': 'Dit is hoger dan de hoogste watertemperatuur van je ruimteplan: verhoog die eerst (Grenzen van de watertemperatuur).',
   'This value is outside the everyday range: use Advanced (installer settings).': 'Deze waarde ligt buiten het gewone bereik: gebruik Geavanceerd (installateursinstellingen).',
-  'Changing boiler settings is off: choose “Allow the Hub to change boiler settings” first.': 'Ketelinstellingen wijzigen staat uit: kies eerst “De Hub ketelinstellingen laten wijzigen”.',
+  'Changing boiler settings is off: choose “Allow the Hub to change boiler settings” first.': 'Ketelinstellingen wijzigen staat uit: kies eerst “De Hub mag ketelinstellingen wijzigen”.',
   'This Hub cannot change boiler settings.': 'Deze Hub kan geen ketelinstellingen wijzigen.',
   'The Hub cannot change boiler settings right now: the boiler test, a reading or an update is busy, or the boiler has not answered yet. Try again later.': 'De Hub kan nu geen ketelinstellingen wijzigen: de keteltest, een uitlezing of een update is bezig, of de ketel heeft nog niet geantwoord. Probeer het later opnieuw.',
   'The Hub is about to restart or update; try again in a minute.': 'De Hub gaat zo herstarten of bijwerken; probeer het over een minuut opnieuw.',
@@ -34,7 +35,7 @@ const TEXTS = {
   'The boiler gives no whole degree within its limits now: the Hub does not change this.': 'De ketel geeft nu geen hele graad binnen zijn grenzen: de Hub verandert dit niet.',
   'The Hub cannot change this setting.': 'De Hub kan deze instelling niet wijzigen.',
   'This boiler allows no settings to be changed remotely.': 'Deze ketel laat geen instellingen op afstand toe.',
-  'If you set this lower than the water your house needs, it will not get warm.': 'Zet je dit lager dan het water dat je huis nodig heeft, dan wordt het niet warm.',
+  'If you set this lower than the water your home needs, it will not get warm.': 'Zet je dit lager dan het water dat je huis nodig heeft? Dan wordt het niet warm.',
   '**At your own risk.** Here the settings also offer the whole range of the boiler, not only the everyday range. A wrong value can leave the house cold or wear the boiler. Change one only if you know what it does on your boiler, for example from its manual.': '**Op eigen risico.** Hier bieden de instellingen ook het hele bereik van de ketel, niet alleen het gewone bereik. Een verkeerde waarde kan het huis koud laten of de ketel slijten. Wijzig er alleen een als je weet wat het op je ketel doet, bijvoorbeeld uit de handleiding.',
   'Really switch it off? This really switches {what} off on the boiler.': 'Echt uitzetten? Dit zet {what} echt uit op de ketel.',
   // BEGIN GENERATED SETTING WORDS (Dutch): scripts/generate_boiler_settings.py from docs/modern-thermostat/boiler-settings/settings.json (never edit by hand; --check fails on drift)
@@ -80,7 +81,7 @@ const TEXTS = {
   '**blocked**: a setting could not be put back. Check the boiler (Settings → Repairs).': '**geblokkeerd**: een instelling kon niet worden teruggezet. Controleer de ketel (Instellingen → Reparaties).',
   'on, but not possible right now (the boiler test, a reading or an update is busy).': 'aan, maar nu niet mogelijk (de keteltest, een uitlezing of een update is bezig).',
   'not possible on this Hub.': 'niet mogelijk op deze Hub.',
-  'Allow the Hub to change boiler settings': 'De Hub ketelinstellingen laten wijzigen',
+  'Allow the Hub to change boiler settings': 'De Hub mag ketelinstellingen wijzigen',
   'Boiler settings stay in the boiler, also after a restart of the boiler or the Hub. A wrong setting can leave the house cold, make the hot water too hot or let the burner switch on and off too often.': 'Ketelinstellingen blijven in de ketel, ook na een herstart van de ketel of de Hub. Een verkeerde instelling kan het huis koud laten, het warme water te heet maken of de brander te vaak laten aanslaan.',
   'The Hub changes a setting only when you ask, one at a time and at most {cap} a day. It reads every change back from the boiler and puts it back when the boiler does not take it. You can switch this off here at any time.': 'De Hub wijzigt een instelling alleen als jij erom vraagt, één tegelijk en hoogstens {cap} per dag. Hij leest elke wijziging terug uit de ketel en zet hem terug als de ketel hem niet overneemt. Je kunt dit hier altijd weer uitzetten.',
   'I understand: I watch the boiler after a change': 'Ik begrijp het: ik kijk na een wijziging naar de ketel',
@@ -102,7 +103,7 @@ const TEXTS = {
   'Watch your boiler for up to 15 minutes. {setting} is now {value} (it was {before}); the boiler read it back.': 'Kijk tot 15 minuten naar je ketel. {setting} is nu {value} (het was {before}); de ketel las het terug.',
   'Keep the new value, or put it back? If you choose Done, the Hub puts it back by itself at {until}, 15 minutes after the change.': 'De nieuwe waarde behouden, of terugzetten? Kies je Klaar, dan zet de Hub hem om {until} vanzelf terug, 15 minuten na de wijziging.',
   'Keep the new value': 'De nieuwe waarde behouden',
-  'Put it back': 'Terugzetten',
+  'Put back': 'Terugzetten',
   'Done (the Hub puts it back after 15 minutes)': 'Klaar (de Hub zet hem na 15 minuten terug)',
   'The change you are watching now': 'De wijziging waar je nu naar kijkt',
   'Advanced (installer settings)': 'Geavanceerd (installateursinstellingen)',
@@ -130,6 +131,7 @@ const TEXTS = {
 const ERRORS = {
  // Boiler settings (Configure's options.error and options.abort, word for word).
  boiler_setting_unavailable: 'This Hub cannot change boiler settings.',
+ boiler_setting_plus: 'This is an EMS+ boiler: the Hub can read its settings, not change them. Change them on the boiler itself.',
  boiler_settings_confirm: 'Tick the box to allow it.',
  boiler_settings_own_risk: 'Tick the box to go on at your own risk.',
  boiler_setting_unknown: 'Choose a setting from the list.',
@@ -200,7 +202,7 @@ const STATES = {off: '**off**: the Hub writes nothing to the boiler.', on: '**on
 const REASONS = {not_remote: 'This boiler does not allow this to be set remotely.', no_bounds: 'This boiler does not say between which limits this may be set.',
  value_not_exact: 'The boiler gives no whole degree within its limits now: the Hub does not change this.', other: 'The Hub cannot change this setting.'};
 const NOTHING = 'This boiler allows no settings to be changed remotely.';
-const WARNINGS = {cold: 'If you set this lower than the water your house needs, it will not get warm.'};
+const WARNINGS = {cold: 'If you set this lower than the water your home needs, it will not get warm.'};
 const OFF = {off_heating: 'the heating: radiators and floor get no heat', off_dhw: 'the hot water: the taps stay cold'};
 // The longer texts of Configure's steps, paragraph by paragraph (the "Submit …" lines of a form do not belong here).
 const STEPS = {
@@ -316,6 +318,16 @@ function boilerSettings(ctx, host) {
    box.replaceChildren(kit.card({}, kit.empty({icon: 'wrench', text: t(sectionErrors[m.reason] || ERRORS.boiler_setting_unavailable)})));
    return;
   }
+  // An EMS+ boiler (1.4.14): the Hub reads and never changes: its one sentence and the values, nothing to press.
+  if (m.ems_plus) {
+   if (page.notice?.[1]) parts.push(kit.notice(page.notice[1], page.notice[0]));
+   if (m.state === 'blocked') parts.push(blocked(m));
+   parts.push(h('div', {class: 'ht-text', 'data-ems-plus': ''}, h('p', {text: kit.together(t(ERRORS.boiler_setting_plus))})));
+   if (m.watch) parts.push(watchCard(m));
+   parts.push(readOnly(m));
+   box.replaceChildren(...parts);
+   return;
+  }
   const busy = m.settings.find(s => s.pending);
   const line = t('Changing boiler settings: {state}', {state: t(STATES[m.state] || STATES.off, {used: m.writes_today, cap: m.daily_cap,
    setting: busy ? nameOf(ctx, busy) : t('Boiler settings')})});
@@ -326,9 +338,7 @@ function boilerSettings(ctx, host) {
   // A boiler that lets the Hub change nothing: one sentence, and what it holds with the reason of each row.
   if (m.nothing_to_change) parts.push(h('div', {class: 'ht-text', 'data-nothing-to-change': ''}, h('p', {text: kit.together(t(NOTHING))})));
   // Not allowed: the allow card (not for a boiler that allows nothing), and under it what the boiler holds now (read only: nothing to press, no labels).
-  if (!m.allowed) parts.push(...(m.nothing_to_change ? [] : [allowCard(m)]), h('div', {class: 'card list ht-settings ht-readonly', 'data-group': 'readonly'},
-   ...m.settings.filter(s => !s.advanced).map(s => h('div', {class: 'row', 'data-setting': s.key},
-    h('span', {class: 'row-text'}, h('span', {class: 'row-label', text: nameOf(ctx, s)}), reasonLine(s)), h('span', {class: 'row-value', text: valueText(ctx, s, s.current)})))));
+  if (!m.allowed) parts.push(...(m.nothing_to_change ? [] : [allowCard(m)]), readOnly(m));
   else {
    if (m.watch) parts.push(watchCard(m));
    parts.push(h('div', {class: 'card list ht-settings', 'data-group': 'everyday'}, ...m.settings.filter(s => !s.advanced).map(s => settingRow(m, s))));
@@ -340,6 +350,12 @@ function boilerSettings(ctx, host) {
    parts.push(h('div', {class: 'ht-stop'}, stop));
   }
   box.replaceChildren(...parts);
+ }
+ // What the boiler holds now, to read: nothing to press, no labels.
+ function readOnly(m) {
+  return h('div', {class: 'card list ht-settings ht-readonly', 'data-group': 'readonly'},
+   ...m.settings.filter(s => !s.advanced).map(s => h('div', {class: 'row', 'data-setting': s.key},
+    h('span', {class: 'row-text'}, h('span', {class: 'row-label', text: nameOf(ctx, s)}), reasonLine(s)), h('span', {class: 'row-value', text: valueText(ctx, s, s.current)}))));
  }
  // The reason a row cannot be changed (an OpenTherm boiler), in the viewer's words; nothing for a row that can.
  function reasonLine(s) {
@@ -496,7 +512,7 @@ function boilerSettings(ctx, host) {
   d.set({title: t('Watch your boiler'), body: [paragraphs(h, STEPS.watch.map(x => t(x, {setting: nameOf(ctx, s), value: valueText(ctx, s, watch.value),
    before: valueText(ctx, s, watch.before), until: kit.time.moment(ctx.hass, watch.until)})))], buttons: [
    [t('Done (the Hub puts it back after 15 minutes)'), 'text', () => done('boiler_checked', {setting: watch.setting, ok: false}), {'data-later': ''}],
-   [t('Put it back'), 'outlined', () => done('boiler_put_back', {setting: watch.setting}), {'data-put-back': ''}],
+   [t('Put back'), 'outlined', () => done('boiler_put_back', {setting: watch.setting}), {'data-put-back': ''}],
    [t('Keep the new value'), 'filled', () => done('boiler_checked', {setting: watch.setting, ok: true}), {'data-keep': ''}]]});
   d.el.querySelector('[data-keep]')?.focus();
  }

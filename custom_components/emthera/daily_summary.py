@@ -50,6 +50,8 @@ SAMPLE_SECONDS = 10
 ROOM_SECONDS = 60
 # Two samples further apart than this are not one observation: nothing is counted in between.
 MAX_STEP_SECONDS = 60
+# One write waits at a time: Home Assistant moves a waiting write to the newest request, so asking again at every tick
+# would put it off for as long as something is counted (GitHub #3: a day came back from an older copy).
 SAVE_DELAY_SECONDS = 300
 WRITE_SECONDS = 60
 SHOWN_DAYS = 15
@@ -155,6 +157,7 @@ class DailySummary:
         self._room_state = {}    # room id -> {"setpoint", "step": (start, target) or None, "below": since or None}
         self._written = None
         self._dirty = False
+        self._save_waits = False  # a write was asked for and Home Assistant has not made it yet
 
     # -- time ----------------------------------------------------------------------------------
 
@@ -324,7 +327,8 @@ class DailySummary:
     def tick(self, _now=None):
         now = self.clock()
         from .energy_use import burner_sample  # the flame signal decides, else the modulation (WP15 G8)
-        sample = burner_sample(getattr(self.connection, "client", None))
+        from .heating_link import burner_least
+        sample = burner_sample(getattr(self.connection, "client", None), burner_least(self.hub))  # 1.4.14: OpenTherm
         self._count_burner(now, sample)
         self._count_observed(now)
         before = self._rooms_at
@@ -337,10 +341,16 @@ class DailySummary:
             self._create_sensors()
         if self._dirty:
             self._dirty = False
-            if self.hass is not None:
-                self.store.async_delay_save(lambda: self.data, SAVE_DELAY_SECONDS)
+            if self.hass is not None and not self._save_waits:
+                self._save_waits = True
+                self.store.async_delay_save(self._data_to_write, SAVE_DELAY_SECONDS)
             if self._written is None or now - self._written >= WRITE_SECONDS:
                 self._write(now)
+
+    def _data_to_write(self):
+        """The data Home Assistant writes, at the moment it writes."""
+        self._save_waits = False
+        return self.data
 
     def _write(self, now):
         self._written = now

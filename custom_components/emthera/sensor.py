@@ -54,7 +54,7 @@ HUB_METRICS = {
         "burner_observed_time": ("observedBurnerSeconds", SensorDeviceClass.DURATION, "s", SensorStateClass.TOTAL_INCREASING, "Observed reported-flame time"),
         "warm_water_usage": ("warmWaterUsage", SensorDeviceClass.WATER, "L", SensorStateClass.TOTAL_INCREASING, "Integrated reported warm water volume"),
         "warm_water_avg_flow": ("warmWaterAvgFlow", None, "L/min", SensorStateClass.MEASUREMENT, "Mean warm water flow (observed intervals)"),
-        "outdoor_temperature": ("outdoorTemperature", SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS, SensorStateClass.MEASUREMENT, "Outdoor temperature"),
+        "outdoor_temperature": ("outdoorTemperature", SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS, SensorStateClass.MEASUREMENT, "Outside temperature"),
     },
     "ems_status": {
         "boiler_selected_hot_water_temperature": ("selectedWarmWaterTemperature", SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS, SensorStateClass.MEASUREMENT, "Boiler selected hot water temperature"),
@@ -715,15 +715,23 @@ class HubMetric(SensorEntity):
     def update_from_tracker(self) -> None:
         if self._tracker is None or not self._observation_field:
             return
-        previous = (self.available, self.native_value)
+        source, before = {}, (self.extra_state_attributes or {})
+        previous = (self.available, self.native_value, before.get("source"), before.get("sensor_state"), before.get("boiler_temperature"))
         self._attr_native_value = self._tracker.boiler_reading(self._observation_field)
         self._attr_available = self._tracker.ems_available()
+        if self._observation_field == "supply_c":  # 1.4.14: the owner's own sensor on the supply while it counts (own_water.py)
+            from .own_water import attributes, entry_hub, shown
+            hub = entry_hub(self._tracker.hass, self._tracker.entry)
+            source, own = attributes(self._tracker.hass, hub, "supply"), shown(hub, "supply")
+            if own is not None:
+                self._attr_native_value, self._attr_available = own, True
         self._attr_extra_state_attributes = {
             "quality":"reported_plus_not_delivery_proof", "source_ttl_seconds":30,
             "not_controller_command":True, "physical_validation":False,
-            "historic_freshness":"not_rewritten_or_certified",
+            "historic_freshness":"not_rewritten_or_certified", **source,
         }
-        if is_added(self) and previous != (self.available, self.native_value):
+        if is_added(self) and previous != (self.available, self.native_value, source.get("source"), source.get("sensor_state"),
+                                           source.get("boiler_temperature")):
             self.async_write_ha_state()
 
     def update_payload(self, payload: dict, online: bool) -> None:

@@ -22,6 +22,7 @@ import probatio as vol
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
+from .e32_care import standard_leads_of
 from .controller_link import BackupRejected, ControllerLinkError, controller_address
 from .e32_backup import (RestoreCheck, async_created_text, async_record_label, backups, credentials, other_e32,
                          other_installation, reenter_text, summary_text)
@@ -42,7 +43,7 @@ REFUSALS = {
 CONNECTION_ERRORS = frozenset({
     "controller_address_invalid", "controller_password_required", "controller_auth_failed",
     "controller_unreachable", "controller_update_required", "controller_session_capacity",
-    "controller_try_again_later", "controller_response_invalid",
+    "controller_try_again_later", "controller_response_invalid", "controller_no_own_password",
     # e32_backup.async_restore: no valid answer to the apply, and the E32's check again
     "e32_restore_unconfirmed", "e32_restore_not_applied",
 })
@@ -203,7 +204,8 @@ class E32RestoreSteps:
         return self.async_show_form(step_id="e32_restore_confirm", errors=errors, data_schema=vol.Schema({
             vol.Required("confirm", default=False): selector.BooleanSelector()}),
             description_placeholders={"created": await async_created_text(self.hass, record),
-                                      "summary": summary_text(check.summary, self._restore_language())})
+                                      "summary": summary_text(check.summary, self._restore_language(),
+                                                              bool(standard_leads_of(self.hass, entry)))})
 
     async def async_step_e32_restore_adopt(self, user_input=None):
         entry = self.config_entry
@@ -231,7 +233,7 @@ class E32RestoreSteps:
     async def async_step_e32_restore_done(self, user_input=None):
         result = self._restore_result
         return self.async_abort(reason=done_reason(result), description_placeholders={
-            "reenter": reenter_text(result["reenter"], self._restore_language())})
+            "reenter": reenter_text(result["reenter"], self._restore_language(), result.get("zigbee_devices"))})
 
     @callback
     def async_remove(self):

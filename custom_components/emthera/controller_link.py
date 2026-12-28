@@ -147,13 +147,23 @@ def _note_sign_in(address):
     _SIGN_IN.setdefault(asyncio.get_running_loop(), {})[address] = "scram"
 
 
+# Passwords a Hub refused while it said it still has its factory password (the owner chose none yet): not tried again
+# while it says so. In memory, per event loop; forgotten as soon as the Hub says it has a password of the owner's.
+_FACTORY_REFUSED = weakref.WeakKeyDictionary()
+
+
+def _factory_refused(address):
+    return _FACTORY_REFUSED.setdefault(asyncio.get_running_loop(), {}).setdefault(address, set())
+
+
 def confirm_sign_in_downgrade(address):
     """The owner confirmed that this E32 really lost the SCRAM sign-in (an older firmware): forget the offer."""
     _SIGN_IN.get(asyncio.get_running_loop(), {}).pop(address, None)
 
 
 # Events a Home Assistant part may want to show the owner (HUB-TLS P3/P10): ("pin_mismatch", address, the presented
-# pin), ("pin_ok", address, None), ("sign_in_downgrade", address, None). In memory, per event loop; a listener that
+# pin), ("pin_ok", address, None), ("sign_in_downgrade", address, None), ("no_own_password", address, None),
+# ("password_checked", address, None). In memory, per event loop; a listener that
 # fails never disturbs the sign-in.
 _LISTENERS = weakref.WeakKeyDictionary()
 
@@ -193,6 +203,14 @@ class ControllerSignInDowngrade(ControllerLinkError):
 
     def __init__(self):
         super().__init__("controller_sign_in_downgrade")
+
+
+class ControllerNoOwnPassword(ControllerLinkError):
+    """The Hub has no password of its own (after password-reset over USB): 403 setup_window_closed on the sign-in, or
+    the stored password refused while /auth/version says the factory password still stands. Never a changed password."""
+
+    def __init__(self):
+        super().__init__("controller_no_own_password")
 
 
 class ControllerChallengeExpired(ControllerLinkError):
@@ -256,6 +274,7 @@ HEATING_HANDOVER = "/config/heating/handover"
 # confirmation that the E32 may plan the heating (heating_plan.py); "planning" only while the planner is ready
 # (else 409 plan_not_ready). The answer (and a GET) is the plan with its "mode". Firmware without it answers 404.
 HEATING_PLAN_MODE = "/config/heating/plan"
+HEATING_RESUME = "/config/heating/resume"  # 1.4.14: Control again (resume.py)
 # The radiator valves per room, reached through Zigbee2MQTT (E32 beta.24, TrvConfig.h).
 HEATING_TRV = "/config/heating/trv"
 # 1.4.4 (FW-RELEARN, plan 2.3): clear what the E32 learned for one room ({"room": id}) or the house ({"house": true}),
@@ -270,6 +289,7 @@ LEARNED_RESET = "/control/learned/reset"
 SHELLY_CONFIG = "/config/shelly"
 SHELLY_CIRCUIT = "/config/shelly/circuit"
 SHELLY_STATUS = "/status/shelly"
+SHELLY_DETAILS = "/status/shelly/details"
 SHELLY_PROBE = "/config/shelly/probe"
 # 1.4.1 (the settings panel, settings_devices.py): POST /config/shelly/scan {"n"} asks BLU Gateway n which valves are
 # paired with it (E32 1.1 P9, 202 with the Shelly status; its "scan" shows the result once the gateway answered).
@@ -280,7 +300,16 @@ SHELLY_SCAN = "/config/shelly/scan"
 # one request with the version read ({"version", "manifolds": [...]}, at most 2,048 bytes, UTF-8). Refusals: 409 manifolds_changed,
 # 503 save_unconfirmed, 400 every other code; a Hub without it answers 404.
 MANIFOLDS = "/config/manifolds"
-SHELLY_PATHS = (SHELLY_CONFIG, SHELLY_CIRCUIT, SHELLY_STATUS, SHELLY_PROBE, SHELLY_SCAN, MANIFOLDS)
+# 1.4.14 (own_water.py, the Hub only): the owner's own sensors on the supply and the return (src/control/OwnWaterForm.h): GET the choice with
+# a version and what can be chosen, POST the version and one or both pipes. Refusals: 409 water_changed, 507 storage_full, 503
+# save_unconfirmed, 400 every other code; a Hub without it answers 404.
+WATER = "/config/water"
+# The Hub answers these four with the same document (REST.h shellyStatus), and it grows with the house: 8,958 bytes with six gateways
+# of five valves, 13,988 with long labels, names, errors and a search beside it; field by field at its longest about 29 kB (six
+# devices, thirty valves, sixteen found valves, two circuits). A larger answer still stops with controller_response_too_large.
+SHELLY_STATUS_ANSWERS = frozenset((SHELLY_STATUS, SHELLY_PROBE, SHELLY_SCAN, SHELLY_CIRCUIT))
+SHELLY_STATUS_RESPONSE_BYTES = 32768
+SHELLY_PATHS = (SHELLY_CONFIG, SHELLY_CIRCUIT, SHELLY_STATUS, SHELLY_PROBE, SHELLY_SCAN, MANIFOLDS, WATER, SHELLY_DETAILS)
 # The Hub's radio chip (S-RADIO-INT, the Hub's firmware only; the old gateway answers 404): GET /status/radio (the chip, the
 # radio software the Hub keeps ready, ``software``) and POST /radio/update (1.4.13: the Hub puts it on the chip; sent by
 # radio_update.py, never through _request).
@@ -358,7 +387,13 @@ SHARE_POSTS = frozenset((SHARE_PERMISSION, SHARE_PICK, SHARE_FORGET))
 TESTER_RESPONSE_BYTES = 32768
 RECORDING_PART_BYTES = 32768
 RECORDING_MAX_BYTES = 2 * 1024 * 1024  # a full E32 ring (192 KiB) is about 550 KB of text
-HEATING_PLAN_BYTES = 8192  # The E32 refuses larger request bodies (413 plan_too_large).
+# The room plan and the radiator valves, no tighter than the Hub and no wider when saving. The Hub takes a plan of at most
+# RoomPlan::requestBytesWithStandard = 10240 + 128 bytes (that length included); the old gateway and older firmware take less and
+# answer 413 plan_too_large themselves. It takes and stores a valve record of at most TrvConfig::maxBytes, counted in UTF-8.
+# Its answers: the largest plan it can store is 9,624 bytes; the valves 8,421 measured, at their longest about 11 kB.
+HEATING_PLAN_BYTES = 10240 + 128
+HEATING_TRV_BYTES = 2048
+HEATING_RESPONSE_BYTES = 16384
 # Backup and restore of the E32 settings (E32 beta.19, ConfigBackupRoute.h): export,
 # validate and apply, each one POST. A backup file holds at most 24 KB; a request
 # carries one file plus 512 bytes, and an answer is at most a file.
@@ -557,6 +592,15 @@ def _decode(raw):
         return json.loads(raw, object_pairs_hook=_object_pairs, parse_constant=_nonfinite)
     except (ValueError, UnicodeError, RecursionError):
         raise ControllerLinkError("controller_response_invalid") from None
+
+
+def _decode_read(path, raw):
+    """_decode, with the line of a failed read in the log when the answer is broken off or not understood."""
+    try:
+        return _decode(raw)
+    except ControllerLinkError:
+        _log_read_failure(path, "answer not understood")
+        raise
 
 
 async def _ot_run_refusal(response):
@@ -918,13 +962,13 @@ class ControllerClient:
 
     _reads = frozenset(("/auth/session", "/auth/version", "/status/version", "/status", "/updates/status",
                         "/config/device", HEATING_PLAN, HEATING_COMFORT, HEATING_FLOW,
-                        HEATING_TRV, HUB_STATUS, LOGGING, BLUETOOTH, BOILER_SETTINGS, SHARE,
-                        SHELLY_CONFIG, SHELLY_STATUS, MANIFOLDS, RADIO_STATUS, RADIO_DEVICES, *TESTER_READS))
+                        HEATING_TRV, HEATING_RESUME, HUB_STATUS, LOGGING, BLUETOOTH, BOILER_SETTINGS, SHARE,
+                        SHELLY_CONFIG, SHELLY_STATUS, SHELLY_DETAILS, MANIFOLDS, WATER, RADIO_STATUS, RADIO_DEVICES, *TESTER_READS))
     _writes = frozenset(("/auth/login", "/auth/challenge", "/auth/logout", "/auth/password", "/config/device", "/updates/reboot",
                          HEATING_PLAN, HEATING_COMFORT, HEATING_FLOW, HEATING_HANDOVER, HEATING_PLAN_MODE,
-                         HEATING_TRV, CONFIG_BACKUP,
+                         HEATING_TRV, HEATING_RESUME, CONFIG_BACKUP,
                          LOGGING, BLUETOOTH, *BOILER_SETTINGS_POSTS, SHELLY_CONFIG, SHELLY_CIRCUIT, SHELLY_PROBE,
-                         SHELLY_SCAN, MANIFOLDS, BLUETOOTH_SCAN,
+                         SHELLY_SCAN, MANIFOLDS, WATER, BLUETOOTH_SCAN,
                          BOILER_MATCH_ACKNOWLEDGE, *RECORDING_POSTS, *OT_RUN_POSTS, *SHARE_POSTS, LEARNED_RESET))
 
     def __init__(self, address, *, negotiate=None, pin=None):
@@ -944,6 +988,8 @@ class ControllerClient:
         self.default_password = None
         # The SessionGate whose place this client holds from its sign-in until its sign-out (HA-SESSIONS).
         self._gate = None
+        # True when /auth/version of this sign-in said the factory password still stands.
+        self._factory = False
         # "scram" or "legacy": how this client signed in (async_login), so a password change uses the same exchange.
         self._sign_in = None
 
@@ -999,8 +1045,10 @@ class ControllerClient:
                 # A backup goes as UTF-8, as the E32 exported it and as e32_backup measured it:
                 # \uXXXX escapes would make a valid backup with non-ASCII names too large to send.
                 # FLOOR-2A (G12): the Shelly record too, as the Hub's own page sends it, so a name with accents
-                # costs on the wire what it costs in the record (2 bytes, not 6) against the 2,048-byte bound.
-                data = json.dumps(document, ensure_ascii=path not in (CONFIG_BACKUP, SHELLY_CONFIG, MANIFOLDS), allow_nan=False,
+                # costs on the wire what it costs in the record (2 bytes, not 6) against the 2,048-byte bound. The valve
+                # record too (the owner's name of a directly paired valve).
+                data = json.dumps(document, allow_nan=False,
+                                  ensure_ascii=path not in (CONFIG_BACKUP, SHELLY_CONFIG, MANIFOLDS, HEATING_TRV),
                                   separators=(",", ":"))
             except (TypeError, ValueError, RecursionError):
                 raise ControllerLinkError("controller_request_invalid") from None
@@ -1011,14 +1059,17 @@ class ControllerClient:
                 data = data.encode()
                 if len(data) > CONFIG_BACKUP_REQUEST_BYTES:
                     raise BackupRejected(413, "backup_too_large")
-            elif len(data.encode()) >= 2048:
+            elif len(data.encode()) >= (HEATING_TRV_BYTES + 1 if path == HEATING_TRV else 2048):
                 raise ControllerLinkError("controller_settings_too_large")
         backup = path == CONFIG_BACKUP
         settings = path == BOILER_SETTINGS or path in BOILER_SETTINGS_POSTS
         limit = (CONFIG_BACKUP_RESPONSE_BYTES if backup else BLUETOOTH_RESPONSE_BYTES if path == BLUETOOTH
                  else HUB_STATUS_RESPONSE_BYTES if path == HUB_STATUS
                  else BOILER_SETTINGS_RESPONSE_BYTES if settings
+                 else SHELLY_STATUS_RESPONSE_BYTES if path in SHELLY_STATUS_ANSWERS
+                 else HEATING_RESPONSE_BYTES if path in (HEATING_PLAN, HEATING_TRV)
                  else TESTER_RESPONSE_BYTES if path in TESTER_READS else 8192)
+        logged = method == "GET" or path in SHELLY_STATUS_ANSWERS  # a failed read of the Hub leaves its line in the log
         extra = {"timeout": aiohttp.ClientTimeout(total=CONFIG_BACKUP_TIMEOUT)} if backup else {}
         try:
             async with self._session.request(method, self.address + path, data=data,
@@ -1029,6 +1080,9 @@ class ControllerClient:
                     if form is not None and "proof" in form and await _error_name(response) == "challenge_expired":
                         raise ControllerChallengeExpired()
                     raise ControllerLoginRejected()
+                if (path in ("/auth/challenge", "/auth/login") and response.status == 403
+                        and await _error_name(response) == "setup_window_closed"):
+                    raise ControllerNoOwnPassword()
                 if path == "/auth/challenge" and response.status in (401, 403, 404, 405, 503):
                     if response.status == 503:
                         raise ControllerLinkError("controller_try_again_later")  # no free challenge slot right now
@@ -1058,10 +1112,12 @@ class ControllerClient:
                     raise ControllerLinkError("controller_update_required")  # firmware without the planner
                 if path in (HEATING_PLAN, MANIFOLDS) and method == "POST" and response.status == 400:
                     raise HeatingPlanRejected(response.status, *await _refusal(response))
-                if path in (HEATING_PLAN, HEATING_COMFORT, HEATING_FLOW, HEATING_HANDOVER, HEATING_PLAN_MODE,
+                if path == HEATING_RESUME and response.status == 404:
+                    raise ControllerLinkError("controller_update_required")  # a Hub without Control again
+                if path in (HEATING_PLAN, HEATING_COMFORT, HEATING_FLOW, HEATING_HANDOVER, HEATING_PLAN_MODE, HEATING_RESUME,
                             HEATING_TRV) and response.status in (400, 409, 413, 503, 507):
                     raise HeatingPlanRejected(response.status, await _error_name(response))
-                if path in SHELLY_PATHS and response.status in (400, 404, 409, 503):
+                if path in SHELLY_PATHS and response.status in (400, 404, 409, 503) or path == WATER and response.status == 507:
                     name = await _error_name(response) if response.status != 404 or method == "POST" else ""
                     if response.status == 404 and not name.startswith("unknown_"):
                         raise ControllerLinkError("controller_update_required")  # firmware without Shelly
@@ -1121,13 +1177,13 @@ class ControllerClient:
                             else {200, 202} if method == "POST" and settings
                             else {200})
                 if response.status not in accepted:
-                    if method == "GET":
+                    if logged:
                         _log_read_failure(path, "status %d" % response.status)
                     raise ControllerLinkError("controller_response_invalid")
                 body = bytearray()
                 async for chunk in response.content.iter_chunked(2048):
                     if len(body) + len(chunk) > limit:
-                        if method == "GET":
+                        if logged:
                             _log_read_failure(path, "answer too large")
                         raise ControllerLinkError("controller_response_too_large")
                     body.extend(chunk)
@@ -1137,17 +1193,13 @@ class ControllerClient:
             _emit("pin_mismatch", self.address, bytes(err.got) if isinstance(err.got, (bytes, bytearray)) else b"")
             raise ControllerPinMismatch(bytes(err.got) if isinstance(err.got, (bytes, bytearray)) else b"") from None
         except (aiohttp.ClientError, TimeoutError) as err:
-            if method == "GET":
+            if logged:
                 _log_read_failure(path, _how_it_failed(err))
             raise ControllerLinkError("controller_unreachable") from None
 
     async def async_read(self, path):
         raw, tag, _ = await self._request("GET", path)
-        try:
-            value = _decode(raw)
-        except ControllerLinkError:
-            _log_read_failure(path, "answer not understood")
-            raise
+        value = _decode_read(path, raw)
         if path == "/config/device":
             if type(value) is not dict or type(tag) is not str or re.fullmatch(r'"[0-9a-f]{64}"', tag) is None:
                 raise ControllerLinkError("controller_update_required")
@@ -1166,20 +1218,37 @@ class ControllerClient:
             gate = session_gate(self.address)
             await gate.acquire()
             self._gate = gate
+        self._factory = False
         try:
             self._sign_in = await self._sign_in_method()
-            if self._sign_in == "scram":
-                await self._login_scram(password)
-            else:
-                # Do not retain the supplied password in this object or an HA entry.
-                await self._request("POST", "/auth/login", form={"username": "admin", "password": password})
+            refused = _factory_refused(self.address)
+            if not self._factory:
+                refused.clear()
+            elif password in refused:
+                raise ControllerNoOwnPassword()  # nothing chosen yet: the same password stays wrong
+            try:
+                if self._sign_in == "scram":
+                    await self._login_scram(password)
+                else:
+                    # Do not retain the supplied password in this object or an HA entry.
+                    await self._request("POST", "/auth/login", form={"username": "admin", "password": password})
+            except ControllerLoginRejected:
+                if not self._factory:
+                    raise
+                refused.add(password)
+                raise ControllerNoOwnPassword() from None
         except BaseException as err:
             if isinstance(err, ControllerSignInDowngrade):
                 _emit("sign_in_downgrade", self.address)
+            elif isinstance(err, ControllerNoOwnPassword):
+                _emit("no_own_password", self.address)
+            elif isinstance(err, ControllerLoginRejected):
+                _emit("password_checked", self.address)  # the Hub checks passwords again: it has one to check
             if not self._signed_in:
                 self._leave_gate()  # refused, full or unreachable: this client holds no E32 session
             raise
         self._signed_in = True
+        _emit("password_checked", self.address)
         if self.address.startswith("https://"):
             _emit("pin_ok", self.address)  # the pinned key answered: an open "confirm the new identity" is moot
         session = await self._read_session()
@@ -1199,6 +1268,7 @@ class ControllerClient:
                 document = _decode(raw)
             except ControllerLinkError:
                 document = None  # not JSON: an old firmware's page, or a damaged answer (the guard below decides)
+            self._factory = type(document) is dict and document.get("default_password") is True
             auth = document.get("auth") if type(document) is dict else None
             offered = type(auth) is list and scram.OFFER in auth
         if offered:
@@ -1336,6 +1406,11 @@ class ControllerClient:
             raise ControllerLinkError("controller_request_invalid")
         raw, _, _ = await self._request("POST", HEATING_PLAN_MODE, document={"mode": mode})
         return _decode(raw) if raw else {}
+
+    async def async_resume(self):
+        """POST "Control again"; returns the Hub's new answer. A refusal raises HeatingPlanRejected(409, word)."""
+        raw, _, _ = await self._request("POST", HEATING_RESUME, document={"action": "resume"})
+        return _decode(raw)
 
     async def async_flow_settings(self, change=None):
         """GET the flow options, or POST a partial change; returns the stored options.
@@ -1556,9 +1631,24 @@ class ControllerClient:
         raw, _, _ = await self._request("POST", MANIFOLDS, document=document)
         return _decode(raw)
 
+    async def async_water(self, document=None):
+        """GET /config/water (the owner's own sensors on the supply and the return), or POST a change of it; returns the Hub's
+        answer. A refusal raises HeatingPlanRejected with the Hub's code; a Hub without it controller_update_required."""
+        if document is None:
+            return await self.async_read(WATER)
+        if type(document) is not dict:
+            raise ControllerLinkError("controller_request_invalid")
+        raw, _, _ = await self._request("POST", WATER, document=document)
+        return _decode(raw)
+
     async def async_shelly_status(self):
         """GET /status/shelly: the devices, the circuits and each BLU Gateway's valves (E32 1.1)."""
         return await self.async_read(SHELLY_STATUS)
+
+    async def async_shelly_details(self):
+        """GET /status/shelly/details (Hub 1.4.14): each device's brand and type, a gateway valve's software and own
+        settings; an older Hub raises controller_update_required."""
+        return await self.async_read(SHELLY_DETAILS)
 
     async def async_shelly_probe(self, ip):
         """POST /config/shelly/probe: the E32 asks the device at ``ip`` who it is (E32 1.1, "Test connection" on its
@@ -1569,7 +1659,7 @@ class ControllerClient:
         if type(ip) is not str:
             raise ControllerLinkError("controller_request_invalid")
         raw, _, _ = await self._request("POST", SHELLY_PROBE, document={"ip": ip})
-        return _decode(raw)
+        return _decode_read(SHELLY_PROBE, raw)
 
     async def async_shelly_scan(self, n):
         """POST /config/shelly/scan {"n"}: the E32 asks BLU Gateway ``n`` which valves are paired with it (E32 1.1 P9,
@@ -1581,7 +1671,7 @@ class ControllerClient:
         if type(n) is not int or isinstance(n, bool):
             raise ControllerLinkError("controller_request_invalid")
         raw, _, _ = await self._request("POST", SHELLY_SCAN, document={"n": n})
-        return _decode(raw)
+        return _decode_read(SHELLY_SCAN, raw)
 
     async def async_bluetooth_scan(self):
         """POST /config/bluetooth/scan (no body): the E32 starts a Bluetooth search (at most 30 s at the next scan
@@ -1599,7 +1689,7 @@ class ControllerClient:
         if type(command) is not dict:
             raise ControllerLinkError("controller_request_invalid")
         raw, _, _ = await self._request("POST", SHELLY_CIRCUIT, document=command)
-        return _decode(raw)
+        return _decode_read(SHELLY_CIRCUIT, raw)
 
     async def async_config_backup(self, request):
         """POST one backup request (export, validate or apply); returns the E32's answer and status.
@@ -1658,7 +1748,9 @@ class ControllerClient:
                 if response.status in (401, 403):
                     raise ControllerLinkError("controller_auth_failed")
                 if response.status == 409:
-                    raise ControllerLinkError("controller_busy_or_conflict")
+                    raise ControllerLinkError("controller_boiler_stop_watched"
+                                              if await _error_name(response) == "boiler_stop_watched"
+                                              else "controller_busy_or_conflict")
                 if response.status != 200:
                     raise ControllerLinkError("controller_response_invalid")
         except (aiohttp.ClientError, TimeoutError):

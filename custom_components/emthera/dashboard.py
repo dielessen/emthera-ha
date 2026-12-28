@@ -10,12 +10,12 @@ planner (the room status card, frontend/room-status-card.js, is no part of the O
   with its reason that leads to Repairs; the day so
   far; without a heat request and boiler activity there is no card,
   and the rooms that want heat with the boiler request and the problem tile
-  stand there instead); under it (1.4.12) the card "Heat now" (custom:openthermostat-warmth, frontend/warmth-now-card.js:
+  stand there instead); under it (1.4.12) the card "Heating now" (custom:openthermostat-warmth, frontend/warmth-now-card.js:
   the Hub's own drawing of the boiler, the manifolds and the rooms), across the whole width; then, side by side on a wide screen and in this
   order on a phone, Today (when each room warms up and how yesterday
   went, what weather compensation asks) and House (the holiday planner and the
   outdoor temperature; home or away and the next holiday only while there is no
-  house card, which shows them since 1.4.1). Nothing else. The rooms are in the drawing "Heat now": a room it
+  house card, which shows them since 1.4.1). Nothing else. The rooms are in the drawing "Heating now": a room it
   shows has no block of its own (1.4.12); a room without a Reason sensor keeps its tile under "Rooms" (so does every room
   while there is no drawing: none has a Reason sensor then);
 * Rooms: per room its thermostat, 24-hour graph, sensors, windows and people,
@@ -100,8 +100,10 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import slugify
 
-from .const import DOMAIN
+from .const import DOMAIN, ON_TIME_EARLY_MIN, ON_TIME_LATE_MIN
 from .e32_flow import CURVE_CARD_TYPE, KNOWLEDGE_CARD_TYPE
+from .heating_problem import STOP_WORDS
+from .hub_controls import STOPS
 from .product import is_product
 from .week_planner import ROOM_CARD_TYPE
 
@@ -182,7 +184,7 @@ ESSENTIALS = (
 
 # Weather compensation and learning on the product device (e32_flow.py): unique ID f"{prefix}_flow_{key}";
 # "curve" is what weather compensation asks now, which the heating-curve card draws (E32 rc.5).
-FLOW_KEYS = ("source", "weather_curve", "curve_design_flow_c", "apply_learned", "curve", "comfort_style")
+FLOW_KEYS = ("source", "weather_curve", "curve_design_flow_c", "apply_learned", "curve")
 COMPARISON_PATH = "comparison"
 # One icon per concept, the same in every view (dashboard-spec §1): the boiler's values, what the boiler does
 # (heating flame, hot water tap, resting boiler), the gas and the burner, and the sections that carry them.
@@ -197,8 +199,6 @@ ICONS = {"flow": "mdi:thermometer-chevron-up", "return": "mdi:thermometer-chevro
          "history": "mdi:chart-line", "settings": "mdi:cog-outline", "yesterday": "mdi:scoreboard-outline",
          "thermostat": "mdi:thermostat", "knowledge": "mdi:home-analytics", "curve": "mdi:chart-bell-curve-cumulative",
          "insight": "mdi:information-outline", "free_heat": "mdi:weather-sunny",
-         # 1.1.1 stage B: Today's plan (heating_plan.py) and why the E32 plans it so.
-         "plan": "mdi:calendar-clock", "why": "mdi:lightbulb-on-outline",
          # rc.5 (P18, the owner's sketch of the Overview): Today with its two lines, and the House card's rows.
          "today": "mdi:calendar-today", "warm_up": "mdi:clock-outline", "weather": "mdi:sun-thermometer",
          "house_mode": "mdi:home-account", "holiday": "mdi:calendar-month-outline",
@@ -210,7 +210,7 @@ ICONS = {"flow": "mdi:thermometer-chevron-up", "return": "mdi:thermometer-chevro
          "lowest": "mdi:arrow-collapse-down"}
 # The sketch's coloured icons in a markdown line (_icon), in the colours of Home Assistant's default theme: heating
 # (--state-climate-heat-color, deep orange), information (--info-color) and the sun (--amber-color).
-ICON_COLOURS = {"heating": "#ff6f22", "insight": "#039be5", "free_heat": "#ffc107", "why": "#039be5",
+ICON_COLOURS = {"heating": "#ff6f22", "insight": "#039be5", "free_heat": "#ffc107",
                 # rc.5 (P18): the Overview's Today, blue as in the sketch (information: --info-color).
                 "warm_up": "#039be5", "weather": "#039be5",
                 # rc.7: --success-color, --warning-color, --error-color, --disabled-color and --info-color; the boiler's
@@ -224,22 +224,30 @@ TEXT = {
         "room_settings": "Room settings", "now": "Now", "rooms": "Rooms",
         "boiler_messages": "Recent boiler messages",
         "settings": "{room} settings",
-        "boiler_request": "Boiler request", "flow": "Water to heating", "return": "Water back",
+        "flow": "Water to heating", "return": "Water back",
         "modulation": "Burner power", "pressure": "Water pressure", "dhw": "Hot water", "code": "Display code",
         "max_ch": "Boiler maximum", "status": "Status", "problem": "Heating",
         "starts_hour": "Starts per hour", "short_cycling": "Switching on and off too often",
         "agreement": "Agreement with thermostat",
         "mode": "Mode", "without_ha": "Temperature without a week program",
-        "compare": "Hub and thermostat", "e32_request": "Boiler request Hub",
-        "thermostat_request": "Thermostat request", "compare_heating_time": "Heating time today",
+        "compare": "Hub and thermostat", "e32_request": "Requested water temperature Hub",
+        "thermostat_request": "Water temperature asked (thermostat)", "compare_heating_time": "Heating time today",
         "compare_starts": "Burner starts today", "heating_per_day": "Heating time per day",
-        "boiler": "Boiler", "bluetooth": "Bluetooth sensors", "bluetooth_link": "Link to a room",
+        "boiler": "Boiler", "bluetooth": "Bluetooth sensors", "bluetooth_link": "Choose a room",
 
-        "shadow": "Watching only: the Hub only calculates and sends nothing to the boiler; your current "
-                  "thermostat or the boiler's own control stays in charge.",
+        "shadow": "Watching only: the Hub does its calculations and asks for no heat. Your thermostat or the boiler "
+                  "itself stays in charge.",
         "active": "The Hub controls the boiler.",
-        "next": "Next step: run the boiler test and confirm the takeover on the Hub, under "
-                "Settings → Heating and boiler → Boiler test and takeover. Until then the Hub sends nothing to the boiler.",
+        "not_controlling": "The Hub is not controlling the boiler now.",
+        "next": "Next step: run the boiler test and confirm that the Hub may control. You do "
+                "that on the Hub under Settings → Heating and boiler → Boiler test and control. Until then the Hub asks for no heat.",
+        "next_low": "Next step: run the boiler test and confirm that the Hub may control. You do "
+                    "that on the Hub under Settings → Heating and boiler → Boiler test and control. Until then the Hub runs the boiler "
+                    "on a low setting.",
+        "next_again": "Next step: confirm that the Hub may control. You do that under Repairs in Home Assistant or on the "
+                      "Hub page. Until then the Hub asks for no heat.",
+        "next_again_low": "Next step: confirm that the Hub may control. You do that under Repairs in Home Assistant or on "
+                          "the Hub page. Until then the Hub runs the boiler on a low setting.",
         "how": "The Hub keeps your rooms running, also without Home Assistant.",
         "overview": "Overview",
         "house": "House",
@@ -248,13 +256,10 @@ TEXT = {
         "per_room": "Per room",
         "settings_heating": "Settings → Heating and boiler", "configure_heating": "Configure → Heating and boiler",
         "row_smart_on": "Smart warm-up on", "row_smart_off": "Smart warm-up off",
-        "row_curve_on": "Weather compensation on", "row_curve_off": "Weather compensation off", "row_style": "Comfort style {style}",
+        "row_curve_on": "Weather compensation on", "row_curve_off": "Weather compensation off",
         "more": "More",
-        # 1.1.1 stage B: the E32's heating plan (heating_plan.py).
-        "plan_today": "Today's plan", "plan_why": "Why",
-        # 1.4.2 (HA-LIFETIME): the one confirmation under Today's plan (no Repairs item any more), the advice lines
-        # that were Repairs items, and a room's figures while it heats along only or is off (F16).
-        "plan_confirm": "Let the Hub plan the heating", "plan_confirm_ask": "Let the Hub plan the heating from now on?",
+        # 1.4.2 (HA-LIFETIME): the advice lines that were Repairs items, and a room's figures while it heats along only
+        # or is off (F16).
         "worth_checking": "Worth checking",
         "scoreboard_heat_along": "not measured: the room heats along only",
         "scoreboard_room_off": "not measured: the room is off",
@@ -262,6 +267,8 @@ TEXT = {
         "cycling_info": "The Hub lengthens the burner rest step by step.",
         "burner": "Burner",
         "problem_more": "All reasons",
+        "connect_hub": "Connect the Hub",
+        "connect_hub_how": "Choose the gear there, then Hub connection.",
         "legacy_rooms": "Rooms (older setup)",
         "group_heating": "Heating", "group_dhw": "Hot water", "group_status": "Status and faults",
         "group_counters": "Counters", "group_settings": "Boiler settings",
@@ -269,9 +276,19 @@ TEXT = {
         "ot_faults": "Faults", "ot_no_faults": "No faults reported", "ot_not_reported": "Not reported by this boiler",
         "ot_gap_lost": "The Hub does not know this now: no contact with the boiler",
         "ot_gap_never": "The Hub does not know this now: the boiler has not answered yet",
-        "ot_fault_line": "The boiler reports a fault.", "ot_fault_code": "Fault code {fault_code}.",
+        "ot_fault_line": "The boiler reports a fault.", "ot_fault_code": "Number from the boiler: {fault_code}.",
         "ot_fault_advice": "Look at the boiler's display.",
+        "ot_fault_advice_list": "Look at the boiler's display to see which code it shows. Look it up in the list.",
         "group_thermostat": "Thermostat on EMS", "history_24h": "Last 24 hours",
+        "boiler_values_own": "Boiler and your own sensor",
+        "own_from": "{name}: from your own sensor.", "own_boiler_says": "The boiler reports {value}.",
+        "own_no_boiler": "Your boiler gives no temperature here.",
+        "own_not_counting": "{name}: from the boiler. Your own sensor does not count now.", "decimal_mark": ".",
+        "own_nothing": "{name}: your own sensor does not count now. Your boiler gives no temperature here.",
+        "own_swapped": "Supply and return seem to be swapped.", "own_swapped_screen": "Supply and return",
+        "boiler_note_own": "Values as the boiler reports them, except your own sensor (*). A value the boiler does not send "
+                           "is left out. Burner power is a percentage of the boiler's maximum, not kW; \"active\" is "
+                           "what the boiler reports, not a separate check.",
         "boiler_note": "Values as the boiler reports them; a value the boiler does not send is left out. "
                        "Burner power is a percentage of the boiler's maximum, not kW; \"active\" is what the boiler "
                        "reports, not a separate check.",
@@ -288,11 +305,11 @@ TEXT = {
         "link_heard_never": "The Hub reports to Home Assistant: not yet.",
         "link_heard_fix": "Check that the Hub has power and Wi-Fi and that the MQTT broker runs. Meanwhile the Hub keeps "
                           "heating the rooms by itself.",
-        "link_input_yes": "Room values reach the Hub: yes, last at {at}.",
-        "link_input_quiet": "Room values reach the Hub: none in the last 15 minutes; the last at {at}.",
-        "link_input_no": "Room values reach the Hub: no, not since {at}.",
-        "link_input_no_plain": "Room values reach the Hub: no.",
-        "link_input_unknown": "Room values reach the Hub: the Hub does not say (older software).",
+        "link_input_yes": "Values from Home Assistant reach the Hub: yes, last at {at}.",
+        "link_input_quiet": "Values from Home Assistant reach the Hub: none in the last 15 minutes; the last at {at}.",
+        "link_input_no": "Values from Home Assistant reach the Hub: no, not since {at}.",
+        "link_input_no_plain": "Values from Home Assistant reach the Hub: no.",
+        "link_input_unknown": "Values from Home Assistant reach the Hub: the Hub does not say (older software).",
         "link_refused": "The Hub refused the last value at {at}: {why}.",
         "link_refused_earlier": "The Hub last refused a value at {at}: {why}.",
         "link_input_fix": "Until they arrive, the Hub runs the rooms on its own sensors and week programs. Home "
@@ -304,7 +321,7 @@ TEXT = {
         "send_unreachable": "Home Assistant could not reach the broker",
         "send_waiting": "too many messages were waiting for the broker",
         "link_firmware": "Software: {version}, up to date.",
-        "link_firmware_unread": "Software: {version}. The update list could not be read, so the Hub does not know whether a newer version exists.",
+        "link_firmware_unread": "Software: {version}. Home Assistant could not read the update list. It tries again by itself.",
         "link_firmware_new": "Software: {version}; {latest} is available under Settings → Updates.",
         "link_firmware_skipped": "Software: {version}; you skipped {latest}.",
         "link_firmware_installing": "Software: installing {latest} now.",
@@ -316,7 +333,7 @@ TEXT = {
         "unread_unknown_device": "from no known device", "unread_wrong_type": "not a device state",
         "why_other": "the Hub did not accept the value", "why_too_large": "the message was too long", "why_invalid_json": "it could not read the message",
         "why_no_entity": "the message named no Home Assistant entity",
-        "why_unknown_kind": "it does not know that kind of value; update the Hub",
+        "why_unknown_kind": "it does not know that kind of value. Update the Hub",
         "why_invalid_value": "the value was outside what it accepts", "why_unknown_room": "it does not know that room",
         "estimates": "Energy and hot water counters",
         "estimates_empty": "This boiler reports no energy or hot water counters yet; boilers that do (EMS+) fill "
@@ -330,7 +347,7 @@ TEXT = {
         "valve_too_large": "message too large ({kb} KB)", "valve_too_large_plain": "message too large",
         # 1.4.5 (FW-TRV-DOC-145): the E32 shortened the room's valve document to fit (``trimmed``), a grey note.
         "valves_trimmed": "shortened",
-        "valve_put_back": "put back to {t} °C", "valve_put_back_plain": "put back", "valve_own_schedule": "running its own program",
+        "valve_put_back": "turned, the Hub put it back to {t} °C", "valve_put_back_plain": "turned, the Hub put it back", "valve_own_schedule": "running its own program",
         "valve_own_sensor": "on its own sensor (the Hub is putting it back on the room's sensor)",
         "valve_off_by_user": "switched off by you", "valve_gave_up": "not responding to the Hub",
         "valve_gateway": "Valve {id} on BLU Gateway {n}",
@@ -346,8 +363,7 @@ TEXT = {
         "states_graph": "Reported heating / hot water / flame / pump", "state_heating": "Reported heating",
         "state_dhw": "Reported hot water", "state_flame": "Reported flame bit", "state_pump": "Reported pump bit",
         "dhw_card": "Hot water capability and quality",
-        "dhw_note": "Hot water, view only: the last values the boiler reported (their age is not checked); "
-                    "nothing is sent to the boiler.",
+        "dhw_note": "Hot water, view only. These are the last values the boiler reported.",
         "dhw_profile": "Profile", "dhw_status": "status", "unknown": "Unknown",
         "estimates_note": "Energy and volume are estimates from reported values, not gas or heat meters.",
         "energy_chart": "Estimated energy per day (not a meter)", "volume_chart": "Hot water volume per day",
@@ -363,14 +379,23 @@ TEXT = {
         "gas_heating": "Heating", "gas_hot_water": "Hot water", "gas_keep_warm": "Of which keeping hot water warm",
         "gas_tapping": "Tapping", "gas_keeping_warm": "Keeping warm", "gas_hot_water_total": "Hot water (total)",
         "activity_timeline": "What the boiler does (24 hours)", "activity": "Boiler",
-        "dhw_use_note": "Tapping is hot water used at a tap; keeping warm is the boiler reheating its store or "
-                        "exchanger without a tap, nothing more. The Hub tells them apart with the most direct signal "
+        "dhw_use_note": "Tapping is hot water used at a tap. Keeping warm is the boiler reheating its store or "
+                        "exchanger while nobody taps. The Hub tells them apart with the most direct signal "
                         "your boiler reports. Today's figures follow within five minutes after a hot water period ends.",
         "dhw_use_note_tank": "Tapping is hot water drawn from the tank, counted from the boiler's hot water flow, so the "
                              "litres are approximate; charging the tank is the boiler heating it again. Today's figures "
                              "follow within five minutes after a hot water period ends.",
         "gas_per_day": "Gas per day", "gas_split_per_day": "Hot water: tapping and keeping warm",
         "gas_measured": "Measured with your gas meter, split by what the boiler did.",
+        "gas_estimate_opentherm": "Calculated by the OpenTherm standard from burner power, the burner's lowest setting and "
+                                  "boiler power. This is an estimate without a gas meter.",
+        "gas_estimate_rough": "Calculated by the OpenTherm standard from burner power, the burner's lowest setting and "
+                              "boiler power. This is a rough estimate, because your boiler's lowest setting is not certain.",
+        "gas_rough_heating": "Heating gas today: about **{kwh} kWh** (rough estimate)",
+        "gas_rough_hot_water": "Hot water gas today: about **{kwh} kWh** (rough estimate)",
+        "gas_rough_per_day": "Gas per day (rough estimate)",
+        "day_gas_rough": "Gas (rough estimate): heating about {heating}, hot water about {hot_water}.",
+        "scoreboard_degree_day_rough": "about {v} kWh per degree-day (rough estimate)",
         "gas_estimate": "Estimated from the burner power and the boiler's heating power (no gas meter).",
         "gas_note": "Add heating and hot water to the Energy dashboard under Gas consumption; tapping and keeping warm "
                     "are parts of hot water, so leave them out there. A gas meter that reports once an hour can put the "
@@ -389,11 +414,12 @@ TEXT = {
         "day_room_plain": "{room}: asked for heat {h} h; warm after {ttt} min on average.",
         "day_room_no_step_plain": "{room}: asked for heat {h} h.",
         "day_missed": "Missed comfort: {missed} min, added up over the rooms that were more than 0.3 °C below their target while in use.",
-        "day_outdoor": "Outdoor {low} to {high} °C.", "day_outdoor_one": "Outdoor {low} °C.",
+        "day_outdoor": "Outside {low} to {high} °C.", "day_outdoor_one": "Outside {low} °C.",
         "day_partial": "Partial day: the Hub was not heard all day, so the figures are incomplete.",
-        "scoreboard_on_time": "warm on time",
-        "scoreboard_late": "warm {d} late",
-        "scoreboard_early": "warm {d} early",
+        "scoreboard_on_time": "on time",
+        "scoreboard_after": "on time ({d} after)", "scoreboard_before": "on time ({d} before)",
+        "scoreboard_late": "{d} late",
+        "scoreboard_early": "{d} early",
         "scoreboard_overshoot": "{c} °C too warm",
         "scoreboard_hours": "Hours with heating yesterday: {h} of 24",
         "scoreboard_burner": "Burner starts per heating hour: {n}",
@@ -403,7 +429,7 @@ TEXT = {
         "scoreboard_degree_day": "{v} kWh per degree-day",
         "scoreboard_note": "Every day the Hub checks whether each room was warm on time without getting too warm, how often the burner started and how much gas went to heating. It learns from this; every figure keeps its history on its own sensor.",
         "day_none": "The first day appears here tomorrow.",
-        "outdoor": "Outdoor",
+        "outdoor": "Outside",
         "flow_settings": "Weather compensation and learning",
         "flow_source": "Water temperature set by",
         "house_mode": "House mode", "boiler_now": "Boiler",
@@ -413,7 +439,7 @@ TEXT = {
         "months": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec",
         "compare_link": "Hub compared with your thermostat",
         "no_request": "No boiler request",
-        "wanting_one": "1 room wants heat", "wanting_many": "{n} rooms want heat", "wanting_none": "No room wants heat",
+        "cycling_not_now": "The Hub is not controlling the boiler now, so it does not lengthen the burner rest.",
         "decimal": ".",
         "flow_short": "Water to heating", "return_short": "Water back",
         "e32": "Hub", "thermostat": "Thermostat",
@@ -422,11 +448,11 @@ TEXT = {
         # sensor)"); a Home Assistant source by its name.
 
 
-        "readiness": "Ready to take over?",
-        "ready_ready": "Ready: follow the switch-over steps.",
+        "readiness": "Ready to let the Hub control?",
+        "ready_ready": "Ready: follow the steps to let the Hub control your boiler.",
         "ready_waiting": "Not yet: the Hub is still collecting data while watching only.",
         "ready_not_ready": "Not ready: fix the red items first.",
-        "ready_no_comparison": "There is no thermostat on EMS to compare with, so only the Hub itself and the boiler "
+        "ready_no_comparison": "There is no thermostat on EMS to compare with. So only the Hub itself and the boiler "
             "are checked.",
         "ready_stable": "Stable: {stable_hours} of {stable_hours_needed} h without a hang or unexpected restart",
         "ready_periods": "Heating periods compared: {periods_compared} of {periods_needed}, with a night setback, "
@@ -442,15 +468,15 @@ TEXT = {
         "fix_flow_limit": "A request went above the hard limit: check the water temperature limits.",
         "fix_cycling": "The Hub would start the burner more often: check the water temperature limits.",
         "fix_sources": "Check the room sensors (battery, range) and give a room a second source.",
-        "fix_boiler": "The Hub hears nothing from the boiler: check the EMS wires.",
-        "fix_boiler_limit": "The boiler has not reported its maximum: check the EMS wires.",
+        "fix_boiler": "The Hub hears nothing from the boiler. Unplug the boiler, check the two wires and plug it in again.",
+        "fix_boiler_limit": "The boiler has not reported its maximum. Unplug the boiler, check the two wires and plug it in again.",
         # rc.5 dashboard (dashboard-spec §1): the Boiler view's sections and today's figures, Yesterday once on the
         # Learning view and who controls the boiler.
         "today_week": "Today and this week", "gas_heating_today": "Heating gas",
         "gas_hot_water_today": "Hot water gas", "starts_today": "Burner starts",
         "burner_today": "Burner time", "boiler_values": "What the boiler reports",
         "who_controls": "Who controls the boiler", "yesterday_figures": "Yesterday",
-        "dhw_target_short": "Hot water target",
+        "dhw_target_short": "Hot water target temperature",
         # 1.4.5 (HA-DHW-FLOW-145): the hot water flow's tile on the Boiler view: the flow while a tap runs, else this.
         "tapping_now": "Tapping now", "no_tapping": "No tapping",
         # E32 rc.5: the Learning view's what the E32 knows and (1.4.3, folded into Yesterday) what stood out (insight.py).
@@ -468,10 +494,15 @@ TEXT = {
                          "warm-up starts earlier.",
         "warm_up_now": "{room} is warming up now to be {target} °C at **{time}**.",
         "warm_up_from": "{when} {room} starts warming up at **{start}**.",
+        "warm_up_off_would": "{when} {room} would start heating at **{time}** for {target} °C (Smart warm-up is off).",
+        "warm_up_ready_would": "{when} {room} is warm enough for {target} °C at **{time}**; if it cools down before then, the warm-up would start earlier.",
+        "warm_up_from_would": "{when} {room} would start warming up at **{start}**.",
         "warm_up_off": "{when} {room} starts heating at **{time}** for {target} °C (Smart warm-up is off).",
-        "arrived_late": "{day} it was warm {m} minutes late.", "arrived_late_one": "{day} it was warm 1 minute late.",
-        "arrived_early": "{day} it was warm {m} minutes early.",
-        "arrived_early_one": "{day} it was warm 1 minute early.", "arrived_on_time": "{day} it was warm on time.",
+        "arrived_late": "{day} {room} was warm {m} minutes late.", "arrived_early": "{day} {room} was warm {m} minutes early.",
+        "arrived_after": "{day} {room} was warm on time, {n} after {at}.",
+        "arrived_before": "{day} {room} was warm on time, {n} before {at}.",
+        "arrived_minutes": "{m} minutes", "arrived_minute": "1 minute", "arrived_switch": "the set time",
+        "arrived_on_time": "{day} {room} was warm on time.",
         # 1.4.3 (design 4.3): Today says only what the E32 asks; the arithmetic of the line is on the Learning tab.
         # 1.4.10 (K5): the Diagnostics view says when the Hub last started and why (the "Last restart" sensor).
         "restart_power": "Last started {date} at {time}: the Hub was switched on.",
@@ -480,7 +511,9 @@ TEXT = {
         "restart_crash": "Last started {date} at {time}: the Hub crashed and restarted.",
         "restart_plain": "Last started {date} at {time}.",
         "restart_crash_kept": "The Hub still holds a crash from before this restart.",
-        "weather_outside": "Outdoor {outdoor} °C", "weather_asks": "the Hub asks {flow} °C water",
+        "weather_outside": "Outside {outdoor} °C", "weather_asks": "the Hub asks {flow} °C water",
+        "weather_would": "the Hub would ask {flow} °C water",
+        "weather_would_idle": "when a room asks for heat, the Hub would ask {flow} °C water",
         # 1.4.10: one number, what the Hub asks; a reason follows only when the data names it (the lowest water temperature in
         # effect and its source), without a second number.
         "weather_why_plan": "that is the lowest water temperature in the settings",
@@ -488,7 +521,7 @@ TEXT = {
         "weather_why_steady": "lower, your boiler does not burn steadily",
         "weather_off": "weather compensation is off; it would ask for {flow} °C water",
         "line_learned": "on the line it learned for your house",
-        "curve_started_again": "The heating curve was learned while your boiler was heating at its lowest temperature; the Hub starts again from the standard curve.",
+        "curve_started_again": "The heating curve was learned while your boiler was heating at its lowest temperature. The Hub starts again from the standard curve.",
         # rc7: the sentences review (R1, R3): Today in every case, Yesterday in figures, the Learning view.
         "cycling_info_shadow": "Your current thermostat lets the burner switch on and off often; the Hub will lengthen the rest once it controls the boiler.",
         "day_starts": "{n} starts",
@@ -498,6 +531,9 @@ TEXT = {
         "scoreboard_not_warm": "not warm within 3 h",
         "scoreboard_short_none": "Short burner runs: none",
         "figures_day": "These figures are from {date}: the Hub has no newer full day.",
+        "battery_low_line": "Battery almost empty: {name} ({pct} %). Replace the battery.",
+        "battery_low_plain": "Battery almost empty: {name}. Replace the battery.", "batteries_link": "All batteries",
+        "zigbee_link": "Zigbee devices",
         "holiday_hint": "To plan a holiday: Configure → House → House mode and holiday.",
         "dur_h_m": "{h} h {m} min",
         "dur_h": "{h} h",
@@ -505,12 +541,16 @@ TEXT = {
         "warm_up_late": "{room} is warming up now; {target} °C may come a little after **{time}**.",
         "warm_up_trial": "{when} {room} would warm up from **{start}** to be {target} °C at **{time}** (watching only).",
         "warm_up_trial_now": "{room} would be warming up now to be {target} °C at **{time}** (watching only).",
+        "warm_up_no_request": "{when} {room} would warm up from **{start}** to be {target} °C at **{time}**.",
+        "warm_up_no_request_now": "{room} would be warming up now to be {target} °C at **{time}**.",
         "at_tomorrow": "{time} tomorrow",
         "at_date": "{time} on {date}",
         "today_away": "{room} is set to away: no early warm-up.",
         "today_nobody": "Nobody is home for {room}: no early warm-up.",
-        "today_holiday": "{room} is on holiday until {date}; it is warm again when you are back.",
+        "today_holiday": "{room} is on holiday until {date}. The Hub starts warming up in time for the house mode that follows.",
+        "today_holiday_watching": "{room} is on holiday until {date}.",
         "today_return": "{room} is warming up for your return.",
+        "today_return_would": "{room} would be warming up for your return.",
         "today_window": "{room} is paused: a window or door is open.",
         "today_summer": "{room}: summer mode, the heating stays off.",
         "today_window_window": "{room} is paused: a window is open.",
@@ -518,8 +558,8 @@ TEXT = {
         "day_yesterday": "Yesterday",
         "day_today": "Today",
         "day_on": "On {date}",
-        "arrived_late_long": "{day} it was warm {d} late.",
-        "arrived_early_long": "{day} it was warm {d} early.",
+        "arrived_late_long": "{day} {room} was warm {d} late.",
+        "arrived_early_long": "{day} {room} was warm {d} early.",
         "arrived_not_warm": "{day} {room} did not get warm within 3 hours.",
         # 1.4.10: the sentence says which room and when it was still too cold (the three hours count from the switch time),
         # and says nothing about the next start. Without the room's learned facts the line above is said.
@@ -532,23 +572,31 @@ TEXT = {
         "room_settings": "Ruimte-instellingen", "now": "Nu", "rooms": "Ruimtes",
         "boiler_messages": "Laatste ketelmeldingen",
         "settings": "Instellingen {room}",
-        "boiler_request": "Ketelvraag", "flow": "Water naar verwarming", "return": "Water terug",
+        "flow": "Water naar verwarming", "return": "Water terug",
         "modulation": "Brandervermogen", "pressure": "Waterdruk", "dhw": "Warm water", "code": "Displaycode",
         "max_ch": "Maximum van de ketel", "status": "Status", "problem": "Verwarming",
         "starts_hour": "Starts per uur", "short_cycling": "Te vaak aan en uit",
         "agreement": "Overeenstemming met thermostaat",
         "mode": "Stand",
         "without_ha": "Temperatuur zonder weekprogramma",
-        "compare": "Hub en thermostaat vergeleken", "e32_request": "Ketelvraag Hub",
-        "thermostat_request": "Vraag thermostaat", "compare_heating_time": "Verwarmingstijd vandaag",
+        "compare": "Hub en thermostaat vergeleken", "e32_request": "Gevraagde watertemperatuur Hub",
+        "thermostat_request": "Gevraagde watertemperatuur (thermostaat)", "compare_heating_time": "Verwarmingstijd vandaag",
         "compare_starts": "Branderstarts vandaag", "heating_per_day": "Verwarmingstijd per dag",
-        "boiler": "Ketel", "bluetooth": "Bluetooth-sensoren", "bluetooth_link": "Aan een ruimte koppelen",
+        "boiler": "Ketel", "bluetooth": "Bluetooth-sensoren", "bluetooth_link": "Kies een ruimte",
 
-        "shadow": "Meekijken: de Hub rekent alleen en stuurt niets naar de ketel; je huidige thermostaat of de "
-                  "eigen regeling van de ketel blijft de baas.",
+        "shadow": "Meekijken: de Hub rekent mee en vraagt geen warmte. Je thermostaat of de ketel zelf blijft de "
+                  "baas.",
         "active": "De Hub regelt de ketel.",
-        "next": "Volgende stap: doe de keteltest en bevestig de overname op de Hub, onder "
-                "Instellingen → Verwarming en ketel → Keteltest en overname. Tot dan stuurt de Hub niets naar de ketel.",
+        "not_controlling": "De Hub regelt de ketel nu niet.",
+        "next": "Volgende stap: doe de keteltest en bevestig dat de Hub mag regelen. Dat "
+                "doe je op de Hub bij Instellingen → Verwarming en ketel → Keteltest en regeling. Tot dan vraagt de Hub geen warmte.",
+        "next_low": "Volgende stap: doe de keteltest en bevestig dat de Hub mag regelen. Dat "
+                    "doe je op de Hub bij Instellingen → Verwarming en ketel → Keteltest en regeling. Tot dan laat de Hub de ketel op "
+                    "een lage stand stoken.",
+        "next_again": "Volgende stap: bevestig dat de Hub mag regelen. Dat doe je bij Reparaties in Home Assistant of op de "
+                      "pagina van de Hub. Tot dan vraagt de Hub geen warmte.",
+        "next_again_low": "Volgende stap: bevestig dat de Hub mag regelen. Dat doe je bij Reparaties in Home Assistant of op "
+                          "de pagina van de Hub. Tot dan laat de Hub de ketel op een lage stand stoken.",
         "how": "De Hub houdt je ruimtes op temperatuur, ook zonder Home Assistant.",
         "overview": "Overzicht",
         "house": "Huis",
@@ -557,11 +605,7 @@ TEXT = {
         "settings_heating": "Instellingen → Verwarming en ketel", "configure_heating": "Configureren → Verwarming en ketel",
         "row_smart_on": "Slim opwarmen aan", "row_smart_off": "Slim opwarmen uit",
         "row_curve_on": "Weerafhankelijke regeling aan", "row_curve_off": "Weerafhankelijke regeling uit",
-        "row_style": "Comfortstijl {style}",
         "more": "Meer",
-        "plan_today": "Plan voor vandaag", "plan_why": "Waarom",
-        "plan_confirm": "Laat de Hub de verwarming plannen",
-        "plan_confirm_ask": "Mag de Hub de verwarming voortaan plannen?",
         "worth_checking": "Het nakijken waard",
         "scoreboard_heat_along": "niet gemeten: de ruimte verwarmt alleen mee",
         "scoreboard_room_off": "niet gemeten: de ruimte staat uit",
@@ -569,15 +613,27 @@ TEXT = {
         "cycling_info": "De Hub verlengt de rusttijd van de brander stap voor stap.",
         "burner": "Brander",
         "problem_more": "Alle redenen",
+        "connect_hub": "Koppel de Hub",
+        "connect_hub_how": "Kies daar het tandwiel, dan Hub-verbinding.",
         "legacy_rooms": "Ruimtes (oudere opzet)",
         "group_heating": "Verwarming", "group_dhw": "Warm water", "group_status": "Status en storingen",
         "group_counters": "Tellers", "group_settings": "Ketelinstellingen",
         "ot_faults": "Storingen", "ot_no_faults": "Geen storingen gemeld", "ot_not_reported": "Niet gemeld door deze ketel",
         "ot_gap_lost": "De Hub weet dit nu niet: geen contact met de ketel",
         "ot_gap_never": "De Hub weet dit nu niet: de ketel heeft nog niet geantwoord",
-        "ot_fault_line": "De ketel meldt een storing.", "ot_fault_code": "Storingscode {fault_code}.",
+        "ot_fault_line": "De ketel meldt een storing.", "ot_fault_code": "Getal van de ketel: {fault_code}.",
         "ot_fault_advice": "Kijk op het display van de ketel.",
-        "group_thermostat": "Thermostaat op EMS", "history_24h": "Afgelopen 24 uur",
+        "ot_fault_advice_list": "Kijk op het display van de ketel welke code er staat. Zoek die op in de lijst.",
+        "group_thermostat": "Thermostaat op EMS", "history_24h": "Laatste 24 uur",
+        "boiler_values_own": "Ketel en je eigen sensor",
+        "own_from": "{name}: van je eigen sensor.", "own_boiler_says": "De ketel meldt {value}.",
+        "own_no_boiler": "Je ketel geeft hier geen temperatuur.",
+        "own_not_counting": "{name}: van de ketel. Je eigen sensor telt nu niet mee.", "decimal_mark": ",",
+        "own_nothing": "{name}: je eigen sensor telt nu niet mee. Je ketel geeft hier geen temperatuur.",
+        "own_swapped": "Aanvoer en retour lijken omgewisseld.", "own_swapped_screen": "Aanvoer en retour",
+        "boiler_note_own": "Waarden zoals de ketel ze meldt, behalve van je eigen sensor (*). Een waarde die de ketel niet "
+                           "stuurt, staat er niet. Brandervermogen is een percentage van het maximum van de ketel, geen kW; "
+                           "\"actief\" is wat de ketel meldt, geen aparte controle.",
         "boiler_note": "Waarden zoals de ketel ze meldt; een waarde die de ketel niet stuurt, staat er niet. "
                        "Brandervermogen is een percentage van het maximum van de ketel, geen kW; \"actief\" is wat de ketel "
                        "meldt, geen aparte controle.",
@@ -593,11 +649,11 @@ TEXT = {
         "link_heard_never": "De Hub meldt zich bij Home Assistant: nog niet.",
         "link_heard_fix": "Controleer of de Hub stroom en wifi heeft en of de MQTT-broker draait. Intussen blijft de Hub de "
                           "ruimtes zelf verwarmen.",
-        "link_input_yes": "Ruimtewaarden komen aan bij de Hub: ja, het laatst om {at}.",
-        "link_input_quiet": "Ruimtewaarden komen aan bij de Hub: geen in de laatste 15 minuten; de laatste om {at}.",
-        "link_input_no": "Ruimtewaarden komen aan bij de Hub: nee, niet meer sinds {at}.",
-        "link_input_no_plain": "Ruimtewaarden komen aan bij de Hub: nee.",
-        "link_input_unknown": "Ruimtewaarden komen aan bij de Hub: de Hub meldt het niet (oudere software).",
+        "link_input_yes": "Waarden van Home Assistant komen aan bij de Hub: ja, het laatst om {at}.",
+        "link_input_quiet": "Waarden van Home Assistant komen aan bij de Hub: geen in de laatste 15 minuten; de laatste om {at}.",
+        "link_input_no": "Waarden van Home Assistant komen aan bij de Hub: nee, niet meer sinds {at}.",
+        "link_input_no_plain": "Waarden van Home Assistant komen aan bij de Hub: nee.",
+        "link_input_unknown": "Waarden van Home Assistant komen aan bij de Hub: de Hub meldt het niet (oudere software).",
         "link_refused": "De Hub weigerde de laatste waarde om {at}: {why}.",
         "link_refused_earlier": "De Hub weigerde het laatst een waarde om {at}: {why}.",
         "link_input_fix": "Tot ze aankomen regelt de Hub de ruimtes met zijn eigen sensoren en weekprogramma's. Home "
@@ -609,7 +665,7 @@ TEXT = {
         "send_unreachable": "Home Assistant bereikte de broker niet",
         "send_waiting": "er wachtten te veel berichten op de broker",
         "link_firmware": "Software: {version}, actueel.",
-        "link_firmware_unread": "Software: {version}. De updatelijst kon niet worden gelezen, dus de Hub weet niet of er een nieuwere versie is.",
+        "link_firmware_unread": "Software: {version}. Home Assistant kon de updatelijst niet lezen. Het probeert het vanzelf opnieuw.",
         "link_firmware_new": "Software: {version}; {latest} staat klaar onder Instellingen → Updates.",
         "link_firmware_skipped": "Software: {version}; je hebt {latest} overgeslagen.",
         "link_firmware_installing": "Software: {latest} wordt nu geïnstalleerd.",
@@ -621,7 +677,7 @@ TEXT = {
         "unread_unknown_device": "van geen bekend apparaat", "unread_wrong_type": "geen apparaatstatus",
         "why_other": "de Hub nam de waarde niet aan", "why_too_large": "het bericht was te lang", "why_invalid_json": "hij kon het bericht niet lezen",
         "why_no_entity": "het bericht noemde geen Home Assistant-entiteit",
-        "why_unknown_kind": "hij kent dat soort waarde niet; werk de Hub bij",
+        "why_unknown_kind": "hij kent dat soort waarde niet. Werk de Hub bij",
         "why_invalid_value": "de waarde lag buiten wat hij aanneemt", "why_unknown_room": "hij kent die ruimte niet",
         "estimates": "Tellers voor energie en warm water",
         "estimates_empty": "Deze ketel meldt nog geen tellers voor energie of warm water; ketels die dat wel doen "
@@ -632,24 +688,23 @@ TEXT = {
         "valve_battery": "batterij {n} %", "valve_offline": "meldt zich niet", "valve_no_reading": "geen meting",
         "valve_too_large": "bericht te groot ({kb} KB)", "valve_too_large_plain": "bericht te groot",
         "valves_trimmed": "ingekort",
-        "valve_put_back": "teruggezet naar {t} °C", "valve_put_back_plain": "teruggezet", "valve_own_schedule": "eigen programma",
+        "valve_put_back": "verdraaid, de Hub zette hem terug op {t} °C", "valve_put_back_plain": "verdraaid, de Hub zette hem terug", "valve_own_schedule": "eigen programma",
         "valve_own_sensor": "op eigen sensor (de Hub zet hem terug op de sensor van de ruimte)",
         "valve_off_by_user": "door jou uitgezet", "valve_gave_up": "geeft niet thuis",
         "valve_gateway": "Kraan {id} aan BLU Gateway {n}",
         "valve_direct": "Radiatorkraan {n}",
         "legacy_boiler_note": "Wat de ketel via EMS meldt, geen bewijs van een Hub-opdracht. Onbekende of "
                               "oude waarden zijn geen nul. Brandervermogen is een percentage van het maximum van de ketel, geen kW.",
-        "flow_graph": "Watertemperaturen: doel, naar verwarming en terug", "flow_selection": "Doel (ketel)",
+        "flow_graph": "Watertemperaturen: gewenst, naar verwarming en terug", "flow_selection": "Gewenst (ketel)",
         "measured_flow": "Water naar verwarming", "measured_return": "Water terug",
         "current_flow": "Naar verwarming, zoals de ketel meldt",
         "modulation_graph": "Brandervermogen (%)", "modulation_series": "Brandervermogen (%)",
         "dhw_graph": "Warmwatertemperaturen", "dhw_selected": "Ingesteld",
-        "dhw_measured": "Gemeten", "dhw_target": "Doel",
+        "dhw_measured": "Gemeten", "dhw_target": "Gewenst",
         "states_graph": "Gemeld verwarmen / warm water / vlam / pomp", "state_heating": "Gemeld verwarmen",
         "state_dhw": "Gemeld warm water", "state_flame": "Gemelde vlambit", "state_pump": "Gemelde pompbit",
         "dhw_card": "Warmwatermogelijkheden en kwaliteit",
-        "dhw_note": "Warm water, alleen bekijken: de laatste waarden die de ketel meldde (hun leeftijd wordt niet gecontroleerd); "
-                    "er gaat niets naar de ketel.",
+        "dhw_note": "Warm water, alleen bekijken. Dit zijn de laatste waarden die de ketel meldde.",
         "dhw_profile": "Profiel", "dhw_status": "status", "unknown": "Onbekend",
         "estimates_note": "Energie en volume zijn schattingen uit gemelde waarden, geen gas- of warmtemeter.",
         "energy_chart": "Geschatte energie per dag (geen meter)", "volume_chart": "Warmwatervolume per dag",
@@ -666,8 +721,8 @@ TEXT = {
         "gas_heating": "Verwarming", "gas_hot_water": "Warm water", "gas_keep_warm": "Waarvan warm water warmhouden",
         "gas_tapping": "Tappen", "gas_keeping_warm": "Warmhouden", "gas_hot_water_total": "Warm water (totaal)",
         "activity_timeline": "Wat de ketel doet (24 uur)", "activity": "Ketel",
-        "dhw_use_note": "Tappen is warm water uit een kraan; warmhouden is de ketel die zijn voorraad of "
-                        "warmtewisselaar opwarmt zonder dat er getapt wordt, meer niet. De Hub houdt ze uit elkaar met "
+        "dhw_use_note": "Tappen is warm water uit een kraan. Warmhouden is de ketel die zijn voorraad of "
+                        "warmtewisselaar opwarmt terwijl niemand tapt. De Hub houdt ze uit elkaar met "
                         "het meest directe signaal dat je ketel geeft. De cijfers van vandaag volgen binnen vijf minuten "
                         "na het einde van een warmwaterperiode.",
         "dhw_use_note_tank": "Tappen is warm water uit het vat, geteld aan het warmwaterdebiet van de ketel, dus de "
@@ -675,6 +730,15 @@ TEXT = {
                              "van vandaag volgen binnen vijf minuten na het einde van een warmwaterperiode.",
         "gas_per_day": "Gas per dag", "gas_split_per_day": "Warm water: tappen en warmhouden",
         "gas_measured": "Gemeten met je gasmeter, verdeeld naar wat de ketel deed.",
+        "gas_estimate_opentherm": "Berekend volgens de norm van OpenTherm uit brandervermogen, laagste stand van de brander en "
+                                  "ketelvermogen. Dit is een schatting zonder gasmeter.",
+        "gas_estimate_rough": "Berekend volgens de norm van OpenTherm uit brandervermogen, laagste stand van de brander en "
+                              "ketelvermogen. Dit is een ruwe schatting, want de laagste stand van je ketel is niet zeker.",
+        "gas_rough_heating": "Gas verwarmen vandaag: ongeveer **{kwh} kWh** (ruwe schatting)",
+        "gas_rough_hot_water": "Gas warm water vandaag: ongeveer **{kwh} kWh** (ruwe schatting)",
+        "gas_rough_per_day": "Gas per dag (ruwe schatting)",
+        "day_gas_rough": "Gas (ruwe schatting): verwarmen ongeveer {heating}, warm water ongeveer {hot_water}.",
+        "scoreboard_degree_day_rough": "ongeveer {v} kWh per graaddag (ruwe schatting)",
         "gas_estimate": "Geschat uit het brandervermogen en het vermogen van de ketel (geen gasmeter).",
         "gas_note": "Voeg verwarmen en warm water toe aan het energiedashboard onder Gasverbruik; tappen en warmhouden "
                     "zijn delen van warm water, laat die daar weg. Een gasmeter die eens per uur meldt, kan het gas van het "
@@ -695,9 +759,10 @@ TEXT = {
         "day_missed": "Gemist comfort: {missed} min, opgeteld over de ruimtes die meer dan 0,3 °C onder hun streeftemperatuur waren terwijl ze in gebruik waren.",
         "day_outdoor": "Buiten {low} tot {high} °C.", "day_outdoor_one": "Buiten {low} °C.",
         "day_partial": "Gedeeltelijke dag: de Hub was niet de hele dag te horen, dus de cijfers zijn onvolledig.",
-        "scoreboard_on_time": "op tijd warm",
-        "scoreboard_late": "{d} te laat warm",
-        "scoreboard_early": "{d} te vroeg warm",
+        "scoreboard_on_time": "op tijd",
+        "scoreboard_after": "op tijd ({d} later)", "scoreboard_before": "op tijd ({d} eerder)",
+        "scoreboard_late": "{d} te laat",
+        "scoreboard_early": "{d} te vroeg",
         "scoreboard_overshoot": "{c} °C te warm",
         "scoreboard_hours": "Uren met verwarming gisteren: {h} van 24",
         "scoreboard_burner": "Branderstarts per stookuur: {n}",
@@ -716,19 +781,19 @@ TEXT = {
         "months": "jan,feb,mrt,apr,mei,jun,jul,aug,sep,okt,nov,dec",
         "compare_link": "Hub vergeleken met je thermostaat",
         "no_request": "Geen ketelvraag",
-        "wanting_one": "1 ruimte vraagt warmte", "wanting_many": "{n} ruimtes vragen warmte",
-        "wanting_none": "Geen ruimte vraagt warmte", "decimal": ",",
+        "decimal": ",",
+        "cycling_not_now": "De Hub regelt de ketel nu niet, dus hij verlengt de rusttijd niet.",
         "flow_short": "Water naar verwarming", "return_short": "Water terug",
         "e32": "Hub", "thermostat": "Thermostaat",
         "comparison_view": "Vergelijking",
 
 
-        "readiness": "Klaar om over te nemen?",
-        "ready_ready": "Klaar: volg de stappen om over te stappen.",
+        "readiness": "Klaar om de Hub te laten regelen?",
+        "ready_ready": "Klaar: volg de stappen om de Hub je ketel te laten regelen.",
         "ready_waiting": "Nog niet: de Hub verzamelt nog gegevens tijdens het meekijken.",
         "ready_not_ready": "Niet klaar: los eerst de rode punten op.",
-        "ready_no_comparison": "Er is geen thermostaat op EMS om mee te vergelijken, dus alleen de Hub zelf en de "
-            "ketel worden gecontroleerd.",
+        "ready_no_comparison": "Er is geen thermostaat op EMS om mee te vergelijken. Daarom worden alleen de Hub zelf "
+            "en de ketel gecontroleerd.",
         "ready_stable": "Stabiel: {stable_hours} van {stable_hours_needed} uur zonder vastloper of onverwachte herstart",
         "ready_periods": "Verwarmingsperiodes vergeleken: {periods_compared} van {periods_needed}, met een "
             "nachtverlaging, een ochtendopwarming en een periode zonder vraag",
@@ -739,18 +804,18 @@ TEXT = {
         "ready_sources": "Ruimtebronnen werken, en een reservesensor heeft het overgenomen",
         "ready_boiler": "Ketel gehoord op EMS",
         "ready_boiler_limit": "Maximum van de ketel bekend: {boiler_limit_c} °C",
-        "fix_timing": "De Hub stookt op andere momenten dan je thermostaat: controleer de doeltemperaturen en "
+        "fix_timing": "De Hub stookt op andere momenten dan je thermostaat: controleer de gewenste temperaturen en "
             "het weekprogramma.",
         "fix_flow_limit": "Een vraag kwam boven de harde grens: controleer de grenzen van de watertemperatuur.",
         "fix_cycling": "De Hub zou de brander vaker starten: controleer de grenzen van de watertemperatuur.",
         "fix_sources": "Controleer de ruimtesensoren (batterij, bereik) en geef een ruimte een tweede bron.",
-        "fix_boiler": "De Hub hoort niets van de ketel: controleer de EMS-draden.",
-        "fix_boiler_limit": "De ketel heeft zijn maximum niet gemeld: controleer de EMS-draden.",
+        "fix_boiler": "De Hub hoort niets van de ketel. Haal de stekker van de ketel eruit, controleer beide draden en steek hem er weer in.",
+        "fix_boiler_limit": "De ketel heeft zijn maximum niet gemeld. Haal de stekker van de ketel eruit, controleer beide draden en steek hem er weer in.",
         "today_week": "Vandaag en deze week", "gas_heating_today": "Gas verwarmen",
         "gas_hot_water_today": "Gas warm water", "starts_today": "Branderstarts",
         "burner_today": "Brandertijd", "boiler_values": "Wat de ketel meldt",
-        "who_controls": "Wie regelt de ketel", "yesterday_figures": "Gisteren",
-        "dhw_target_short": "Doel warm water",
+        "who_controls": "Wie de ketel regelt", "yesterday_figures": "Gisteren",
+        "dhw_target_short": "Gewenste warmwatertemperatuur",
         "tapping_now": "Tapt nu", "no_tapping": "Geen tapwater",
         "knowledge": "Wat de Hub weet",
         "noticed": "Opgevallen",
@@ -764,11 +829,15 @@ TEXT = {
                          "af, dan begint het opwarmen eerder.",
         "warm_up_now": "{room} warmt nu op, zodat het om **{time}** {target} °C is.",
         "warm_up_from": "{when} begint {room} om **{start}** met opwarmen.",
+        "warm_up_off_would": "{when} zou {room} om **{time}** beginnen met verwarmen naar {target} °C (Slim opwarmen staat uit).",
+        "warm_up_ready_would": "{when} is {room} warm genoeg voor {target} °C om **{time}**; koelt de ruimte voor die tijd af, dan zou het opwarmen eerder beginnen.",
+        "warm_up_from_would": "{when} zou {room} om **{start}** beginnen met opwarmen.",
         "warm_up_off": "{when} begint {room} om **{time}** met verwarmen naar {target} °C (Slim opwarmen staat uit).",
-        "arrived_late": "{day} was het {m} minuten te laat warm.",
-        "arrived_late_one": "{day} was het 1 minuut te laat warm.",
-        "arrived_early": "{day} was het {m} minuten te vroeg warm.",
-        "arrived_early_one": "{day} was het 1 minuut te vroeg warm.", "arrived_on_time": "{day} was het op tijd warm.",
+        "arrived_late": "{day} was {room} {m} minuten te laat warm.", "arrived_early": "{day} was {room} {m} minuten te vroeg warm.",
+        "arrived_after": "{day} was {room} op tijd warm, {n} na {at}.",
+        "arrived_before": "{day} was {room} op tijd warm, {n} voor {at}.",
+        "arrived_minutes": "{m} minuten", "arrived_minute": "1 minuut", "arrived_switch": "de ingestelde tijd",
+        "arrived_on_time": "{day} was {room} op tijd warm.",
         "restart_power": "Laatst gestart op {date} om {time}: de Hub werd aangezet.",
         "restart_restart": "Laatst gestart op {date} om {time}: de Hub is herstart.",
         "restart_automatic": "Laatst gestart op {date} om {time}: de Hub herstartte zichzelf.",
@@ -776,12 +845,14 @@ TEXT = {
         "restart_plain": "Laatst gestart op {date} om {time}.",
         "restart_crash_kept": "De Hub bewaart nog een vastloper van vóór deze herstart.",
         "weather_outside": "Buiten {outdoor} °C", "weather_asks": "de Hub vraagt {flow} °C water",
+        "weather_would": "de Hub zou {flow} °C water vragen",
+        "weather_would_idle": "als een ruimte warmte vraagt, zou de Hub {flow} °C water vragen",
         "weather_why_plan": "dat is de laagste watertemperatuur in de instellingen",
         "weather_why_boiler": "de Hub heeft geleerd dat de ketel minstens zoveel nodig heeft",
         "weather_why_steady": "lager brandt je ketel niet rustig door",
         "weather_off": "de weerafhankelijke regeling staat uit; die zou {flow} °C water vragen",
         "line_learned": "op de lijn die hij voor jouw huis leerde",
-        "curve_started_again": "De stooklijn was geleerd terwijl je ketel op zijn laagste temperatuur stookte; de Hub begint weer bij de standaardlijn.",
+        "curve_started_again": "De stooklijn was geleerd terwijl je ketel op zijn laagste temperatuur stookte. De Hub begint weer bij de standaardlijn.",
         # rc7: the sentences review (R1, R3): Today in every case, Yesterday in figures, the Learning view.
         "cycling_info_shadow": "Je huidige thermostaat laat de brander vaak aan en uit gaan; de Hub verlengt de rusttijd zodra hij de ketel regelt.",
         "day_starts": "{n} starts",
@@ -791,6 +862,9 @@ TEXT = {
         "scoreboard_not_warm": "niet warm binnen 3 uur",
         "scoreboard_short_none": "Korte brandtijden: geen",
         "figures_day": "Deze cijfers zijn van {date}: de Hub heeft geen nieuwere volledige dag.",
+        "battery_low_line": "Batterij bijna leeg: {name} ({pct} %). Vervang de batterij.",
+        "battery_low_plain": "Batterij bijna leeg: {name}. Vervang de batterij.", "batteries_link": "Alle batterijen",
+        "zigbee_link": "Zigbee-apparaten",
         "holiday_hint": "Vakantie plannen: Configureren → Huis → Huismodus en vakantie.",
         "dur_h_m": "{h} u {m} min",
         "dur_h": "{h} u",
@@ -798,12 +872,16 @@ TEXT = {
         "warm_up_late": "{room} warmt nu op; {target} °C wordt misschien pas iets na **{time}** gehaald.",
         "warm_up_trial": "{when} zou {room} om **{start}** met opwarmen beginnen, zodat het om **{time}** {target} °C is (meekijken).",
         "warm_up_trial_now": "{room} zou nu opwarmen, zodat het om **{time}** {target} °C is (meekijken).",
+        "warm_up_no_request": "{when} zou {room} om **{start}** met opwarmen beginnen, zodat het om **{time}** {target} °C is.",
+        "warm_up_no_request_now": "{room} zou nu opwarmen, zodat het om **{time}** {target} °C is.",
         "at_tomorrow": "{time} morgen",
         "at_date": "{time} op {date}",
         "today_away": "{room} staat op afwezig: niet eerder opwarmen.",
         "today_nobody": "Niemand is thuis voor {room}: niet eerder opwarmen.",
-        "today_holiday": "{room} is met vakantie tot {date}; bij thuiskomst is het weer warm.",
+        "today_holiday": "{room} is met vakantie tot {date}. De Hub begint op tijd met opwarmen voor de huismodus van daarna.",
+        "today_holiday_watching": "{room} is met vakantie tot {date}.",
         "today_return": "{room} warmt op voor je thuiskomst.",
+        "today_return_would": "{room} zou nu opwarmen voor je thuiskomst.",
         "today_window": "{room} is gepauzeerd: er staat een raam of deur open.",
         "today_summer": "{room}: zomerstand, de verwarming blijft uit.",
         "today_window_window": "{room} is gepauzeerd: er staat een raam open.",
@@ -811,14 +889,16 @@ TEXT = {
         "day_yesterday": "Gisteren",
         "day_today": "Vandaag",
         "day_on": "Op {date}",
-        "arrived_late_long": "{day} was het {d} te laat warm.",
-        "arrived_early_long": "{day} was het {d} te vroeg warm.",
+        "arrived_late_long": "{day} was {room} {d} te laat warm.",
+        "arrived_early_long": "{day} was {room} {d} te vroeg warm.",
         "arrived_not_warm": "{day} werd {room} binnen 3 uur niet warm.",
         "arrived_not_warm_at": "{day} was {room} om {at} nog geen {target} °C.",
         "arrived_not_warm_at_plain": "{day} was {room} om {at} nog niet warm genoeg.",
         "weather_idle": "als een ruimte warmte vraagt, vraagt de Hub {flow} °C water",
     },
 }
+for _lang, _words in STOP_WORDS.items():  # 1.4.14 (NA-EEN-STOP-1414): the card who controls, during the stop
+    TEXT[_lang].update({"stopped_" + _why: _words["head"][_why] + " " + _words["house"] for _why in STOPS})
 
 
 def dashboard_language(hass):
@@ -1063,41 +1143,6 @@ def _listed(entity_id, attribute):
              "state_not": ["unavailable", "unknown", ""]}]
 
 
-def _plan_section(t, plan, confirm=None):
-    """Today's plan (heating_plan.py, 1.1.1 stage B): how far the E32's planner is in one plain line, why it plans
-    what it plans, the next blocks and when the room is expected warm, then the morning check ("This morning: 6
-    minutes early.", E32 1.3), from the sensor "Heating plan" (its texts are in Home Assistant's language). Hidden
-    while the E32 reports no plan (firmware without the planner).
-
-    confirm: the button "Let the E32 plan the heating" (heating_plan.PlanConfirmButton), which exists only while the
-    E32 is ready for that one confirmation; then it stands under the plan, asking first (1.4.2: the invitation is no
-    Repairs item any more). The registry change rebuilds the dashboard, so it comes and goes with the button."""
-    if not plan:
-        return None
-    quoted = json.dumps(plan)
-
-    def attr(name):
-        return "state_attr(" + quoted + ", '" + name + "')"
-    content = ("{% set s = " + attr("plan_state_text") + " %}{% if s %}{{ s }}{% endif %}"
-               "{% set r = " + attr("reason") + " %}{% if r %}\n\n" + _icon("why") + " **" + t["plan_why"]
-               + ":** {{ r }}{% endif %}"
-               "{% set b = " + attr("block_lines") + " or [] %}{% if b %}\n\n{% for line in b %}- {{ line }}\n"
-               "{% endfor %}{% endif %}"
-               "{% set a = " + attr("arrival_text") + " %}{% set c = " + attr("confidence_text") + " %}"
-               "{% if a or c %}\n\n{% if a %}{{ a }}{% endif %}{% if a and c %} {% endif %}{% if c %}*{{ c }}*{% endif %}"
-               "{% endif %}"
-               "{% set m = " + attr("morning_text") + " %}{% if m %}\n\n{{ m }}{% endif %}")
-    shown = [{"condition": "state", "entity": plan, "state_not": "unavailable"}]
-    button = _wide(_tile(confirm, t["plan_confirm"], "mdi:calendar-check", tap_action={
-        "action": "perform-action", "perform_action": "button.press", "target": {"entity_id": confirm},
-        "confirmation": {"text": t["plan_confirm_ask"]}},
-        visibility=[{"condition": "state", "entity": confirm, "state_not": "unavailable"}])) if confirm else None
-    section = _section(_heading(t["plan_today"], ICONS["plan"], visibility=shown),
-                       {"type": "markdown", "content": content, "visibility": shown}, button)
-    section["visibility"] = shown
-    return section
-
-
 def _worth_checking_section(t, problem):
     """Worth checking (1.4.2, HC-05): what the E32 noticed that is advice, not a fault, so no Repairs item: a room
     that stays too cold while it asks for heat, a burner that keeps switching on and off after the self-tuning had
@@ -1114,7 +1159,7 @@ def _worth_checking_section(t, problem):
 
 def _knowledge_section(t, knowledge):
     """What the E32 knows (insight.py, E32 rc.5), first on the Learning view and across it (1.4.3): the knowledge card,
-    a ring beside "The E32 knows your house: 88 %" and the learning path (frontend/heating-curve-card.js). It follows
+    a ring beside "The E32 knows your home: 88 %" and the learning path (frontend/heating-curve-card.js). It follows
     its sensor without a rebuild and hides until the E32 reports it (firmware before rc.5 leaves it unknown)."""
     if not knowledge:
         return None
@@ -1151,17 +1196,18 @@ def _curve_section(t, curve, request=None, learned=None, boiler=None, smart=None
     if boiler:
         from .e32_flow import BOILER_LEARNED_CARD_TYPE
         tiles = {"type": BOILER_LEARNED_CARD_TYPE, "boiler": boiler, "visibility": _known(boiler),
-                 **{key: value for key, value in (("learned", learned), ("curve", curve), ("smart", smart)) if value}}
+                 **{key: value for key, value in (("learned", learned), ("curve", curve), ("smart", smart),
+                                                    ("request", request)) if value}}  # S6 point 16: "would" in its words
     return _section_known([curve, boiler], _heading(t["learned_house"], "mdi:home-thermometer-outline"),
                           _full(card), _full(note), _full(tiles))
 
 
 def _settings_section(t, flow, link=None, settings=False):
     """The quiet settings row at the bottom of the Learning view (1.4.3, design 4.2 item 7): one line with what is set
-    ("Smart warm-up on · Weather compensation on · Comfort style Balanced"), under a link to where it is changed
+    ("Smart warm-up on · Weather compensation on"), under a link to where it is changed
     (``link``: Settings → Heating and boiler on the E32 room plan, ``settings``; else Configure). The switches
     themselves are under Settings; a value Home Assistant does not know is left out of the line. None without them."""
-    keys = [key for key in ("apply_learned", "weather_curve", "comfort_style") if flow.get(key)]
+    keys = [key for key in ("apply_learned", "weather_curve") if flow.get(key)]
     if not keys:
         return None
     parts = []
@@ -1171,10 +1217,6 @@ def _settings_section(t, flow, link=None, settings=False):
             parts.append("{% if is_state(" + q + ", 'on') %}{% set row = row + [" + json.dumps(t[on], ensure_ascii=False)
                          + "] %}{% elif is_state(" + q + ", 'off') %}{% set row = row + [" + json.dumps(t[off], ensure_ascii=False)
                          + "] %}{% endif %}")
-    if flow.get("comfort_style"):
-        q = json.dumps(flow["comfort_style"])
-        parts.append("{% if has_value(" + q + ") %}{% set row = row + [" + _jinja_text(
-            t["row_style"], style="state_translated(" + q + ")") + "] %}{% endif %}")
     content = "{% set row = [] %}" + "".join(parts) + "{{ row | join(' · ') }}"
     section = _section(
         _link(t["settings_heating" if settings else "configure_heating"], ICONS["settings"], link) if link
@@ -1284,9 +1326,11 @@ def _connection_section(t, request, update=None, errors=None):
             # Skipped only when Home Assistant recorded the skip: a development build is no older release.
             + "{% elif l and l == state_attr(" + u + ", 'skipped_version') %}"
             + line("link_ok", say("link_firmware_skipped", version="v", latest="l"))
-            # "Up to date" only after a verified update list was read (catalog_status "ok"); otherwise the Hub does not know.
+            # "Up to date" only after a verified update list was read (catalog_status "ok").
             + "{% elif state_attr(" + u + ", 'catalog_status') == 'ok' %}" + line("link_ok", say("link_firmware", version="v"))
-            + "{% else %}" + line("link_wait", say("link_firmware_unread", version="v")) + "{% endif %}{% endif %}")
+            # No catalog_status yet is "not read yet", not a fault (1.4.14, U2): no line. A failed read says so (U1).
+            + "{% elif state_attr(" + u + ", 'catalog_status') %}" + line("link_wait", say("link_firmware_unread", version="v"))
+            + "{% endif %}{% endif %}")
     more = (
         "{% if h is mapping %}{% set d = namespace(lines=[]) %}"
         "{% if h.last_sent %}{% set d.lines = d.lines + [" + _jinja_text(t["link_sent"], at="at(h.last_sent)") + "] %}"
@@ -1309,7 +1353,18 @@ def _per_day(title, entities, entity_id):
             "stat_types": ["change"], "entities": entities, "visibility": _known(entity_id)}
 
 
-def _energy_section(t, hub, tank=False):
+def _gas_rough(t, heating, hot_water):
+    """1.4.14: today's gas as one card of lines in whole kWh, each saying "rough estimate" itself: an OpenTherm boiler whose
+    lowest flame is not certain (burner_load.is_rough). It takes the place of the two figures in m³ with decimals."""
+    lines = ""
+    for entity_id, text in ((heating, "gas_rough_heating"), (hot_water, "gas_rough_hot_water")):
+        if entity_id:
+            lines += ("{% set v = state_attr(" + json.dumps(entity_id) + ", 'today_kwh') %}{% if is_number(v) %}- "
+                      + t[text].replace("{kwh}", "{{ v | float | round(0) | int }}") + "\n{% endif %}")
+    return _full({"type": "markdown", "show_empty": False, "content": lines, "visibility": _known(heating or hot_water)})
+
+
+def _energy_section(t, hub, tank=False, way=None):
     """Today and this week (dashboard-spec §5.3): today's gas for heating and for hot water and today's burner
     starts and time as figures, then the chart of the gas per day (always heating and hot water in total, 1.4.2), on
     a boiler without a tank a second small chart of hot water's tapping and keeping warm once the E32 tells them
@@ -1320,7 +1375,7 @@ def _energy_section(t, hub, tank=False):
     water, so they never stand beside it in one bar.
 
     hub: {key: entity id} of the hub sensors; tank: the hot water is a storage tank (heating_link.dhw_tank): no split
-    chart, the note says why. Every card shows only with a value, the section hides as a whole without one, and
+    chart, the note says why. way (1.4.14): None, or on an OpenTherm boiler "opentherm" or "rough" (_gas_way). Every card shows only with a value, the section hides as a whole without one, and
     there is none without the gas and the daily-summary sensors.
     """
     heating, hot_water = hub.get("heating_gas"), hub.get("hot_water_gas")
@@ -1334,17 +1389,19 @@ def _energy_section(t, hub, tank=False):
     if gas:
         quoted = json.dumps(gas)
         note = {"type": "markdown", "visibility": _known(gas), "content": (
-            "{% if state_attr(" + quoted + ", 'estimate') %}" + t["gas_estimate"] + "{% else %}" + t["gas_measured"]
+            "{% if state_attr(" + quoted + ", 'estimate') %}" + t["gas_estimate" + ("_" + way if way else "")] + "{% else %}" + t["gas_measured"]
             + "{% endif %}" + _details(t, t["gas_note_tank" if tank else "gas_note"]))}
     return _filled(_section_known(
         [gas, starts, burner],
         _heading(t["today_week"], ICONS["week"]),
-        *_pair(_statistic(heating, t["gas_heating_today"], ICONS["gas"]),
-               _statistic(hot_water, t["gas_hot_water_today"], ICONS["gas"]), rows=2),
+        *([_gas_rough(t, heating, hot_water)] if way == "rough" and gas else
+          _pair(_statistic(heating, t["gas_heating_today"], ICONS["gas"]),
+                _statistic(hot_water, t["gas_hot_water_today"], ICONS["gas"]), rows=2)),
         *_pair(_statistic(starts, t["starts_today"], ICONS["burner_starts"]),
                _statistic(burner, t["burner_today"], ICONS["burner_time"]), rows=2),
         # The gas chart of the dashboard; the Overview has today's figure, Learning yesterday's line.
-        _per_day(t["gas_per_day"], [{"entity": entity_id, "name": name} for entity_id, name in posts], gas)
+        _per_day(t["gas_rough_per_day" if way == "rough" else "gas_per_day"],
+                 [{"entity": entity_id, "name": name} for entity_id, name in posts], gas)
         if gas else None,
         _per_day(t["gas_split_per_day"], [{"entity": entity_id, "name": name} for entity_id, name in split],
                  split[0][0]) if split else None,
@@ -1363,11 +1420,36 @@ def _metered(entry, gas_state):
     return chosen or (gas_state is not None and gas_state.attributes.get("estimate") is False)
 
 
-def _summary_lines(t, summary, gas_unit, scoreboard_gas=None):
+def _gas_way(hub, entry):
+    """1.4.14: how the gas of this boiler is estimated: None (as always), "opentherm" (with its lowest flame) or "rough" (that
+    lowest flame is not certain). With a gas meter the amounts are measured: never "rough"."""
+    from .heating_link import burner_least
+    least = burner_least(hub) if hub is not None else None
+    return None if least is None else "rough" if _least_rough(hub) and not _metered(entry, None) else "opentherm"
+
+
+def _least_rough(hub):
+    """1.4.14: whether the boiler's lowest setting is not certain. The Hub's gas per degree-day is then a rough estimate, also
+    with a gas meter: that figure is not calibrated with it."""
+    from .burner_load import is_rough
+    from .heating_link import burner_least
+    return hub is not None and is_rough(burner_least(hub))
+
+
+def _rough_kwh(entry, gas_state):
+    """The kWh in one unit of the gas sensors: 1 for kWh, else the calorific value of the energy options."""
+    from .energy_input import energy_options, kwh_per_m3
+    if gas_state is not None and gas_state.attributes.get("unit_of_measurement") == "kWh":
+        return 1
+    return kwh_per_m3(energy_options(entry) if entry is not None else {})
+
+
+def _summary_lines(t, summary, gas_unit, scoreboard_gas=None, rough_kwh=None):
     """Yesterday's daily summary (daily_summary.py) as list lines of "Yesterday in figures": the burner, the gas
     (unless ``scoreboard_gas`` has a value: then the scoreboard's line says it, once) and the outdoor range, then
     per room its heat demand, how fast it got warm and its missed comfort; a partial day says so. Before the first
     full day: "tomorrow", unless the scoreboard has a line already (``shown.lines``, _yesterday_figures).
+    rough_kwh: the kWh in one of the gas's units while the gas is a rough estimate (_gas_way): whole kWh then, else None.
     """
     q = json.dumps(summary)
 
@@ -1393,8 +1475,10 @@ def _summary_lines(t, summary, gas_unit, scoreboard_gas=None):
         + "{% if not d.burner_starts and not d.burner_hours %}" + t["day_burner_none"] + "{% else %}"
         + fill(t["day_burner"], h=number("d.burner_hours"), starts=starts, short=short) + "{% endif %}"
         + "{% if " + gas + " %} "
-        + fill(t["day_gas"], heating=number("d.gas.heating") + " ~ '" + unit + "'",
-               hot_water=number("d.gas.hot_water") + " ~ '" + unit + "'")
+        + (fill(t["day_gas"], heating=number("d.gas.heating") + " ~ '" + unit + "'",
+                hot_water=number("d.gas.hot_water") + " ~ '" + unit + "'") if rough_kwh is None else
+           fill(t["day_gas_rough"], **{kind: "((d.gas." + kind + " | float * " + str(rough_kwh) + ") | round(0) | int) ~ ' kWh'"
+                                       for kind in ("heating", "hot_water")}))
         + "{% if d.gas.other %} " + fill(t["day_other"], other=number("d.gas.other") + " ~ '" + unit + "'")
         + "{% endif %}{% endif %}{% if d.outdoor %} "
         # One outdoor temperature all day (a sensor that did not change): not "Outdoor 5 to 5 °C".
@@ -1441,7 +1525,7 @@ YESTERDAY_FIGURES = (("starts", "burner_starts_per_heating_hour", None), ("gas",
                      ("degree_days", "gas_per_degree_day", "degree_days"))
 
 
-def _scoreboard_lines(t, rooms, names, house, large=()):
+def _scoreboard_lines(t, rooms, names, house, large=(), rough=False):
     """Yesterday's scoreboard (scoreboard.py, E32 rc.4) in plain words, as list lines of "Yesterday in figures":
     each room warm on time and how far it got above its target; the heating time, the burner's starts per heating
     hour and its short runs; the gas for heating, the degree-days and the gas per degree-day.
@@ -1472,8 +1556,10 @@ def _scoreboard_lines(t, rooms, names, house, large=()):
             content += ("{% set v = states(" + json.dumps(keys["warm_on_time"]) + ") %}{% if is_number(v) %}"
                         "{% set m = v | float | round(0) | int %}{% set parts = parts + [("
                         + json.dumps(t["scoreboard_not_warm"], ensure_ascii=False) + ") if m >= " + str(NOT_WARM_MIN)
-                        + " else (" + _jinja_text(t["scoreboard_late"], d=minutes("m")) + ") if m > 0 else ("
-                        + _jinja_text(t["scoreboard_early"], d=minutes("(-m)")) + ") if m < 0 else "
+                        + " else (" + _jinja_text(t["scoreboard_late"], d=minutes("m")) + ") if m > "
+                        + str(ON_TIME_LATE_MIN) + " else (" + _jinja_text(t["scoreboard_early"], d=minutes("(-m)"))
+                        + ") if m < -" + str(ON_TIME_EARLY_MIN) + " else (" + _jinja_text(t["scoreboard_after"], d=minutes("m"))
+                        + ") if m > 0 else (" + _jinja_text(t["scoreboard_before"], d=minutes("(-m)")) + ") if m < 0 else "
                         + json.dumps(t["scoreboard_on_time"], ensure_ascii=False) + "] %}{% endif %}")
         if keys.get("overshoot"):  # the highest temperature above the target: 0 or below is not too warm
             content += ("{% set v = states(" + json.dumps(keys["overshoot"]) + ") %}{% if is_number(v) and v | float > 0.05 %}"
@@ -1496,7 +1582,8 @@ def _scoreboard_lines(t, rooms, names, house, large=()):
                      ("short_cycling_hours", None, "scoreboard_short", "h", 1)),
                     (("heating_gas_yesterday", None, "scoreboard_gas", "kwh", 1),
                      ("gas_per_degree_day", "degree_days", "scoreboard_degree_days", "d", 1),
-                     ("gas_per_degree_day", None, "scoreboard_degree_day", "v", 2))):
+                     ("gas_per_degree_day", None, "scoreboard_degree_day_rough" if rough else "scoreboard_degree_day", "v",
+                      0 if rough else 2))):
         said = [(key, attribute) for key, attribute, *_ in figures if house.get(key) and (key, attribute) not in large]
         if said:
             content += "{% set parts = [] %}"
@@ -1520,7 +1607,8 @@ def _scoreboard_lines(t, rooms, names, house, large=()):
 
 
 def _yesterday_figures(t, rooms, names, house, summary=None, missed=None, gas_unit=None, lead=None, meter=False,
-                       learned=None):
+                       gas_kwh=None,
+                       learned=None, rough_kwh=None, rough=False):
     """Yesterday (dashboard-spec §6; 1.4.3 design 4.2 item 4), once, on the Learning view: the four headline figures
     large, two by two (frontend/house-card.js, custom:openthermostat-yesterday: the lead room warm on time, burner starts
     per heating hour, gas for heating and the degree-days, each from its own scoreboard sensor), under them what stood
@@ -1532,7 +1620,7 @@ def _yesterday_figures(t, rooms, names, house, summary=None, missed=None, gas_un
     whose warm on time is a headline figure. A figure without its sensor is left out. The cards follow the states,
     so a new day needs no rebuild; the section hides as a whole until one figure has a value, the figures card
     until one of its own has, and the lines while they have nothing to add (one gas figure: the summary's gas line
-    only while the scoreboard has none).
+    only while the scoreboard has none). rough: the gas per degree-day is a rough estimate (_least_rough).
     """
     if meter:  # measured with the gas meter: the summary's gas line in the meter's unit, not the boiler's estimate
         house = {key: entity for key, entity in house.items() if key != "heating_gas_yesterday"}
@@ -1545,13 +1633,15 @@ def _yesterday_figures(t, rooms, names, house, summary=None, missed=None, gas_un
                **{key: house.get(sensor) for key, sensor, _ in YESTERDAY_FIGURES}}
     figures = {key: value for key, value in figures.items() if value}
     large = {(sensor, attribute) for key, sensor, attribute in YESTERDAY_FIGURES if key in figures}
+    if gas_kwh and "gas" in figures:  # P13: today's gas is in m³, so yesterday's kWh is said in m³ too
+        figures["gas_kwh_per_m3"] = gas_kwh
     large |= {("warm_on_time", lead)} if room else set()
     entities = [entity for entity in [room, *(house.get(sensor) for _, sensor, _ in YESTERDAY_FIGURES)] if entity]
     # A figure on the card counts as a line: "tomorrow" only while nothing has a value yet.
     counted = ("{% if " + " or ".join("is_number(states(" + json.dumps(entity) + "))" for entity in entities)
                + " %}{% set shown.lines = shown.lines + 1 %}{% endif %}") if entities else ""
-    content = ("{% set shown = namespace(lines=0) %}" + counted + _scoreboard_lines(t, rooms, names, house, large)
-               + (_summary_lines(t, summary, gas_unit, house.get("heating_gas_yesterday")) if summary else ""))
+    content = ("{% set shown = namespace(lines=0) %}" + counted + _scoreboard_lines(t, rooms, names, house, large, rough)
+               + (_summary_lines(t, summary, gas_unit, house.get("heating_gas_yesterday"), rough_kwh) if summary else ""))
     return _section_known(
         [*scoreboard, summary, missed],
         _heading(t["yesterday_figures"], ICONS["yesterday"]),
@@ -1578,7 +1668,47 @@ def _hot_water_use_cards(t, hub, heating_active=None, tank=False):
             _note(t, t["dhw_use_note_tank" if tank else "dhw_use_note"], _known(activity))]
 
 
-def _boiler_now(t, hub, fields, essential, flow_source=None, faults=None):
+def _mark_own(cards, marked):
+    """The graphs' legend carries the mark of a counting sensor of your own, as its rows do."""
+    for card in cards:
+        if card and card.get("type") == "history-graph":
+            for item in card["entities"]:
+                if item["entity"] in marked and not item["name"].endswith(" *"):
+                    item["name"] += " *"
+
+
+def _own_water_note(t, own, visibility):
+    """1.4.14 (A3): the note over the boiler's values names your own sensor only while one counts."""
+    counts = " or ".join("state_attr('" + entity_id + "', 'source') == 'own_sensor'" for _name, entity_id in own)
+    card = _note(t, t["boiler_note_own"], visibility)
+    card["content"] = ("{% if " + counts + " %}" + card["content"] + "{% else %}" + _note(t, t["boiler_note"])["content"]
+                       + "{% endif %}")
+    return card
+
+
+def _own_water_card(t, own, water_path=None):
+    """1.4.14: under the boiler's values, per pipe with a sensor of the owner's: where the number comes from now and, while
+    the sensor counts, what the boiler reports. Read from the entity (own_water.attributes), so it follows every change."""
+    lines = []
+    for name, entity_id in own:
+        state = f"state_attr('{entity_id}', 'source')"
+        reported = t["own_boiler_says"].format(
+            value="{{ ('%g' % b) | replace('.', '" + t["decimal_mark"] + "') }} {{ state_attr('" + entity_id
+                  + "', 'unit_of_measurement') }}")
+        lines.append("{% if " + state + " == 'own_sensor' %}" + t["own_from"].format(name=name)
+                     + " {% set b = state_attr('" + entity_id + "', 'boiler_temperature') %}{% if b is number %}" + reported
+                     + "{% else %}" + t["own_no_boiler"] + "{% endif %}{% elif " + state + " == 'boiler' %}"
+                     + "{% if state_attr('" + entity_id + "', 'boiler_temperature') is number %}"
+                     + t["own_not_counting"].format(name=name) + "{% else %}" + t["own_nothing"].format(name=name)
+                     + "{% endif %}{% endif %}")
+    # A2: supply and return swapped is said with the list too, not only on the card at the top.
+    swapped = " or ".join(f"state_attr('{entity_id}', 'swapped') == true" for _name, entity_id in own)
+    link = f" [{t['own_swapped_screen']}]({water_path})" if water_path else ""
+    lines.append("{% if " + swapped + " %}" + t["own_swapped"] + link + "{% endif %}")
+    return {"type": "markdown", "show_empty": False, "content": "\n\n".join(lines)}
+
+
+def _boiler_now(t, hub, fields, essential, flow_source=None, faults=None, water_path=None):
     """Now (dashboard-spec §5.1; rc.5 as the owner's sketch), first on the Boiler view: one card
     (frontend/boiler-now-card.js, custom:openthermostat-boiler-now). A band in the colour of what the boiler does
     (heating, hot water or resting; red with what to do while its display code is a fault) with the display code in
@@ -1610,7 +1740,7 @@ def _boiler_now(t, hub, fields, essential, flow_source=None, faults=None):
              "hot_water": fields.get("dhw_active") or hub.get("boiler_hot_water_active"), "code": code, "flow": flow,
              "return": back, "modulation": modulation, "starts": starts, "starts_today": hub.get("daily_burner_starts"),
              "cycling": hub.get("burner_short_cycling"), "request": hub.get("heat_request"), "ceiling": flow_source,
-             "fault": fault}
+             "fault": fault, "water_path": water_path}
     # 1.4.10 (K4): built for an installation (above), the section is never hidden at runtime: a moment in which none of its values is
     # known (an OpenTherm boiler feeds it fewer) leaves the card in place, its figures "—", and its band says that no values come.
     return _section(_heading(t["now"], ICONS["now"]),
@@ -1686,7 +1816,7 @@ def _ot_fault_card(t, faults):
                 + quoted(t["ot_fault_line"], ensure_ascii=False) + " }}{% elif known %}" + t["ot_no_faults"]
                 + "{% else %}" + gap + "{% endif %}"
                 "{% if anything %}\n\n{% if code > 0 %}" + t["ot_fault_code"].replace("{fault_code}", "{{ code }}") + " {% endif %}"
-                + t["ot_fault_advice"] + "{% endif %}")
+                + t["ot_fault_advice_list" if faults.get("family") else "ot_fault_advice"] + "{% endif %}")
     return {"type": "markdown", "title": t["group_status"], "content": content}
 
 
@@ -1727,7 +1857,9 @@ def _hot_water_section(t, hub, fields, essential, tank=False):
     return _filled(_section_known(
         [measured, flow, *today, hub.get("boiler_activity")],
         _heading(t["group_dhw"], ICONS["hot_water"]),
-        *_pair(_tile(measured, t["dhw"], ICONS["dhw"]), _tile(target, t["dhw_target_short"], ICONS["dhw_target"])),
+        # Each across the section: half a phone's width cut "Gewenst warm water" off (1.4.14).
+        *[_wide(card) for card in _pair(_tile(measured, t["dhw"], ICONS["dhw"]),
+                                        _tile(target, t["dhw_target_short"], ICONS["dhw_target"]))],
         *_flow_tiles(t, flow),
         _known_entities_card(today) if today else None,
         *_hot_water_use_cards(t, hub, fields.get("heating_active"), tank)))
@@ -1739,29 +1871,12 @@ def _value_tile(entity_id, name, icon, color=None):
     return _tile(entity_id, name, icon, color=color, visibility=_known(entity_id)) if entity_id else None
 
 
-def _wanting_card(t, request):
-    """Which rooms want heat and the boiler request, as the E32's dashboard shows it (rc.3, owner's wish).
-
-    "1 room wants heat", then each such room with its temperature and target, then the request.
-    From the heat request's ``rooms`` attribute, so it follows the E32 without regenerating.
-    """
+def _watching_template(request):
+    """Jinja: the Hub asks the boiler nothing now (1.4.14, the heat request's ``watching``, from hub_watches_along: watching
+    only, also the stop until a restart); "false" without a request."""
     if not request:
-        return None
-    quoted = json.dumps(request)
-
-    def number(value):
-        return "{{ ('%.1f' % (" + value + " | float)) | replace('.', " + json.dumps(t["decimal"]) + ") }}"
-
-    return {"type": "markdown", "content": (
-        "{% set wanting = (state_attr(" + quoted + ", 'rooms') or []) | selectattr('demand', 'eq', true) | list %}"
-        "### {% if wanting | length == 1 %}" + t["wanting_one"]
-        + "{% elif wanting %}" + t["wanting_many"].replace("{n}", "{{ wanting | length }}")
-        + "{% else %}" + t["wanting_none"] + "{% endif %}\n"
-        "{% for room in wanting %}- **{{ room.name }}**"
-        "{% if room.temperature is number and room.setpoint is number %}: "
-        + number("room.temperature") + " → " + number("room.setpoint") + " °C{% endif %}\n{% endfor %}"
-        "{% if states(" + quoted + ") | float(0) > 0 %}\n" + t["boiler_request"] + ": "
-        + number("states(" + quoted + ")") + " °C{% endif %}")}
+        return "false"
+    return "(state_attr(" + json.dumps(request) + ", 'watching') == true)"
 
 
 def _holiday_card(t, select):
@@ -1826,7 +1941,8 @@ def _duration(t, minutes):
 # RoomOverrides::holdsProgram, no early start) or heats for the end of a holiday: Today says that instead of a warm-up
 # the E32 does not do. The E32's own telemetry plan still says "planned" then. 1.4.1: in summer no room warms up.
 HELD_REASONS = {"away": "today_away", "room_away": "today_nobody", "house_away": "today_nobody",
-                "away_return": "today_return", "window_open": "today_window", "summer": "today_summer"}
+                "away_return": "today_return", "away_return_watching": "today_return", "window_open": "today_window",
+                "summer": "today_summer"}
 # The room's comfort mode behind a Reason that ranks above it (no measurement, hot water, a boiler pause): the E32
 # holds the program all the same. Away is a holiday when it has an end.
 HELD_COMFORT = {"away": "holiday", "presence_away": "house_away", "window_open": "window_open"}
@@ -1852,10 +1968,13 @@ def _restart_card(t, entity_id):
         + " }}{% endif %}{% endif %}")}
 
 
-def _held_line(t, text, room, reason):
+def _held_line(t, text, room, reason, trial="false"):
     """Jinja: Today's line for a held room (HELD_REASONS). An open window names its kind when the E32 does (1.0.1, the
-    Reason sensor's ``opening``: "Living room is paused: a door is open."); 1.0.0 does not tell them apart."""
+    Reason sensor's ``opening``: "Living room is paused: a door is open."); 1.0.0 does not tell them apart.
+    1.4.14: ``trial`` (Jinja, _warm_up_line): the Hub would warm up for the return, it does not."""
     plain = "{{ " + _jinja_text(t[text], room=room) + " }}"
+    if text == "today_return":
+        return "{% if " + trial + " %}{{ " + _jinja_text(t["today_return_would"], room=room) + " }}{% else %}" + plain + "{% endif %}"
     if text != "today_window":
         return plain
     return ("{% set op = state_attr(" + reason + ", 'opening') %}{% if op in ['window', 'door'] %}"
@@ -1891,13 +2010,27 @@ def _arrived(t, warm, room=None, learned=None):
             "{% if is_number(m) %}{% set m = m | float | round(0) | int %} "
             "{% if m >= " + str(NOT_WARM_MIN) + " %}" + (fa + _not_warm(t, name) if learned else "{{ "
             + _jinja_text(t["arrived_not_warm"], day="dd", room=name) + " }}") +
-            "{% elif m >= 60 %}{{ " + _jinja_text(t["arrived_late_long"], day="dd", d=_duration(t, "m")) + " }}"
-            "{% elif m > 1 %}{{ " + _jinja_text(t["arrived_late"], day="dd", m="m") + " }}"
-            "{% elif m == 1 %}{{ " + _jinja_text(t["arrived_late_one"], day="dd") + " }}"
-            "{% elif m <= -60 %}{{ " + _jinja_text(t["arrived_early_long"], day="dd", d=_duration(t, "(-m)")) + " }}"
-            "{% elif m < -1 %}{{ " + _jinja_text(t["arrived_early"], day="dd", m="-m") + " }}"
-            "{% elif m == -1 %}{{ " + _jinja_text(t["arrived_early_one"], day="dd") + " }}"
-            "{% else %}{{ " + _jinja_text(t["arrived_on_time"], day="dd") + " }}{% endif %}{% endif %}")
+            "{% elif m >= 60 %}{{ " + _jinja_text(t["arrived_late_long"], day="dd", room=name, d=_duration(t, "m")) + " }}"
+            "{% elif m <= -60 %}{{ " + _jinja_text(t["arrived_early_long"], day="dd", room=name, d=_duration(t, "(-m)")) + " }}"
+            "{% elif m > " + str(ON_TIME_LATE_MIN) + " %}{{ " + _jinja_text(t["arrived_late"], day="dd", room=name, m="m") + " }}"
+            "{% elif m < -" + str(ON_TIME_EARLY_MIN) + " %}{{ " + _jinja_text(t["arrived_early"], day="dd", room=name, m="-m") + " }}"
+            "{% elif m != 0 %}{% set n = " + _jinja_text(t["arrived_minute"]) + " if m in [1, -1] else "
+            + _jinja_text(t["arrived_minutes"], m="m | abs") + " %}"
+            + _switch_time(t, fa, learned) +
+            "{% if m > 0 %}{{ " + _jinja_text(t["arrived_after"], day="dd", room=name, n="n", at="sw") + " }}"
+            "{% else %}{{ " + _jinja_text(t["arrived_before"], day="dd", room=name, n="n", at="sw") + " }}{% endif %}"
+            "{% else %}{{ " + _jinja_text(t["arrived_on_time"], day="dd", room=name) + " }}{% endif %}{% endif %}")
+
+
+def _switch_time(t, fa, learned):
+    """Jinja: ``sw``, the switch time of the judged morning from the room's facts (``fa``, set when ``learned``) when
+    they are of the same morning and figure, else the words for "the set time"."""
+    text = fa + "{% set sw = " + _jinja_text(t["arrived_switch"]) + " %}"
+    if learned:
+        text += ("{% if fa is mapping and fa.switch_at and fa.minutes_late == m and fa.day == ('today' if tf else "
+                 "('yesterday' if dd == " + json.dumps(t["day_yesterday"], ensure_ascii=False) + " else yd)) %}"
+                 "{% set sw = fa.switch_at %}{% endif %}")
+    return text
 
 
 def _not_warm(t, room):
@@ -1942,31 +2075,47 @@ def _warm_up_line(t, name, start, state=None, warm=None, smart=None, reason=None
     on = " and not is_state(" + json.dumps(state) + ", 'inactive')" if state else ""
     off = "is_state(" + json.dumps(smart) + ", 'off')" if smart else "false"
     # The trial run, or active control before the takeover is confirmed: the E32 heats nothing early (house card).
-    trial = ("(is_state_attr(" + json.dumps(request) + ", 'mode', 'shadow') or is_state_attr(" + json.dumps(request)
-             + ", 'control', 'awaiting_confirmation'))") if request else "false"
+    # S6 point 12: the heat request says what may be said (hub_controls.hub_says); no line reads the status fields itself.
+    trial = "is_state_attr(" + json.dumps(request) + ", 'warm_up_says', 'would')" if request else "false"
+    # EISEN-KLEIN-8 chapter 14 (V2): a Hub that waits for the confirmation, or let go for another thermostat, does not watch
+    # (hub_controls.lets_go_or_waits, the request's attribute lets_go).
+    r = json.dumps(request)
+    lets_go = "(" + trial + " and is_state_attr(" + r + ", 'lets_go', true))" if request else "false"
+    # 1.4.14: only the Hub's address keeps it silent: it would, but not because it is "watching only".
+    # S6 point 16: the same words without "watching only" while the Hub heats on a low setting (it sends a figure though it "would").
+    silent = ("(is_state_attr(" + json.dumps(request) + ", 'watching_line', 'watching_no_request') or is_state_attr("
+              + json.dumps(request) + ", 'stopped', true) or " + trial + " and state_attr("
+              + json.dumps(request) + ", 'sent_flow_c') | float(0) > 0 or " + lets_go + ")") if request else "false"
+    # Settings, House: the Hub promises nothing for after the holiday either while it sends the boiler nothing (asks_nothing), an EMS
+    # boiler is silent (boiler_silent), or it waits for the confirmation or has no measured room (warms_nothing_up).
+    quiet = "".join(" or state_attr(" + json.dumps(request) + ", '" + key + "') == true" for key in ("asks_nothing", "boiler_silent", "warms_nothing_up")) if request else ""
+    if request:  # S6 point 12: and where hub_says says nothing may be said (no contact, measurements lost)
+        quiet += " or is_state_attr(" + json.dumps(request) + ", 'warm_up_says', 'none')"
     step = {"room": room, "time": _clock("w"), "target": _degrees(t, "g")}
     # The step's time with its day when that is not the start's day: "at **00:30 tomorrow**".
     later = {**step, "time": "wt"}
-    held = ""
+    held = chain = ""
     if reason:
         r = json.dumps(reason)
         # The Reason ranks no measurement, hot water and a boiler pause above away and holiday, while the E32 still
         # holds the program: its comfort_mode says so then (a holiday is away with an end, comfort_until).
-        held = ("{% set why = states(" + r + ") %}{% set cm = state_attr(" + r + ", 'comfort_mode') %}"
+        chain = ("{% set why = states(" + r + ") %}{% set cm = state_attr(" + r + ", 'comfort_mode') %}"
                 "{% if why not in " + json.dumps(["holiday", *HELD_REASONS]) + " and cm in "
                 + json.dumps(list(HELD_COMFORT)) + " %}{% set why = " + json.dumps(HELD_COMFORT) + "[cm] %}{% endif %}"
                 "{% if why == 'holiday' %}"
                 "{% set u = (state_attr(" + r + ", 'values') or {}).get('until') or state_attr(" + r
                 + ", 'comfort_until') %}"
                 "{% set u = as_datetime(u, none) if u else none %}"
-                "{% if u is not none %}{% set u = as_local(u) %}{{ "
-                + _jinja_text(t["today_holiday"], room=room, date=_date(t, "u")) + " }}"
+                "{% if u is not none %}{% set u = as_local(u) %}{% if " + trial + quiet + " %}{{ "
+                + _jinja_text(t["today_holiday_watching"], room=room, date=_date(t, "u")) + " }}{% else %}{{ "
+                + _jinja_text(t["today_holiday"], room=room, date=_date(t, "u")) + " }}{% endif %}"
                 "{% else %}{{ " + _jinja_text(t["today_away"], room=room) + " }}{% endif %}"
-                + "".join("{% elif why == " + json.dumps(key) + " %}" + _held_line(t, text, room, r)
-                          for key, text in HELD_REASONS.items())
-                + "{% elif w is not none and g is number %}")
+                + "".join("{% elif why == " + json.dumps(key) + " %}" + _held_line(t, text, room, r, trial)
+                          for key, text in HELD_REASONS.items()))
+        held = chain + "{% elif w is not none and g is number %}"
     # b: the planned start, w: the program step's time and g its temperature (local), d: days from today.
-    line = ("{% set s = states(" + q + ") %}"
+    # S6 point 9: while the cards say "would" the sensor is empty and names the time in ``would_start``.
+    line = ("{% set s = states(" + q + ") %}{% if s == 'unknown' %}{% set s = state_attr(" + q + ", 'would_start') or s %}{% endif %}"
             "{% set b = as_datetime(s, none) if s not in ['unknown', 'unavailable'] else none %}"
             "{% if b is not none" + on + " %}{% set b = as_local(b) %}{% set at = state_attr(" + q + ", 'switch_at') %}"
             "{% set w = as_datetime(at, none) if at else none %}{% set w = as_local(w) if w is not none else none %}"
@@ -1977,20 +2126,25 @@ def _warm_up_line(t, name, start, state=None, warm=None, smart=None, reason=None
             + _icon("warm_up") + " " + (held or "{% if w is not none and g is number %}")
             # Smart warm-up off: heating starts at the program time (the day of that time).
             + "{% if " + off + " %}{% set d = (w.date() - now().date()).days %}"
-            "{{ " + _jinja_text(t["warm_up_off"], when=_when(t, "d", "w"), **step) + " }}"
+            "{% if " + trial + " %}{{ " + _jinja_text(t["warm_up_off_would"], when=_when(t, "d", "w"), **step) + " }}"
+            "{% else %}{{ " + _jinja_text(t["warm_up_off"], when=_when(t, "d", "w"), **step) + " }}{% endif %}"
             # Warm enough already (no lead, or the start is the step's own minute): the E32 knows no cooling yet, so
             # the start moves earlier as the room cools; never "from 9:00 to be 20.5 °C at 9:00".
             "{% elif (state_attr(" + q + ", 'lead_minutes') == 0 or (w - b).total_seconds() < 60)"
-            " and state_attr(" + q + ", 'start_now') != true %}"
-            "{{ " + _jinja_text(t["warm_up_ready"], when=_when(t, "d", "b"), **step) + " }}"
+            " and state_attr(" + q + ", 'start_now') != true and state_attr(" + q + ", 'would_start_now') != true %}"
+            "{% if " + trial + " %}{{ " + _jinja_text(t["warm_up_ready_would"], when=_when(t, "d", "b"), **step) + " }}"
+            "{% else %}{{ " + _jinja_text(t["warm_up_ready"], when=_when(t, "d", "b"), **step) + " }}{% endif %}"
             # The start has come (or the E32 says it started): warming up now; in the trial run it only would; not
             # reachable in time: the target may come a little later; a start no morning judged yet: "(estimate)".
-            "{% elif state_attr(" + q + ", 'start_now') == true or b <= now() %}"
-            "{% if " + trial + " %}{{ " + _jinja_text(t["warm_up_trial_now"], **step) + " }}"
+            "{% elif state_attr(" + q + ", 'start_now') == true or state_attr(" + q + ", 'would_start_now') == true or b <= now() %}"
+            "{% if " + silent + " %}{{ " + _jinja_text(t["warm_up_no_request_now"], **step) + " }}"
+            "{% elif " + trial + " %}{{ " + _jinja_text(t["warm_up_trial_now"], **step) + " }}"
             "{% elif state_attr(" + q + ", 'reachable') == false %}{{ " + _jinja_text(t["warm_up_late"], **step) + " }}"
             "{% elif state_attr(" + q + ", 'estimate') == true %}"
             "{{ " + _jinja_text(t["warm_up_now_estimate"], **step) + " }}"
             "{% else %}{{ " + _jinja_text(t["warm_up_now"], **step) + " }}{% endif %}"
+            "{% elif " + silent + " %}"
+            "{{ " + _jinja_text(t["warm_up_no_request"], when=_when(t, "d", "b"), start=_clock("b"), **later) + " }}"
             "{% elif " + trial + " %}"
             "{{ " + _jinja_text(t["warm_up_trial"], when=_when(t, "d", "b"), start=_clock("b"), **later) + " }}"
             # E32 rc.4: a start no morning has judged yet (the standard warm-up time), "estimate" as the Learning tab.
@@ -1999,14 +2153,21 @@ def _warm_up_line(t, name, start, state=None, warm=None, smart=None, reason=None
             "{% else %}{{ " + _jinja_text(t["warm_up_at"], when=_when(t, "d", "b"), start=_clock("b"), **later) + " }}"
             "{% endif %}"
             # An E32 before rc.2 names no program step: the start alone.
+            "{% elif " + trial + " %}{{ " + _jinja_text(t["warm_up_from_would"], when=_when(t, "d", "b"), room=room, start=_clock("b")) + " }}"
             "{% else %}{{ " + _jinja_text(t["warm_up_from"], when=_when(t, "d", "b"), room=room, start=_clock("b")) + " }}"
             "{% endif %}")
     if warm:  # the last judged warm-up: minutes late, early or on time
         line += _arrived(t, warm, name, learned)
-    return line + "\n\n{% endif %}"
+    # S6: the sensor names no start while the Hub warms nothing up (the request's words above); what holds a room is still said.
+    held_only = ""
+    if chain and request:
+        held_only = ("{% elif (false" + quiet + ") and not " + trial + " and state_attr(" + q + ", 'switch_at')" + on + " %}"
+                     "{% set said %}" + chain + "{% endif %}{% endset %}{% if said | trim %}" + _icon("warm_up")
+                     + " {{ said | trim }}\n\n{% endif %}")
+    return line + "\n\n" + held_only + "{% endif %}"
 
 
-def _weather_line(t, curve, request=None):
+def _weather_line(t, curve, request=None, source=None):
     """The line of Today on weather compensation, the first line of the day (1.4.3, design 4.3): "Outdoor 6.7 °C: the
     E32 asks 42 °C water, on the line it learned for your house." From "Water temperature by weather compensation"
     (e32_flow.py): its attributes flow_c (what the E32 asks, °C, with the room correction), outdoor_c (the outdoor
@@ -2015,6 +2176,9 @@ def _weather_line(t, curve, request=None):
     one; the arithmetic (what the line gives, what the rooms add, how far the learning is) is the heating curve's on the
     Learning tab. While no room asks for heat (the heat request is 0 °C) nothing is sent: it says what the E32 asks when
     a room asks. There whenever the sensor has a value; without an outdoor temperature it starts with what it asks.
+
+    1.4.14 (S6 point 15): while what is sent is there and empty the house card names what the Hub would ask, from the flow
+    source sensor (``source``, its would_c; a Hub without it: the request), so this line names that number: one per screen.
     """
     q = json.dumps(curve)
     # One decimal as the House row, a true minus sign: "Outdoor −3.6 °C".
@@ -2023,9 +2187,20 @@ def _weather_line(t, curve, request=None):
     # 1.4.10 (the owner's rule): the heating curve IS what the Hub asks: one number. That is what the Hub sends (the heat
     # request's sent_flow_c) when it reports it, else the line as the Hub uses it: never below the lowest water temperature in
     # effect (the curve sensor's lowest_flow_c, from the Hub's flow.minimum_flow). A reason follows only when the data names it:
-    # the number is that lowest and the curve's own value is below it; lowest_flow_source says which (plan, boiler, steady).
+    # the number is that lowest; lowest_flow_source says which (plan, boiler, steady). The sensor's flow_c is already raised
+    # to the lowest (curve_chart), so whether the line itself lies below it cannot be told here: "45 is the lowest" is true either way.
     # Any other reason for a difference is not in the data: none is said, and never a second number.
-    main = ("(" + _jinja_text(t["weather_off"], flow="v") + ") if advice else (" + _jinja_text(t["weather_idle"], flow="v")
+    # The learned line is named only for a number above the lowest: at the lowest it is not the line's (also while no room asks).
+    # 1.4.14: a Hub that only watches along (the request sensor's ``watching``) asks the boiler nothing: "would ask", never "asks".
+    # The condition ("when a room asks for heat") and the reason for the number stay as they are for a Hub that regulates.
+    watching = ("state_attr(" + json.dumps(request) + ", 'watching') == true") if request else "false"
+    would = ("state_attr(" + json.dumps(request) + ", 'warm_up_says') == 'would'") if request else "false"  # S6 point 14
+    # S6 point 15: what is sent is there and empty (just after a restart, no contact): the house card says "would ask", so does Today.
+    unsent = ("state_attr(" + json.dumps(request) + ", 'asks_nothing') == true") if request else "false"
+    main = ("(" + _jinja_text(t["weather_would"], flow="own") + ") if own is number else ("
+            + _jinja_text(t["weather_off"], flow="v") + ") if advice else (" + _jinja_text(t["weather_would_idle"], flow="v")
+            + ") if quiet and idle else (" + _jinja_text(t["weather_would"], flow="v")
+            + ") if quiet else (" + _jinja_text(t["weather_idle"], flow="v")
             + ") if idle else (" + _jinja_text(t["weather_asks"], flow="shown") + ")")
     why = ("(" + _jinja_text(t["weather_why_plan"]) + ") if ls == 'plan' else (" + _jinja_text(t["weather_why_boiler"])
            + ") if ls == 'boiler' else (" + _jinja_text(t["weather_why_steady"]) + ")")
@@ -2034,32 +2209,50 @@ def _weather_line(t, curve, request=None):
     # and no tail follow it (``apart``).
     nothing_asked = ("not (states(" + json.dumps(request) + ") | float(0) > 0)") if request else "false"
     sent = ("state_attr(" + json.dumps(request) + ", 'sent_flow_c')") if request else "none"
-    return ("{% set f = state_attr(" + q + ", 'flow_c') %}{% if f is number %}{% set f = f | round(0) | int %}"
+    # S6 point 14: what is sent while the Hub waits for a confirmation or has no readings is the low setting, not the line's number.
+    control = ("state_attr(" + json.dumps(request) + ", 'control')") if request else "none"
+    own = "{% set own = none %}"
+    if request and source:
+        r, c = json.dumps(request), json.dumps(source)
+        own += ("{% set rs = states[" + r + "] %}{% if rs and 'sent_flow_c' in rs.attributes and rs.attributes.sent_flow_c is none %}"
+                "{% set cs = states[" + c + "] %}{% set own = cs.attributes.would_c if cs and cs.state != 'unavailable' and 'would_c' in cs.attributes"
+                " else (rs.state | float(0) or none) %}{% set own = own | round(0) | int if own is number else none %}{% endif %}")
+    return (own + "{% set f = state_attr(" + q + ", 'flow_c') %}{% if f is number %}{% set f = f | round(0) | int %}"
             "{% set s = " + sent + " %}{% set s = s | round(0) | int if s is number else 0 %}"
             "{% set lc = state_attr(" + q + ", 'lowest_flow_c') %}{% set lc = lc | round(0) | int if lc is number else none %}"
             "{% set ls = state_attr(" + q + ", 'lowest_flow_source') %}"
-            "{% set v = [f, lc] | max if lc is not none else f %}"
+            "{% set hi = state_attr(" + q + ", 'maximum_flow_c') %}"
+            # 1.4.14 (point 14): the lowest never raises the number above the highest water temperature (the card and the sensor too).
+            "{% set v = [f, [lc, hi | round(0) | int] | min if hi is number else lc] | max if lc is not none else f %}"
             "{% set o = state_attr(" + q + ", 'outdoor_c') %}"
             "{% set advice = state_attr(" + q + ", 'state') == 'advice' %}{% set idle = " + nothing_asked + " and s <= 0 %}"
             "{% set apart = " + nothing_asked + " and s > 0 %}"
-            "{% set shown = s if s > 0 else v %}"
-            "{% set named = lc is not none and ls in ['plan', 'boiler', 'steady'] and shown == lc and f < lc and not advice and not idle and not apart %}"
-            "{% set main = " + main + " %}" + _icon("weather") + " "
+            "{% set quiet = " + watching + " or " + unsent + " or " + would + " and s <= 0 %}"
+            "{% set shown = s if s > 0 else own if own is number else v %}"
+            "{% set low = s > 0 and " + control + " in ['awaiting_confirmation', 'stopped_measurement_lost'] %}"
+            "{% set named = lc is not none and ls in ['plan', 'boiler', 'steady'] and shown == lc and not advice and not idle and not apart %}"
+            "{% set main = " + main + " %}"
+            # S6 point 23: every reading lost and nothing sent: no water the Hub asks or would ask, only how cold it is outside.
+            "{% if s <= 0 and " + control + " == 'stopped_measurement_lost' %}{% if o is number %}" + _icon("weather") + " {{ "
+            + outside + " }}.{% endif %}{% else %}" + _icon("weather") + " "
             # Without an outdoor temperature the sentence starts with what it asks, from a capital.
             "{% if o is number %}{{ " + outside + " }}: {{ main }}{% else %}{{ main[:1] | upper }}{{ main[1:] }}{% endif %}"
-            "{% if named %}; {{ " + why + " }}"
-            "{% elif not advice and not apart and state_attr(" + q + ", 'slope_source') == 'learned' %}, {{ " + _jinja_text(t["line_learned"])
+            # Watching along the reason is a sentence of its own; a Hub that regulates keeps its one sentence.
+            "{% if named %}{% set r = " + why + " %}{% if quiet %}. {{ r[:1] | upper }}{{ r[1:] }}{% else %}; {{ r }}{% endif %}"
+            "{% elif not advice and not apart and not low and (own is not number or own == v) and (lc is none or shown > lc) and state_attr(" + q + ", 'slope_source') == 'learned' %}, {{ "
+            + _jinja_text(t["line_learned"])
             + " }}{% endif %}.{% if state_attr(" + q + ", 'started_again') == true %} {{ "
-            + _jinja_text(t["curve_started_again"]) + " }}{% endif %}{% endif %}")
+            + _jinja_text(t["curve_started_again"]) + " }}{% endif %}{% endif %}{% endif %}")
 
 
-def _today_section(t, rooms, curve=None, smart=None, request=None, learned=None):
+def _today_section(t, rooms, curve=None, smart=None, request=None, learned=None, source=None):
     """Today (rc.5, the owner's sketch), on the Overview: per room that is switched on, when it warms up and how
     its last warm-up went (_warm_up_line), then what weather compensation asks now (_weather_line), in one card.
 
     rooms: [(name, "Smart warm-up start" sensor, the room's on/off select or None, "Warm on time" or None, its Reason
     or None)]; curve: "Water temperature by weather compensation" or None; smart: the Smart warm-up switch or None;
-    request: the heat request (its mode: the trial run; its value: whether a room asks for heat) or None. The card
+    request: the heat request (its mode: the trial run; its value: whether a room asks for heat) or None; source: the flow
+    source sensor the house card reads its "would ask" from, or None. The card
     and its section show while one of its lines has its value (the start known and the room on, or the curve known),
     so a heading never stands over nothing; the text follows the sensors without a rebuild. None without any of them.
     """
@@ -2069,7 +2262,7 @@ def _today_section(t, rooms, curve=None, smart=None, request=None, learned=None)
         on = [{"condition": "state", "entity": state, "state_not": "inactive"}] if state else []
         shown.append({"condition": "and", "conditions": _known(start) + on})
     if curve:
-        content += _weather_line(t, curve, request)
+        content += _weather_line(t, curve, request, source)
         shown.append({"condition": "and", "conditions": _known(curve)})
     if not shown:
         return None
@@ -2202,7 +2395,22 @@ def _wide_when_few(sections):
     return sections
 
 
-def _valves_section(t, rooms):
+def _batteries_low_card(t, entity, path):
+    """P6: a warning naming each device with a low battery and what to do, only while one is (BatteriesLowSensor's
+    ``devices``), with the way to the Batteries list; None without the sensor."""
+    if not entity:
+        return None
+    q = json.dumps(entity)
+    content = ("{% for d in state_attr(" + q + ", 'devices') or [] %}<ha-alert alert-type=\"warning\">"
+               "{% if d.pct is number %}{{ " + _jinja_text(t["battery_low_line"], name="d.name", pct="d.pct | round | int")
+               + " }}{% else %}{{ " + _jinja_text(t["battery_low_plain"], name="d.name") + " }}{% endif %}</ha-alert>\n{% endfor %}")
+    if path:
+        content += "\n[" + t["batteries_link"] + "](" + path + ")"
+    return _wide({"type": "markdown", "content": content,
+                  "visibility": [{"condition": "numeric_state", "entity": entity, "above": 0}]})
+
+
+def _valves_section(t, rooms, names=None):
     """1.4.4 (plan 2.4 and 9): Diagnostics' list of every radiator valve, per room: what it reports (its opening, or the
     temperature it was given, its battery, "not reporting") and the E32's finding (``held``, 1.4.3), in the room card's
     words; a valve whose state the E32 could not read (``message_too_large``, FW-TRV-STATE) as a red line with its
@@ -2233,15 +2441,21 @@ def _valves_section(t, rooms):
             + " | replace('{n}', g[0][1:]) | replace('{id}', g[1]) %}"
             "{% elif v.name is match('^b[0-9]+$') %}{% set label = v.get('label') or (" + json.dumps(t["valve_direct"])
             + " | replace('{n}', v.name[1:])) %}"
+            "{% elif v.model == 'zigbee' %}{% set label = v.get('label') or v.name %}"
             "{% elif v.name.startswith('climate.') %}{% set label = state_attr(v.name, 'friendly_name') or v.name %}"
             "{% else %}{% set label = v.name %}{% endif %}"
+            # P16: first the name the valve has everywhere else (e32_devices.valve_labels), the technical one after it.
+            "{% set own = " + json.dumps(names or {}, ensure_ascii=False) + ".get(v.name) %}"
+            "{% if own and own != label %}{% set label = own ~ ' (' ~ label ~ ')' %}{% endif %}"
             "{% if v.health == 'message_too_large' %}\n<ha-alert alert-type=\"error\">{{ label }}: "
             "{% if v.bytes is number %}" + word("valve_too_large", kb=kb.format("v.bytes")) + "{% else %}"
             + t["valve_too_large_plain"] + "{% endif %}"
             "{% if v.set_to_c is number %} · " + word("valve_set_to", t=number.format("v.set_to_c")) + "{% endif %}"
             "</ha-alert>\n\n"
             "{% else %}- {{ label }}: "
-            "{% if v.health == 'offline' %}" + t["valve_offline"]
+            # 1.4.14 (HA2): what is wrong and what you do comes first: an opening or a temperature says nothing then.
+            "{% if v.get('problem') %}{{ v.problem }}"
+            "{% elif v.health == 'offline' %}" + t["valve_offline"]
             + "{% elif v.position is number %}" + word("valve_open", n="(v.position | round | int)")
             + "{% elif v.set_to_c is number %}" + word("valve_set_to", t=number.format("v.set_to_c"))
             + "{% else %}" + t["valve_no_reading"] + "{% endif %}"
@@ -2508,15 +2722,16 @@ class RoomDashboard:
     def _hub_changed(self) -> None:
         # The boiler profile (which fields this boiler has) decides the boiler tiles: rebuild when it
         # changes; the hub reports often enough to notice it within seconds.
+        from .ot_fault_codes import family as fault_family
         from .v1_boiler_fields import boiler_cache
         cache = boiler_cache(self.hass, self.entry_id)
         # A gas meter chosen or removed in the energy options (saved without a reload): yesterday's gas and the card
         # follow it by themselves (WP15 G10).
         entry = self.hass.config_entries.async_get_entry(self.entry_id)
         # 1.4.11: and the boiler bus the Hub says it has (an OpenTherm boiler's faults card exists from that moment).
-        # 1.4.12: and the manifolds of the Hub's Shelly record (the "Heat now" card draws them: their rooms and parts).
+        # 1.4.12: and the manifolds of the Hub's Shelly record (the "Heating now" card draws them: their rooms and parts).
         signature = (self._signature(self._hub), getattr(cache, "profile_sequence", None), _metered(entry, None),
-                     getattr(cache, "link", None), self._manifolds())
+                     getattr(cache, "link", None), self._manifolds(), fault_family(cache))
         if signature != self._hub_signature:
             self._hub_signature = signature
             self._schedule_refresh()
@@ -2526,6 +2741,8 @@ class RoomDashboard:
         if hub is None or not hub.fresh:
             return None
         from .heating_link import dhw_tank, learned_inputs
+        from .own_water import SIDES, shown
+        from .zigbee_devices import pairing_lost, thermometers
         plan = hub.plan.plan if hub.plan is not None else None
         # The E32 counts every plan save in its revision: no need to compare the whole plan (R4-11).
         # A room's state too: switched on or off, it moves into or out of the Overview's house card (rc.5).
@@ -2533,6 +2750,8 @@ class RoomDashboard:
                 tuple((key, room.get("name"), room.get("source"), room.get("state"))
                       for key, room in hub.rooms.items()),
                 tuple((key, sensor.get("name")) for key, sensor in hub.ble.items()),
+                # 1.4.14: the Zigbee thermometers paired with the Hub, and whether it lost the pairing (the line on the Overview).
+                tuple(thermometers(hub)), pairing_lost(hub),
                 plan.get("revision") if plan else None,
                 # The outdoor temperature the E32 uses (the House row shows the same one, rc7).
                 learned_inputs(getattr(hub, "learned_header", None)).get("outdoor"),
@@ -2540,7 +2759,13 @@ class RoomDashboard:
                 tuple(sorted(getattr(hub, "valves", None) or {})),
                 # A storage tank or not (1.4.2): the gas split chart and the hot-water words; only "tank or not", never
                 # the method, which can change after every E32 start (R142 G3).
-                dhw_tank(hub))
+                dhw_tank(hub),
+                # 1.4.14: a sensor of the owner's on a pipe (the Boiler view says where those numbers come from).
+                tuple(sorted((getattr(hub, "water_chosen", None) or {}).items())),
+                # ... and which of them counts now (the mark on its row).
+                tuple(shown(hub, side) is not None for side in SIDES),
+                # 1.4.14: an OpenTherm boiler's lowest flame known or not, and certain or not (_gas_way).
+                _gas_way(hub, None))
 
     @callback
     def _schedule_refresh(self) -> None:
@@ -2618,7 +2843,7 @@ class RoomDashboard:
                      for item in found[:2])
 
     def _warmth_card(self, registry, names, e32_room_entities, essential, fields, hub, entry, e32_rooms):
-        """1.4.12: the Overview's "Heat now" card (frontend/warmth-now-card.js): the Hub's drawing of the boiler, the
+        """1.4.12: the Overview's "Heating now" card (frontend/warmth-now-card.js): the Hub's drawing of the boiler, the
         manifolds and the rooms. Home Assistant knows the boiler (what it does, its power, the water there and back),
         each room (its Reason sensor, temperature, target, heat demand) and of a manifold the probe's temperature and
         whether the pump is on. A manifold with a valve gets the Valve open sensor (how far it is open, or that it does
@@ -2658,7 +2883,9 @@ class RoomDashboard:
                 # Where a tap on the boiler and on a manifold leads: the Boiler tab, and the manifolds of the Settings tab (1.4.13, a
                 # Hub with their form: H7; else the circuits, as in 1.4.12).
                 "links": {"boiler": f"/{self.path}/boiler", "manifold": self._settings_link(
-                    e32_rooms, "heating/manifold" if supported(self._heating_hub()) else "heating/circuits")}}
+                    e32_rooms, "heating/manifold" if supported(self._heating_hub()) else "heating/circuits"),
+                    # 1.4.14 (A2): the screen "Supply and return", for the line about swapped pipes.
+                    **({"water": self._settings_link(True, "heating/water")} if e32_rooms else {})}}
 
     def _e32_ble(self, entries):
         head = f"{self.prefix}_e32_ble_"
@@ -2672,6 +2899,21 @@ class RoomDashboard:
         if hub is not None and hub.fresh:
             sensors = {sensor_id: metrics for sensor_id, metrics in sensors.items() if sensor_id in hub.ble}
         return sensors
+
+    def _e32_zigbee(self, entries):
+        """{"zigbee.<name>": {metric: entity id}} of the Zigbee thermometers paired with the Hub (1.4.14), as _e32_ble."""
+        from .zigbee_devices import METRICS, PREFIX, thermometers
+        head = f"{self.prefix}_e32_zigbee_"
+        found: dict[str, dict[str, str]] = {}
+        for item in entries:
+            if item.unique_id.startswith(head):
+                name, _, metric = item.unique_id.removeprefix(head).rpartition("_")
+                if name and metric in METRICS:
+                    found.setdefault(PREFIX + name, {})[metric] = item.entity_id
+        hub = self._heating_hub()
+        if hub is not None and hub.fresh and hub.zigbee_supported is not None:
+            found = {key: metrics for key, metrics in found.items() if key.removeprefix(PREFIX) in thermometers(hub)}
+        return found
 
     def _room_thermostat(self, room_id):
         """The Home Assistant thermostat whose target the E32 room follows, if it exists."""
@@ -2739,13 +2981,19 @@ class RoomDashboard:
                 return None  # not on this boiler: no older hub tile either
             return native_fields.get(field) or (hub_entities.get(metric) if metric else None)
 
-        parts = self._heating_sections(t, entries, hub_entities, native_fields, essential, registry, e32_rooms, legacy)
         # 1.4.11: an OpenTherm boiler's faults (the Hub says its boiler is OpenTherm, or its flag entities exist).
+        from .ot_fault_codes import family as fault_family
+        from .v1_boiler_fields import boiler_cache
         from .v1_ot_fields import boiler_link
         faults = ot_faults(self.prefix, entries, dashboard_language(self.hass),
                            link=entry is not None and boiler_link(self.hass, entry) == "opentherm")
+        if faults:  # 1.4.14 (C12): the chosen family's fault codes, when its profile has them
+            faults["family"] = fault_family(boiler_cache(self.hass, self.entry_id))
+        parts = self._heating_sections(t, entries, hub_entities, native_fields, essential, registry, e32_rooms, legacy,
+                                       faults["fault"] if faults else None)
         boiler, raw, thermostat = self._boiler_sections(t, hub_entities, native_fields, graph, essential,
-                                                        self._flow_entities(entries).get("source"), faults)
+                                                        self._flow_entities(entries).get("source"), faults,
+                                                        self._settings_link(True, "heating/water") if e32_rooms else None)
         heating_hub = self._heating_hub()
         from .heating_link import label
         # 1.4.13: a room with only directly paired valves has no "Valve position": its valves' attributes are on "Valve battery".
@@ -2819,7 +3067,7 @@ class RoomDashboard:
             self._mode = heating_hub.status.get("mode")
         return self._mode == "shadow"
 
-    def _heating_sections(self, t, entries, hub, fields, essential, registry, e32_rooms, legacy):
+    def _heating_sections(self, t, entries, hub, fields, essential, registry, e32_rooms, legacy, fault=None):
         """The sections of the views that come from the E32's heating: {overview, rooms, learning, comparison}.
 
         Overview: the house card (what the boiler does, today, the problem with its reason while there is one), one
@@ -2852,7 +3100,7 @@ class RoomDashboard:
         # problem first, with its reason, a tap to Repairs and all reasons inside), today in figures and the day so
         # far, read from Home Assistant alone. It replaces the rooms-that-want-heat card and the problem tile with its
         # reasons, which stay as before only without a heat request and boiler activity (then there is no card). The
-        # card is the same for every house (1.4.13): it names no room; the rooms are in the drawing "Heat now".
+        # card is the same for every house (1.4.13): it names no room; the rooms are in the drawing "Heating now".
         # _signature follows the rooms' state, so switching a room on or off rebuilds the dashboard.
         from .room_overview import HOUSE_CARD_TYPE
         activity = hub.get("boiler_activity")
@@ -2867,14 +3115,19 @@ class RoomDashboard:
                  # · code -H"), the hot water's temperature and the burner starts in the last hour (the Boiler tab's).
                  "modulation": essential("modulation"), "code": essential("code"), "dhw": essential("dhw"),
                  "starts_hour": hub.get("burner_starts_last_hour"),
+                 # an OpenTherm boiler's fault flag: the band then says a fault that stops the heating, as the Boiler tab
+                 "fault": fault,
                  # INFO-3: the flow source sensor, whose would_c is what the Hub would ask while it sends the boiler nothing
-                 "source": flow.get("source")}
+                 "source": flow.get("source"),
+                 # H4 (1.4.14): the rooms whose Reason sensor may say "not getting warm enough", and where a tap leads
+                 "not_warm": {"rooms": [{"reason": room["reason"], "name": self._room_name(room_id, heating_hub, label)}
+                                        for room_id, room in e32_room_entities.items() if room.get("reason")],
+                              "path": "/" + self.path + "/rooms"} if any(room.get("reason") for room in e32_room_entities.values()) else None}
         # Across the whole view on a wide screen too, as the sketch (the section spans every column).
         house_card = (_full({"type": HOUSE_CARD_TYPE, **{key: value for key, value in reads.items() if value}})
                       if request or activity else None)
         before = () if house_card else (
             # Which rooms want heat and the boiler request: one card whose text follows the E32.
-            _wanting_card(t, request),
             # A problem names itself ("Waiting for your confirmation"), and a tap leads to the fix in Repairs.
             _wide(_tile(problem, t["problem"], visibility=on, state_content=["reason"],
                         tap_action={"action": "navigate", "navigation_path": "/config/repairs"})),
@@ -2889,18 +3142,29 @@ class RoomDashboard:
         top = _section(house_card, *(_full(card) for card in before))
         top = _span(_shown_while_one_is(top, top["cards"]), 4, cards=None)
         from .e32_comfort import room_contacts, room_persons
+        from .zigbee_devices import PREFIX, is_source, own_source
         entry = self.hass.config_entries.async_get_entry(self.entry_id)
-        ble = self._e32_ble(entries)
-        in_room = {}  # Bluetooth sensor -> the one room it feeds (None: several rooms)
+        ble = {**self._e32_ble(entries), **self._e32_zigbee(entries)}
+        in_room = {}  # Bluetooth sensor (or Zigbee thermometer) -> the one room it feeds (None: several rooms)
         for room_id in e32_room_entities:
             plan_room = self._plan_room(heating_hub, room_id)
             for source in (plan_room or {}).get("sources", []):
-                if type(source) is dict and source.get("type") == "ble" and source.get("id") in ble:
+                if own_source(source) and source.get("id") in ble:
                     in_room[source["id"]] = None if source["id"] in in_room else room_id
         names = {room_id: self._room_name(room_id, heating_hub, label) for room_id in e32_room_entities}
-        # 1.4.12: under the house card, across the whole width: the Hub's drawing "Heat now". A section that hid itself while
+        # 1.4.12: under the house card, across the whole width: the Hub's drawing "Heating now". A section that hid itself while
         # none of its cards had a value now always shows (this card has no visibility of its own: it says what is missing).
         warmth = _full(self._warmth_card(registry, names, e32_room_entities, essential, fields, hub, entry, e32_rooms))
+        # 1.4.14 (HA1): the Hub lost the pairing with the Zigbee devices: one line, first, as long as it is so.
+        from .zigbee_devices import GONE, pairing_lost
+        if heating_hub is not None and pairing_lost(heating_hub) is not None:
+            lost = _full({"type": "markdown", "content": '<ha-alert alert-type="warning">' + GONE[dashboard_language(self.hass)]
+                          + "</ha-alert>\n\n[" + t["zigbee_link"] + "](" + self._settings_link(e32_rooms, "devices/zigbee") + ")"})
+            if top is None:
+                top = _span(_section(lost), 4, cards=None)
+            else:
+                top["cards"].insert(0, lost)
+                top.pop("visibility", None)
         # 1.4.12: a room the drawing shows needs no block of its own under "Rooms" (the Rooms tab has all it has and more).
         # The drawing reads Home Assistant alone (the rooms' Reason sensors), so it does not wait for the Hub's software;
         # only a room without a Reason sensor (an older registry) keeps its tile, and so does every room without the drawing.
@@ -2924,7 +3188,7 @@ class RoomDashboard:
         today = _today_section(t, [(names[room_id], room["heating_start"], room.get("state"), room.get("warm_on_time"),
                                     room.get("reason"))
                                    for room_id, room in e32_room_entities.items() if room.get("heating_start")],
-                               flow.get("curve"), flow.get("apply_learned"), request, hub.get("learned_overview"))
+                               flow.get("curve"), flow.get("apply_learned"), request, hub.get("learned_overview"), source=flow.get("source"))
         # House: home or away, the holiday planner and the outdoor temperature: the one the E32 uses (its learner's
         # input, as Today and the curve: rc7), else the one set under Energy and outdoor temperature, else the
         # boiler's own; with the next holiday under it while one is planned (rc.4) and where to plan one.
@@ -2943,10 +3207,8 @@ class RoomDashboard:
         # 1.4.2 (plan 3.5): "Batteries low" as one line, only while a battery is below the limit; a tap opens the
         # Batteries list (Settings tab), else the entity. Its own name (the entity's translation), so no dashboard text.
         batteries = hub.get("batteries_low")
-        batteries_line = _wide(_tile(batteries, icon="mdi:battery-alert-variant-outline", color="red",
-                                     visibility=[{"condition": "numeric_state", "entity": batteries, "above": 0}],
-                                     tap_action={"action": "navigate", "navigation_path": self._settings_link(
-                                         e32_rooms, "devices/batteries")} if e32_rooms else None))
+        batteries_line = _batteries_low_card(t, batteries,
+                                             self._settings_link(e32_rooms, "devices/batteries") if e32_rooms else None)
         house = _section(_heading(t["house"], ICONS["house"]),  # one icon per concept (dashboard-spec §1)
                          _house_rows(t, house_mode, outdoor, self._settings_link(e32_rooms, "house/mode"),
                                      mode=not on_card),
@@ -2970,6 +3232,15 @@ class RoomDashboard:
             # with the sidebar open) under the rooms, and a phone in order, are the same as without it.
             rooms_section["row_span"] = 2
         overview = [section for section in (top, rooms_section, today, house) if section]
+        # A new installation without a Hub: the first screen leads to where the Hub is connected (Home Assistant cannot
+        # open that window from a dashboard; the integration's page is one tap before it). Only an administrator can.
+        from .room_plan import has_room_plan, uses_e32_rooms
+        if entry is not None and uses_e32_rooms(entry) and not has_room_plan(entry):
+            from .settings import CONFIGURE_PATH
+            overview.insert(0, _section(
+                {"type": "button", "name": t["connect_hub"], "icon": "mdi:lan-connect",
+                 "tap_action": {"action": "navigate", "navigation_path": CONFIGURE_PATH}},
+                {"type": "markdown", "content": t["connect_hub_how"]}))
 
         # -- Rooms ---------------------------------------------------------------------------------
         # 1.4.3 (HA-DASHBOARD-ONTWERP-1.4.3 §3, CONTRACT-1.4.3 §1-2): one section across the view with one room card
@@ -2998,16 +3269,33 @@ class RoomDashboard:
         if legacy_cards:
             rooms.append(_section(_heading(t["legacy_rooms"], "mdi:thermostat"), *legacy_cards))
         # 1.4.3 (design §3.2, last paragraph): each Bluetooth sensor that feeds no room as a tile with its temperature,
-        # after one line "Link to a room"; both open Settings → Devices → Bluetooth sensors.
+        # after one line "Choose a room"; both open Settings → Devices → Bluetooth sensors.
         to_ble = self._settings_link(e32_rooms, "devices/bluetooth")
         loose = [_tile(metrics.get("temperature") or next(iter(metrics.values())),
                        self._device_name((DOMAIN, f"{self.prefix}_e32_ble_{sensor_id}"), sensor_id), "mdi:bluetooth",
                        tap_action={"action": "navigate", "navigation_path": to_ble})
-                 for sensor_id, metrics in sorted(ble.items()) if not in_room.get(sensor_id) and metrics]
+                 for sensor_id, metrics in sorted(ble.items())
+                 if not in_room.get(sensor_id) and metrics and not is_source(sensor_id)]
         if loose:
             # One view column (a few sensors, each tile across it): never a half-empty row beside the room cards.
             rooms.append(_section(_heading(t["bluetooth"], "mdi:bluetooth"),
-                                  _link(t["bluetooth_link"], "mdi:link-variant", to_ble), *(_wide(card) for card in loose)))
+                                  # A button, not a heading link (P27, a target of 44 px or more): one line of text without the
+                                  # large icon, one grid row (56 px) high and as wide as the cards, as a row in a phone's settings.
+                                  {"type": "button", "name": t["bluetooth_link"], "show_icon": False,
+                                   "tap_action": {"action": "navigate", "navigation_path": to_ble},
+                                   "grid_options": {"columns": 12, "rows": 1}},
+                                  *(_wide(card) for card in loose)))
+        # 1.4.14: the same for a Zigbee thermometer without a room; its screen is Settings → Devices → Zigbee.
+        to_zigbee = {"action": "navigate", "navigation_path": self._settings_link(e32_rooms, "devices/zigbee")}
+        loose = [_tile(metrics.get("temperature") or next(iter(metrics.values())),
+                       self._device_name((DOMAIN, f"{self.prefix}_e32_zigbee_{key.removeprefix(PREFIX)}"), key), "mdi:thermometer",
+                       tap_action=to_zigbee, state_content=["state", "note"])  # HA3: behind the temperature what is wrong
+                 for key, metrics in sorted(ble.items()) if is_source(key) and not in_room.get(key) and metrics]
+        if loose:
+            rooms.append(_section(_heading("Zigbee", "mdi:zigbee"),
+                                  {"type": "button", "name": t["bluetooth_link"], "show_icon": False, "tap_action": to_zigbee,
+                                   "grid_options": {"columns": 12, "rows": 1}},
+                                  *(_wide(card) for card in loose)))
 
         # -- Learning (1.4.3, design HA-DASHBOARD-ONTWERP-1.4.3 chapter 4, CONTRACT-1.4.3 §1) --------------------------
         # Everything the E32 learns on one tab, per room in figures: what the E32 knows (the ring and the learning path,
@@ -3024,14 +3312,15 @@ class RoomDashboard:
                 for room_id, room in e32_room_entities.items() if room.get("warm_on_time") or room.get("overshoot")},
             names, {key: hub[key] for key in SCOREBOARD_HOUSE if key in hub}, hub.get("daily_summary"),
             hub.get("daily_missed_comfort"), gas_state.attributes.get("unit_of_measurement") if gas_state else None,
-            lead, _metered(entry, gas_state), learned=learned_overview)
+            lead, _metered(entry, gas_state), learned=learned_overview,
+            gas_kwh=_rough_kwh(entry, gas_state) if gas_state and gas_state.attributes.get("unit_of_measurement") == "m³" else None,
+            rough_kwh=_rough_kwh(entry, gas_state) if _gas_way(self._heating_hub(), entry) == "rough" else None,
+            rough=_least_rough(self._heating_hub()))
         per_room = _learning_rooms_section(t, self.entry_id, learned_overview, names,
                                            [(room_id, e32_room_entities[room_id]) for room_id in
                                             [*switched_on, *(r for r in e32_room_entities if r not in switched_on)]])
         learning = [section for section in (
             _knowledge_section(t, hub.get("knowledge")), per_room,
-            _plan_section(t, hub.get("heating_plan"), registry.async_get_entity_id(
-                "button", DOMAIN, f"{self.prefix}_hub_plan_confirm")),
             _curve_section(t, flow.get("curve"), request, learned_overview, hub.get("boiler_response"),
                            flow.get("apply_learned")),
             yesterday,
@@ -3095,6 +3384,8 @@ class RoomDashboard:
                 (request, t["e32_request"]),
                 (fields.get("thermostat_requested_flow_temperature"), t["thermostat_request"]),
                 (essential("flow"), t["flow"])) if entity_id]
+            compared_graph = {"type": "history-graph", "hours_to_show": 24, "entities": compare_entities}
+            _mark_own([compared_graph], self._own_marks(t, essential))
             heating_time = [hub[key] for key in ("shadow_e32_heating_time_today", "shadow_tado_heating_time_today")
                             if key in hub]
             compare = _section(
@@ -3107,7 +3398,7 @@ class RoomDashboard:
                            hub.get("shadow_e32_heating_time_today"), hub.get("shadow_tado_heating_time_today")),
                 *_compared(t, t["compare_starts"], "mdi:counter",
                            hub.get("shadow_e32_starts_today"), hub.get("shadow_tado_starts_today")),
-                {"type": "history-graph", "hours_to_show": 24, "entities": compare_entities}
+                compared_graph
                 if compare_entities else None,
             )
             if len(compare["cards"]) > 1:
@@ -3131,15 +3422,28 @@ class RoomDashboard:
         if not request:
             return _note(t, t["how"])
         quoted = json.dumps(request)
-        branches = (("{% if mode == 'active' and state_attr(" + quoted + ", 'control') == 'awaiting_confirmation' %}",
-                     t["next"]),
+        stopped = tuple(("{% " + ("if" if why == STOPS[0] else "elif") + " state_attr(" + quoted + ", 'demoted') == '" + why
+                         + "' %}", t["stopped_" + why]) for why in STOPS)
+        # S6 point 16: below 8 °C the Hub heats on a low setting while it waits: it does ask the boiler for heat then.
+        # EISEN-KLEIN-8 chapter 14 (V9): the boiler test stands there only for a Hub that was never confirmed (its watching_line);
+        # a wait after an update asks for the confirmation alone, as the Repairs dialog does.
+        waits = "{% elif mode == 'active' and state_attr(" + quoted + ", 'control') == 'awaiting_confirmation'"
+        never = " and state_attr(" + quoted + ", 'watching_line') == 'watching_not_yet'"
+        low = " and state_attr(" + quoted + ", 'sent_flow_c') | float(0) > 0"
+        branches = stopped + ((waits + never + low + " %}", t["next_low"]), (waits + never + " %}", t["next"]),
+                    (waits + low + " %}", t["next_again_low"]), (waits + " %}", t["next_again"]),
+                    ("{% elif mode == 'active' and state_attr(" + quoted + ", 'not_controlling') %}", t["not_controlling"]),
                     ("{% elif mode == 'active' %}", t["active"]), ("{% elif mode == 'shadow' %}", t["shadow"]))
         head = ("".join(condition + _split(text)[0] for condition, text in branches)
                 + "{% else %}" + t["how"] + "{% endif %}")
         rest = "".join(condition + _split(text)[1] for condition, text in branches) + "{% endif %}"
         return {"type": "markdown", "content": (
             "{% set mode = state_attr(" + quoted + ", 'mode') %}" + head
-            + "\n\n<details><summary>" + t["more"] + "</summary>\n\n" + rest + " " + t["how"] + "\n\n</details>")}
+            + "\n\n<details><summary>" + t["more"] + "</summary>\n\n" + rest
+            # 1.4.14: a Hub that only watches along (also the stop) or sends nothing now does not keep the rooms running: not said then.
+            + "{% if not (" + _watching_template(request) + " or state_attr(" + quoted + ", 'not_controlling') or state_attr("
+            + quoted + ", 'asks_nothing') or state_attr(" + quoted + ", 'boiler_silent')) %} "
+            + t["how"] + "{% endif %}\n\n</details>")}
 
     @staticmethod
     def _cycling_card(t, entity_id, request=None):
@@ -3150,7 +3454,11 @@ class RoomDashboard:
         quoted = json.dumps(entity_id)
         info = t["cycling_info"]
         if request:
-            info = ("{% if is_state_attr(" + json.dumps(request) + ", 'mode', 'shadow') %}" + t["cycling_info_shadow"]
+            # 1.4.14: during the stop there is often no other thermostat: that sentence speaks of the Hub alone.
+            info = ("{% if state_attr(" + json.dumps(request) + ", 'demoted') in " + json.dumps(list(STOPS)) + " %}"
+                    + t["cycling_not_now"]
+                    + "{% elif is_state_attr(" + json.dumps(request) + ", 'mode', 'shadow') %}" + t["cycling_info_shadow"]
+                    + "{% elif " + _watching_template(request) + " %}" + t["cycling_not_now"]
                     + "{% else %}" + info + "{% endif %}")
         return {"type": "markdown", "visibility": _known(entity_id), "content": (
             "{% if is_state(" + quoted + ", 'on') %}<ha-icon icon=\"mdi:sync\"></ha-icon> **" + t["short_cycling"]
@@ -3182,20 +3490,23 @@ class RoomDashboard:
 
         The thermostat is the room's own (E32RoomClimate), else the Home Assistant thermostat it follows; the setting
         device is the plan's setpoint entity; the sources are the room's other Home Assistant entities that measure
-        it; the sensor is the one Bluetooth sensor that feeds this room alone. An Off room without any working source
+        it; the sensor is the first Bluetooth or Zigbee thermometer that feeds this room alone, ``sensors`` the others (HA5). An Off room without any working source
         carries ``no_source`` (where to choose one and where to remove the room: Repairs when it has an item for it,
         else the room's screen in the Settings tab), which the card says in one line with two buttons.
         """
         from .device_battery import limit_pct
         from .room_overview import ROOM_V2_CARD_TYPE
+        from .zigbee_devices import is_entity
         room_contacts, room_persons = comfort
-        sensor = next((metrics for sensor_id, metrics in sorted(ble.items()) if in_room.get(sensor_id) == room_id), {})
         plan_room = self._plan_room(heating_hub, room_id) or {}
+        order = [source.get("id") for source in plan_room.get("sources", []) if type(source) is dict]
+        own = sorted((order.index(key) if key in order else len(order), key) for key in ble if in_room.get(key) == room_id)
+        sensors = [{key: ble[one][key] for key in BLE_KEYS if ble[one].get(key)} for _, one in own]
         climate = room.get("thermostat") or self._room_thermostat(room_id)
         setting = plan_room.get("setpoint_entity")
         setting = setting if type(setting) is str and "." in setting else None
         sources = [source["id"] for source in plan_room.get("sources", [])
-                   if type(source) is dict and source.get("type") == "ha" and type(source.get("id")) is str
+                   if is_entity(source) and type(source.get("id")) is str
                    and not source["id"].startswith("climate.") and source["id"] != setting]
         emitter = plan_room.get("emitter")
         card = {"type": ROOM_V2_CARD_TYPE, "entry_id": self.entry_id, "room_id": room_id, "name": name,
@@ -3207,7 +3518,7 @@ class RoomDashboard:
                 # 1.4.13: a room with only directly paired valves has no "Valve position": the card reads the valves from "Valve battery".
                 "valves": room.get("valve_position") or room.get("valve_battery"), "valve_battery": room.get("valve_battery"),
                 "valve_problem": room.get("valve_problem"),
-                "sensor": {key: sensor[key] for key in BLE_KEYS if sensor.get(key)} or None,
+                "sensor": sensors[0] if sensors else None, "sensors": [one for one in sensors[1:] if one],
                 "contacts": list(dict.fromkeys(room_contacts(entry, room_id))) if entry is not None else [],
                 "persons": list(dict.fromkeys(room_persons(entry, room_id))) if entry is not None else [],
                 "sources": list(dict.fromkeys(sources)), "setting_device": setting, "pump": None,
@@ -3229,6 +3540,7 @@ class RoomDashboard:
 
     def _room_has_working_source(self, room_id, heating_hub):
         """Any source of the room that measures now: a Bluetooth sensor with a reading, or an HA entity with a state."""
+        from .zigbee_devices import is_source, works
         plan_room = self._plan_room(heating_hub, room_id)
         if not plan_room:
             return True  # plan not read yet: no hint
@@ -3238,6 +3550,9 @@ class RoomDashboard:
             if source.get("type") == "ble":
                 sensor = heating_hub.ble.get(source.get("id")) or {}
                 if isinstance(sensor.get("temperature"), (int, float)):
+                    return True
+            elif is_source(source.get("id")):
+                if works(heating_hub, source["id"]) is not False:  # not known yet: no hint
                     return True
             elif type(source.get("id")) is str:
                 state = self.hass.states.get(source["id"])
@@ -3252,7 +3567,17 @@ class RoomDashboard:
                 if item.unique_id.startswith(head) and item.unique_id.removeprefix(head) in FLOW_KEYS
                 and item.domain != "number"}  # the design flow is a select (never a 0 °C number)
 
-    def _boiler_sections(self, t, hub, fields, graph, essential, flow_source=None, faults=None):
+    def _own_marks(self, t, essential):
+        """{entity id: the row's name with the mark} of the pipes whose sensor of your own counts now (A3)."""
+        from .own_water import shown
+        registry, marked = er.async_get(self.hass), {}
+        for side, words, key in (("supply", "measured_flow", "flow"), ("return", "measured_return", "return")):
+            if shown(self._heating_hub(), side) is not None and essential(key):
+                entry = registry.async_get(essential(key))  # the row's own name (the owner's, if renamed)
+                marked[essential(key)] = ((entry and (entry.name or entry.original_name)) or t[words]) + " *"
+        return marked
+
+    def _boiler_sections(self, t, hub, fields, graph, essential, flow_source=None, faults=None, water_path=None):
         """The Boiler view (dashboard-spec §5) and what of the boiler belongs on Diagnostics: (sections, the raw
         boiler fields, the thermostat on the bus).
 
@@ -3263,7 +3588,11 @@ class RoomDashboard:
         check and the thermostat on the bus go to Diagnostics. flow_source: the "Water temperature set by" sensor.
         """
         from .boiler_fields import INDEX_BY_NAME, quality
-        now, advice = _boiler_now(t, hub, fields, essential, flow_source, faults), _advice_section(t, hub.get("heating_advice"))
+        from .own_water import is_chosen
+        # 1.4.14: the pipes with a sensor of the owner's, with the entity that shows the value.
+        own = [(t[words], essential(key)) for side, words, key in (("supply", "measured_flow", "flow"),
+               ("return", "measured_return", "return")) if is_chosen(self._heating_hub(), side) and essential(key)]
+        now, advice = _boiler_now(t, hub, fields, essential, flow_source, faults, water_path), _advice_section(t, hub.get("heating_advice"))
         # As the owner's sketch on a wide screen: Now across the whole width (its four figures in one row), the advice
         # as a strip under it, then the other sections side by side (1.4.3: four columns on a monitor, HA-DASHBOARD-
         # ONTWERP-1.4.3 2.1): Today and this week across two (its four small figures in one row, its charts two by
@@ -3276,8 +3605,11 @@ class RoomDashboard:
         # A storage tank has no tapping/keeping-warm split and its own words (1.4.2); _signature follows it.
         from .heating_link import dhw_tank
         tank = dhw_tank(self._heating_hub())
-        sections = [now, advice, _span(_energy_section(t, hub, tank), 2, cards="pairs"),
+        way = _gas_way(self._heating_hub(), self.hass.config_entries.async_get_entry(self.entry_id))
+        sections = [now, advice, _span(_energy_section(t, hub, tank, way), 2, cards="pairs"),
                     _hot_water_section(t, hub, fields, essential, tank)]
+        # A counting sensor of your own carries the mark, as every number of it (A3; _signature follows): graphs and rows.
+        marked = self._own_marks(t, essential)
         raw = thermostat = None
         if fields:
             # Native cards only. Reported selected flow is NOT a controller request,
@@ -3304,6 +3636,7 @@ class RoomDashboard:
                                        ("reported_dhw_target", t["dhw_target"])), fields)) if card]
             for card in graphs:
                 card["visibility"] = _any_known([item["entity"] for item in card["entities"]])
+            _mark_own(graphs, marked)
             last_day = _span(_filled(_section_known([item["entity"] for card in graphs for item in card["entities"]],
                                                     _heading(t["history_24h"], ICONS["history"]), *graphs)), 2,
                              cards="pairs")
@@ -3321,12 +3654,22 @@ class RoomDashboard:
                     cards.insert(reported.index("status"), status)
                 else:
                     cards.insert(sum(key in ("heating", "dhw") for key in reported), status)
+                if faults.get("family"):
+                    from .room_overview import FAULT_CODES_CARD_TYPE
+                    cards.insert(cards.index(status) + 1, {"type": FAULT_CODES_CARD_TYPE, "family": faults["family"]})
                 fault_entities = [faults["fault"], faults["code"], *(entity for entity, name in faults["flags"])]
+            for card in cards:
+                for row in card.get("entities", []):
+                    if type(row) is dict and type(row.get("row")) is dict and row["row"].get("entity") in marked:
+                        row["row"]["name"] = marked[row["row"]["entity"]]
             if reported:
-                cards.insert(1, _note(t, t["boiler_note"], _any_known(groups[reported[0]], hidden)))
+                seen = _any_known(groups[reported[0]], hidden)
+                cards.insert(1, _own_water_note(t, own, seen) if own else _note(t, t["boiler_note"], seen))
+            if own:
+                cards.insert(0, _own_water_card(t, own, water_path))
             values = _filled(_section_known(
                 [entity for key in reported for entity in groups[key]] + fault_entities,
-                _heading(t["boiler_values"], ICONS["boiler"]), *cards, hidden=hidden))
+                _heading(t["boiler_values_own" if own else "boiler_values"], ICONS["boiler"]), *cards, hidden=hidden))
             if values is not None:
                 values["row_span"] = 2  # beside Hot water and the boiler settings, one column (1.4.3)
             # 1.4.3: the values before the last 24 hours, so Home Assistant's dense placement puts them in the column
@@ -3343,9 +3686,10 @@ class RoomDashboard:
             legacy = _section(
                 _heading(t["boiler"], ICONS["boiler"]),
                 _note(t, t["legacy_boiler_note"]),
+                *([_own_water_card(t, own, water_path)] if own else []),
                 graph(t["flow_graph"], (
                     ("boiler_selected_flow_temperature", t["flow_selection"]),
-                    ("boiler_current_flow_temperature", t["current_flow"])), hub),
+                    ("boiler_current_flow_temperature", t["measured_flow" if own else "current_flow"])), hub),
                 graph(t["modulation_graph"], (("boiler_burner_power", t["modulation_series"]),), hub),
                 graph(t["states_graph"], (
                     ("boiler_heating_active", t["state_heating"]),
@@ -3353,6 +3697,7 @@ class RoomDashboard:
                     ("boiler_burner_active", t["state_flame"]),
                     ("boiler_pump_active", t["state_pump"])), hub))
             # A heading and a note alone are no section.
+            _mark_own(legacy["cards"], marked)
             if any(card["type"] not in ("heading", "markdown") for card in legacy["cards"]):
                 sections.append(legacy)
         # Last, so the four-column placement of the sections above stays as designed (BOILER-HISTORY-1): a list of
@@ -3380,7 +3725,8 @@ class RoomDashboard:
             sections.append(_section_known(thermostat, _heading(t["group_thermostat"], ICONS["thermostat"]),
                                            _known_entities_card(thermostat)))
         if valves:
-            sections.append(_valves_section(t, list(valves)))
+            from .e32_devices import valve_labels
+            sections.append(_valves_section(t, list(valves), valve_labels(self._heating_hub(), dashboard_language(self.hass))))
         # The energy and hot water counters: only isolated definition-v2 IDs, no legacy counter aggregates or
         # backfill. Each shows once it has a value; until then one line says why there is none.
         counters = [hub[key + "_v2"] for key in COUNTER_KEYS if key + "_v2" in hub]

@@ -14,19 +14,21 @@
 
    Only Home Assistant is read: the learned overview sensor's ``rooms`` entry of this room (its ``facts``, built in
    learned_overview.py from the same inputs as its sentences) and, at most every 5 minutes and when it changes, the last
-   8 days of the "Warm on time" sensor (history/history_during_period, as the house card reads its day strip). Nothing
-   is polled; nothing talks to the E32. Words: the card's own EN/NL table (the viewer's language); the advice sentences
-   come from the sensor in Home Assistant's language. Design tokens of CONTRACT-1.4.1 §8 on the host, "learned" in
-   --ot-ok; dark from hass.themes.darkMode, else the browser's scheme; times through Home Assistant's locale (the
+   8 days of the "Warm on time" sensor (history/history_during_period), with every row and its attributes: each row
+   names the day it is about (``day``), and two days with the same figure differ in that only. Nothing is polled;
+   nothing talks to the E32. Words: the card's own EN/NL table (the viewer's language); the advice sentences come from
+   the sensor in Home Assistant's language. Design tokens of CONTRACT-1.4.1 §8 on the host, "learned" in --ot-ok; dark
+   from hass.themes.darkMode, else the browser's scheme; times through Home Assistant's locale (the
    cards' shared clock); Material Design Icons inline. */
+import '/emthera/house-card-1.4.14.js';  // the one window of "on time"
 // What a failed call says: its message when that is a sentence (one of ours, in words); a bare code or Python text never.
 const failedSentence = e => { const m = String(e?.message || '').trim(); return /\s/.test(m) && /[.!?]$/.test(m) ? m : ''; };
 const OWN = {
- en: {learned: 'Learned', learning: 'Learning', learning_of: 'Learning · {n} of {m} warm-ups', learning_water: 'Learning · the lowest water temperature',
-  heats_along: 'Heats along', off: 'Off',
+ en: {learned: 'Learned', learning: 'Learning', learning_of: 'Learning · {n} of {m} warm-ups', learning_water: 'Learning · water needed',
+  heats_along: 'Heats along', heat_along: 'Heat along', along_warm: 'Warm enough, not heating along.', off: 'Off',
   warmup_pre: '1 °C in', warmup_caption: 'warming up with water of {flow} °C', warmup_label: 'warming up',
   per_hour: 'per hour', cooling_caption: 'cooling at {out} °C outside', cooling_label: 'cooling',
-  lowest_caption: 'lowest water temperature that warms in time', lowest_label: 'lowest water temperature',
+  lowest_caption: 'water needed to warm up 1 °C', lowest_label: 'water needed',
   free_caption: 'free heat {part} (sun, cooking, people)', free_label: 'free heat',
   reach_caption: 'reaches {t} °C ({days} days)', reach_title: 'reaches {t} °C {pct} % of the time ({days} days)', reach_label: 'reaches {t} °C',
   reach_counting: 'still counting: day {n} of {m}', reach_counting_plain: 'still counting',
@@ -40,14 +42,12 @@ const OWN = {
   still_more: 'Estimate: from {at} it would be {t} °C on time.', held: 'No early start: {why}',
   why: {window_open: 'window open', away: 'away', presence_away: 'nobody home', summer: 'summer mode'},
   off_house: 'Smart warm-up is off: heating starts at {time}', off_room: 'Smart warm-up is off for this room: heating starts at {time}',
-  not_needed: 'Warm enough for {t} °C at {time}; no early start needed', trial: 'While watching only it would start at {at}, so it is {t} °C at {time}',
-  mornings: 'Warm on time, last 7 mornings', on_time: 'on time', within: '{how} (on time)', late: '{d} late', early: '{d} early', no_check: 'no check',
+  off_house_would: 'Smart warm-up is off: heating would start at {time}', off_room_would: 'Smart warm-up is off for this room: heating would start at {time}',
+  still_would: 'Smart warm-up is still learning: for now heating would start at {time}',
+  not_needed: 'Warm enough for {t} °C at {time}; no early start needed', trial: 'While watching only it would start at {at}, so it is {t} °C at {time}', no_request: 'It would start at {at}, so it is {t} °C at {time}',
+  mornings: 'Warm on time, last 7 mornings', dots_key: 'Green is on time, orange is too early or too late, open has no check.', on_time: 'on time', within_late: 'on time ({d} after)', within_early: 'on time ({d} before)', late: '{d} late', early: '{d} early', no_check: 'no check',
   not_warm: 'not warm within 3 h', when_today: 'Today', when_yesterday: 'Yesterday', when_date: 'On {date}',
-  arrival: '{when} warm at {at} ({how}).', arrival_never: '{when} not warm within 3 hours after {at}.',
-  next_earlier: 'Next time it starts a little earlier.', next_later: 'Next time it starts a little later.',
-  next_earlier_min: 'Next time it starts about {n} earlier.', next_later_min: 'Next time it starts about {n} later.',
-  next_earlier_slow: 'Next time it starts a little earlier (at most a quarter of an hour a morning).',
-  next_later_slow: 'Next time it starts a little later (at most a quarter of an hour a morning).',
+  arrival: '{when} warm at {at}, {how}.', arrival_never: '{when} not warm within 3 hours after {at}.',
   lead_collecting: 'Still learning its warm-up time. {n} of its last {m} mornings count; it needs 5 that count.',
   lead_collecting_one: 'Still learning its warm-up time. Its last morning counts; it needs 5 that count.',
   lead_collecting_one_not: 'Still learning its warm-up time. Its last morning did not count; it needs 5 that count.',
@@ -55,6 +55,10 @@ const OWN = {
   lead_collecting_plain: 'Still learning its warm-up time; it needs 5 mornings that count.',
   lead_checking: 'Adjusting its warm-up time. It has 5 mornings that count, but fewer than 4 of them are within a quarter of an hour of the switch time.',
   lead_learned: 'Learned. At least 4 of its last 5 mornings that count were within a quarter of an hour of the switch time.',
+  lead_checking_margin: 'Adjusting its warm-up time. Fewer than 4 of 5 counted mornings were 20 min early to 10 late.',
+  lead_learned_margin: 'Learned. At least 4 of 5 counted mornings were 20 min early to 10 late.',
+  lead_checking_good: 'Adjusting its warm-up time. Fewer than 4 of 5 counted mornings were good.',
+  lead_learned_good: 'Learned. At least 4 of 5 counted mornings were good.',
   lead_held: 'Not learned for now. The Hub is watching its warm-up time.',
   lead_held_evidence: 'Not learned for now. Too few of its recent mornings counted, so the Hub is watching its warm-up time.',
   lead_held_step: 'Not learned for now. The correction moved a lot in one day, so the Hub is watching it.',
@@ -67,11 +71,11 @@ const OWN = {
   none: 'The Hub has not reported what it learned for this room yet.', min: '{n} min', h: '{h} h', h_m: '{h} h {m} min',
   relearn: 'Learn again', relearn_question: 'Clear what the Hub learned for {name}?', relearn_more: 'It learns again by itself; the week program stays.',
   cancel: 'Cancel', relearn_done: 'Cleared: the Hub starts learning {name} again.', failed: 'That did not work: {reason}', failed_plain: 'That did not work. Try again.'},
- nl: {learned: 'Geleerd', learning: 'Leert nog', learning_of: 'Leert nog · {n} van {m} opwarmingen', learning_water: 'Leert nog · de laagste watertemperatuur',
-  heats_along: 'Verwarmt mee', off: 'Uit',
+ nl: {learned: 'Geleerd', learning: 'Leert nog', learning_of: 'Leert nog · {n} van {m} opwarmingen', learning_water: 'Leert nog · water nodig',
+  heats_along: 'Verwarmt mee', heat_along: 'Meeverwarmen', along_warm: 'Warm genoeg, verwarmt niet mee.', off: 'Uit',
   warmup_pre: '1 °C in', warmup_caption: 'opwarmen met water van {flow} °C', warmup_label: 'opwarmen',
   per_hour: 'per uur', cooling_caption: 'afkoelen bij {out} °C buiten', cooling_label: 'afkoelen',
-  lowest_caption: 'laagste watertemperatuur die op tijd warmt', lowest_label: 'laagste watertemperatuur',
+  lowest_caption: 'water nodig om 1 °C op te warmen', lowest_label: 'water nodig',
   free_caption: 'gratis warmte {part} (zon, koken, mensen)', free_label: 'gratis warmte',
   reach_caption: 'haalt {t} °C ({days} dagen)', reach_title: 'haalt {t} °C in {pct} % van de tijd ({days} dagen)', reach_label: 'haalt {t} °C',
   reach_counting: 'nog aan het tellen: dag {n} van {m}', reach_counting_plain: 'nog aan het tellen',
@@ -85,14 +89,12 @@ const OWN = {
   still_more: 'Schatting: vanaf {at} zou het op tijd {t} °C zijn.', held: 'Geen vroege start: {why}',
   why: {window_open: 'raam open', away: 'afwezig', presence_away: 'niemand thuis', summer: 'zomerstand'},
   off_house: 'Slim opwarmen staat uit: verwarmen begint om {time}', off_room: 'Slim opwarmen staat uit voor deze ruimte: verwarmen begint om {time}',
-  not_needed: 'Warm genoeg voor {t} °C om {time}; eerder beginnen is niet nodig', trial: 'Tijdens het meekijken zou het om {at} beginnen, zodat het om {time} {t} °C is',
-  mornings: 'Op tijd warm, laatste 7 ochtenden', on_time: 'op tijd', within: '{how} (op tijd)', late: '{d} te laat', early: '{d} te vroeg', no_check: 'geen controle',
+  off_house_would: 'Slim opwarmen staat uit: verwarmen zou om {time} beginnen', off_room_would: 'Slim opwarmen staat uit voor deze ruimte: verwarmen zou om {time} beginnen',
+  still_would: 'Slim opwarmen leert nog: voorlopig zou verwarmen om {time} beginnen',
+  not_needed: 'Warm genoeg voor {t} °C om {time}; eerder beginnen is niet nodig', trial: 'Tijdens het meekijken zou het om {at} beginnen, zodat het om {time} {t} °C is', no_request: 'Het zou om {at} beginnen, zodat het om {time} {t} °C is',
+  mornings: 'Op tijd warm, laatste 7 ochtenden', dots_key: 'Groen is op tijd, oranje is te vroeg of te laat, leeg is niet gemeten.', on_time: 'op tijd', within_late: 'op tijd ({d} later)', within_early: 'op tijd ({d} eerder)', late: '{d} te laat', early: '{d} te vroeg', no_check: 'geen controle',
   not_warm: 'niet warm binnen 3 uur', when_today: 'Vandaag', when_yesterday: 'Gisteren', when_date: 'Op {date}',
-  arrival: '{when} warm om {at} ({how}).', arrival_never: '{when} niet warm binnen 3 uur na {at}.',
-  next_earlier: 'De volgende keer begint het iets eerder.', next_later: 'De volgende keer begint het iets later.',
-  next_earlier_min: 'De volgende keer begint het ongeveer {n} eerder.', next_later_min: 'De volgende keer begint het ongeveer {n} later.',
-  next_earlier_slow: 'De volgende keer begint het iets eerder (hooguit een kwartier per ochtend).',
-  next_later_slow: 'De volgende keer begint het iets later (hooguit een kwartier per ochtend).',
+  arrival: '{when} warm om {at}, {how}.', arrival_never: '{when} niet warm binnen 3 uur na {at}.',
   lead_collecting: 'Leert zijn opwarmtijd nog. {n} van zijn laatste {m} ochtenden tellen mee; hij heeft er 5 nodig die meetellen.',
   lead_collecting_one: 'Leert zijn opwarmtijd nog. Zijn laatste ochtend telt mee; hij heeft er 5 nodig die meetellen.',
   lead_collecting_one_not: 'Leert zijn opwarmtijd nog. Zijn laatste ochtend telde niet mee; hij heeft er 5 nodig die meetellen.',
@@ -100,6 +102,10 @@ const OWN = {
   lead_collecting_plain: 'Leert zijn opwarmtijd nog; hij heeft 5 ochtenden nodig die meetellen.',
   lead_checking: 'Past zijn opwarmtijd aan. Hij heeft 5 ochtenden die meetellen, maar minder dan 4 daarvan liggen binnen een kwartier van de schakeltijd.',
   lead_learned: 'Geleerd. Minstens 4 van zijn laatste 5 ochtenden die meetellen lagen binnen een kwartier van de schakeltijd.',
+  lead_checking_margin: 'Past zijn opwarmtijd aan. Nog geen 4 van 5 meetellende ochtenden waren 20 min vroeg tot 10 laat.',
+  lead_learned_margin: 'Geleerd. Minstens 4 van 5 meetellende ochtenden waren 20 min vroeg tot 10 laat.',
+  lead_checking_good: 'Past zijn opwarmtijd aan. Nog geen 4 van 5 meetellende ochtenden waren goed.',
+  lead_learned_good: 'Geleerd. Minstens 4 van 5 meetellende ochtenden waren goed.',
   lead_held: 'Voorlopig niet geleerd. De Hub let op zijn opwarmtijd.',
   lead_held_evidence: 'Voorlopig niet geleerd. Te weinig van zijn recente ochtenden telden mee, dus de Hub let op zijn opwarmtijd.',
   lead_held_step: 'Voorlopig niet geleerd. De bijstelling veranderde in één dag flink, dus de Hub let erop.',
@@ -112,12 +118,12 @@ const OWN = {
   none: 'De Hub heeft nog niet gemeld wat hij voor deze ruimte geleerd heeft.', min: '{n} min', h: '{h} u', h_m: '{h} u {m} min',
   relearn: 'Opnieuw leren', relearn_question: 'Wis wat de Hub voor {name} leerde?', relearn_more: 'Het leert vanzelf opnieuw; het weekprogramma blijft.',
   cancel: 'Annuleren', relearn_done: 'Gewist: de Hub begint opnieuw te leren voor {name}.', failed: 'Dat lukte niet: {reason}', failed_plain: 'Dat lukte niet. Probeer het opnieuw.'}};
-// "On time" is the owner's fixed margin: from 20 minutes early up to and including 10 minutes late. The dot and the words
+// "On time" is the owner's fixed margin, defined once for the cards in house-card.js (imported above). The dot and the words
 // said for a morning follow it from onTime() only. (The E32's own correction thresholds, 15 early and 10 late in
 // ArrivalLearner, are another thing: they decide what it learns, not what this card calls on time.)
 // 180 min: not warm within 3 h (ArrivalLearner's cap).
-const ON_TIME_EARLY_MIN = 20, ON_TIME_LATE_MIN = 10, NOT_WARM_MIN = 180;
-const onTime = minutes => minutes >= -ON_TIME_EARLY_MIN && minutes <= ON_TIME_LATE_MIN;
+const NOT_WARM_MIN = 180;
+const onTime = minutes => window.emtheraOnTime(minutes);
 const HISTORY_MS = 5 * 60000, PENDING_MS = 2 * 60000, DAY_MS = 86400000, DAYS = 7;
 // Material Design Icons (v7.4.47, Apache 2.0), inline: no ha-icon.
 const ICON_PATHS = {
@@ -133,7 +139,7 @@ const ICON_PATHS = {
 
 const STYLE = `:host{display:block;
 --ot-space:8px;--ot-radius:12px;--ot-radius-s:8px;--ot-touch:44px;--ot-motion:150ms ease;
---ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:13px;--ot-line-s:18px;
+--ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:14px;--ot-line-s:20px;
 --ot-bg:var(--card-background-color);--ot-fg:var(--primary-text-color);--ot-fg-2:var(--secondary-text-color);
 --ot-line:var(--divider-color);--ot-accent:var(--primary-color);--ot-on-accent:var(--text-primary-color, #fff);
 --ot-heat-ink:#a1500f;--ot-heat-fill:#fbe9db;--ot-along-ink:#886100;--ot-along-fill:#f8efcf;--ot-water-ink:#1f5fa8;--ot-water-fill:#dde9f8;
@@ -167,8 +173,7 @@ border-radius:var(--ot-radius-s);background:var(--ot-raised)}
 .value .pre,.value .unit{font-size:var(--ot-text-s);line-height:var(--ot-line-s);font-weight:400;color:var(--ot-fg-2)}
 .value .num{white-space:nowrap}
 .need{font-size:var(--ot-text-m);line-height:var(--ot-line-m);color:var(--ot-fg-2);overflow-wrap:anywhere}
-.caption{font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:var(--ot-fg-2);overflow:hidden;text-overflow:ellipsis;
-display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.caption{font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:var(--ot-fg-2);overflow-wrap:anywhere;text-wrap:pretty}
 .rows{display:flex;flex-direction:column;border-top:1px solid var(--ot-line)}
 .row{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--ot-line)}
 .row:last-child{border-bottom:0;padding-bottom:0}
@@ -283,12 +288,18 @@ const icon = name => {
  box.append(svg);
  return box;
 };
-// Home Assistant's history of one entity, as [{s: state, t: ms}] by time ("lc"/"lu" in seconds, or ISO texts).
-const changes = rows => (Array.isArray(rows) ? rows : []).map(row => {
- const seconds = numeric(row?.lc) ?? numeric(row?.lu);
- const t = seconds !== null ? seconds * 1000 : Date.parse(row?.last_changed ?? row?.last_updated);
- return {s: row?.s ?? row?.state, t};
-}).filter(c => typeof c.s === 'string' && Number.isFinite(c.t)).sort((a, b) => a.t - b.t);
+// Home Assistant's history of one entity, as [{s: state, t: ms, u: ms, day}] in the order written ("lc"/"lu" in
+// seconds, or ISO texts). t: since when it has this value; u: when this row was written; day: what its attributes name.
+const moment = (seconds, text) => numeric(seconds) !== null ? numeric(seconds) * 1000 : Date.parse(text);
+const changes = rows => (Array.isArray(rows) ? rows : []).map(row => ({s: row?.s ?? row?.state,
+ t: moment(row?.lc ?? row?.lu, row?.last_changed ?? row?.last_updated),
+ u: moment(row?.lu ?? row?.lc, row?.last_updated ?? row?.last_changed), day: (row?.a ?? row?.attributes)?.day}
+)).filter(c => typeof c.s === 'string' && Number.isFinite(c.t)).sort((a, b) => a.u - b.u);
+// The day number (as clockDay gives it) of a "YYYY-MM-DD", or null.
+const namedDay = text => {
+ const ms = typeof text === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(text) ? Date.parse(text) : NaN;
+ return Number.isFinite(ms) ? ms / DAY_MS : null;
+};
 
 class OpenThermostatLearningRoom extends HTMLElement {
  constructor() {
@@ -352,10 +363,12 @@ class OpenThermostatLearningRoom extends HTMLElement {
  refresh() {
   const hass = this._hass, c = this._config, st = this.st(c?.warm_on_time);
   if (!hass || !this.isConnected || !st || typeof hass.callWS !== 'function') return;
-  const now = Date.now(), changed = this._seen !== undefined && this._seen !== st.last_changed;
+  // A new day with the same figure changes its ``day`` only, not last_changed.
+  const mark = st.last_changed + ' ' + st.attributes?.day;
+  const now = Date.now(), changed = this._seen !== undefined && this._seen !== mark;
   if (now - this._pending < PENDING_MS) return;
   if (this._fetched && !(changed && now - this._fetched >= HISTORY_MS) && now - this._fetched < 6 * 3600000) return;
-  this._seen = st.last_changed;
+  this._seen = mark;
   this.readHistory(now);
  }
  async readHistory(now) {
@@ -363,7 +376,7 @@ class OpenThermostatLearningRoom extends HTMLElement {
   this._pending = now;
   try {
    const result = await this._hass.callWS({type: 'history/history_during_period', start_time: new Date(now - (DAYS + 1) * DAY_MS).toISOString(),
-    entity_ids: [id], minimal_response: true, no_attributes: true});
+    entity_ids: [id], significant_changes_only: false, minimal_response: false, no_attributes: false});
    if (gen !== this._gen) return;
    this._history = {list: changes(result?.[id])};
   } catch (e) {
@@ -373,17 +386,20 @@ class OpenThermostatLearningRoom extends HTMLElement {
   this._fetched = Date.now(); this._pending = 0;
   if (this._hass) this.hass = this._hass;
  }
- // The last 7 mornings, oldest first: minutes late (negative: early) or null. A value of "Warm on time yesterday" that
- // came on a day is about the day before it; today's morning is the learned overview's last morning when it is today's.
+ // The last 7 mornings, oldest first: minutes late (negative: early) or null. A value of "Warm on time yesterday" is
+ // about the day its row names (the Hub's own date); a row without one, about the day before it came. The last judged
+ // morning is the learned overview's: its "today" is the day that sensor was written, also just after midnight.
  mornings(facts) {
   const hass = this._hass, today = clockDay(hass, Date.now()), out = Array(DAYS).fill(null);
   const put = (day, value) => { const i = day - (today - DAYS + 1); if (i >= 0 && i < DAYS && value !== null) out[i] = value; };
   const st = this.st(this._config.warm_on_time);
   const list = [...(this._history?.list || [])];
-  if (known(st) && Number.isFinite(Date.parse(st.last_changed))) list.push({s: st.state, t: Date.parse(st.last_changed)});
-  for (const c of list) put(clockDay(hass, c.t) - 1, numeric(c.s));
-  const a = facts?.arrival;
-  if (a && finite(a.minutes_late)) put(a.day === 'today' ? today : a.day === 'yesterday' ? today - 1 : -1, a.minutes_late);
+  if (known(st) && Number.isFinite(Date.parse(st.last_changed)))
+   list.push({s: st.state, t: Date.parse(st.last_changed), day: st.attributes?.day});
+  for (const c of list) put(namedDay(c.day) ?? clockDay(hass, c.t) - 1, numeric(c.s));
+  const a = facts?.arrival, written = Date.parse(this.st(this._config.learned)?.last_updated);
+  const said = Number.isFinite(written) ? clockDay(hass, written) : today;
+  if (a && finite(a.minutes_late)) put(a.day === 'today' ? said : a.day === 'yesterday' ? said - 1 : -1, a.minutes_late);
   return out;
  }
  moreInfo(entity) { if (entity) this.dispatchEvent(new CustomEvent('hass-more-info', {bubbles: true, composed: true, detail: {entityId: entity}})); }
@@ -411,7 +427,7 @@ class OpenThermostatLearningRoom extends HTMLElement {
     const tiles = this.tiles(facts);
     if (tiles) wrap.append(tiles);
     const rows = make('div', {class: 'rows'});
-    for (const row of [this.smartRow(facts), this.morningRow(facts), this.leadRow(facts), this.modelRow(facts), this.adviceRow(facts)]) if (row) rows.append(row);
+    for (const row of [this.smartRow(facts), this.morningRow(facts), this.leadRow(facts), this.adviceRow(facts)]) if (row) rows.append(row);
     if (rows.childElementCount) wrap.append(rows);
    }
   }
@@ -465,7 +481,7 @@ class OpenThermostatLearningRoom extends HTMLElement {
    ready: ['ok', 'check', this.t('learned')],
    timing: ['busy', 'clock-outline', this.t('learning_water')],
    learning: ['busy', 'clock-outline', n < m ? this.t('learning_of', {n: this.number(n), m: this.number(m)}) : this.t('learning')],
-   follow: ['along', 'radiator', this.t('heats_along')],
+   follow: ['along', 'radiator', this.t(facts.quiet ? 'heat_along' : facts.warm ? 'along_warm' : 'heats_along')],
    off: ['rest', 'power', this.t('off')]}[facts.status] || [];
   if (!cls) return null;
   const chip = make('span', {class: 'chip ' + cls, 'data-status': facts.status, title: words});
@@ -550,11 +566,11 @@ class OpenThermostatLearningRoom extends HTMLElement {
   const at = wallClock(this._hass, s.at), time = wallClock(this._hass, s.target_at), t = finite(s.target_c) ? this.number(s.target_c, 1) : '';
   const values = {at, time, t}, why = (OWN[lang(this._hass)].why || {})[s.held_reason];
   const text = make('p', {class: 'text'}), sub = [];
-  if (s.held_reason === 'learning') { text.textContent = this.t('still', values) + '.'; sub.push(this.t('still_more', values)); }
+  if (s.held_reason === 'learning') { text.textContent = this.t(s.would ? 'still_would' : 'still', values) + '.'; sub.push(this.t('still_more', values)); }
   else if (why) text.textContent = this.t('held', {why}) + '.';
-  else if (s.held_reason === 'off' || s.held_reason === 'room_off') text.textContent = this.t(s.held_reason === 'off' ? 'off_house' : 'off_room', values) + '.';
+  else if (s.held_reason === 'off' || s.held_reason === 'room_off') text.textContent = this.t((s.held_reason === 'off' ? 'off_house' : 'off_room') + (s.would ? '_would' : ''), values) + '.';
   else if (s.held_reason === 'not_needed') text.textContent = this.t('not_needed', values) + '.';
-  else if (s.held_reason === 'trial') text.textContent = this.t('trial', values) + '.';
+  else if (s.held_reason === 'trial' || s.held_reason === 'no_request') text.textContent = this.t(s.held_reason, values) + '.';
   else {
    text.textContent = this.t(s.now ? 'now' : 'starts', values);
    if (s.estimate) { text.append(' '); text.append(make('span', {class: 'est', 'data-estimate': ''}, this.t('estimate'))); sub.push(this.t('learns')); }
@@ -562,36 +578,39 @@ class OpenThermostatLearningRoom extends HTMLElement {
   }
   return this.row('smart', 'clock-start', [text, ...sub.map(line => make('p', {class: 'sub'}, line))], this._config.heating_start);
  }
+ // A morning in words, the same everywhere on this card: "on time" at 0, inside the margin the minutes with "(on time)".
+ morningWords(v) {
+  if (v === 0) return this.t('on_time');
+  const d = this.whole(v);
+  if (onTime(v)) return this.t(v > 0 ? 'within_late' : 'within_early', {d});
+  return this.t(v > 0 ? 'late' : 'early', {d});
+ }
  morningRow(facts) {
   if (!this._config.warm_on_time || !this.st(this._config.warm_on_time)) return null;
   const values = this.mornings(facts), a = facts.arrival;
   if (!values.some(v => v !== null) && !a) return null;
-  const hass = this._hass, now = Date.now(), dots = make('div', {class: 'dots', role: 'img'}), said = [];
+  const hass = this._hass, today = clockDay(hass, Date.now()), dots = make('div', {class: 'dots', role: 'img'}), said = [];
   values.forEach((v, i) => {
-   const ms = now - (DAYS - 1 - i) * DAY_MS;
+   // The calendar day of the dot, named from its number (noon UTC): counting back in hours skips a day when the clocks change.
+   const ms = (today - (DAYS - 1 - i) + 0.5) * DAY_MS;
    let wd = '';
-   try { wd = new Date(ms).toLocaleDateString(locale(hass), {weekday: 'narrow', timeZone: clockZone(hass)}); } catch (e) { wd = ''; }
+   try { wd = new Date(ms).toLocaleDateString(locale(hass), {weekday: 'narrow', timeZone: 'UTC'}); } catch (e) { wd = ''; }
    const state = v === null ? 'none' : onTime(v) ? 'ok' : 'off';
-   const how = v === null || v >= NOT_WARM_MIN || v === 0 ? '' : v > 0 ? this.t('late', {d: this.whole(v)}) : this.t('early', {d: this.whole(v)});
-   const words = v === null ? this.t('no_check') : v >= NOT_WARM_MIN ? this.t('not_warm') : v === 0 ? this.t('on_time')
-    : onTime(v) ? this.t('within', {how}) : how;
+   const words = v === null ? this.t('no_check') : v >= NOT_WARM_MIN ? this.t('not_warm') : this.morningWords(v);
    let day = '';
-   try { day = new Date(ms).toLocaleDateString(locale(hass), {weekday: 'short', day: 'numeric', month: 'short', timeZone: clockZone(hass)}); } catch (e) { day = ''; }
+   try { day = new Date(ms).toLocaleDateString(locale(hass), {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC'}); } catch (e) { day = ''; }
    const box = make('span', {class: 'day', title: day + ': ' + words});
    box.append(make('i', {class: 'dot ' + (state === 'none' ? '' : state), 'data-dot': state}), make('span', {class: 'wd', 'aria-hidden': 'true'}, wd));
    dots.append(box);
    said.push(day + ': ' + words);
   });
   dots.setAttribute('aria-label', this.t('mornings') + ': ' + said.join('; '));
-  const parts = [make('p', {class: 'text'}, this.t('mornings')), dots];
+  const parts = [make('p', {class: 'text'}, this.t('mornings')), dots, make('p', {class: 'sub', 'data-dots-key': ''}, this.t('dots_key'))];
   if (a && finite(a.minutes_late) && typeof a.at === 'string') {
    const when = a.day === 'today' ? this.t('when_today') : a.day === 'yesterday' ? this.t('when_yesterday') : this.t('when_date', {date: this.date(a.day)});
    const m = a.minutes_late, at = wallClock(hass, a.at);
-   const line = m >= NOT_WARM_MIN ? this.t('arrival_never', {when, at})
-    : this.t('arrival', {when, at, how: m > 0 ? this.t('late', {d: this.whole(m)}) : m < 0 ? this.t('early', {d: this.whole(m)}) : this.t('on_time')});
-   const next = a.next === 'earlier' || a.next === 'later'
-    ? (finite(a.next_min) ? this.t('next_' + a.next + '_min', {n: this.whole(a.next_min)}) : this.t('next_' + a.next + (a.next_slow === true ? '_slow' : ''))) : '';
-   parts.push(make('p', {class: 'sub', 'data-arrival': ''}, next ? line + ' ' + next : line));
+   const line = m >= NOT_WARM_MIN ? this.t('arrival_never', {when, at}) : this.t('arrival', {when, at, how: this.morningWords(m)});
+   parts.push(make('p', {class: 'sub', 'data-arrival': ''}, line));
   }
   return this.row('mornings', 'calendar-check-outline', parts, this._config.warm_on_time);
  }
@@ -606,10 +625,10 @@ class OpenThermostatLearningRoom extends HTMLElement {
   let key;
   if (g.state === 'collecting') key = n >= 5 || !ok ? 'lead_collecting_plain' : !list.length ? 'lead_collecting_none' : list.length === 1 ? (n ? 'lead_collecting_one' : 'lead_collecting_one_not') : 'lead_collecting';
   else if (g.state === 'held') key = ['evidence', 'step', 'range'].includes(g.reason) ? 'lead_held_' + g.reason : 'lead_held';
-  else if (g.state === 'checking' || g.state === 'learned') key = 'lead_' + g.state;
+  else if (g.state === 'checking' || g.state === 'learned') key = 'lead_' + g.state + (['margin', 'good'].includes(g.rule) ? '_' + g.rule : '');
   else return null;
   const words = list.map((v, i) => {
-   const what = v >= NOT_WARM_MIN ? this.t('lead_never') : v > 0 ? this.t('late', {d: this.whole(v)}) : v < 0 ? this.t('early', {d: this.whole(v)}) : this.t('on_time');
+   const what = v >= NOT_WARM_MIN ? this.t('lead_never') : this.morningWords(v);
    return counts[i] ? what : this.t('lead_not_counted', {what});
   });
   const parts = [make('p', {class: 'text', 'data-lead': g.state}, this.t(key, {n: this.number(n), m: this.number(list.length)}))];
@@ -622,6 +641,7 @@ class OpenThermostatLearningRoom extends HTMLElement {
   try { return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)).toLocaleDateString(locale(this._hass), {day: 'numeric', month: 'short', timeZone: 'UTC'}); }
   catch (e) { return iso; }
  }
+ // Not on the screen while the Hub does not plan the heating (1.4.14, B6.8): modelRow waits until the plan does something.
  modelRow(facts) {
   const model = facts.model;
   if (facts.status === 'follow' || !model || typeof model !== 'object') return null;

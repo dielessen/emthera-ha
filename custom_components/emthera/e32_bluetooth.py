@@ -32,7 +32,7 @@ PROFILE_ENCRYPTIONS = {"shelly_ht_display": ("bthome_v2", "none"), "xiaomi_monit
 # The E32 page's guess from the broadcast name only (bluetooth.js guess()); the owner confirms it.
 GUESSES = ((re.compile(r"^(ATC_|BTE_|BTH|pvvx)", re.I), "pvvx_thermometer", "none"),
            (re.compile(r"^(SBHT|SBBT|Shelly)", re.I), "shelly_ht_display", "bthome_v2"),
-           (re.compile(r"^(LYWSD|MJWSD|MiBeacon)", re.I), "xiaomi_monitor_3", "mibeacon_v4_v5"))
+           (re.compile(r"^(MJWSD|MiBeacon)", re.I), "xiaomi_monitor_3", "mibeacon_v4_v5"))
 # The E32's refusals that have their own message; the rest name the E32's code.
 REFUSALS = {"invalid_device_name": "ble_name_invalid", "bluetooth_storage_full": "ble_storage_full",
             "bluetooth_resources_unavailable": "e32_settings_busy"}
@@ -193,8 +193,8 @@ class BluetoothOptionsSteps:
     def _ble_summary(self):
         from .learned_overview import language
         lang = language(self.hass)
-        words = {"en": ("new name", "will be forgotten", "no changes yet"),
-                 "nl": ("nieuwe naam", "wordt vergeten", "nog geen wijzigingen")}[lang]
+        words = {"en": ("new name", "will be removed", "no changes yet"),
+                 "nl": ("nieuwe naam", "wordt verwijderd", "nog geen wijzigingen")}[lang]
         state = self._ble
         lines = []
         for sensor in state["sensors"]:

@@ -5,13 +5,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please look at the user guide first (docs/USER-GUIDE.md, "Something is not right?"). Everything you post
+        Please look at the manual first (https://emthera.nl/en/manual). Everything you post
         here is public: leave out passwords, Wi-Fi names and addresses.
   - type: input
     id: firmware
     attributes:
-      label: E32 firmware
-      placeholder: v1.2.0-e32v2
+      label: Version of the Hub's software
+      placeholder: v1.4.14
     validations:
       required: true
   - type: input

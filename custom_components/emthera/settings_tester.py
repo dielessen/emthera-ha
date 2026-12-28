@@ -11,8 +11,6 @@ tester_finish, tester_save, tester_restart (back to the start: the files and the
 """
 from __future__ import annotations
 
-from .settings import LIVE, SettingsError, language
-
 
 def _lang(hass, values):
     wanted = values.get("language") if isinstance(values, dict) else None
@@ -156,3 +154,7 @@ ACTIONS = {"tester_state": tester_state, "tester_step": tester_step, "tester_sta
            "tester_photo": tester_photo, "tester_photo_remove": tester_photo_remove, "tester_finish": tester_finish,
            "tester_save": tester_save, "tester_restart": tester_restart, "tester_new_code": tester_new_code,
            "tester_test_page": tester_test_page}
+
+# At the end on purpose: settings.py loads Installation, which reads ACTIONS above. Imported first, this module must
+# already have them (tests_native/test_settings_load_first.py).
+from .settings import LIVE, SettingsError, language  # noqa: E402

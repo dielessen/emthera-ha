@@ -25,7 +25,9 @@ back button work; the panel no longer keeps a screen in ``history.state``):
   pairing form of one device the search heard (``heard``), its save pairs it as the action ``pair`` does;
 - ``sensor/<address>``: one sensor: its own name (a sensor without one is named after its room, ``automatic``), the
   room it measures for (``measures_for``: one plan write makes it that room's first temperature source and takes it
-  out of every other room) and Forget sensor (``forget``);
+  out of every other room) and Remove sensor (``forget``);
+- ``zigbee`` (1.4.14, only on a Hub with Zigbee; read-only): the Zigbee devices paired with the Hub, asked anew. Pairing and the room
+  of a valve are on the Hub's own page (the action ``hub_devices_page``); a thermometer is chosen in a room, as a temperature source;
 - ``shelly``, ``device/<id>`` (remove the device, remove valves) and ``bus`` (read-only).
 
 The Search (``ble.discovery.v1``, E32 1.4.2): the E32 names a requested search on its own (``discovery``:
@@ -82,9 +84,13 @@ CLOCK = time.monotonic  # the clock of SEARCH_SECONDS (a test moves it)
 DISCOVERY_FEATURE = "ble.discovery.v1"
 DISCOVERY_STATES = ("idle", "queued", "running")
 # The screens of the section by address (plan 3.9): the blocks, and one sensor, one heard device, one Shelly device.
-BLOCKS = ("bluetooth", "pair", "shelly", "bus")
+BLOCKS = ("bluetooth", "pair", "shelly", "bus", "zigbee")
 ONE = re.compile(r"(sensor|pair)/([0-9a-f]{12})")
 DEVICE = re.compile(r"device/([A-Za-z0-9][A-Za-z0-9_.:-]{0,63})")
+# 1.4.14: "Details" of a Shelly device (its id) or a Bluetooth sensor (its address), from a Hub of this version on.
+DETAILS = re.compile(r"details/([A-Za-z0-9][A-Za-z0-9_.:-]{0,63})")
+SENSOR_ADDRESS = re.compile(r"[0-9a-f]{12}")
+DETAILS_FROM = (1, 4, 14)
 # The E32's refusals of the panel's actions that Configure never meets, as the panel's codes.
 PANEL_ERRORS = {"duplicate_probe_role": "shelly_probe_role_duplicate", "invalid_probe": "shelly_probe_invalid",
                 "invalid_probe_role": "shelly_probe_invalid", "duplicate_probe": "shelly_probe_invalid",
@@ -97,7 +103,8 @@ BLE_ERRORS = {"invalid_device_name": ("ble_name_invalid", "name"), "bluetooth_st
               "device_settings_too_large": ("ble_full", "base"), "invalid_device_key": ("ble_key_invalid", "bindkey"),
               "unsupported_device_profile": ("ble_profile_invalid", "profile"),
               "invalid_device_encryption": ("ble_encryption_invalid", "encryption"),
-              "bluetooth_scan_not_started": ("ble_scan_not_started", "base")}
+              "bluetooth_scan_not_started": ("ble_scan_not_started", "base"),
+              "radio_updating": ("ble_radio_updating", "base")}
 
 
 def _link(hass, entry):
@@ -306,13 +313,33 @@ def _holder(record, lang, **part):
     return None if found is None else {"name": found[0], "mounted": found[1]}
 
 
-def _shelly_model(record, lang="en"):
+def _shelly_model(record, lang="en", status=None):
+    from .floor_circuits import by_hand, not_switched, pump_only_read, switching
     pumps = {c["pump"].get("device") for c in record["circuits"] if type(c.get("pump")) is dict}
     devices = []
     for device in record["devices"]:
         item = {"n": device["n"], "id": device["id"], "kind": device["kind"], "ip": device["ip"],
                 "label": device.get("label") or "", "pump": device["n"] in pumps}
+        # The screen says "switches" only while the Hub switches (floor_circuits.not_switched and .switching).
+        if device["kind"] == "switch":
+            if why := not_switched(record, device["n"], status):
+                item["not_switched"] = why
+            else:
+                item["switching"] = switching(device["n"], status)
+            if hand := by_hand(device["n"], status):
+                item["manual"] = hand
+            # The first circuit that has the plug says what it is, as on the Hub's page.
+            first = next((c for c in record["circuits"] if type(c.get("pump")) is dict and c["pump"].get("device") == device["n"]), None)
+            if first is not None and first.get("kind") != "floor":
+                item["old_group"] = True
         if (found := _holder(record, lang, pump=device["n"])) is not None:
+            # The Hub may not switch this pump (pump control off): the screen says it only reads the plug.
+            if pump_only_read(record, device["n"]):
+                found["control"] = False
+            # A plug that switches the pump off by itself when the Hub drops out (the Hub's second sentence).
+            if any(type(c.get("pump")) is dict and c["pump"].get("device") == device["n"] and c["pump"].get("rest") == "off"
+                   for c in record["circuits"]):
+                item["rest_off"] = True
             item["holder"] = found
         if device["kind"] == "gateway":
             item["valves"] = [{"id": v["id"], "name": v.get("name") or "",
@@ -406,9 +433,9 @@ async def _devices(hass, entry, bluetooth=True, shelly=True):
     return link, sensors, record, status, ble
 
 
-def _shelly_part(record, lang="en"):
+def _shelly_part(record, lang="en", status=None):
     from .e32_devices import MAX_DEVICES, MAX_VALVES
-    return None if record is None else {"devices": _shelly_model(record, lang), "max_devices": MAX_DEVICES,
+    return None if record is None else {"devices": _shelly_model(record, lang, status), "max_devices": MAX_DEVICES,
                                         "max_valves": MAX_VALVES}
 
 
@@ -417,10 +444,31 @@ def _nearby(value):
     return decode_nearby(value) if value is not None else None
 
 
+def _zigbee_live(hass, entry):
+    """{"zigbee": {"state", "devices"}} as the Hub said it last; {} on a Hub without Zigbee: the screens are what they were."""
+    from .zigbee_devices import panel_devices
+    hub = _hub(hass, entry)
+    found = panel_devices(hass, entry, hub, {room["id"]: _room_name(room) for room in _plan_rooms(hub)}, _lang(hass))
+    return {} if found is None else {"zigbee": found}
+
+
+async def _read_zigbee(hass, entry):
+    """The screen Zigbee: asked anew, for what was just done on the Hub's page; what the Hub said last when it does not answer now."""
+    from .controller_link import ControllerLinkError
+    from .zigbee_devices import note_answer
+    link, hub = _link(hass, entry), _hub(hass, entry)
+    try:
+        note_answer(hub, await link.async_call(lambda client: client.async_radio_devices()))
+    except ControllerLinkError as err:
+        if hub.zigbee_supported is None:
+            raise _failure(err) from None
+    return {"screen": "zigbee", "live": {**_zigbee_live(hass, entry), "battery_limit": _battery_limit(entry)}}
+
+
 async def _read_devices(hass, entry):
     _link_, sensors, record, status, ble = await _devices(hass, entry)
-    return {"bluetooth": sensors, "shelly": _shelly_part(record, _lang(hass)),
-            "live": {"bluetooth": _ble_live(hass, entry, sensors or [], _nearby(ble)),
+    return {"bluetooth": sensors, "shelly": _shelly_part(record, _lang(hass), status),
+            "live": {"bluetooth": _ble_live(hass, entry, sensors or [], _nearby(ble)), **_zigbee_live(hass, entry),
                      "shelly": _shelly_live(hass, entry, status), "bus": _bus(hass, entry),
                      "batteries": _batteries_line(hass, entry)}}
 
@@ -441,6 +489,84 @@ def _address(item):
     raise SettingsError("unknown_section")
 
 
+def _has_details(hass, entry):
+    """True when the Hub is new enough to tell about its devices (1.4.14); an older one gets no "Details" line."""
+    from .floor_circuits import _VERSION
+    version = getattr(_hub(hass, entry), "firmware_version", None)
+    found = _VERSION.fullmatch(version) if type(version) is str else None
+    return found is not None and tuple(int(x) for x in found.groups()[:3]) >= DETAILS_FROM
+
+
+def _known(**facts):
+    """The facts that are known: no row for what the Hub does not tell."""
+    return {key: value for key, value in facts.items() if value is not None and value != ""}
+
+
+def _of(rows, key, wanted):
+    return next((row for row in rows or [] if type(row) is dict and row.get(key) == wanted), {})
+
+
+def _typed(value, *types):
+    return value if type(value) in types else None
+
+
+async def _read_details(hass, entry, arg):
+    """What "Details" shows of one Shelly device (``arg`` its id) or Bluetooth sensor (its address), as the Hub's page
+    Devices tells it (1.4.14). Read only when the line is opened; nothing becomes an entity."""
+    from .controller_link import ControllerLinkError
+    from .e32_devices import decode_record
+    link = _link(hass, entry)
+    sensor = SENSOR_ADDRESS.fullmatch(arg) is not None
+
+    async def read(client):
+        if sensor:
+            value, _tag = await client.async_bluetooth()
+            return value
+        record = await client.async_shelly()
+        status = await client.async_shelly_status()
+        try:
+            details = await client.async_shelly_details()
+        except ControllerLinkError as err:
+            if str(err) != "controller_update_required":
+                raise
+            details = None
+        return record, status, details
+
+    try:
+        answer = await link.async_call(read)
+    except ControllerLinkError as err:
+        raise _failure(err) from None
+    valves = {}
+    if sensor:
+        row = _of(answer.get("devices") if type(answer) is dict else None, "address", arg)
+        facts = _known(profile=_typed(row.get("profile"), str), software=_typed(row.get("software"), str),
+                       rssi=_typed(row.get("rssi"), int))
+    else:
+        record, status, details = answer
+        record = decode_record(record) or {"devices": []}
+        device = _of(record["devices"], "id", arg)
+        n = device.get("n")
+        state = _of((status or {}).get("devices"), "n", n)
+        more = _of((details or {}).get("devices"), "n", n)
+        facts = {} if not device else _known(
+            brand=_typed(more.get("brand"), str), type=_typed(more.get("type"), str),
+            software=_typed(state.get("ver"), str), device_id=device.get("id"),
+            webhooks=_typed(state.get("webhooks"), str), stored=device.get("password") is True,
+            answers_from=_typed(state.get("other_device"), str),
+            restarts=None if device.get("kind") == "probes" else _typed(state.get("restarts"), int),
+            last_problem=_typed(state.get("error"), str))
+        for valve in (device.get("valves") or []) if device.get("kind") == "gateway" else []:
+            number = valve.get("id") if type(valve) is dict else None
+            heard, told = _of(state.get("valves"), "id", number), _of(more.get("valves"), "id", number)
+            own = told.get("settings") if type(told.get("settings")) is dict else {}
+            valves[str(number)] = _known(
+                software=_typed(told.get("ver"), str), rssi=_typed(heard.get("rssi"), int, float),
+                age_s=_typed(heard.get("age_s"), int, float),
+                **{key: _typed(own.get(key), bool) for key in ("enable", "power_save", "silent_mode", "lock")},
+                offset_c=_typed(own.get("offset_c"), int, float))
+    return {"screen": "details", "live": {"facts": facts, "valves": valves}}
+
+
 async def _read_item(hass, entry, item):
     """The model of one block screen (plan 3.9): only what that screen shows, so its token moves only with it."""
     from .e32_bluetooth import MAX_SENSORS, guess
@@ -449,12 +575,16 @@ async def _read_item(hass, entry, item):
     if screen == "bus":
         _link(hass, entry)
         return {"screen": "bus", "live": {"bus": _bus(hass, entry)}}
+    if screen == "zigbee":
+        return await _read_zigbee(hass, entry)
     if screen in ("shelly", "device"):
         _link_, _sensors, record, status, _ble = await _devices(hass, entry, bluetooth=False)
         live = {"shelly": _shelly_live(hass, entry, status)}
         if screen == "shelly":
-            return {"screen": "shelly", "shelly": _shelly_part(record, _lang(hass)), "live": live}
-        device = next((d for d in _shelly_model(record, _lang(hass)) if d["id"] == arg), None) if record is not None else None
+            return {"screen": "shelly", "shelly": _shelly_part(record, _lang(hass), status), "live": live}
+        device = next((d for d in _shelly_model(record, _lang(hass), status) if d["id"] == arg), None) if record is not None else None
+        if _has_details(hass, entry):
+            live["more"] = True
         shown = {"screen": "device", "id": arg, "supported": record is not None, "device": device,
                  "max_valves": MAX_VALVES, "live": live}
         return {**shown, "new_place": True} if _new_place(hass, entry, record) else shown  # F-2a: nothing added before
@@ -482,7 +612,8 @@ async def _read_item(hass, entry, item):
     return {"screen": "sensor", "address": arg, "profile": sensor["profile"], "encryption": sensor["encryption"],
             "own_name": sensor["name"], "rooms": [{"id": room["id"], "name": _room_name(room)} for room in rooms],
             "measures_for": facts["measures_for"],
-            "live": {**facts, "ids_stale": _ids_stale(hass, entry, arg), "battery_limit": _battery_limit(entry)}}
+            "live": {**facts, "ids_stale": _ids_stale(hass, entry, arg), "battery_limit": _battery_limit(entry),
+                     **({"more": True} if _has_details(hass, entry) else {})}}
 
 
 def _battery_limit(entry):
@@ -583,7 +714,7 @@ async def _assign(hass, entry, address, room_id):
 
 
 async def _save_sensor(hass, entry, item, address, values):
-    """One sensor's screen: Forget sensor (``ble_forget:<address>`` as on the list, or ``forget``), the room it measures for (``measures_for``: a room id, ""
+    """One sensor's screen: Remove sensor (``ble_forget:<address>`` as on the list, or ``forget``), the room it measures for (``measures_for``: a room id, ""
     or None for no room) and its own name (``name``; the automatic name sent as it is becomes its own). The plan
     first, then the name (the E32 restarts about 30 s after a Bluetooth save)."""
     from .e32_bluetooth import valid_name
@@ -1109,7 +1240,13 @@ async def _action_valve_rename(hass, entry, item, values):
     return {"saved": True, "name": name}
 
 
-ACTIONS = {"scan": _action_scan, "scan_result": _action_scan_result, "pair": _action_pair,
+async def _action_hub_page(hass, entry, item, values):
+    """The Hub's page Devices, for "Open the Hub" on the screen Zigbee (the room screen's own action)."""
+    from .settings_rooms import _hub_devices_page
+    return await _hub_devices_page(hass, entry, item, values)
+
+
+ACTIONS = {"hub_devices_page": _action_hub_page, "scan": _action_scan, "scan_result": _action_scan_result, "pair": _action_pair,
            "pill_roles": _action_pill_roles, "set_pill_roles": _action_set_pill_roles,
            "gateway_scan": _action_gateway_scan, "gateway_scan_result": _action_gateway_scan_result,
            "shelly_rename": _action_shelly_rename, "valve_rename": _action_valve_rename}
@@ -1127,6 +1264,8 @@ async def read_devices(hass, entry, item=None):
         return await _read_valve_add(hass, entry)
     if item == "batteries":
         return _read_batteries(hass, entry)
+    if type(item) is str and (found := DETAILS.fullmatch(item)) is not None:
+        return await _read_details(hass, entry, found.group(1))
     return await _read_item(hass, entry, item)
 
 

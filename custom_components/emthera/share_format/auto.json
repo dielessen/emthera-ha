@@ -1,6 +1,6 @@
 {
  "format": "boiler-share 2 rules for the way in auto",
- "version": 1,
+ "version": 2,
  "base_table": 1,
  "about": "The rules for a report that came in by itself (via auto): the Hub sent the material after ONE permission and our own computer made the report. They sit beside completeness.json (the table that the Hub's own page also serves, byte for byte, so it stays as it is; its version is `base_table`) and are applied by auto.py: a report that came in by itself (1) never needs the three moment buttons, (2) does not need the typed display answer to reach level read, and then says in a machine-readable way that the independent display check is missing (owner decision 4, NOT answered yet: the switch TYPED_DISPLAY_NEEDED_FOR_AUTO in auto.py, default not needed), (3) can never rise above level read by a program, (4) carries the user's own pick of the boiler as data only: it never changes a level. `version` goes up with every change of these rules or their words.",
  "cap": "read",
@@ -63,12 +63,12 @@
    "nl": "Je hoeft niets te doen: je Hub gaat vanzelf door."
   },
   "keep": {
-   "en": "How long we keep it: we delete what your Hub sent as soon as we have processed it, and at the latest 30 days after it reached us. What is left cannot be traced to you.",
-   "nl": "Hoe lang we het bewaren: wat je Hub stuurde, wissen we zodra we het hebben verwerkt, en uiterlijk 30 dagen nadat het bij ons aankwam. Wat overblijft, is niet naar jou terug te leiden."
+   "en": "How long we keep it: our server deletes a boiler message after 30 days. On our computer we delete it after 21 days, only if someone starts that. So it can stay there longer than 30 days.\n\nWe keep one line per boiler message, with no end date. With OpenTherm, we delete your boiler's answers after a year. That happens when we start the tidy-up, so it can be later. We keep the reports until you ask us to delete them.",
+   "nl": "Hoe lang we het bewaren: onze server wist een ketelbericht na 30 dagen. Op onze computer wissen we het na 21 dagen, maar alleen als iemand dat start. Daar kan het dus langer blijven dan 30 dagen.\n\nVan elk ketelbericht houden we een regel zonder einddatum. Bij OpenTherm wissen we de antwoorden van je ketel na een jaar. Dat gebeurt als wij het opruimen starten, dus het kan later zijn. De verslagen bewaren we tot je ze laat wissen."
   },
   "delete": {
-   "en": "You can switch the sharing off in your Hub at any time. To have what you shared deleted, choose \"Delete what I shared\" in your Hub.",
-   "nl": "Je kunt het delen op elk moment in je Hub uitzetten. Wil je dat wat je deelde wordt gewist, kies dan in je Hub \"Wis wat ik heb gedeeld\"."
+   "en": "You can switch off and delete, except during the boiler test. Choose \"Delete what I shared\" in your Hub, which also stops sharing. If you use the button, a line with check numbers and the date remains. That line has no end date.",
+   "nl": "Je kunt delen uitzetten en wissen, behalve tijdens de keteltest. Kies in je Hub \"Wis wat ik heb gedeeld\", dat zet delen ook uit. Wis je met de knop, dan blijft er een regel met controlegetallen en de datum. Die regel heeft geen einddatum."
   },
   "words": {
    "en": {"heating": "heating", "hot_water": "hot water", "length": "enough recording time"},

@@ -103,6 +103,8 @@ def _walk(p, path, v, node, depth):
     elif kind == "int":
         if type(v) is not int or not node["min"] <= v <= node["max"]:
             p.add(path, "range", f"must be a whole number from {node['min']} to {node['max']}" + (" or null" if node.get("null") else ""))
+        elif v % node.get("step", 1):
+            p.add(path, "range", f"must be a multiple of {node['step']}")
     elif kind == "num":
         if type(v) not in (int, float) or not node["min"] <= v <= node["max"]:
             p.add(path, "range", f"must be a number from {node['min']} to {node['max']}")
@@ -117,6 +119,9 @@ def _walk(p, path, v, node, depth):
             p.add(path, "pattern", "unexpected value")
         elif fmt.NETWORK.search(v):
             p.add(path, "network_like", "a text looks like an address, a name or free text")
+    elif kind == "code":        # a code of the boiler's display as the Hub reads it: at most three printable characters, a blank is one (" --", "0H "); too short to say more
+        if type(v) is not str or not re.fullmatch(node["pattern"], v):
+            p.add(path, "pattern", "unexpected value")
     elif kind == "phrase":      # a few plain words (the user's own typed boiler): bounded, plain characters, nothing that looks like an address
         if type(v) is not str or not re.fullmatch(node["pattern"], v):
             p.add(path, "pattern", "unexpected value")

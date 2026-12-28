@@ -632,6 +632,20 @@ def failure_cause(texts, last):
     return cause
 
 
+def reads_only(hass, entry):
+    """An EMS+ boiler: the Hub reads its settings and never changes them (only classic EMS has the way, 1.4.14). The live
+    word is the boiler fields' profile (the Hub page's own, /status protocol_profile); the recognised family while the
+    fields say nothing yet."""
+    state = hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
+    client = getattr(state.get("v1_connection"), "client", None) or state.get("boiler_source")
+    profile = getattr(getattr(client, "boiler_fields", None), "profile", "unknown")
+    if profile != "unknown":
+        return profile == "plus_observed"
+    from .boiler_capabilities import current
+    doc = current(hass, entry.entry_id)
+    return bool(doc) and doc["family"] == "plus"
+
+
 def boiler_value(hass, entry, setting):
     """The value of a setting in the boiler fields (as the E32 table counts it), or None."""
     from .boiler_fields import INDEX_BY_NAME, spec
@@ -690,6 +704,8 @@ async def async_write_verified(hass, entry, setting, value):
         return texts.get("refusal_" + err.error, texts.get("refusal_other", "the Hub refused it"))
     except ControllerLinkError as err:
         log_failure("boiler_setting_refused", err)
+        if str(err) == "controller_no_own_password":
+            return texts.get("reason_no_own_password", "the Hub has no password of its own")
         return texts.get("reason_unreachable", "the Hub could not be reached")
 
 

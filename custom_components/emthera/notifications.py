@@ -1,6 +1,7 @@
 """Notifications per room and for the house, on the phones of the people of the house (1.1.1).
 
-Configure → Notifications. Nothing is on until the owner switches a room (or the house) on. A room's
+Configure → Notifications. While nothing was ever saved there only the house message about a boiler fault is on
+(EISEN-KETEL-IN-STORING-1414 A6); everything else waits until the owner switches it on. A room's
 messages go to its own recipients (1.4.2: ``notifications.rooms[<room id>].recipients``, chosen on the room's screen
 in the settings panel, apart from the persons used for presence): a list is exactly those people, an empty list is
 nobody (the message shows in Home Assistant only), and a room that never had a list sends to everyone who has a phone
@@ -34,6 +35,10 @@ and nobody has the tick, a house message shows in Home Assistant instead, as for
 Two groups: the problems
 
 
+* ``boiler_stop``: the Hub stopped controlling the boiler and does not begin again by itself (boiler_stop_why: the EMS+
+  route's stop, another thermostat, the boiler that kept burning, the address lock once it waits for "Control again" or
+  kept the Hub from controlling for STOP_LOCK_SECONDS), under the tick of ``boiler_fault``; one message while it stays
+  stopped, also when its reason changes (only the notice in Home Assistant then gets the new words);
 * ``boiler_fault``: the boiler's display code is a fault (display_codes.FAULTS: the severity of its row in
   the boiler's table; the unconfirmed 0P is never one), for FAULT_SECONDS; an OpenTherm boiler's fault flag (1.4.10,
   ot_fault: with its maker's fault code when it gives one);
@@ -108,6 +113,7 @@ from .boiler_history import WINDOW_SECONDS as HISTORY_WINDOW_SECONDS
 from .const import DOMAIN
 from .device_battery import DEFAULT_LIMIT, KINDS as BATTERY_KINDS, STALE_S, is_low, recovered
 from .heating_problem import ACTIVE_WARNING_SECONDS, ProblemTracker
+from .hub_controls import hub_controls_boiler, hub_stopped
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -122,8 +128,10 @@ ROOM_KINDS = ("window", "cold", "sensor", "battery")
 HOUSE_PROBLEMS = ("boiler_fault", "e32_offline", "awaiting_confirmation", "frost", "pressure_low")
 HOUSE_MAINTENANCE = ("maintenance", "update", "backup", "plan_ready", "season")
 HOUSE_KINDS = HOUSE_PROBLEMS + HOUSE_MAINTENANCE
+# 1.4.14: "the Hub is ready to plan the heating" never comes while the Hub does not plan: not offered to choose.
+HOUSE_SHOWN = tuple(kind for kind in HOUSE_MAINTENANCE if kind != "plan_ready")
 # Message kinds that follow the tick of another kind (its key's first part -> the tick).
-FOLLOWS = {"e32_back": "e32_offline", "update_ha": "update"}
+FOLLOWS = {"e32_back": "e32_offline", "update_ha": "update", "boiler_stop": "boiler_fault"}
 # Only for the people of the room who are home now; the others go to them home or not.
 HOME_ONLY = frozenset({"window", "cold"})
 # The heating problems (heating_problem.ProblemTracker) that are a message here: problem id -> kind.
@@ -136,6 +144,7 @@ BATTERY_SECONDS = 30 * 60
 BATTERY_REPEAT_S = 7 * 24 * 3600  # once more while it stays low
 FROST_SECONDS = 10 * 60
 MAINTENANCE_SECONDS = 10 * 60
+STOP_LOCK_SECONDS = 30 * 60  # the address lock is a stop once it kept the Hub from controlling this long at a stretch
 FAULT_SECONDS = ACTIVE_WARNING_SECONDS  # the heating problem sensor's hold for a warning of the boiler route
 # An announced fault code that comes back within this window of leaving is the same episode; it ends once it has stayed
 # away this long (NOTIFY-FIX-2 round 3, G4). The same rule as the history of boiler messages, so the figure is read
@@ -175,7 +184,7 @@ NOT_RUNNING = f"{DOMAIN}_notifier_not_running"
 #   plan: the Hub's heating plan (heating_plan.plan_state: none reported is not "no longer ready").
 KIND_INPUTS = {
     "window": ("hub",), "cold": ("hub",), "sensor": ("hub", "problems"), "battery": ("hub", "batteries"),
-    "boiler_fault": ("display_code",), "e32_offline": ("problems",), "e32_back": ("problems",),
+    "boiler_fault": ("display_code",), "boiler_stop": ("hub",), "e32_offline": ("problems",), "e32_back": ("problems",),
     "awaiting_confirmation": ("hub", "problems"), "frost": ("hub",), "pressure_low": ("problems", "pressure"),
     "maintenance": ("maintenance",), "update": ("updates", "firmware_update"),
     "update_ha": ("updates", "integration_update"), "backup": ("backup",), "plan_ready": ("hub", "plan"),
@@ -201,6 +210,7 @@ READ_WORDS = {"problems": "the heating problems", "batteries": "the batteries", 
 # device of a room that stopped reporting (kind sensor with a device).
 KIND_WORDS = {"window": "window open", "cold": "room stays cold", "sensor": "no measurement",
               "silent": "device stopped reporting", "battery": "battery low", "boiler_fault": "boiler fault",
+              "boiler_stop": "Hub stopped controlling",
               "e32_offline": "Hub not reporting", "e32_back": "Hub is back",
               "awaiting_confirmation": "waiting for your confirmation", "frost": "a room below 8 °C",
               "pressure_low": "water pressure low", "maintenance": "boiler maintenance", "update": "new Hub software",
@@ -257,6 +267,7 @@ TITLE = {
         "battery": "Battery low in {room}",
         "silent": "{device} stopped reporting",
         "boiler_fault": "Boiler fault {display_code}",
+        "boiler_stop": "The Hub stopped controlling your boiler",
         "e32_back": "The Hub is back",
         "awaiting_confirmation": "The Hub waits for your confirmation",
         "frost": "A room is below 8 °C",
@@ -265,7 +276,7 @@ TITLE = {
         "update": "New Hub software {version}",
         "update_ha": "New Emthera version {version}",
         "backup": "No recent backup of the Hub settings",
-        "plan_ready": "The Hub is ready to plan",
+        "plan_ready": "The Hub can control by its own plan",
         "season": "Summer mode",
     },
     "nl": {
@@ -275,6 +286,7 @@ TITLE = {
         "battery": "Batterij bijna leeg in {room}",
         "silent": "{device} meldt niets meer",
         "boiler_fault": "Ketelstoring {display_code}",
+        "boiler_stop": "De Hub is gestopt met regelen",
         "e32_back": "De Hub is weer bereikbaar",
         "awaiting_confirmation": "De Hub wacht op je bevestiging",
         "frost": "Een ruimte is onder 8 °C",
@@ -283,7 +295,7 @@ TITLE = {
         "update": "Nieuwe Hub-software {version}",
         "update_ha": "Nieuwe versie van Emthera {version}",
         "backup": "Geen recente back-up van de Hub-instellingen",
-        "plan_ready": "De Hub is klaar om te plannen",
+        "plan_ready": "De Hub kan volgens zijn plan regelen",
         "season": "Zomerstand",
     },
 }
@@ -302,7 +314,7 @@ TEXT = {
                          "keeps working.",
         "battery_contact": "The battery of the window or door contact {device} in {room} {level}. Replace it soon, so "
                            "the heating keeps pausing while a window or door is open.",
-        "battery_setting_device": "The battery of the setting device {device} in {room} {level}. Replace it soon, so "
+        "battery_setting_device": "The battery of {device} in {room} {level}. Replace it soon, so "
                                   "you can keep setting the room's temperature with it.",
         "battery_temperature_source": "The battery of the thermometer {device} in {room} {level}. Replace it soon, so "
                                       "the room keeps its temperature measurement.",
@@ -315,7 +327,7 @@ TEXT = {
                         "probably empty.",
         "silent_contact": "The window or door contact {device} in {room} has not reported for 24 hours, so its "
                           "battery is probably empty.",
-        "silent_setting_device": "The setting device {device} in {room} has not reported for 24 hours, so its battery "
+        "silent_setting_device": "{device}, which you set {room} with, has not reported for 24 hours, so its battery "
                                  "is probably empty.",
         "silent_temperature_source": "The thermometer {device} in {room} has not reported for 24 hours, so its "
                                      "battery is probably empty.",
@@ -324,19 +336,34 @@ TEXT = {
         "boiler_fault": "The boiler reports a fault, code {display_code}: {meaning}",
         # 1.4.10: an OpenTherm boiler, with or without its maker's fault code; there is no list of those codes.
         "boiler_fault_ot": "The boiler reports a fault.",
-        "boiler_fault_ot_code": "The boiler reports a fault, fault code {display_code}. What that code means is on the "
-                                "boiler or in the boiler's manual.",
+        "boiler_fault_ot_code": "The boiler reports a fault, number from the boiler: {display_code}. Look at the "
+                                "boiler's display.",
+        # EISEN-KETEL-IN-STORING-1414: in place of the sentences above while the boiler is not heating and the Hub asks for heat.
+        "boiler_fault_cold": "Your boiler has a fault and is not heating your home now.",
+        "boiler_fault_cold_ot_code": "Your boiler has a fault and is not heating your home now. Look at the boiler's "
+                                     "display.",
+        # KLEIN-8 punt 1 and 5: the Hub stopped controlling (boiler_stop_why); all but the last sentence are the screens' own.
+        "boiler_stop_foreign": "The Hub has stopped, because another thermostat also asked your boiler for heat. The Hub "
+                               "is not heating your house now. Open Emthera to see what you can do.",
+        "boiler_stop_readback": "The Hub has stopped, because your boiler twice did not do what the Hub asked. The Hub "
+                                "is not heating your house now. Open Emthera to see what you can do.",
+        "boiler_stop_address": "Another device on your boiler uses the same address as the Hub. So the Hub asks your boiler "
+                               "for no heat now. Not even if it gets colder than 8 °C in the house.\n\nOpen Emthera to see "
+                               "what you can do.",
+        "boiler_stop_kept_burning": "Your boiler kept burning while the Hub asked for no heat. The Hub asks the boiler for "
+                                    "nothing, even if a room drops below 8 °C.\n\nIs the boiler still burning? Then switch "
+                                    "it off on the boiler itself, or pull its plug out of the socket.\n\nOpen Emthera to see what you can do.",
         "e32_back": "The Hub is reachable again and sends its values to Home Assistant.",
         "frost": "A room has cooled below 8 °C, so the Hub asks the boiler for heat. Check for an open window "
                  "and that the heating works.",
         # R13 A4: the request for 8 °C stands, but the boiler is sent nothing (the lock, no answer, waiting for the confirmation).
         "frost_unsent": "A room has cooled below 8 °C, and the Hub is not asking your boiler for heat now. Open the Hub "
-                        "page; it tells you what you can do.",
-        "maintenance": "Your boiler asks for maintenance ({display_code}). Make an appointment with your installer.",
-        "maintenance_ot": "Your boiler asks for maintenance. Make an appointment with your installer.",
+                        "page. It tells you what you can do.",
+        "maintenance": "Your boiler asks for service ({display_code}). Make an appointment with your installer.",
+        "maintenance_ot": "Your boiler asks for service. Make an appointment with your installer.",
         "update": "A new version of the Hub software is available ({version}). Install it from Settings > Updates "
-                  "when it suits you; the Hub keeps controlling the boiler afterwards and asks you "
-                  "again only if the boiler, the way it talks to it or the takeover rules changed.",
+                  "when it suits you.\n\nThe Hub keeps controlling the boiler afterwards. It asks you "
+                  "to confirm again only if the boiler, the connection or the conditions changed.",
         "update_ha": "A new version of the Emthera integration is available ({version}). Install it from "
                      "the Marketplace (Settings > Updates) when it suits you.",
         "backup": "Home Assistant could not back up the Hub settings for more than 3 days (last backup: {last}). "
@@ -361,7 +388,7 @@ TEXT = {
                          "blijft de kraan werken.",
         "battery_contact": "De batterij van het raam- of deurcontact {device} in {room} {level}. Vervang hem "
                            "binnenkort, dan blijft de verwarming pauzeren als er een raam of deur openstaat.",
-        "battery_setting_device": "De batterij van het instelapparaat {device} in {room} {level}. Vervang hem "
+        "battery_setting_device": "De batterij van {device} in {room} {level}. Vervang hem "
                                   "binnenkort, dan kun je de temperatuur van de ruimte ermee blijven instellen.",
         "battery_temperature_source": "De batterij van de thermometer {device} in {room} {level}. Vervang hem "
                                       "binnenkort, dan blijft de ruimte haar temperatuur meten.",
@@ -373,7 +400,7 @@ TEXT = {
                         "leeg.",
         "silent_contact": "Het raam- of deurcontact {device} in {room} meldt al 24 uur niets, dus de batterij is "
                           "waarschijnlijk leeg.",
-        "silent_setting_device": "Het instelapparaat {device} in {room} meldt al 24 uur niets, dus de batterij is "
+        "silent_setting_device": "{device}, waarmee je {room} instelt, meldt al 24 uur niets, dus de batterij is "
                                  "waarschijnlijk leeg.",
         "silent_temperature_source": "De thermometer {device} in {room} meldt al 24 uur niets, dus de batterij is "
                                      "waarschijnlijk leeg.",
@@ -381,18 +408,31 @@ TEXT = {
                           "leeg.",
         "boiler_fault": "De ketel meldt een storing, code {display_code}: {meaning}",
         "boiler_fault_ot": "De ketel meldt een storing.",
-        "boiler_fault_ot_code": "De ketel meldt een storing, storingscode {display_code}. Wat die code betekent, staat "
-                                "op de ketel of in de handleiding van de ketel.",
+        "boiler_fault_ot_code": "De ketel meldt een storing, getal van de ketel: {display_code}. Kijk op het display "
+                                "van de ketel.",
+        "boiler_fault_cold": "Je ketel staat in storing en verwarmt je huis nu niet.",
+        "boiler_fault_cold_ot_code": "Je ketel staat in storing en verwarmt je huis nu niet. Kijk op het display van de "
+                                     "ketel.",
+        "boiler_stop_foreign": "De Hub is gestopt, want een andere thermostaat vroeg je ketel ook om warmte. De Hub "
+                               "maakt je huis nu niet warm. Open Emthera en kijk wat je kunt doen.",
+        "boiler_stop_readback": "De Hub is gestopt, want je ketel deed twee keer niet wat de Hub vroeg. De Hub maakt je "
+                                "huis nu niet warm. Open Emthera en kijk wat je kunt doen.",
+        "boiler_stop_address": "Een ander apparaat aan je ketel gebruikt hetzelfde adres als de Hub. Daarom vraagt de Hub "
+                               "je ketel nu geen warmte. Ook niet als het in huis kouder wordt dan 8 °C.\n\nOpen Emthera en "
+                               "kijk wat je kunt doen.",
+        "boiler_stop_kept_burning": "Je ketel bleef branden terwijl de Hub geen warmte vroeg. De Hub vraagt de ketel niets, "
+                                    "ook niet als een ruimte onder 8 °C komt.\n\nBrandt de ketel nog door? Zet hem dan op "
+                                    "de ketel zelf uit, of haal zijn stekker uit het stopcontact.\n\nOpen Emthera en kijk wat je kunt doen.",
         "e32_back": "De Hub is weer bereikbaar en stuurt zijn waarden weer naar Home Assistant.",
         "frost": "Een ruimte is afgekoeld tot onder 8 °C, dus de Hub vraagt de ketel om warmte. Kijk of er "
                  "een raam openstaat en of de verwarming werkt.",
         "frost_unsent": "Een ruimte is afgekoeld tot onder 8 °C, en de Hub vraagt je ketel nu geen warmte. Open de pagina "
-                        "van de Hub; daar staat wat je kunt doen.",
+                        "van de Hub. Daar staat wat je kunt doen.",
         "maintenance": "Je ketel vraagt om onderhoud ({display_code}). Maak een afspraak met je installateur.",
         "maintenance_ot": "Je ketel vraagt om onderhoud. Maak een afspraak met je installateur.",
-        "update": "Er is een nieuwe versie van de Hub-software ({version}). Installeer hem via Instellingen > "
-                  "Updates als het je uitkomt; de Hub blijft de ketel daarna regelen en vraagt alleen opnieuw om "
-                  "je bevestiging als de ketel, de manier waarop hij ermee praat of de overnameregels veranderd zijn.",
+        "update": "Er is een nieuwe versie van de Hub-software ({version}). Installeer hem via Instellingen "
+                  "> Updates als het je uitkomt.\n\nDe Hub blijft de ketel daarna regelen. Hij vraagt "
+                  "alleen opnieuw om bevestiging als de ketel, de aansluiting of de voorwaarden veranderd zijn.",
         "update_ha": "Er is een nieuwe versie van de Emthera-integratie ({version}). Installeer hem via "
                      "de Marketplace (Instellingen > Updates) als het je uitkomt.",
         "backup": "Home Assistant kon al meer dan 3 dagen geen back-up van de Hub-instellingen maken (laatste "
@@ -411,23 +451,33 @@ LEVEL = {"en": {"pct": "is at {battery} %", "low": "is low"},
 # The title of a persistent notification (no phone chosen): the product name first, as the insight notes do.
 PERSISTENT_TITLE = "Emthera: {title}"
 # The kinds whose cause can change inside one open episode: their notification in Home Assistant follows the words of
-# the cause as it is now (E2E-FAULT-1; the Hub heard without values, then not heard, or the reverse).
-CURRENT_WORDS = ("e32_offline:", "frost:")
+# the cause as it is now (E2E-FAULT-1; the Hub heard without values, then not heard, or the reverse; a stop's reason).
+CURRENT_WORDS = ("e32_offline:", "frost:", "boiler_stop:")
+
+
+def _words_known(key, values):
+    """Whether these values of an open episode of CURRENT_WORDS name its cause (it can hold while its cause is not known)."""
+    return key == "frost:" or values.get("stop" if key == "boiler_stop:" else "problem") is not None
 
 
 # -- the settings ------------------------------------------------------------------------------------------------
+
+# The house while nothing was ever saved under Notifications (EISEN-KETEL-IN-STORING-1414 A6).
+DEFAULT_HOUSE = {"on": True, "kinds": ["boiler_fault"]}
 
 
 def notification_options(entry):
     """{"phones": {person: notify service}, "house_people": [person], "house": {"on", "kinds"},
     "rooms": {room id: {"on", "kinds", "recipients"?}}}.
 
-    Unknown or invalid values fall back to the default: nothing on, every kind chosen once it is switched on,
+    Nothing ever saved: the house is on with only ``boiler_fault`` chosen (EISEN-KETEL-IN-STORING-1414 A6, A7). A saved
+    choice stays as it is (A8). Unknown or invalid values fall back to: off, every kind chosen once it is switched on,
     nobody with the tick "Also messages about the house". A room's ``recipients`` (1.4.2) is kept only when it is a
     list (of person and device tracker ids, each once, in the chosen order); absent: never chosen (everyone with a
     phone).
     """
-    raw = (getattr(entry, "options", None) or {}).get(CONF_NOTIFICATIONS)
+    options = getattr(entry, "options", None) or {}
+    raw = options.get(CONF_NOTIFICATIONS) if CONF_NOTIFICATIONS in options else {"house": DEFAULT_HOUSE}
     raw = raw if type(raw) is dict else {}
     phones = raw.get("phones") if type(raw.get("phones")) is dict else {}
     out = {"phones": {person: service for person, service in phones.items()
@@ -574,16 +624,18 @@ def recipients(kind, room_id, people, phones, home, found=None):
 
     ``people``: for a room its own recipients (a list: exactly those, empty: nobody, so it shows in Home Assistant
     only; None: never chosen, everyone with a phone); for the house the persons with the tick "Also messages about the
-    house" (empty: nobody, so it shows in Home Assistant only); ``phones``: {person: service}; ``home(person)``: True
+    house" (empty: nobody, so it shows in Home Assistant only, except a boiler fault and the Hub's stop: everyone with a phone); ``phones``: {person: service}; ``home(person)``: True
     while that person is home; ``found(person)``: False for a person Home Assistant no longer knows, who is skipped
     for a room (HC-15: never a message that waits for good; when nobody chosen is left, everyone with a phone gets it).
     ``persistent``: someone it is for has no phone, or nobody is known at all; the message then also shows in Home
     Assistant.
     """
+    found = found or (lambda person: True)
     if not room_id:
         chosen = list(people or ())
+        if not chosen and FOLLOWS.get(kind, kind) == "boiler_fault":  # A9: nobody ticked, so everyone with a phone
+            chosen = [p for p in phones if found(p)]
     else:
-        found = found or (lambda person: True)
         chosen = [p for p in (phones if people is None else people) if found(p)]
         if people and not chosen:  # everyone chosen is gone
             chosen = [p for p in phones if found(p)]
@@ -741,6 +793,69 @@ def words(key):
     return KIND_WORDS.get("silent" if kind == "sensor" and device else kind, "Emthera")
 
 
+def _address_locked(hub):
+    active = hub.status.get("active") if type(hub.status) is dict else None
+    warnings = active.get("warnings") if type(active) is dict else None
+    return type(warnings) is list and "address_in_use" in warnings
+
+
+def _lock_holds_the_hub(hub):
+    """Whether the address lock keeps a Hub from controlling that controlled before it. The guard holds the boiler; or the Hub
+    restarted and keeps the takeover of before (``arming`` with a restored confirmation); or it asks for a new confirmation
+    of that takeover (``reconfirm_required``: under the lock it cannot recognise the boiler, so 15 minutes after a restart);
+    or its stop cannot go out while it keeps the takeover (``stopping``; one the owner or another thermostat ended has no
+    confirmation). Not a Hub that watches, tries, or was never confirmed (on another address its state is then "shadow"
+    while ``should_control`` is true)."""
+    from .heating_problem import only_watched
+    if not _address_locked(hub) or hub.status.get("mode") != "active" or only_watched(hub):
+        return False
+    active = hub.status["active"]
+    state, confirmation = active.get("state"), active.get("confirmation")
+    held = type(confirmation) is dict
+    return (state in ("active", "stopped_measurement_lost")
+            or state == "arming" and held and confirmation.get("restored") is True
+            or state == "awaiting_confirmation" and active.get("reconfirm_required") is True
+            or state == "stopping" and held)
+
+
+def _thermostat_ended_it(hub):
+    """Another thermostat ended the takeover, and the state of now says so too: the reason (``setup.takeover_ended``) was
+    read in this state (hub_reads) and the Hub neither holds nor waits for a confirmation. The guard itself is in
+    ``blocked_foreign_controller`` at most for a moment: it goes on to ``stopping`` and ``shadow``."""
+    from .heating_problem import awaiting_confirmation, ended_by_thermostat
+    active = hub.status.get("active")
+    return (ended_by_thermostat(hub) and hub.takeover_end_boots == hub.boots and not awaiting_confirmation(hub)
+            and type(active) is dict and type(active.get("confirmation")) is not dict)
+
+
+def boiler_stop_why(hub, lasted):
+    """Why the Hub stopped controlling the boiler without beginning again by itself, or None (EISEN-KLEIN-8-1414 punt 5):
+    "kept_burning" (it gave the boiler back), "foreign" or "readback" (the EMS+ route's stop; "foreign" also for another
+    thermostat that ended the takeover) or "address" (``lasted``: the lock held the Hub for STOP_LOCK_SECONDS, from the
+    telemetry alone; or it waits for "Control again", which only the web interface says, with the password)."""
+    from .heating_problem import kept_burning
+    from .resume import current
+    if kept_burning(hub):
+        return "kept_burning"
+    if stopped := hub_stopped(hub.status):
+        return stopped
+    if _thermostat_ended_it(hub):
+        return "foreign"
+    doc = current(hub)
+    waits_for_press = bool(doc and doc["lock"] and doc["lock"]["waits"] == "button")
+    return "address" if (lasted or waits_for_press) and _lock_holds_the_hub(hub) else None
+
+
+def boiler_stop_unknown(hub):
+    """Whether an open stop cannot be called over: the lock still stands (it may be disturbed again, or its document is not
+    read yet), or the Hub does not control and why the takeover ended is not read yet (since the start of Home Assistant or
+    of the Hub, or since its state changed)."""
+    if _address_locked(hub):
+        return True
+    return (hub.status.get("mode") == "active" and not hub_controls_boiler(hub.status)
+            and getattr(hub, "plan", None) is not None and hub.takeover_end_boots != hub.boots)
+
+
 class NotificationRules:
     """Which messages are due: when each cause started and which messages went out. Pure, so the tests can
     drive it with fake clocks (``now``: monotonic seconds as the hub's clock; ``wall``: unix seconds;
@@ -829,6 +944,7 @@ class NotificationRules:
             found.update(self._rooms(hub, now))
             if "batteries" not in self.stale:
                 found.update(self._batteries(hub, batteries or (), now, limit, wall, found))
+            self._stop(hub, found, now)
             frost = frost_state(hub)  # holding and found carry the same value (a start must not change the words)
             if frost is not None:
                 self.holding["frost:"] = dict(frost)
@@ -958,6 +1074,17 @@ class NotificationRules:
         if awaiting_confirmation(hub) and not first_takeover(hub):
             self.holding["awaiting_confirmation:"] = {}
 
+    def _stop(self, hub, found, now):
+        """The Hub stopped controlling the boiler: at once (the address lock after STOP_LOCK_SECONDS), and one episode while
+        it stays stopped (no ``episode`` value: a reason that changes is not a new message). An open episode also holds while
+        its end cannot be known yet. Beside the wait for a confirmation: due()."""
+        key = "boiler_stop:"
+        lasted = self._held(key + "address", _lock_holds_the_hub(hub), now, STOP_LOCK_SECONDS)
+        if why := boiler_stop_why(hub, lasted or key in self.open):
+            found[key] = self.holding[key] = {"stop": why}
+        elif key in self.open and boiler_stop_unknown(hub):
+            self.holding[key] = {}
+
     def _house(self, house, now):
         """The causes Home Assistant itself knows (they hold also while the E32 is silent)."""
         found = {}
@@ -1082,8 +1209,13 @@ class NotificationRules:
             self.back = False  # silent again (or switched off) before it went out: the news is no longer true
         if self.back:
             messages.append(("e32_back:", {}))  # until it is sent (done)
+        # One message for a stop during which the Hub also waits for a confirmation: the stop's (the tracker names no wait then),
+        # unless the wait was told before the stop.
+        told = "awaiting_confirmation:" in self.open and "awaiting_confirmation:" in found
         for key, values in sorted(found.items()):
             kind, room_id, _device = key_parts(key)
+            if key == "boiler_stop:" and told and key not in self.open:
+                continue
             if key in self.open and key in self.unknown:
                 continue  # nothing new is known of it: the same episode, no repeat
             cool = self._cooldown_key(key, values)
@@ -1187,6 +1319,8 @@ def message(key, values, lang, names):
         fields["level"] = level.format(battery=fields["battery"])
         if kind == "sensor":
             kind = "silent"
+    if kind == "boiler_stop":
+        text = f"boiler_stop_{values['stop']}"
     if kind == "season":
         text = "season_off" if values.get("hint") == "summer_off" else "season_on"
     title = kind
@@ -1194,6 +1328,8 @@ def message(key, values, lang, names):
         fields["display_code"] = values.get("oem_code") or ""
         text = ("boiler_fault_ot_code" if fields["display_code"] else "boiler_fault_ot") if kind == "boiler_fault"             else "maintenance_ot"
         title = kind if kind == "boiler_fault" else "maintenance_ot"
+    if kind == "boiler_fault" and values.get("no_heat"):
+        text = "boiler_fault_cold_ot_code" if text == "boiler_fault_ot_code" else "boiler_fault_cold"
     if kind == "frost" and values.get("unsent"):
         text = "frost_unsent"  # R13 A4
     body = TEXT[lang][text].format(**fields)
@@ -1373,8 +1509,20 @@ class Notifier:
         """The boiler fault (boiler_fault, ot_fault) and the freshness of its input "display_code": an OpenTherm
         boiler's fault flag is judged as the display code sensor is (unavailable, unknown or none: not "no fault")."""
         if not self._opentherm():
-            return boiler_fault(self._boiler_sensor("display_code", "display_code", stale, blank))
-        return ot_fault(_judged(self._ot_state(OT_FAULT), "display_code", stale, blank), self._ot_state(OT_CODE))
+            fault = boiler_fault(self._boiler_sensor("display_code", "display_code", stale, blank))
+        else:
+            fault = ot_fault(_judged(self._ot_state(OT_FAULT), "display_code", stale, blank), self._ot_state(OT_CODE))
+        if fault is not None and self._not_heating():
+            fault["no_heat"] = True
+        return fault
+
+    def _not_heating(self):
+        """EISEN-KETEL-IN-STORING-1414 A1: the Hub asks its boiler for heat while the boiler's "heating" is off now."""
+        from .hub_controls import hub_asks_boiler
+        if not self.hub.fresh or not hub_asks_boiler(self.hub.status):
+            return False
+        state = self._sensor("heating_active") or self._sensor("plus_heating_active")
+        return state is not None and state.state == "off"
 
     def _maintenance_input(self, stale, blank):
         """The boiler's maintenance (its code, OPENTHERM for an OpenTherm boiler) and the freshness of the input
@@ -1610,7 +1758,7 @@ class Notifier:
         for key in CURRENT_WORDS:
             values = found.get(key) or {}
             if (key not in self.rules.open or key not in self.shown or key in self._restore or key in sent
-                    or (values.get("problem") is None and key != "frost:") or key not in found):
+                    or key not in found or not _words_known(key, values)):
                 continue
             notice = self._notice(key, values, lang, names)
             if notice != self.shown[key]:
@@ -1648,7 +1796,8 @@ class Notifier:
                 continue
             if key == "e32_offline:" and not any(problem == "e32_offline" for problem, _values in problems):
                 continue
-            notice = self._notice(key, found[key], lang, names) if key in CURRENT_WORDS else self.shown[key]
+            current = key in CURRENT_WORDS and _words_known(key, found[key])
+            notice = self._notice(key, found[key], lang, names) if current else self.shown[key]
             persistent_notification.async_create(self.hass, notice["message"], title=notice["title"],
                                                  notification_id=notification_id(self.entry.entry_id, key))
             self.shown[key] = notice
@@ -1686,7 +1835,7 @@ class Notifier:
             from .season_hint import notification_data
             data = notification_data(self.entry.entry_id, values, lang)
         self._send(key, names.get(room_id) or room_id, title, text, people, services, persistent, data,
-                   values.get("device"), _no_phone(room_id, choice, people, settings["phones"]))
+                   values.get("device"), _no_phone(kind, room_id, choice, people, settings["phones"]))
         self.rules.done(key, wall, values)
         self.last_sent[kind] = wall
         return True
@@ -1890,12 +2039,12 @@ def _input_state(state, judge, yes, no):
     return yes if judge(state) is not None else no
 
 
-def _no_phone(room_id, choice, people, phones):
+def _no_phone(kind, room_id, choice, people, phones):
     """Why a message reaches no phone, or not every phone it is for (NO_PHONE), or None. ``choice``: the house's
     ticked people, or the room's own recipients (None: never chosen)."""
     if not people:
         if not room_id:
-            return "no_one_ticked"
+            return "no_phones" if FOLLOWS.get(kind, kind) == "boiler_fault" else "no_one_ticked"
         return "nobody_chosen" if choice == [] else "no_phones"
     return "no_phone" if any(person not in phones for person in people) else None
 
@@ -1920,7 +2069,8 @@ def notifier_check(hass, entry, reason=None):
         said.add(entry.entry_id)
     reason = reason or hass.data.get(NOT_RUNNING, {}).get(entry.entry_id) or "not_started"
     hass.data.setdefault(NOT_RUNNING, {})[entry.entry_id] = reason
-    if anything_on(notification_options(entry)):
+    chosen = CONF_NOTIFICATIONS in (entry.options or {}) or reason != "not_a_hub_installation"
+    if chosen and anything_on(notification_options(entry)):  # the default alone says nothing where it cannot work
         _LOGGER.warning("Emthera notifications are switched on, but no message can be sent for this installation: %s",
                         NOT_RUNNING_WORDS.get(reason, reason))
 

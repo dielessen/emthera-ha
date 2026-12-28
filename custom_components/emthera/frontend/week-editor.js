@@ -5,7 +5,10 @@
    order are allowed) and each switch point remembers its level, so a level change moves all its blocks.
    With firmware that has "plan.levels.v1" they are stored per room ("levels" and "schedule_levels", one
    digit per point: 0 own temperature, 1 Comfort, 2 Eco, 3 Night); older firmware gets plain temperatures
-   and the levels are inferred again from the program, as before. Control only uses the temperatures. */
+   and the levels are inferred again from the program, as before. Control only uses the temperatures.
+   With "plan.schedule_states.v1" (option states, AFSPRAAK-STAAT-SLEUTEL-1414) a switch time may also set the room's state:
+   a On, f Heat along only, i Off, none no change. "scheduleStates" is the room's text: seven days joined by '.', per day the
+   minute and the letter of every switch time that has a state, for example "360a1320f......". */
 (() => {
 'use strict';
 if (window.OTWeekEditor) return;
@@ -43,17 +46,40 @@ const T = {
   textApplied: 'Tekst toegepast.', inF: 'Temperaturen in °F.',
   warmUp: 'De Hub begint vanzelf eerder met verwarmen, zodat het warm is op de tijd die je instelt.',
   warmUpOff: 'Slim opwarmen staat uit: verwarmen begint pas op de tijd die je instelt.'}};
+// State texts, apart from T and a host's o.text.
+const STATES = {
+ en: {state: 'State', states: {'': 'Do not change', a: 'On', f: 'Heat along only', i: 'Off'},
+  stateOn: 'When the program turns a room on, heating only starts at that moment.',
+  stateChosen: 'Did you choose a state yourself? It lasts until the next switch time with a state.',
+  mark: 'A corner means this time also sets a state.',
+  noOn: 'No switch time sets On, so this room does not turn on again by itself.',
+  textStates: 'After a temperature you can add on, heat along or off.',
+  onGone: 'A switch time with On is gone. Check whether the room still turns on in time.',
+  warmUpOn: 'The Hub starts heating early, so it is warm on time. With On, the room only starts at the set time.'},
+ nl: {state: 'Status', states: {'': 'Niet veranderen', a: 'Aan', f: 'Alleen meeverwarmen', i: 'Uit'},
+  stateOn: 'Zet het programma een ruimte aan, dan begint ze pas op dat moment te verwarmen.',
+  stateChosen: 'Koos je zelf een status? Die geldt tot de volgende schakeltijd met een status.',
+  mark: 'Een hoekje betekent dat er bij die tijd een status hoort.',
+  noOn: 'Geen schakeltijd zet deze ruimte op Aan, dus ze gaat niet vanzelf weer aan.',
+  textStates: 'Na een temperatuur kun je aan, meeverwarmen of uit zetten.',
+  onGone: 'Er is een schakeltijd met Aan weg. Kijk of de ruimte nog op tijd aangaat.',
+  warmUpOn: 'De Hub begint eerder met verwarmen, zodat het op tijd warm is. Bij Aan begint de ruimte pas op het ingestelde tijdstip.'}};
 // Templates in level names; the owner's level temperatures fill them in.
 const WORK = [[390, 'comfort'], [510, 'eco'], [1020, 'comfort'], [1350, 'night']], HOME = [[420, 'comfort'], [1350, 'night']], FREE = [[480, 'comfort'], [1380, 'night']];
 const TEMPLATES = {work: [WORK, WORK, WORK, WORK, WORK, FREE, FREE], home: [HOME, HOME, HOME, HOME, HOME, FREE, FREE], daily: Array(7).fill(HOME)};
 const DAY_NAMES = {};
 [T.en.text, T.nl.text, T.en.days.map(d => d.toLowerCase()), T.nl.days.map(d => d.toLowerCase())].forEach(n => n.forEach((d, i) => { DAY_NAMES[d] = i; }));
-// A point is [minute, centi °C] or, inside the editor, [minute, centi °C, level]; the plan gets plain pairs.
-const clone = w => w.map(d => d.map(p => p[2] ? [p[0], p[1], p[2]] : [p[0], p[1]]));
+// Inside the editor a point is [minute, centi °C, level, state].
+const make = (m, c, k, st) => st ? [m, c, k, st] : k ? [m, c, k] : [m, c];
+const clone = w => w.map(d => d.map(p => make(p[0], p[1], p[2], p[3])));
 const plain = w => w.map(d => d.map(p => [p[0], p[1]]));
 const validLevels = (v, min, max) => !!v && LEVELS.every(k => Number.isInteger(v[k]) && v[k] >= min && v[k] <= max);
 // "schedule_levels" as the plan stores it: one digit per point, days separated by '.'.
 const markText = w => w.map(d => d.map(p => p[2] ? MARK[p[2]] : 0).join('')).join('.');
+// One room's "schedule_states"; '' without any.
+const stateString = w => w.some(d => d.some(p => p[3])) ? w.map(d => d.map(p => p[3] ? p[0] + p[3] : '').join('')).join('.') : '';
+const stateDays = text => { const days = typeof text === 'string' ? text.split('.') : []; return Array.from({length: 7}, (_, d) => new Map([...(days[d] || '').matchAll(/(\d+)([afi])/g)].map(m => [+m[1], m[2]]))); };
+const stated = (w, text) => { const days = stateDays(text); return w.map((day, d) => day.map(p => make(p[0], p[1], p[2], days[d].get(p[0])))); };
 // Marks the points with their level: from the stored digits when they fit the program and the levels,
 // otherwise (older firmware, a migration) the first level with the point's temperature.
 function marked(week, levels, text) {
@@ -79,9 +105,14 @@ const valid = w => Array.isArray(w) && w.length === 7 && w.every(d => Array.isAr
 const tr = lang => T[lang === 'nl' ? 'nl' : 'en'];
 
 // The existing program text ("mon-fri: 06:30 20.5; 22:30 18"), as the Home Assistant options flow reads and writes it.
-function format(week, lang, f) {
+// With states: the words of e32_room_flow.py; "off" keeps the temperature before it.
+const WORDS = {en: {a: 'on', f: 'heat along', i: 'off'}, nl: {a: 'aan', f: 'meeverwarmen', i: 'uit'}};
+const LETTER = {on: 'a', 'heat along': 'f', 'heat along only': 'f', off: 'i', aan: 'a', meeverwarmen: 'f', 'alleen meeverwarmen': 'f', uit: 'i'};
+const POINT = /(\d{1,2})[:.](\d{2})\s+(?:(\d{1,2}(?:[.,]\d{1,2})?)(?:\s+(heat along only|heat along|on|off|alleen meeverwarmen|meeverwarmen|aan|uit)(?![a-z]))?|(off|uit)(?![a-z]))/g;
+function format(week, lang, f, states) {
  const t = tr(lang), groups = new Map();
- week.forEach((points, d) => { if (points.length) { const key = points.map(([m, c]) => clock(m) + ' ' + deg(c, lang, f)).join('; '); groups.set(key, [...(groups.get(key) || []), d]); } });
+ week.forEach((points, d) => { if (points.length) { const words = WORDS[lang === 'nl' ? 'nl' : 'en'];
+  const key = points.map(([m, c, , st]) => clock(m) + ' ' + (!states || !st ? deg(c, lang, f) : st === 'i' ? words.i : deg(c, lang, f) + ' ' + words[st])).join('; '); groups.set(key, [...(groups.get(key) || []), d]); } });
  return [...groups].map(([key, days]) => {
   if (days.length === 7) return key;
   const runs = [];
@@ -89,7 +120,7 @@ function format(week, lang, f) {
   return runs.map(([a, b]) => a === b ? t.text[a] : t.text[a] + '-' + t.text[b]).join(',') + ': ' + key;
  }).join('\n');
 }
-function parse(text, min, max, f) {
+function parse(text, min, max, f, states) {
  const week = Array(7).fill(null);
  (text || '').split(/\r?\n/).forEach((original, n) => {
   const fail = key => { throw {key, line: n + 1, text: original.trim().slice(0, 60)}; };
@@ -108,19 +139,23 @@ function parse(text, min, max, f) {
   }
   const body = prefix ? prefix[2] : line, points = new Map(), junk = s => s.replace(/[ ,;\t]/g, '') !== '';
   let at = 0;
-  for (const m of body.matchAll(/(\d{1,2})[:.](\d{2})\s+(\d{1,2}(?:[.,]\d{1,2})?)/g)) {
+  for (const m of body.matchAll(POINT)) {
    if (junk(body.slice(at, m.index))) fail('bad');
    at = m.index + m[0].length;
-   const minute = +m[1] * 60 + +m[2], c = centi(parseFloat(m[3].replace(',', '.')), f);
-   if (+m[1] > 23 || +m[2] > 59 || points.has(minute)) fail('bad');
-   if (c < min || c > max) fail('outside');
-   points.set(minute, c);
+   const word = m[4] || m[5], minute = +m[1] * 60 + +m[2], c = m[3] === undefined ? null : centi(parseFloat(m[3].replace(',', '.')), f);
+   if (+m[1] > 23 || +m[2] > 59 || points.has(minute) || (word && !states)) fail('bad');
+   if (c !== null && (c < min || c > max)) fail('outside');
+   points.set(minute, [c, LETTER[word]]);
   }
   if (!points.size || junk(body.slice(at))) fail('bad');
   if (points.size > MAX) fail('many');
-  for (const d of days) { if (week[d]) fail('bad'); week[d] = [...points].sort((a, b) => a[0] - b[0]); }
+  for (const d of days) { if (week[d]) fail('bad'); week[d] = [...points].sort((a, b) => a[0] - b[0]).map(([m, [c, st]]) => [m, c, st]); }
  });
- return week.map(d => d || []);
+ const full = week.map(d => d || []), known = full.flat().map(p => p[1]).filter(c => c !== null);
+ let held = known.length ? known[known.length - 1] : Math.max(min, Math.min(max, 2000));
+ const read = full.map(d => d.map(([m, c]) => [m, held = c === null ? held : c]));
+ if (states) read.states = full.some(d => d.some(p => p[2])) ? full.map(d => d.map(p => p[2] ? p[0] + p[2] : '').join('')).join('.') : '';
+ return read;
 }
 // Levels for a program without stored levels (older firmware, the one-time migration): warmest = Comfort,
 // coolest = Night, the most used in between = Eco ("Away" before beta.23). Distinct, so every point gets
@@ -144,16 +179,16 @@ const CSS = `.wpe{--wt:var(--primary-text-color,var(--ot-text,#173b40));--wm:var
 .wpe-levels,.wpe-tools,.wpe-row2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.wpe-lv{display:flex;align-items:center;gap:6px;border:1px solid var(--wl);border-radius:12px;padding:4px 4px 4px 10px;background:var(--ws)}
 .wpe-lv b{min-width:9ch}.wpe-dot{width:14px;height:14px;border-radius:4px;flex:none}.wpe-tools label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .wpe-grid{display:grid;gap:6px}.wpe-day{display:grid;grid-template-columns:78px minmax(0,1fr);gap:6px;align-items:center}.wpe-day>button{padding:4px;font-size:.85rem;display:grid;line-height:1.2}.wpe-day>button small{font-weight:600;font-size:.72rem}
-.wpe-list{display:grid;gap:6px}.wpe-list>button{display:flex;align-items:center;gap:10px;text-align:left;min-height:48px}.wpe-pill{border-radius:999px;padding:2px 10px;font-size:.8rem}.wpe-list .wpe-on{box-shadow:inset 0 0 0 3px var(--wt)}
+.wpe-list{display:grid;gap:6px}.wpe-list>button{flex-wrap:wrap}.wpe-list>button>span{white-space:nowrap}.wpe-list>button>b>span{white-space:nowrap}.wpe-list>button{display:flex;align-items:center;gap:10px;text-align:left;min-height:48px}.wpe-pill{border-radius:999px;padding:2px 10px;font-size:.8rem}.wpe-list .wpe-on{box-shadow:inset 0 0 0 3px var(--wt)}
 .wpe-axis{position:relative;height:16px;font-size:.72rem;color:var(--wm)}.wpe-axis span{position:absolute;white-space:nowrap;transform:translateX(-50%)}.wpe-axis span:first-child{transform:none}.wpe-axis span:last-child{transform:translateX(-100%)}
 .wpe-bar{position:relative;height:48px;border-radius:8px;background:var(--w2);touch-action:pan-y}.wpe-seg{position:absolute;top:0;bottom:0;border:0!important;border-radius:0!important;border-right:2px solid var(--ws)!important;min-width:0!important;min-height:0!important;padding:0 4px 0 9px!important;font-size:.78rem;text-align:left;white-space:nowrap;overflow:hidden;color:#1a1a19;display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:0}.wpe-seg::before{content:"";height:100%}
 .wpe-seg:first-child{border-radius:8px 0 0 8px!important}.wpe-seg:last-of-type{border-right:0!important;border-radius:0 8px 8px 0!important}.wpe-seg:only-of-type{border-radius:8px!important}
 .wpe .lv-comfort{background:var(--comfort)}.wpe .lv-night{background:var(--night);color:var(--ink-night)}.wpe .lv-eco{background:var(--eco)}.wpe .lv-custom{background:repeating-linear-gradient(45deg,var(--w2) 0 6px,var(--wl) 6px 9px);color:var(--wt)}.wpe .lv-none{background:var(--w2);color:var(--wm)}
-.wpe-seg.wpe-on{box-shadow:inset 0 0 0 3px var(--wt),inset 0 0 0 5px var(--ws);z-index:1}.wpe-h{position:absolute;top:-4px;bottom:-4px;width:44px;margin-left:-22px;cursor:ew-resize;touch-action:none;z-index:2}
+.wpe-seg.wpe-mark::after{content:"";position:absolute;top:0;left:0;border:6px solid transparent;border-top-color:currentColor;border-left-color:currentColor}.wpe-seg.lv-none::after{border-color:var(--wt) #0000 #0000 var(--wt)}.wpe-seg.wpe-on{box-shadow:inset 0 0 0 3px var(--wt),inset 0 0 0 5px var(--ws);z-index:1}.wpe-h{position:absolute;top:-4px;bottom:-4px;width:44px;margin-left:-22px;cursor:ew-resize;touch-action:none;z-index:2}
 .wpe-h::after{content:"";position:absolute;left:19px;top:22%;height:56%;width:6px;border-radius:3px;background:var(--ws);border:2px solid var(--wt)}.wpe-h span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--wt);color:var(--ws);border-radius:6px;padding:2px 6px;font-size:.75rem;white-space:nowrap}
 .wpe-panel{border:1px solid var(--wl);border-radius:12px;padding:12px;display:grid;gap:10px;background:var(--ws)}.wpe-panel [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--wt)}.wpe-panel input[type=number]{width:7em}.wpe-panel input[type=time]{width:8em}
 .wpe-check{display:flex;align-items:center;gap:8px;min-height:44px;border:1px solid var(--wl);border-radius:10px;padding:0 10px}.wpe-check input{min-height:0;min-width:0;width:22px;height:22px}
-.wpe-msg:empty{display:none}.wpe-msg{border-left:4px solid var(--wf);padding:6px 10px;background:var(--w2);border-radius:6px}
+.wpe-sel{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wpe-msg:empty{display:none}.wpe-msg{border-left:4px solid var(--wf);padding:6px 10px;background:var(--w2);border-radius:6px}
 .wpe-chart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 6px;font-size:.72rem;color:var(--wm)}.wpe-chart svg{width:100%;height:110px;display:block;background:var(--w2);border-radius:8px}.wpe-y{display:flex;flex-direction:column;justify-content:space-between}.wpe-x{grid-column:2;display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
 .wpe details{border:1px solid var(--wl);border-radius:12px;padding:4px 12px}.wpe summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}.wpe textarea{width:100%;min-height:7em;font-family:ui-monospace,monospace;margin:8px 0}`;
 
@@ -161,19 +196,20 @@ function mount(host, options) {
  // o.text: a host's own words (the Home Assistant card's hint lines and Dutch), over the editor's.
  // o.smartWarmUp: false when the owner turned Smart warm-up off (rc.3); the hint line says what a time means.
  // o.decorate(root): after every render (HA card markers).
- const o = Object.assign({min: 500, max: 3000, lang: 'en', smartWarmUp: true}, options), t = o.text ? {...T.en, ...o.text} : tr(o.lang);
+ const o = Object.assign({min: 500, max: 3000, lang: 'en', smartWarmUp: true}, options), t = {...STATES[o.lang === 'nl' ? 'nl' : 'en'], ...(o.text ? {...T.en, ...o.text} : tr(o.lang))};
  // Stored levels (o.levels, o.scheduleLevels) when the firmware has them, else inferred from the program.
- const load = (w, lv, marks) => {
+ const load = (w, lv, marks, states) => {
   const given = valid(w) ? plain(w) : Array.from({length: 7}, () => []);
   own = validLevels(lv, o.min, o.max);
   levels = own ? {comfort: lv.comfort, eco: lv.eco, night: lv.night} : infer(given, o.min, o.max);
   week = marked(given, levels, marks);
+  if (o.states) week = stated(week, states);
  };
  // own: the levels are the room's (stored, or changed here); otherwise they follow the program (inferred).
  let week, levels, own = false;
- load(o.week, o.levels, o.scheduleLevels);
+ load(o.week, o.levels, o.scheduleLevels, o.scheduleStates);
  let sel = null, copyFrom = null, copyTo = new Set(), history = [], msg = '', textError = '', textDraft = null, textOpen = false, listDay = null;
- const stateText = () => JSON.stringify({w: plain(week), l: levels, m: markText(week)});
+ const stateText = () => JSON.stringify({w: plain(week), l: levels, m: markText(week), s: stateString(week)});
  let baseline = stateText();
  const root = document.createElement('div');
  root.className = 'wpe';
@@ -188,22 +224,26 @@ function mount(host, options) {
  };
  const say = s => { msg = s; };
  const name = g => g.c == null ? '' : g.k ? t.names[g.k] : t.custom;
- const cls = g => g.c == null ? 'lv-none' : 'lv-' + (g.k || 'custom');
+  const cls = g => g.c == null ? 'lv-none' : 'lv-' + (g.k || 'custom');
  const F = !!o.fahrenheit, degText = c => deg(c, o.lang, F) + (F ? ' °F' : ' °C');
  // One step of a level: 0.5 °C, or 1 °F.
  const step = (c, by) => F ? centi(shown(c, true) + by, true) : c + 50 * by;
- const state = () => ({schedule: plain(week), levels: {...levels}, schedule_levels: markText(week)});
+ const state = () => ({schedule: plain(week), levels: {...levels}, schedule_levels: markText(week), ...(o.states ? {schedule_states: stateString(week)} : {})});
  const changed = () => { textDraft = null; textError = ''; if (o.onChange) o.onChange(plain(week), state()); };
  const carry = d => { for (let b = 1; b <= 7; b++) { const p = week[(d + 7 - b) % 7]; if (p.length) return p[p.length - 1]; } return null; };
+ // RoomPlan::programState: the latest state before day d, up to a week back.
+ const holds = d => { for (let b = 1; b <= 7; b++) for (const p of [...week[(d + 7 - b) % 7]].reverse()) if (p[3]) return p[3]; return undefined; };
  const segs = d => {
   const out = [], last = carry(d);
-  let s = 0, c = last ? last[1] : null, k = last ? last[2] : undefined, p = -1;
-  week[d].forEach(([m, v, l], i) => { if (m > s) out.push({s, e: m, c, k, p}); s = m; c = v; k = l; p = i; });
-  out.push({s, e: 1440, c, k, p});
+  let s = 0, c = last ? last[1] : null, k = last ? last[2] : undefined, p = -1, st;
+  week[d].forEach(([m, v, l, x], i) => { if (m > s) out.push({s, e: m, c, k, p, st}); s = m; c = v; k = l; p = i; st = x; });
+  out.push({s, e: 1440, c, k, p, st});
+  let on = holds(d);
+  for (const g of out) { on = g.st || on; g.off = on === 'i'; }
   return out;
  };
- // Two following points of the same level and temperature are one block.
- const tidy = d => { for (let i = week[d].length - 1; i > 0; i--) if (week[d][i][1] === week[d][i - 1][1] && week[d][i][2] === week[d][i - 1][2]) week[d].splice(i, 1); };
+ // Two following points of the same level and temperature are one block, unless the second sets a state.
+ const tidy = d => { for (let i = week[d].length - 1; i > 0; i--) if (!week[d][i][3] && week[d][i][1] === week[d][i - 1][1] && week[d][i][2] === week[d][i - 1][2]) week[d].splice(i, 1); };
  const pick = (d, minute) => { sel = {d, i: Math.max(0, segs(d).findIndex(g => g.s <= minute && minute < g.e))}; };
  // Every change can be undone, step by step (at most 30 steps).
  const snapshot = () => { history.push({week: clone(week), levels: {...levels}}); if (history.length > 30) history.shift(); };
@@ -212,8 +252,19 @@ function mount(host, options) {
  function setLevel(d, i, key, c) {
   const g = segs(d)[i], value = key ? levels[key] : c;
   snapshot();
-  if (g.p >= 0) week[d][g.p] = [week[d][g.p][0], ...point(value, key).slice(1)]; else week[d].unshift(point(value, key));
+  if (g.p >= 0) week[d][g.p] = make(week[d][g.p][0], value, key, week[d][g.p][3]); else week[d].unshift(point(value, key));
   tidy(d); pick(d, g.s); changed();
+ }
+ // A state on a block from yesterday adds 00:00. Off keeps the temperature before it (U26).
+ function setState(d, i, st) {
+  const list = segs(d), g = list[i], before = st === 'i' ? (i ? list[i - 1] : carry(d) && {c: carry(d)[1], k: carry(d)[2]}) : null;
+  if (g.p < 0 && !st) return;
+  if (g.p < 0 && week[d].length >= MAX) return say(t.full);
+  snapshot();
+  const from = before && before.c != null ? before : g, at = g.p >= 0 ? week[d][g.p][0] : 0;
+  const next = make(at, from.c, from.k, st);
+  if (g.p >= 0) week[d][g.p] = next; else week[d].unshift(next);
+  pick(d, at); changed();
  }
  function split(d, i) {
   const list = segs(d), g = list[i], at = Math.round((g.s + g.e) / 2 / STEP) * STEP, after = list[i + 1] ? list[i + 1].k : null;
@@ -248,8 +299,9 @@ function mount(host, options) {
  }
  function applyTemplate(key) {
   snapshot();
+  const lost = o.states && week.some(d => d.some(p => p[3] === 'a'));   // a template has no states
   week = TEMPLATES[key].map(day => day.map(([m, l]) => [m, levels[l], l]));
-  sel = copyFrom = null; say(fill(t.applied, {name: t.templates[key]})); changed();
+  sel = copyFrom = null; say(fill(t.applied, {name: t.templates[key]}) + (lost ? ' ' + t.onGone : '')); changed();
  }
 
  function renderLevels() {
@@ -281,9 +333,11 @@ function mount(host, options) {
   const list = segs(d), nodes = [];
   list.forEach((g, i) => {
    const label = blockLabel(d, g);
-   const b = el('button', g.c == null ? '' : deg(g.c, o.lang, F) + '°', {type: 'button', class: 'wpe-seg ' + cls(g) + (sel && sel.d === d && sel.i === i ? ' wpe-on' : ''),
+   const b = el('button', null, {type: 'button', class: 'wpe-seg ' + (g.off ? 'lv-none' : cls(g)) + (g.st && g.c != null ? ' wpe-mark' : '') + (sel && sel.d === d && sel.i === i ? ' wpe-on' : ''),
     style: 'left:' + g.s / 14.4 + '%;width:' + (g.e - g.s) / 14.4 + '%', 'aria-label': label, title: label, 'data-k': 'seg' + d + '-' + g.s,
     'aria-pressed': String(!!(sel && sel.d === d && sel.i === i))}, () => { sel = {d, i}; listDay = d; copyFrom = null; say(''); });
+   // A corner for a state; no temperature while off.
+   if (g.c != null && !g.off) b.append(el('span', deg(g.c, o.lang, F) + '°'));
    nodes.push(b); bar.append(b);
   });
   // A dividing line per switch time: drag it (snaps to 15 minutes); the panel has the exact time.
@@ -319,7 +373,7 @@ function mount(host, options) {
   return row;
  }
  function blockLabel(d, g) {
-  return fill(t.block, {day: t.days[d], from: clock(g.s), to: g.e === 1440 ? '24:00' : clock(g.e)}) + (g.c == null ? '' : ', ' + name(g) + ' ' + degText(g.c)) + (g.p < 0 && g.c != null ? ', ' + t.inherited : '');
+  return fill(t.block, {day: t.days[d], from: clock(g.s), to: g.e === 1440 ? '24:00' : clock(g.e)}) + (g.c == null ? '' : g.off ? ', ' + t.states.i : ', ' + name(g) + ' ' + degText(g.c) + (g.st ? ', ' + t.states[g.st] : '')) + (g.p < 0 && g.c != null ? ', ' + t.inherited : '');
  }
  // On a phone the bars are narrow: the blocks of one day as a list with large rows (tap = edit).
  function renderList() {
@@ -330,7 +384,9 @@ function mount(host, options) {
   segs(d).forEach((g, i) => {
    const on = !!(sel && sel.d === d && sel.i === i), row = el('button', null, {type: 'button', class: on ? 'wpe-on' : null, 'aria-pressed': String(on), 'aria-label': blockLabel(d, g), 'data-k': 'row' + d + '-' + g.s},
     () => { sel = {d, i}; listDay = d; copyFrom = null; say(''); });
-   row.append(el('span', clock(g.s) + '–' + (g.e === 1440 ? '24:00' : clock(g.e))), el('span', g.c == null ? '–' : name(g), {class: 'wpe-pill ' + cls(g)}), el('b', g.c == null ? '' : degText(g.c)));
+   const value = el('b', g.c == null ? '' : g.off || g.st ? null : degText(g.c));
+   if (g.c != null && (g.off || g.st)) value.append(el('span', g.off ? t.states.i : t.states[g.st]), ...(g.off ? [] : [' · ', el('span', degText(g.c))]));
+   row.append(el('span', clock(g.s) + '–' + (g.e === 1440 ? '24:00' : clock(g.e))), ...(g.off ? [] : [el('span', g.c == null ? '–' : name(g), {class: 'wpe-pill ' + cls(g)})]), value);
    box.append(row);
   });
   return box;
@@ -372,7 +428,16 @@ function mount(host, options) {
   });
   if (g.c != null) own.value = shown(g.c, F);
   const ownLabel = el('label', t.custom, {class: 'wpe-check'});
-  ownLabel.append(own); lv.append(ownLabel); box.append(lv);
+  ownLabel.append(own); lv.append(ownLabel);
+  if (g.st !== 'i') box.append(lv);
+  if (o.states && g.c != null) {
+   const choice = el('select', null, {'data-k': 'state', 'aria-label': t.state}, () => { setState(d, i, choice.value); render(); });
+   choice.append(...['', 'a', 'f', 'i'].map(x => el('option', t.states[x], {value: x})));
+   choice.value = g.st || '';
+   const label = el('label', t.state, {class: 'wpe-sel'});
+   label.append(choice);
+   box.append(label);
+  }
   if (g.p >= 0 && g.s > 0) {
    const time = el('div', null, {class: 'wpe-row2'}), [lo, hi] = bounds(d, g.p);
    const at = el('input', null, {type: 'time', step: '60', value: clock(g.s), 'aria-label': t.starts, 'data-k': 'time'}, () => {
@@ -382,8 +447,8 @@ function mount(host, options) {
    });
    const label = el('label', t.starts, {class: 'wpe-check'});
    label.append(at);
-   time.append(el('button', '−15', {type: 'button', 'aria-label': t.earlier, 'data-k': 'earlier', disabled: g.s - STEP < lo}, () => moveTo(d, g.p, g.s - STEP)), label,
-    el('button', '+15', {type: 'button', 'aria-label': t.later, 'data-k': 'later', disabled: g.s + STEP > hi}, () => moveTo(d, g.p, g.s + STEP)));
+   time.append(el('button', '−15 min', {type: 'button', 'aria-label': t.earlier, 'data-k': 'earlier', disabled: g.s - STEP < lo}, () => moveTo(d, g.p, g.s - STEP)), label,
+    el('button', '+15 min', {type: 'button', 'aria-label': t.later, 'data-k': 'later', disabled: g.s + STEP > hi}, () => moveTo(d, g.p, g.s + STEP)));
    box.append(time);
   }
   const actions = el('div', null, {class: 'wpe-row2'});
@@ -410,10 +475,10 @@ function mount(host, options) {
   week.forEach((day, d) => segs(d).forEach(g => {
    if (g.c == null) return;
    const x1 = d * 144 + g.s / 10, x2 = d * 144 + g.e / 10, yy = y(g.c), color = 'var(--' + (g.k || 'wt') + ')';
-   if (last != null && last !== yy) add('line', {x1, x2: x1, y1: last, y2: yy, stroke: 'var(--wm)', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke'});
-   add('line', {x1, x2, y1: yy, y2: yy, stroke: color, 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke'});
-   add('rect', {x: x1, width: x2 - x1, y: 0, height: 100, fill: 'transparent'}, fill(t.block, {day: t.days[d], from: clock(g.s), to: g.e === 1440 ? '24:00' : clock(g.e)}) + ' · ' + name(g) + ' ' + degText(g.c));
-   last = yy;
+   if (last != null && last !== yy && !g.off) add('line', {x1, x2: x1, y1: last, y2: yy, stroke: 'var(--wm)', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke'});
+   if (!g.off) add('line', {x1, x2, y1: yy, y2: yy, stroke: color, 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke'});
+   add('rect', {x: x1, width: x2 - x1, y: 0, height: 100, fill: 'transparent'}, fill(t.block, {day: t.days[d], from: clock(g.s), to: g.e === 1440 ? '24:00' : clock(g.e)}) + ' · ' + (g.off ? t.states.i : name(g) + ' ' + degText(g.c) + (g.st ? ' · ' + t.states[g.st] : '')));
+   last = g.off ? null : yy;
   }));
   const box = el('div', null, {class: 'wpe-chart'}), axis = el('div', null, {class: 'wpe-y', 'aria-hidden': 'true'}), x = el('div', null, {class: 'wpe-x', 'aria-hidden': 'true'});
   axis.append(el('span', degText(top - 50)), el('span', degText(bottom + 50)));
@@ -423,15 +488,17 @@ function mount(host, options) {
  }
  function renderText() {
   const box = el('details', null, {'data-k': 'text', open: textOpen || textDraft != null || !!textError}), area = el('textarea', null, {'aria-label': t.advanced, spellcheck: 'false', 'data-k': 'textarea'});
-  area.value = textDraft ?? format(week, o.lang, F);
+  area.value = textDraft ?? format(week, o.lang, F, o.states);
   area.addEventListener('input', () => { textDraft = area.value; });
   box.addEventListener('toggle', () => { textOpen = box.open; });
-  box.append(el('summary', t.advanced), el('small', t.textHelp + (F ? ' ' + t.inF : '')), area, el('p', textError, {class: 'wpe-msg', role: 'alert'}),
+  box.append(el('summary', t.advanced), el('small', t.textHelp + (o.states ? '. ' + t.textStates : '') + (F ? ' ' + t.inF : '')), area, el('p', textError, {class: 'wpe-msg', role: 'alert'}),
    el('button', t.apply, {type: 'button', 'data-k': 'text-apply'}, () => {
     try {
-     const next = parse(area.value, o.min, o.max, F);
+     // Unchanged text changes nothing (it hides the temperature of an Off).
+     if (area.value === format(week, o.lang, F, o.states)) { textDraft = null; textError = ''; say(t.textApplied); return render(); }
+     const next = parse(area.value, o.min, o.max, F, o.states);
      // A program typed as text replaces everything, its levels too: they are inferred from it as before beta.23.
-     snapshot(); levels = infer(next, o.min, o.max); week = marked(next, levels, null); sel = copyFrom = null; say(t.textApplied);
+     snapshot(); levels = infer(next, o.min, o.max); week = stated(marked(next, levels, null), next.states); sel = copyFrom = null; say(t.textApplied);
      if (o.onLevels) o.onLevels({...levels});
      changed();
     } catch (err) {
@@ -450,12 +517,18 @@ function mount(host, options) {
   axis.append(el('span'), hours); grid.append(axis);
   for (let d = 0; d < 7; d++) grid.append(renderDay(d));
   const empty = !week.some(day => day.length);
+  const set = o.states ? week.flat().map(p => p[3]).filter(Boolean) : [], neverOn = set.length > 0 && !set.includes('a');
+  const onWarm = o.smartWarmUp !== false && set.includes('a');
   const narrow = (root.clientWidth || host.clientWidth || 0) > 0 && (root.clientWidth || host.clientWidth) < NARROW;
   root.replaceChildren(renderLevels(), renderTools(), el('p', empty ? t.empty : t.hint, {class: 'wpe-note'}),
-   el('p', o.smartWarmUp === false ? t.warmUpOff : t.warmUp, {class: 'wpe-note', 'data-k': 'warm-up'}), grid, ...(narrow && !empty ? [renderList()] : []),
+   el('p', o.smartWarmUp === false ? t.warmUpOff : onWarm ? t.warmUpOn : t.warmUp, {class: 'wpe-note', 'data-k': 'warm-up'}), ...(o.states ? [el('p', (onWarm ? '' : t.stateOn + ' ') + t.stateChosen, {class: 'wpe-note', 'data-k': 'state-help'})] : []), grid,
+   ...(o.states ? [el('small', t.mark, {'data-k': 'mark-help', hidden: true})] : []),
+   ...(neverOn ? [el('p', t.noOn, {class: 'wpe-msg', 'data-k': 'no-on'})] : []), ...(narrow && !empty ? [renderList()] : []),
    ...(copyFrom != null ? [renderCopy()] : sel ? [renderPanel()] : []), el('p', msg, {class: 'wpe-msg', role: 'status', 'aria-live': 'polite'}),
    ...(empty ? [] : [el('h4', t.preview), renderChart()]), renderText());
   if (o.decorate) o.decorate(root);
+  const help = root.querySelector('[data-k="mark-help"]');
+  if (help) help.hidden = !root.querySelector('.wpe-mark') || !!root.querySelector('.wpe-list');
   const again = focus && root.querySelector('[data-k="' + focus + '"]');
   if (again && !again.disabled) again.focus();
  }
@@ -473,10 +546,10 @@ function mount(host, options) {
   // Unsaved changes since mount, set() or saved(); 0 when back at the loaded program and levels.
   changes: () => stateText() === baseline ? 0 : Math.max(1, history.length),
   saved() { baseline = stateText(); history = []; render(); },
-  set(next, nextLevels, nextMarks) {
+  set(next, nextLevels, nextMarks, nextStates) {
    if (!valid(next)) return false;
    // A new program keeps the room's own levels; inferred levels follow the new program (as before beta.23).
-   load(next, nextLevels !== undefined ? nextLevels : own ? levels : null, nextMarks);
+   load(next, nextLevels !== undefined ? nextLevels : own ? levels : null, nextMarks, nextStates);
    sel = copyFrom = null; textDraft = null; textError = ''; history = []; baseline = stateText(); render(); return true;
   },
   limits(min, max) { o.min = min; o.max = max; render(); },

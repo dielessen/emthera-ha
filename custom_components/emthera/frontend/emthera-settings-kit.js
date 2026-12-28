@@ -255,9 +255,16 @@ function roomCard({name, temperature, unit = '°C', target, state, emitter = 'ra
  for (const line of lines.filter(Boolean)) el.append(h('span', {class: 'ot-room-line', text: together(line)}));
  return el;
 }
+// A block behind "More" holds paragraphs of at most three sentences; no word changes (1.4.14).
+function paragraphs(text) {
+ return String(text).split('\n').map(part => {
+  const said = part.split(/(?<=[.!?])\s+/), size = Math.ceil(said.length / Math.ceil(said.length / 3));
+  return Array.from({length: Math.ceil(said.length / size)}, (_, i) => said.slice(i * size, (i + 1) * size).join(' ')).join('\n\n');
+ }).join('\n');
+}
 // Help is one line; the rest waits behind "More".
 function more(text, lang) {
- const id = uid('more'), body = h('p', {class: 'help ot-more-text', id, hidden: true, text});
+ const id = uid('more'), body = h('p', {class: 'help ot-more-text', id, hidden: true, text: paragraphs(text)});
  const toggle = h('button', {type: 'button', class: 'btn text small ot-more', 'aria-expanded': 'false', 'aria-controls': id, text: translate(lang, 'More')});
  toggle.addEventListener('click', () => {
   const open = body.hidden; body.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
@@ -405,7 +412,7 @@ const fields = {
  select(o) {
   const id = o.id || uid('select');
   const select = h('select', {id, class: 'input', 'data-fk': o.key || '', disabled: o.disabled});
-  for (const opt of o.options || []) select.append(h('option', {value: opt.value, text: opt.label}));
+  for (const opt of o.options || []) select.append(h('option', {value: opt.value, text: opt.label, disabled: opt.disabled}));
   select.value = o.value ?? '';
   const api = shell('select', {...o, id}, select);
   api.target = () => select;
@@ -598,7 +605,7 @@ const parseRoute = hash => {
 // CONTRACT-1.4.1 §8 tokens (and the 1.4 names on them), then the components.
 const STYLE = `:host{display:block;
 --ot-space:8px;--ot-radius:12px;--ot-radius-s:8px;--ot-touch:44px;--ot-motion:150ms ease;
---ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:13px;--ot-line-s:18px;
+--ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:14px;--ot-line-s:20px;
 --ot-bg:var(--card-background-color);--ot-fg:var(--primary-text-color);--ot-fg-2:var(--secondary-text-color);
 --ot-line:var(--divider-color);--ot-accent:var(--primary-color);--ot-on-accent:var(--text-primary-color, #fff);
 --ot-heat-ink:#a1500f;--ot-heat-fill:#fbe9db;--ot-along-ink:#886100;--ot-along-fill:#f8efcf;--ot-water-ink:#1f5fa8;--ot-water-fill:#dde9f8;
@@ -653,8 +660,8 @@ list-style:none;background:var(--ot-surface);border:1px solid var(--ot-divider);
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-weight:500;min-height:var(--ot-touch);padding:8px 18px;border-radius:var(--ot-radius);
 border:1px solid transparent;cursor:pointer;background:none;color:var(--ot-link);transition:background var(--ot-motion),box-shadow var(--ot-motion);white-space:nowrap}
 .btn.text{padding:8px 12px}.btn.text:hover,.btn.outlined:hover{background:color-mix(in srgb,var(--ot-accent) 8%,transparent)}
-.btn.small{min-height:36px;padding:4px 12px;font-size:var(--ot-text-s)}.btn.small,.btn.ot-more{position:relative}
-.btn.small::after,.btn.ot-more::after{content:"";position:absolute;left:0;right:0;top:-5px;bottom:-5px}.btn.ot-more::after{top:-7px;bottom:-7px}
+.btn.small{min-height:36px;padding:4px 12px;font-size:var(--ot-text-s)}.btn.small{position:relative}
+.btn.small::after{content:"";position:absolute;left:0;right:0;top:-5px;bottom:-5px}
 .btn.outlined{border-color:var(--ot-accent)}.btn.filled{background:var(--ot-fill);color:var(--ot-on-accent)}.btn.filled:hover{box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .btn.danger{background:none;border-color:var(--ot-attention-ink);color:var(--ot-attention-ink)}
 .btn.filled.danger{background:var(--ot-attention-ink);color:var(--ot-on-accent);border-color:transparent}.btn:disabled{opacity:.5;cursor:default}
@@ -664,7 +671,7 @@ border:1px solid transparent;cursor:pointer;background:none;color:var(--ot-link)
 .ot-fold-head{display:flex;align-items:center;gap:var(--ot-s3);width:100%;min-height:64px;padding:var(--ot-s3) var(--ot-s4);border:0;background:none;color:inherit;font:inherit;
 text-align:left;cursor:pointer;border-radius:var(--ot-radius)}
 .ot-fold-head:hover .ot-fold-chevron{color:var(--ot-link)}.ot-fold-titles{flex:1 1 auto}
-.ot-fold-summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ot-fold.open .ot-fold-summary{white-space:normal}
+.ot-fold-summary{overflow-wrap:anywhere}
 .ot-fold-chevron{flex:none;display:flex;color:var(--ot-muted);transition:transform var(--ot-motion)}.ot-fold.open .ot-fold-chevron{transform:rotate(180deg)}
 .ot-fold-body{padding:0 var(--ot-s4) var(--ot-s2);border-top:1px solid var(--ot-divider);animation:ot-in var(--ot-motion)}
 .ot-fold-body>.field:first-child{border-top:0}
@@ -704,7 +711,7 @@ color:inherit;text-decoration:none;cursor:pointer;transition:border-color var(--
 .ot-room-target{color:var(--ot-muted);font-size:var(--ot-text-s);white-space:nowrap}
 .ot-room-line{font-size:var(--ot-text-s);color:var(--ot-muted);overflow-wrap:anywhere}
 .ot-room.compact{padding:var(--ot-s3);gap:4px}.ot-room.compact>.ot-chip{justify-self:start}.ot-room.compact .ot-room-temp{font-size:var(--ot-text-xl)}
-.ot-more-wrap{display:grid;gap:4px;justify-items:start}.btn.ot-more{min-height:32px;padding:2px 8px;margin-left:-8px}
+.ot-more-wrap{display:grid;gap:4px;justify-items:start}.ot-more-text{white-space:pre-line}.btn.ot-more{min-height:44px;padding:2px 8px;margin:-6px 0 -6px -8px}
 .ot-stepper{display:flex;align-items:center;gap:4px}.ot-step-input{width:88px;text-align:center;font-variant-numeric:tabular-nums}
 .ot-stepper .unit{margin-right:4px}.ot-stepper .btn.icon.up .ot-icon{transform:rotate(180deg)}
 .ot-time{width:112px;font-variant-numeric:tabular-nums}

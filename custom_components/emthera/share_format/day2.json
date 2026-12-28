@@ -1,0 +1,357 @@
+{
+ "format": "boiler-day 2",
+ "minor": 0,
+ "about": "The fixed list of the short day report \"boiler-day 2\" (EISEN-PER-OPWARMING-DELEN-1414; day.json is \"boiler-day 1\", which Hub software up to 1.4.13 sends): what a Hub sends once a day about the day before, while the permission is on, through the same receiver as a bundle (POST /share/v1/). A key that is not listed makes the whole report invalid, on the Hub (src/tester/MaterialShape.h dayNode, the last gate) and on our side (day.py). The report names no person, place, network, room or device: a room is its place in the list (room 1, 2, ...) with radiator or floor only. Per day: the minutes the Hub was up, its restarts with their reason and minute, the code addresses of a crash (if there was one: its backtrace, at most eight program counters 0x........ joined by commas), how often it saved what it learned (learned_saves) and how many of those saves did not store everything (learned_not_saved; the Controleur's D1), the boiler's minutes of heating and hot water, its starts, the lowest and highest water temperature the Hub asked, the mean water temperature of the heating curve against the mean the Hub sent (minutes the Hub asked for heat), the lowest water temperature in effect (the learned floor) and the cap, the boiler's fault codes (EMS: the code of the fault the boiler itself reports, not a code on its display; OpenTherm: one entry when the boiler's fault flag was set, the maker's fault code of data id 5 in decimal, or F when the boiler gave none), at an OpenTherm boiler of the maker Intergas (173) four of its own numbers whose meaning is not known to us (ot_vendor, EISEN-MEER-DELEN-1414: pairs of id, only 200, 202, 204 and 220, each at most once and in rising order, and raw, the 16 bits of the answer; only a value the Hub read on that very day, else and at every other boiler an empty list), per room the state it was in longest that day in the minutes the Hub was up (state: active is on, follow is heat along only, inactive is off; a tie takes the first of these; null when no minute was counted), the minutes more than 0.3 C below its target and more than 1.0 C above it and per warm-up of the Hub, at most four a day, one line of twelve figures: whether the room got warm (end: warm within 0.1 C of its target, or not_warm three hours after the time it was for), the minutes it was warm before (positive) or after (negative) that time (early_min, null when it did not get warm), whether the Hub counts that morning as a good lesson (lesson), the minutes before that time the Hub began (lead_min), the minutes its own calculation gave (model_min), the water temperature it planned (plan_c) and the word the learning gave for it (reason), the mean water temperature it sent to the boiler from the begin to the end in the minutes it asked for heat (asked_c, null when it asked for none), how much the room was below its target at the begin in tenths of a degree (short_dc), the minutes until the room was 0.1 C warmer (rise_min, null when it did not rise), the outdoor temperature at the begin rounded to five degrees (outdoor_c, null when unknown), and how long the room had asked no heat before (idle: short under 6 hours, night from 6 to 24 hours, long from 24 hours, null when unknown); a warm-up that was broken off, or during or shortly after a restart, has no line. A line holds no time of day, no temperature and no target of a room and no name. Then how often and how long the network, Home Assistant (no input for 15 minutes) and the MQTT broker were away (a Hub with no broker set counts none). No temperature per minute and no program of a room (D2). If sending fails the Hub sends the days again the next day, at most seven (D3).",
+ "limits": {
+  "report_bytes": 32768
+ },
+ "defs": {},
+ "root": {
+  "t": "object",
+  "members": {
+   "schema": {
+    "t": "const",
+    "v": "boiler-day 2"
+   },
+   "report_id": {
+    "t": "text",
+    "pattern": "[a-z2-7]{26}"
+   },
+   "tester_code": {
+    "t": "text",
+    "pattern": "[a-z2-7]{13}"
+   },
+   "created": {
+    "ref": "date"
+   },
+   "permission": {
+    "t": "object",
+    "members": {
+     "yes": {
+      "t": "bool"
+     },
+     "text_version": {
+      "t": "int",
+      "min": 1,
+      "max": 999
+     },
+     "via": {
+      "t": "const",
+      "v": "auto"
+     }
+    }
+   },
+   "firmware": {
+    "ref": "version"
+   },
+   "days": {
+    "t": "list",
+    "items": {
+     "t": "object",
+     "members": {
+      "day": {
+       "ref": "date"
+      },
+      "up_min": {
+       "t": "int",
+       "min": 0,
+       "max": 1440
+      },
+      "restarts": {
+       "t": "list",
+       "items": {
+        "t": "object",
+        "members": {
+         "reason": {
+          "t": "word",
+          "words": [
+           "power_on",
+           "external",
+           "software",
+           "panic",
+           "watchdog",
+           "brownout",
+           "other"
+          ]
+         },
+         "at_min": {
+          "t": "int",
+          "min": 0,
+          "max": 1439
+         }
+        }
+       },
+       "max": 4
+      },
+      "crash": {
+       "t": "text",
+       "pattern": "0x[0-9a-f]{8}(,0x[0-9a-f]{8}){0,7}",
+       "null": true
+      },
+      "learned_saves": {
+       "t": "int",
+       "min": 0,
+       "max": 255
+      },
+      "learned_not_saved": {
+       "t": "int",
+       "min": 0,
+       "max": 255
+      },
+      "boiler": {
+       "t": "object",
+       "members": {
+        "link": {
+         "t": "word",
+         "words": [
+          "ems",
+          "opentherm"
+         ],
+         "null": true
+        },
+        "heating_min": {
+         "t": "int",
+         "min": 0,
+         "max": 1440
+        },
+        "hot_water_min": {
+         "t": "int",
+         "min": 0,
+         "max": 1440
+        },
+        "starts": {
+         "t": "int",
+         "min": 0,
+         "max": 65534,
+         "null": true
+        },
+        "asked_min_c": {
+         "t": "int",
+         "min": 0,
+         "max": 99,
+         "null": true
+        },
+        "asked_max_c": {
+         "t": "int",
+         "min": 0,
+         "max": 99,
+         "null": true
+        },
+        "curve_mean_c": {
+         "t": "int",
+         "min": 0,
+         "max": 99,
+         "null": true
+        },
+        "sent_mean_c": {
+         "t": "int",
+         "min": 0,
+         "max": 99,
+         "null": true
+        },
+        "floor_c": {
+         "t": "int",
+         "min": 0,
+         "max": 99,
+         "null": true
+        },
+        "ceiling_c": {
+         "t": "int",
+         "min": 0,
+         "max": 99,
+         "null": true
+        },
+        "faults": {
+         "t": "list",
+         "items": {
+          "t": "text",
+          "pattern": "[0-9A-Za-z=+*_./-]{1,3}"
+         },
+         "max": 4
+        },
+        "ot_vendor": {
+         "t": "list",
+         "items": {
+          "t": "object",
+          "members": {
+           "id": {
+            "t": "int",
+            "min": 200,
+            "max": 220
+           },
+           "raw": {
+            "t": "int",
+            "min": 0,
+            "max": 65535
+           }
+          }
+         },
+         "max": 4
+        }
+       }
+      },
+      "rooms": {
+       "t": "list",
+       "items": {
+        "t": "object",
+        "members": {
+         "kind": {
+          "t": "word",
+          "words": [
+           "radiator",
+           "floor"
+          ],
+          "null": true
+         },
+         "state": {
+          "t": "word",
+          "words": [
+           "active",
+           "follow",
+           "inactive"
+          ],
+          "null": true
+         },
+         "below_min": {
+          "t": "int",
+          "min": 0,
+          "max": 1440
+         },
+         "above_min": {
+          "t": "int",
+          "min": 0,
+          "max": 1440
+         },
+         "warmups": {
+          "t": "list",
+          "items": {
+           "t": "object",
+           "members": {
+            "end": {
+             "t": "word",
+             "words": [
+              "warm",
+              "not_warm"
+             ]
+            },
+            "early_min": {
+             "t": "int",
+             "min": -180,
+             "max": 1440,
+             "null": true
+            },
+            "lesson": {
+             "t": "word",
+             "words": [
+              "clean",
+              "not_clean"
+             ]
+            },
+            "lead_min": {
+             "t": "int",
+             "min": 0,
+             "max": 1440
+            },
+            "model_min": {
+             "t": "int",
+             "min": 0,
+             "max": 1440
+            },
+            "plan_c": {
+             "t": "int",
+             "min": 0,
+             "max": 99
+            },
+            "reason": {
+             "t": "word",
+             "words": [
+              "not_ready",
+              "learned",
+              "lowest_learned",
+              "above_learned_range",
+              "not_reachable_in_time"
+             ]
+            },
+            "asked_c": {
+             "t": "int",
+             "min": 0,
+             "max": 99,
+             "null": true
+            },
+            "short_dc": {
+             "t": "int",
+             "min": 1,
+             "max": 250
+            },
+            "rise_min": {
+             "t": "int",
+             "min": 0,
+             "max": 1440,
+             "null": true
+            },
+            "outdoor_c": {
+             "t": "int",
+             "min": -50,
+             "max": 60,
+             "step": 5,
+             "null": true
+            },
+            "idle": {
+             "t": "word",
+             "words": [
+              "short",
+              "night",
+              "long"
+             ],
+             "null": true
+            }
+           }
+          },
+          "max": 4
+         }
+        }
+       },
+       "max": 8
+      },
+      "links": {
+       "t": "object",
+       "members": {
+        "network_lost": {
+         "t": "int",
+         "min": 0,
+         "max": 1440
+        },
+        "network_lost_min": {
+         "t": "int",
+         "min": 0,
+         "max": 1440
+        },
+        "ha_quiet": {
+         "t": "int",
+         "min": 0,
+         "max": 1440
+        },
+        "ha_quiet_min": {
+         "t": "int",
+         "min": 0,
+         "max": 1440
+        },
+        "mqtt_lost": {
+         "t": "int",
+         "min": 0,
+         "max": 1440
+        },
+        "mqtt_lost_min": {
+         "t": "int",
+         "min": 0,
+         "max": 1440
+        }
+       }
+      }
+     }
+    },
+    "max": 7
+   }
+  }
+ }
+}

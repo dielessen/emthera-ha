@@ -426,9 +426,9 @@ def _paths(value):
                                            and ".." not in value[lang] for lang in ("en", "nl"))
 
 
-def release_usable(product, rel, device):
+def release_usable(product, rel, device, any_size=False):
     """None when an ACTIVE release is complete and for this device, else the internal reason (not a stable name:
-    a release that is not usable is skipped silently)."""
+    a release that is not usable is skipped silently). ``any_size``: without the upper size bound (too_large_version)."""
     key = parse_version(rel.get("version"))
     if key is None or not key_fits_trailer(key):
         return "version"
@@ -440,7 +440,7 @@ def release_usable(product, rel, device):
     if not (isinstance(f, str) and FILE_RE.fullmatch(f) and ".." not in f):
         return "file"
     lo, hi = SIZE_BOUNDS[product][0], size_bound(product, device)
-    if not is_int(rel.get("size")) or not lo <= rel["size"] <= hi:
+    if not is_int(rel.get("size")) or rel["size"] < lo or not any_size and rel["size"] > hi:
         return "size"
     if not (isinstance(rel.get("sha256"), str) and HEX64.fullmatch(rel["sha256"])):
         return "sha256"
@@ -532,6 +532,28 @@ def select_release(doc, installed, device):
     if any(k > key for k, _ in mature):
         return "requires_not_met", None, withdrawn
     return "up_to_date", None, withdrawn
+
+
+def too_large_version(doc, installed, device, offer=None):
+    """1.4.14, as the Hub's own ``web_not_fitting``: the newest version that is newer than ``installed`` and than the
+    ``offer``, of an as mature channel, and fine in everything but its size, which this Hub has no room for. Else None.
+    Only the Hub. Nothing about what is offered changes."""
+    if not device_facts_ok(device) or device["product"] != "hub":
+        return None
+    entry = next((e for e in doc["products"] if e["id"] == "hub"), None)
+    key = parse_installed("hub", installed)
+    if entry is None or key is None:
+        return None
+    best = parse_version(offer["version"]) if offer else key
+    named = None
+    for rel in entry.get("releases") or []:
+        if (rel.get("status") != "active" or release_usable("hub", rel, device, any_size=True) is not None
+                or rel["size"] <= size_bound("hub", device)):
+            continue
+        version = parse_version(rel["version"])
+        if version[3] >= key[3] and version > best:
+            best, named = version, rel["version"]
+    return named
 
 
 def evaluate(data, *, installed, device, now, stored_generation, rehearsal=False):
@@ -730,9 +752,10 @@ class CatalogCheck:
     last list that passed the signature and the rules (also an earlier one)."""
 
     def __init__(self, reason, release=None, installed_withdrawn=False, generation=0, checked=None, rehearsal=False,
-                 hub_first=None):
+                 hub_first=None, too_large=None):
         self.reason, self.release, self.installed_withdrawn = reason, release, installed_withdrawn
         self.hub_first = hub_first   # hub-radio: a newer radio release exists that needs a newer Hub (its release), or None
+        self.too_large = too_large   # hub: a newer version that does not fit this Hub (too_large_version), or None
         self.generation, self.checked, self.rehearsal = generation, checked, rehearsal
         self.status = STATUS_OK if reason in ("offer", "up_to_date", "requires_not_met", "no_release", "product_missing",
                                               "installed_unparsed", "device_facts") else _STATUS_OF.get(reason, STATUS_INVALID)
@@ -847,7 +870,8 @@ class CatalogClient:
                 # A newer radio file that only a newer Hub can take: say so ("the Hub must be updated first").
                 again, newer, _w = select_release(doc, installed, {**facts, "hub_version": "65535.65535.65535"})
                 hub_first = newer if again == "offer" else None
-            return CatalogCheck(reason, release, withdrawn, state["generation"], state["checked"], self._rehearsal, hub_first)
+            return CatalogCheck(reason, release, withdrawn, state["generation"], state["checked"], self._rehearsal, hub_first,
+                                too_large_version(doc, installed, facts, release))
 
     async def _verified_list(self, session, state):
         """Steps 1 to 14 (with the one retry): the parsed list, after the generation was committed."""

@@ -36,7 +36,7 @@ _LOGGER = logging.getLogger(__name__)
 ITEMS = ("logging", "time-zone", "tester", "status")
 # The keys the panel explains on a failed read; any other failure to reach the E32 is "e32_unreachable".
 READ_KEYS = {"e32_password_changed", "e32_settings_password_default", "e32_settings_update_required",
-             "e32_settings_no_free_session", "e32_settings_busy"}
+             "e32_settings_no_free_session", "e32_settings_busy", "e32_no_own_password"}
 
 
 def _link(hass, entry):

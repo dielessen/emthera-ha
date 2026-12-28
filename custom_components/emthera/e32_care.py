@@ -130,6 +130,14 @@ def range_text(key, lang):
     return f"{number(low, lang, digits)}–{number(high, lang, digits)} {unit}"
 
 
+def standard_leads_of(hass, entry):
+    """The knobs that are a standard value on this Hub (1.4.14: the warm-up times of a new room), by its version."""
+    from .e32_flow import heating_hub
+    from .learned_overview import LEAD_KNOBS, standard_leads
+    version = getattr(heating_hub(hass, entry), "firmware_version", None)
+    return LEAD_KNOBS if standard_leads(version) is True else ()
+
+
 def care_offered(hass, entry):
     """False once the flow options were read from firmware without changeable knobs (before rc.2)."""
     from .const import DOMAIN
@@ -142,7 +150,8 @@ def care_offered(hass, entry):
 
 # Form errors and abort reasons of a refused or failed E32 request (HomeAssistantError translation keys of e32_flow).
 FAILURES = {"flow_settings_rejected": "care_rejected", "flow_settings_unconfirmed": "care_unconfirmed",
-            "room_plan_password": "e32_password_changed", "e32_no_free_session": "care_no_free_session"}
+            "room_plan_password": "e32_password_changed", "e32_no_free_session": "care_no_free_session",
+            "e32_no_own_password": "e32_no_own_password"}
 
 
 def _failure(err):
@@ -181,7 +190,8 @@ class CareOptionsSteps:
             return self.async_abort(reason="care_update_required")
         self._care_settings = settings
         from .learned_overview import settings as knob_lines
-        lines = knob_lines(settings["tuning"], settings["tuning_manual"], self._care_language())
+        lines = knob_lines(settings["tuning"], settings["tuning_manual"], self._care_language(),
+                           bool(standard_leads_of(self.hass, self.config_entry)))
         options = ["comfort_care_knob"] + (["comfort_care_auto_all"] if settings["tuning_manual"] else []) + [
             "comfort_care_reset"]
         return self.async_show_menu(step_id="comfort_care", menu_options=options, description_placeholders={
@@ -215,8 +225,9 @@ class CareOptionsSteps:
         lang = self._care_language()
         current, manual = settings["tuning"][key], settings["tuning_manual"]
         mine = key in manual if auto else current != default
+        standard = key in standard_leads_of(self.hass, self.config_entry)
         placeholders = {"name": TEXT[lang]["knob." + key], "current": knob_value(key, current, lang),
-                        "mode": TEXT[lang]["yours" if mine else "automatic" if auto else "standard"],
+                        "mode": TEXT[lang]["yours" if mine else "automatic" if auto and not standard else "standard"],
                         "standard": knob_value(key, default, lang), "range": range_text(key, lang), "error": ""}
         errors = {}
         if user_input is not None:
@@ -239,12 +250,16 @@ class CareOptionsSteps:
         fields[vol.Required("value", default=(user_input or {}).get("value", shown_value(key, current)))] = \
             selector.NumberSelector(selector.NumberSelectorConfig(
                 min=low, max=high, step=step, unit_of_measurement=unit, mode=selector.NumberSelectorMode.BOX))
-        return self.async_show_form(step_id="comfort_care_auto_value" if auto else "comfort_care_fixed_value",
+        step = ("comfort_care_lead_value" if standard else "comfort_care_auto_value") if auto else "comfort_care_fixed_value"
+        return self.async_show_form(step_id=step,
                                     data_schema=vol.Schema(fields), errors=errors,
                                     description_placeholders=placeholders)
 
     # The value form has its own text for an automatic and a fixed knob; both submit here.
     async def async_step_comfort_care_auto_value(self, user_input=None):
+        return await self.async_step_comfort_care_value(user_input)
+
+    async def async_step_comfort_care_lead_value(self, user_input=None):
         return await self.async_step_comfort_care_value(user_input)
 
     async def async_step_comfort_care_fixed_value(self, user_input=None):

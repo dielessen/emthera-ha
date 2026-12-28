@@ -16,7 +16,9 @@ hysteresis). The firmware keeps its own fixed 20 % for the valves it drives over
 
 **The list** (``collect``): the E32's Bluetooth sensors (also paired ones no room measures with), the valves the E32
 drives (their ``battery_pct``), Home Assistant's own valves, window and door contacts, setting devices, Home
-Assistant temperature sources; one row per device (a valve that is also a room's source is one row), low first (the
+Assistant temperature sources, and the valve of each manifold (``valve_battery_pct`` of ``fw/state/circuit/<id>``, Hub 1.4.14;
+kind ``manifold_valve``, in no room, named like the manifold; null is "no report", an older Hub sends none and has no row);
+one row per device (a valve that is also a room's source is one row), low first (the
 lowest percentage first), then the others lowest first, then the ones without a report. Read from the hub and Home
 Assistant's registries only: no sign-in on the E32. No gateway reports a battery today (the Shelly BLU Gateway runs on
 USB power); the kind ``gateway`` stays in the contract for one that will.
@@ -48,6 +50,7 @@ RECOVER_STEP = 5                 # back to normal from limit + 5
 STALE_S = 24 * 3600              # a report this old or older is stale (device_power.MAX_AGE_MS)
 GONE = ("unavailable", "unknown")
 KINDS = ("thermometer", "valve", "contact", "setting_device", "temperature_source", "gateway")
+MANIFOLD_VALVE = "manifold_valve"   # a row kind of the list only: in no room, so no message names it (KINDS is the messages')
 SENSOR_KEY = "batteries_low"     # hass.data[DOMAIN][entry_id][SENSOR_KEY]: the entity, evaluate() after a change
 HA_VALVE = "ha_climate"          # e32_valves.HA_MODEL / ha_valves.HA_MODEL (no import: ha_valves imports this module)
 
@@ -93,19 +96,26 @@ def _reported(state):
     return getattr(state, "last_reported", None) or getattr(state, "last_updated", None)
 
 
-def _usable(state):
+def usable(state):
     """A state that says something now: not gone, not restored by Home Assistant from before a restart."""
     return state is not None and state.state not in GONE and state.attributes.get("restored") in (None, False)
 
 
-def device_entities(hass, entity_id):
-    """The other enabled entities on the entity's Home Assistant device ([] without a device)."""
+def device_entities(hass, entity_id, disabled=False):
+    """The other enabled entities on the entity's Home Assistant device ([] without a device); ``disabled``: also the
+    disabled ones."""
     registry = er.async_get(hass)
     entry = registry.async_get(entity_id)
     if entry is None or entry.device_id is None:
         return []
-    return [e for e in er.async_entries_for_device(registry, entry.device_id)
-            if e.entity_id != entity_id and e.disabled_by is None]
+    return [e for e in er.async_entries_for_device(registry, entry.device_id, include_disabled_entities=disabled)
+            if e.entity_id != entity_id]
+
+
+def device_class(hass, entry):
+    """The kind of a registry entry: the user's choice, else the integration's, else what its state says."""
+    state = hass.states.get(entry.entity_id)
+    return entry.device_class or entry.original_device_class or (state.attributes.get("device_class") if state else None)
 
 
 def _battery_entities(hass, entity_id):
@@ -114,9 +124,7 @@ def _battery_entities(hass, entity_id):
     for entry in device_entities(hass, entity_id):
         if entry.domain not in ("sensor", "binary_sensor"):
             continue
-        state = hass.states.get(entry.entity_id)
-        kind = entry.device_class or entry.original_device_class or (state.attributes.get("device_class") if state else None)
-        if kind == "battery":
+        if device_class(hass, entry) == "battery":
             (sensors if entry.domain == "sensor" else flags).append(entry.entity_id)
     return sorted(sensors), sorted(flags)
 
@@ -137,14 +145,14 @@ def battery_of(hass, entity_id, now=None):
     gone = []
     for candidate in sensors:  # the first that reports a percentage
         state = hass.states.get(candidate)
-        value = _percent(state.state) if _usable(state) else None
+        value = _percent(state.state) if usable(state) else None
         if value is not None:
             pct, source = value, state
             break
         gone.append(state)
     for candidate in flags:
         state = hass.states.get(candidate)
-        if _usable(state) and state.state in ("on", "off"):
+        if usable(state) and state.state in ("on", "off"):
             low = state.state == "on"
             source = source or state
             break
@@ -152,7 +160,7 @@ def battery_of(hass, entity_id, now=None):
     if pct is None:  # some integrations put it on the entity itself
         own = hass.states.get(entity_id)
         value = (_percent(own.attributes.get("battery_level", own.attributes.get("battery")))
-                 if _usable(own) else None)
+                 if usable(own) else None)
         if value is not None:
             pct, source = value, source or own
             if not sensors and not flags:
@@ -202,6 +210,8 @@ def _e32_parts(hub):
         listed = config.get("trv")
         valves = {i: s for i, s in (getattr(hub, "trv_states", None) or {}).items()
                   if type(s) is dict and (listed is None or i in listed)}
+        from .zigbee_devices import with_valves
+        valves = with_valves(hub, valves)  # 1.4.14: the last the Hub said of its Zigbee valves
     return ble, valves, bool(getattr(hub, "fresh", False))
 
 
@@ -238,6 +248,27 @@ def _order(row):
             str(row["name"]).casefold(), row["id"])
 
 
+def _manifold_rows(hub, record_lang, limit):
+    """One row per circuit document that has ``valve_battery_pct``: a number, or None for a valve without a report."""
+    documents = {i: d for i, d in (getattr(hub, "circuits", None) or {}).items()
+                 if type(d) is dict and "valve_battery_pct" in d}
+    if not documents:
+        return []
+    from . import floor_circuits as floors
+    record = floors.known_record(hub)
+    circuits = floors.circuits_of(record) if record is not None else []
+    listed = {c["id"] for c in circuits}
+    circuits = circuits + [{"id": i, "kind": d.get("kind"), "limited_by": d.get("limited_by")}
+                           for i, d in (getattr(hub, "circuits", None) or {}).items() if i not in listed and type(d) is dict]
+    names = floors.labels(circuits, record_lang)
+    rows = []
+    for circuit_id, document in sorted(documents.items()):
+        pct = _percent(document["valve_battery_pct"]) if document["valve_battery_pct"] is not None else None
+        name = names.get(circuit_id) or floors.WORDS[record_lang]["manifold"]
+        rows.append(_row(f"manifold:{circuit_id}", name, MANIFOLD_VALVE, None, "e32", pct, None, None, None, limit))
+    return rows
+
+
 def collect(hass, entry, hub=None, lang="en", limit=None, now=None):
     """Every battery of the installation, as the devices section's item ``batteries`` lists it (CONTRACT-1.4.2 §2)."""
     if hub is None:
@@ -265,6 +296,17 @@ def collect(hass, entry, hub=None, lang="en", limit=None, now=None):
                          registry.async_get_entity_id("sensor", DOMAIN, f"{prefix}_e32_ble_{sensor_id}_battery")
                          if prefix else None, limit))
 
+    # 1.4.14: the Zigbee thermometers paired with the Hub, in a room or not.
+    from . import zigbee_devices as zigbee
+    for name, device in zigbee.thermometers(hub).items():
+        used = [room_of[room_id] for room_id, _name, plan in rooms if any(
+            zigbee.own_source(s) and s.get("id") == zigbee.PREFIX + name for s in plan.get("sources") or [])]
+        pct, age = _percent(device["battery"]) if device["battery"] is not None else None, zigbee.age(hub, device)
+        rows.append(_row(f"zigbee:{name}", zigbee.source_name(hass, entry, hub, zigbee.PREFIX + name, lang), "thermometer",
+                         (used[0][0], ", ".join(shown for _id, shown in used)) if used else None, "e32", pct, None,
+                         _iso(now - timedelta(seconds=age)) if fresh and age is not None and pct is not None else None,
+                         registry.async_get_entity_id("sensor", DOMAIN, f"{prefix}_e32_zigbee_{name}_battery") if prefix else None, limit))
+
     # The valves of each room: the E32's own (it reports their battery), Home Assistant's (read here).
     from .e32_devices import valve_labels
     labels = valve_labels(hub, lang) if hub is not None else {}  # the one name of a BLU Gateway valve
@@ -282,6 +324,9 @@ def collect(hass, entry, hub=None, lang="en", limit=None, now=None):
             low = valve.get("battery_low") if type(valve.get("battery_low")) is bool else None
             rows.append(_row(f"valve:{name}", _valve_name(name, lang, labels), "valve", room, "e32", pct, low, None, None, limit))
 
+    # The valve of each manifold: the Hub sends its battery with the circuit (1.4.14); without the field, no row.
+    rows.extend(_manifold_rows(hub, record_lang=lang, limit=limit))
+
     # What Home Assistant knows: its valves, the setting devices, the temperature sources, the contacts.
     from .e32_comfort import room_contacts
     wanted = [(name, "valve", room) for name, room in ha_valves]
@@ -291,7 +336,7 @@ def collect(hass, entry, hub=None, lang="en", limit=None, now=None):
         if type(device) is str and device.split(".")[0] in ("climate", "number"):
             wanted.append((device, "setting_device", room))
         for source in plan.get("sources") or []:
-            if type(source) is dict and source.get("type") == "ha" and type(source.get("id")) is str:
+            if zigbee.is_entity(source) and type(source.get("id")) is str:
                 wanted.append((source["id"], "temperature_source", room))
     for room_id, name, _plan in rooms:
         for contact in room_contacts(entry, room_id) if entry is not None else []:

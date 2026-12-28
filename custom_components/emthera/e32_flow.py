@@ -102,13 +102,13 @@ SOURCES = ["rule", "curve", "learned", "optimum_start", "plan"]  # "plan": the E
 GAS_STATUSES = ["no_meter", "collecting", "calibrated", "meter_stale"]
 # The Learning view's cards (E32 rc.5), the sixth card module (week_planner.card_modules), versioned with the
 # manifest like the other card URLs: "Water temperature by outdoor temperature" and what the E32 knows (a ring).
-CURVE_CARD_URL = "/emthera/heating-curve-card-1.4.13.js"
+CURVE_CARD_URL = "/emthera/heating-curve-card-1.4.14.js"
 CURVE_CARD_TYPE = "custom:openthermostat-heating-curve"
 KNOWLEDGE_CARD_TYPE = "custom:openthermostat-knowledge"
 # 1.4.3 (LEARN-TAB, CONTRACT-1.4.3 §3): what the E32 learned from the boiler, as tiles (the same module as the curve).
 BOILER_LEARNED_CARD_TYPE = "custom:openthermostat-boiler-learned"
 # 1.4.3: the Learning view's card per room (frontend/learning-room-card.js), its own module, versioned like the others.
-LEARNING_ROOM_CARD_URL = "/emthera/learning-room-card-1.4.13.js"
+LEARNING_ROOM_CARD_URL = "/emthera/learning-room-card-1.4.14.js"
 LEARNING_ROOM_CARD_TYPE = "custom:openthermostat-learning-room"
 # WeatherCurve (src/control/WeatherCurve.h): the standard slope follows the water temperature in hard frost
 # (−10 °C outside) for a 20 °C room; automatic is floor heating 40 °C, radiators 55 °C; the slope's limits.
@@ -123,7 +123,9 @@ FLOW_CEILING_C = 80  # FlowDemand::ceilingC: the highest water temperature the E
 # the lowest; the card draws what the Hub asks from them.
 CURVE_CHART_KEYS = ("design_flow_c", "standard_slope", "room_c", "outdoor_c", "minimum_flow_c", "maximum_flow_c",
                     "base_c", "flow_c", "lowest_flow_c", "lowest_flow_source", "lowest_flow_automatic", "asks_c", "asks_source",
-                    "would_c", "held_c")
+                    "would_c", "held_c", "circuit_cap_c", "circuit_steady_above", "boiler_minimum_flow_c", "source_reason", "reading_new")
+# Why the Hub asks the water of the heating curve although it has learned another (``flow.source_reason``, a Hub from 1.4.14).
+SOURCE_REASONS = ("no_reading",)
 LOWEST_SOURCES = ("plan", "boiler", "steady")  # control/HeatingTelemetry.h addMinimumFlow
 
 
@@ -327,7 +329,6 @@ def flow_link(hass, entry):
         entry.async_on_unload(hub.add_listener(link.hub_changed))
         entry.async_on_unload(hub.add_firmware_listener(link.abilities_read))
         entry.async_on_unload(async_track_time_interval(hass, link.poll, REFRESH))
-        link.add_listener(lambda: remove_stale_controls(hass, entry, link))
         link.hub_changed()
     return link
 
@@ -387,14 +388,91 @@ def limit_edits(plan, automatic, low, high, unit="°C"):
     return {key: value for key, value in wanted.items() if shown.get(key) != value}, low_c, high_c
 
 
+# 1.4.14 (EISEN-HOOGSTE-WATER-1414): the Hub works out the standard of the highest water and gives it beside its plan
+# (``maximum_flow_default``: floor_c, radiator_c, radiator_from, offer_c). Home Assistant reads it and keeps no rule of its own;
+# the one 60 here is what a Hub that does not give it (1.4.13) gets, and the number above which a higher highest water is asked.
+FALLBACK_HIGHEST_C = 60
+ASK_ABOVE_C = 60
+STANDARD_KEY = "maximum_flow_default"
+
+
+def hub_standard(plan):
+    """The standard the Hub gives beside its plan, checked: {"floor", "radiator", "from" (boiler | fixed), "offer" (°C or
+    None)}; None for a Hub that gives none (1.4.13) or one that is not readable. A bad offer is no offer."""
+    from .e32_room_flow import FLOW_MAXIMUM_C
+    value = plan.get(STANDARD_KEY) if type(plan) is dict else None
+    if type(value) is not dict:
+        return None
+
+    def whole(number):
+        return type(number) is int and FLOW_MAXIMUM_C[0] <= number <= FLOW_MAXIMUM_C[1]
+    floor, radiator, source, offer = (value.get(key) for key in ("floor_c", "radiator_c", "radiator_from", "offer_c"))
+    if not (whole(floor) and whole(radiator)) or source not in ("boiler", "fixed"):
+        return None
+    return {"floor": floor, "radiator": radiator, "from": source, "offer": offer if whole(offer) else None}
+
+
+def standard_highest(plan, floor):
+    """The highest water a screen stores at the first save: the Hub's number for floor heating or for radiators, else 60."""
+    standard = hub_standard(plan)
+    return FALLBACK_HIGHEST_C if standard is None else standard["floor" if floor else "radiator"]
+
+
+def highest_offer(plan):
+    """H2: the boiler's own setting the Hub offers to take over (°C), only while it is above the highest water and the lowest
+    water of the plan; None otherwise. Nothing is stored for a "no": the line stands as long as this holds."""
+    standard = hub_standard(plan)
+    high, low = plan.get("maximum_flow_c"), plan.get("minimum_flow_c")
+    if standard is None or standard["offer"] is None or type(high) is not int or standard["offer"] <= high:
+        return None
+    return None if type(low) is int and standard["offer"] <= low else standard["offer"]
+
+
+def standard_note(plan):
+    """"boiler" when the highest water is the standard that comes from the boiler's own setting (the pages say so), else None."""
+    standard = hub_standard(plan)
+    if standard is None or standard["from"] != "boiler" or plan.get("maximum_flow_c") != standard["radiator"]:
+        return None
+    return "boiler"
+
+
+def highest_asked(plan, high_c):
+    """H3: a highest water above 60 °C that is higher than the one that stood is asked once ("do your radiators need hot
+    water?"). Not for 60 or lower, not for a lower number than before."""
+    stood = plan.get("maximum_flow_c")
+    return high_c > ASK_ABOVE_C and (type(stood) is not int or high_c > stood)
+
+
+def warms_up_early_with_radiators(plan, house_on):
+    """KLEIN-8 punt 2: a room with radiators that warms up early (its own switch, else the house's; unknown house: on)."""
+    return any(type(room) is dict and room.get("emitter") != "floor"
+               and (room.get("smart_warm_up") == "on" or (room.get("smart_warm_up") != "off" and house_on))
+               for room in plan.get("rooms", []))
+
+
+def water_raised(before_c, after_c, boiler_c):
+    """KLEIN-8 punt 2: whether the water at the boiler really gets hotter: never above the boiler's own maximum."""
+    if type(before_c) is not int or type(after_c) is not int:
+        return False
+    cap = float("inf") if boiler_c is None else boiler_c
+    return min(after_c, cap) > min(before_c, cap)
+
+
+def sixty_offered(plan, room):
+    """D: a room that is not on floor heating yet gets the question "set the highest water to 60 °C" when the highest water is
+    above 60 and the lowest below it (so 60 is a number the plan takes). ``room``: the stored room, None for a new one."""
+    high, low = plan.get("maximum_flow_c"), plan.get("minimum_flow_c")
+    return (type(high) is int and high > ASK_ABOVE_C and (type(low) is not int or low < ASK_ABOVE_C)
+            and (room or {}).get("emitter") != "floor")
+
+
 def limit_warnings(plan, high_c, boiler_c):
-    """{field: error key} of a highest water temperature worth a second thought (a warning, not a block: the boiler
-    caps anyway): above 50 °C while a room has floor heating, or above the boiler's own maximum."""
-    from .e32_room_flow import FLOOR_FLOW_WARNING_C
+    """{field: error key} of a highest water temperature worth a second thought (a warning, not a block): above 60 °C and
+    higher than it was (H3, one question), or above the boiler's own maximum. There is no warning for a floor any more
+    (1.4.14: floor heating at 60 °C and lower says nothing)."""
     warnings = {}
-    if high_c > FLOOR_FLOW_WARNING_C and any(type(room) is dict and room.get("emitter") == "floor"
-                                             for room in plan.get("rooms", [])):
-        warnings["maximum_flow_temperature"] = "e32_flow_limits_floor_warning"
+    if highest_asked(plan, high_c):
+        warnings["maximum_flow_temperature"] = "e32_flow_limits_above_sixty"
     if boiler_c is not None and high_c > boiler_c:
         warnings["base"] = "e32_flow_limits_above_boiler"
     return warnings
@@ -523,33 +601,12 @@ class FlowDesignSelect(FlowOptionEntity, SelectEntity):
         await self._change(0 if option == DESIGN_FLOW_AUTOMATIC else int(option))
 
 
-class FlowComfortSelect(FlowOptionEntity, SelectEntity):
-    """The comfort style of the E32's heating plan (comfort first / balanced / save most; default balanced)."""
-
-    _attr_options = list(COMFORT_STYLES)
-    _attr_icon = "mdi:tune-variant"
-
-    def __init__(self, link):
-        self._attach_link(link, COMFORT_STYLE_KEY)  # unique id <prefix>_flow_comfort_style (select)
-
-    @property
-    def current_option(self):
-        return self.stored if self.stored in COMFORT_STYLES else None
-
-    async def async_select_option(self, option):
-        if option not in COMFORT_STYLES:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="comfort_style_invalid")
-        await self._change(option)
-
-
 @callback
-def remove_stale_controls(hass, entry, link):
-    """Firmware whose options lack the comfort style (older, or a downgrade): its select goes."""
-    if link.settings is None or COMFORT_STYLE_KEY in link.settings or not link.hub.fresh:
-        return
+def remove_comfort_select(hass, entry):
+    """1.4.14: the comfort style does nothing while the Hub does not plan: its select goes, so nothing stays Unavailable."""
     from homeassistant.helpers import entity_registry as er
     registry = er.async_get(hass)
-    entity_id = registry.async_get_entity_id("select", DOMAIN, f"{link.hub.prefix}_flow_{COMFORT_STYLE_KEY}")
+    entity_id = registry.async_get_entity_id("select", DOMAIN, f"{heating_hub(hass, entry).prefix}_flow_{COMFORT_STYLE_KEY}")
     record = registry.async_get(entity_id) if entity_id else None
     if record is not None and record.config_entry_id == entry.entry_id:
         registry.async_remove(entity_id)
@@ -564,8 +621,6 @@ def _wanted_switches(link):
 def _wanted_selects(link):
     if link.settings is not None:
         yield DESIGN_FLOW_KEY, lambda: FlowDesignSelect(link)
-        if COMFORT_STYLE_KEY in link.settings:
-            yield COMFORT_STYLE_KEY, lambda: FlowComfortSelect(link)
 
 
 async def _async_setup_controls(hass, entry, async_add_entities, wanted):
@@ -583,6 +638,9 @@ async def async_setup_switches(hass, entry, async_add_entities):
 
 
 async def async_setup_selects(hass, entry, async_add_entities):
+    from .product import is_product
+    if is_product(entry):
+        remove_comfort_select(hass, entry)
     await _async_setup_controls(hass, entry, async_add_entities, _wanted_selects)
 
 
@@ -727,8 +785,26 @@ def held_now(flow):
     return value if learned.get("state") == "held" and type(value) is int and _limit(value) is not None else None
 
 
+def floor_bound(flow, lowest, asks):
+    """(°C, steady burn above) of a floor circuit's bound that lowers the Hub's request now, or None.
+
+    klein 5 (H1): ``flow.circuit_cap_c`` while ``flow.circuit_cap_bound`` is true (fw/telemetry/flow, a Hub from 1.4.14). The second
+    is the Hub page's ``steady_floor_above``, which is not on MQTT and follows from the same message: the lowest is the steady-burn
+    floor and the request lies under it, only while the Hub controls the boiler (``asks``: a watching Hub's floor does not work).
+    """
+    flow = flow if type(flow) is dict else {}
+    value = flow.get("circuit_cap_c")
+    if flow.get("circuit_cap_bound") is not True or _limit(value) is None:
+        return None
+    applied = flow.get("applied_flow_c")
+    above = (asks is not None and asks[0] is not None and lowest is not None and lowest[1] == "steady"
+             and type(applied) is int and applied < lowest[0])
+    return value, above
+
+
 def curve_chart(settings, plan, learned, rooms, outdoor_c, curve=None, boiler_maximum_c=None, device_outdoor_c=None,
-                paired_outdoor_c=None, lowest=None, asks=None, would=None, held=None, hub_limit_c=None):
+                paired_outdoor_c=None, lowest=None, asks=None, would=None, held=None, hub_limit_c=None, bound=None,
+                boiler_lowest_c=None, source_reason=None, reading_new=None):
     """What the heating-curve card draws besides the curve's slope: {design_flow_c, standard_slope, room_c,
     outdoor_c, minimum_flow_c, maximum_flow_c, base_c, flow_c}, all in °C; None for what is not known.
 
@@ -748,6 +824,8 @@ def curve_chart(settings, plan, learned, rooms, outdoor_c, curve=None, boiler_ma
     lowest_flow_automatic, asks_c and asks_source, so the card draws what the Hub asks; without ``lowest`` (a Hub that
     does not send it) the attributes are exactly those of before. INFO-2: ``would`` (would_now) and ``held`` (held_now) add would_c
     (what the Hub would ask while it asks the boiler nothing) and held_c (the learned ceiling that holds the request), with the lowest.
+    klein 5 (H1): ``bound`` (floor_bound) adds circuit_cap_c, circuit_steady_above and boiler_minimum_flow_c (``boiler_lowest_c``:
+    a bound never goes under it), only while a floor circuit's bound is in force.
     """
     design = _published_design(curve) or design_flow(settings, plan, learned)
     plan = plan if type(plan) is dict else {}
@@ -772,12 +850,21 @@ def curve_chart(settings, plan, learned, rooms, outdoor_c, curve=None, boiler_ma
     if lowest is not None:
         # 1.4.10 (the owner's rule): the heating curve a user sees IS what the Hub asks: where the line lies below the lowest water
         # temperature in effect, its values are the lowest (a raw learned 38 °C under a lowest of 49 °C is 49 °C here).
+        # 1.4.14 (point 14): never above the highest water temperature: with the lowest above it, the Hub asks the highest
+        # (FlowPolicy keeps every request within it), so the lowest does not raise the line past it.
+        floor = lowest[0] if chart["maximum_flow_c"] is None else min(lowest[0], chart["maximum_flow_c"])
         for key in ("flow_c", "base_c"):
             if chart[key] is not None:
-                chart[key] = max(chart[key], lowest[0])
+                chart[key] = max(chart[key], floor)
         asked, decides = asks if asks is not None else (None, None)
         chart.update(lowest_flow_c=lowest[0], lowest_flow_source=lowest[1], lowest_flow_automatic=lowest[2],
                      asks_c=asked, asks_source=decides, would_c=would, held_c=held)
+        if bound is not None:
+            chart.update(circuit_cap_c=bound[0], circuit_steady_above=bound[1], boiler_minimum_flow_c=boiler_lowest_c)
+    if source_reason in SOURCE_REASONS:
+        chart["source_reason"] = source_reason
+        if reading_new is True:  # no reading went away: there are no three hours of one yet (a Hub without it: absent)
+            chart["reading_new"] = True
     return chart
 
 
@@ -924,10 +1011,12 @@ class FlowTemperatureSensor(RestoreEntity, FlowSummarySensor):
     def _value(self):
         """What the sensor shows: the E32's value; for KEEPS the last one reported while it reports none; else None.
 
-        1.4.10: the heating curve's value is the line as the Hub uses it: never below the lowest water temperature in effect."""
+        1.4.10: the heating curve's value is the line as the Hub uses it: never below the lowest water temperature in effect,
+        and (1.4.14) that lowest never raises it above the highest water temperature."""
         value = self._reported()
         if self._attr_translation_key == "flow_curve" and value is not None and (lowest := lowest_in_effect(self.data)) is not None:
-            return max(value, lowest[0])
+            highest = self._chart(self._block())["maximum_flow_c"]
+            return max(value, lowest[0] if highest is None else min(lowest[0], highest))
         if not self.key_kept:
             return value
         if value is not None:
@@ -975,10 +1064,15 @@ class FlowTemperatureSensor(RestoreEntity, FlowSummarySensor):
         # INFO-3 (M4): the boiler's own limit as the Hub has it (heatingStatusJson's active.boiler_limit, on fw/state/heating)
         active = status.get("active") if type(status) is dict and type(status.get("active")) is dict else {}
         limit = active.get("boiler_limit") if type(active.get("boiler_limit")) is dict else {}
+        from .learned_overview import boiler_minimum_flow
+        asks = asks_now(self.data, request, lowest)
         return curve_chart(getattr(state.get(KEY), "settings", None), plan, self.hub.learned, self.hub.rooms, outdoor,
                            curve, boiler, device_outdoor(self.hub), getattr(self.hub, "flow_outdoor_c", None),
-                           lowest, asks_now(self.data, request, lowest), would_now(self.data, request, lowest), held_now(self.data),
-                           limit.get("flow_c"))
+                           lowest, asks, would_now(self.data, request, lowest), held_now(self.data),
+                           limit.get("flow_c"), floor_bound(self.data, lowest, asks),
+                           boiler_minimum_flow(getattr(self.hub, "summary", None)),
+                           _text(self.data, "source_reason"),
+                           type(self.data) is dict and self.data.get("reading_new") is True)
 
     def _block(self):
         flow = self.data
@@ -1083,7 +1177,9 @@ class BoilerFullPowerSensor(FlowSummarySensor):
     @property
     def extra_state_attributes(self):
         gas = self.data
-        return {"kw_source": _text(gas, "kw_source"), "confidence": _text(gas, "confidence")} if gas else None
+        from .scoreboard import least_attributes
+        return {"kw_source": _text(gas, "kw_source"), "confidence": _text(gas, "confidence"),
+                **least_attributes(self.hub)} if gas else None
 
 
 class NightGasSensor(FlowSummarySensor):

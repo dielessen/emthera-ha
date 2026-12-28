@@ -437,7 +437,7 @@ def reenable_limiter(hass, entry):
     return hass.data.setdefault(DOMAIN + "_boiler_reenable", {}).setdefault(entry.entry_id, ReenableLimiter())
 
 
-def apply_boiler_profile(hass, entry, prefix, cache, limiter=None):
+def apply_boiler_profile(hass, entry, prefix, cache, limiter=None, kept=frozenset()):
     """This entry's boiler-field records follow the boiler profile (fw/config/boiler_profile).
 
     Universal for every EMS boiler: only what the profile says, never a list of
@@ -450,7 +450,8 @@ def apply_boiler_profile(hass, entry, prefix, cache, limiter=None):
     what this integration did is undone). Records the user renamed, hid,
     disabled or placed, or whose entity_id the user changed, are never hidden or
     removed. Without a profile (older firmware) nothing happens. Returns the
-    unique IDs that are removed or hidden.
+    unique IDs that are removed or hidden. ``kept``: fields the owner chose a sensor of his own for
+    (own_water.py, 1.4.14): the boiler lacks them, the house does not.
     """
     if cache is None or cache.field_profile is None:
         return frozenset()
@@ -490,7 +491,7 @@ def apply_boiler_profile(hass, entry, prefix, cache, limiter=None):
                 registry.async_update_entity_options(record.entity_id, DOMAIN, {
                     k: v for k, v in options.items() if k not in (PROFILE_HIDDEN, PLACEHOLDER)})
             continue
-        if not profile_hides(cache, members) or renamed_id(record):
+        if not profile_hides(cache, members) or renamed_id(record) or kept & set(members):
             continue  # still reported, or the user gave it an entity_id of their own
         gone.add(record.unique_id)
         if not options.get(REPORTED):
@@ -585,6 +586,7 @@ async def async_setup_boiler_fields(hass, entry, async_add_entities):
     placeholders = set()
     # The hot water flow's raw values seen in this run (LIVE_FLOW): two different ones mean it moves.
     flow_values = {}
+    own = OwnWaterFields(hass, entry, prefix, state)  # 1.4.14: the owner's own sensors on the supply and the return
     # One evaluation per pass, shared by every entity of it (client.ready costs ~1 ms).
     shared = {"valid": False, "live": False}
 
@@ -612,9 +614,12 @@ async def async_setup_boiler_fields(hass, entry, async_add_entities):
         if cache.field_profile is not None and (cache.profile_sequence != last_profile
                                                 or limiter.pending and limiter.allowed()):
             last_profile = cache.profile_sequence
-            removed = apply_boiler_profile(hass, entry, prefix, cache, limiter)
+            removed = apply_boiler_profile(hass, entry, prefix, cache, limiter, own.kept())
             if removed:
                 entities[:] = [entity for entity in entities if entity.unique_id not in removed]
+        gone = own.drop(entities, cache)
+        if gone:
+            entities[:] = [entity for entity in entities if entity.unique_id not in gone]
         known = {member for entity in entities for member in entity.members}
         new = []
         registry = None
@@ -641,7 +646,10 @@ async def async_setup_boiler_fields(hass, entry, async_add_entities):
                              and kept_flow_record(registry, prefix, member)}
             state = cache.concept_state(members)
             placeholder = False
-            if not reporting and state in ("not_fitted", "not_reported"):
+            by_sensor = not reporting and state != "supported" and own.wanted(members)
+            if by_sensor:
+                pass  # the boiler has no value here, the owner's sensor does (own_water.py)
+            elif not reporting and state in ("not_fitted", "not_reported"):
                 # Never a new entity; only a record the user customised stays and says why it has no value.
                 registry = registry or er.async_get(hass)
                 records = [registry.async_get(entity_id) for entity_id in (
@@ -665,8 +673,9 @@ async def async_setup_boiler_fields(hass, entry, async_add_entities):
                 else:
                     unhide_live_flow(hass, prefix, chosen)
             entity = BoilerFieldEntity(prefix, client, chosen, translated, placeholder=placeholder, shared=shared,
-                                       live=live)
+                                       live=live, water=own)
             entity.confirmed = bool(reporting) or state == "supported"
+            entity.by_sensor = by_sensor
             new.append(entity)
         for entity in entities:
             # A placeholder (or a kept not-fitted record) whose value arrived after all.
@@ -694,6 +703,7 @@ async def async_setup_boiler_fields(hass, entry, async_add_entities):
                 unconfirmed = confirm_reported(hass, prefix, unconfirmed, cache)
             if placeholders:
                 placeholders = mark_placeholders(hass, prefix, placeholders)
+        own.mark(entities)
         # Only entities that are in Home Assistant now (never a disabled or removed
         # one) and whose state really changed are written: (available, value, reason).
         shared.update(valid=True, live=boiler_values_live(client))
@@ -719,6 +729,123 @@ async def async_setup_boiler_fields(hass, entry, async_add_entities):
     entry.async_on_unload(add_listener(refresh))
     entry.async_on_unload(async_track_time_interval(hass, check_stale, STALE_CHECK))
     refresh()
+    entry.async_on_unload(own.follow(refresh))
+
+
+def water_side(members):
+    """The pipe (own_water.FIELDS) of a boiler field and its twins, or None for every other field."""
+    from .own_water import FIELDS
+    return next((FIELDS[spec(member)[0]] for member in members if spec(member)[0] in FIELDS), None)
+
+
+# Registry option (under our domain): this record was made for the owner's own sensor; the boiler has no such value.
+BY_SENSOR = "own_water"
+
+
+class OwnWaterFields:
+    """The supply and the return while the owner chose a sensor of his own for them (1.4.14, own_water.py).
+
+    Their entities keep their name, unique ID and history and give the value that counts. A boiler without a return gets
+    that entity once the owner's sensor gives a value, and loses it again when the choice goes: never a row that stays
+    "unknown" or "unavailable". Home Assistant remembers what the user did to a removed record for when it returns.
+    """
+
+    def __init__(self, hass, entry, prefix, state):
+        self.hass, self.entry, self.prefix, self._state = hass, entry, prefix, state
+        self._seen = None
+
+    @property
+    def hub(self):
+        return self._state.get("heating_hub")
+
+    def shown(self, side):
+        from .own_water import shown
+        return shown(self.hub, side) if self.hub is not None else None
+
+    def attributes(self, side):
+        from .own_water import attributes
+        return attributes(self.hass, self.hub, side) if self.hub is not None else {}
+
+    def _chosen(self, side):
+        from .own_water import is_chosen
+        return is_chosen(self.hub, side)
+
+    def kept(self):
+        """The field indexes the boiler profile leaves alone: a pipe with a sensor, or where that is not known yet."""
+        from .own_water import FIELDS
+        found = set()
+        for name, side in FIELDS.items():
+            index = INDEX_BY_NAME[name]
+            if self._chosen(side) or self._chosen(side) is None and self._marked(index):
+                found.update(concept(index))
+        return frozenset(found)
+
+    def _record(self, index):
+        registry = er.async_get(self.hass)
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, field_unique_id(self.prefix, index))
+        return registry.async_get(entity_id) if entity_id is not None else None
+
+    def _marked(self, index):
+        record = self._record(index)
+        return record is not None and record.options.get(DOMAIN, {}).get(BY_SENSOR) is True
+
+    def wanted(self, members):
+        """An entity for a pipe the boiler does not measure: its sensor gives a value, or it was there before (a restart)."""
+        side = water_side(members)
+        if side is None or self._chosen(side) is False:  # taken away: the Hub's last value may still stand for a moment
+            return False
+        return self.shown(side) is not None or any(self._marked(m) for m in members)
+
+    def drop(self, entities, cache):
+        """The unique IDs of the records made for a sensor that is no longer chosen, removed; a boiler that has the value
+        after all keeps its record."""
+        from .own_water import FIELDS
+        gone = set()
+        for name, side in FIELDS.items():
+            if self._chosen(side) is not False:
+                continue
+            members = concept(INDEX_BY_NAME[name])
+            for index in members:
+                record = self._record(index)
+                if record is None or not (self._marked(index) or any(e.by_sensor and e.index == index for e in entities)):
+                    continue
+                if cache.concept_state(members) == "supported" or any(plausible(cache, member) for member in members):
+                    options = {k: v for k, v in record.options.get(DOMAIN, {}).items() if k != BY_SENSOR}
+                    er.async_get(self.hass).async_update_entity_options(record.entity_id, DOMAIN, options)
+                    for entity in entities:
+                        if entity.unique_id == record.unique_id:
+                            entity.by_sensor = False
+                    continue
+                gone.add(record.unique_id)
+                er.async_get(self.hass).async_remove(record.entity_id)
+        return gone
+
+    def mark(self, entities):
+        """Remember on the record that it was made for the sensor (once Home Assistant has it)."""
+        for entity in entities:
+            if entity.by_sensor and not self._marked(entity.index) and (record := self._record(entity.index)) is not None:
+                er.async_get(self.hass).async_update_entity_options(
+                    record.entity_id, DOMAIN, {**record.options.get(DOMAIN, {}), BY_SENSOR: True})
+
+    def follow(self, refresh):
+        """refresh() once what the Hub says of the water changed; not on its every message."""
+        from .own_water import current
+        if self.hub is None:
+            from .room_plan import has_room_plan
+            if not has_room_plan(self.entry):
+                return lambda: None
+            from .heating_link import heating_hub
+            heating_hub(self.hass, self.entry)
+
+        @callback
+        def changed():
+            seen = (current(self.hub), self.hub.water_chosen, self.hub.water_supported)
+            if seen != self._seen:
+                self._seen = seen
+                refresh()
+        remove = self.hub.add_listener(changed)
+        changed()
+        return remove
 
 
 # How a whole-number code is shown: the state is a word that Home Assistant translates (entity.sensor.field_<id>.state).
@@ -775,9 +902,9 @@ class BoilerFieldEntity(SensorEntity):
     _attr_has_entity_name = True
     # Diagnostics that change with every sample: shown, not recorded with each state.
     _unrecorded_attributes = frozenset({"source_observed_at_ms", "age_basis", "raw_divisor", "source_ttl_ms",
-                                        "protocol_profile", "source_fields", "last_read"})
+                                        "protocol_profile", "source_fields", "last_read", "boiler_temperature"})
 
-    def __init__(self, prefix, client, index, translated=None, placeholder=False, shared=None, live=False):
+    def __init__(self, prefix, client, index, translated=None, placeholder=False, shared=None, live=False, water=None):
         # shared: the setup's per-pass evaluation (whether the values may show at all).
         self._shared = shared
         self._source = None  # this pass's source, while shared["valid"]
@@ -788,6 +915,9 @@ class BoilerFieldEntity(SensorEntity):
         # keeps; members: every field that carries the same physical value.
         self.client, self.index = client, index
         self.members = concept(index)
+        # 1.4.14: the pipe whose value this is (own_water.FIELDS) when the owner may have a sensor on it; by_sensor: made for
+        # that sensor, the boiler has no such value.
+        self._water, self.side, self.by_sensor = water, water_side(self.members) if water is not None else None, False
         # placeholder: made, disabled, for a value the boiler profile lists as not
         # reported; confirmed: its REPORTED mark is (being) set.
         self.placeholder, self.confirmed = placeholder, not placeholder
@@ -877,7 +1007,7 @@ class BoilerFieldEntity(SensorEntity):
         value = self.native_value if available else None
         _, reading = self.source
         code = self.code_description()
-        return (available, value, reading["availability_reason"] if reading else None,
+        return (available, value, reading["availability_reason"] if reading else None, tuple(sorted(self._source_attributes().items())),
                 tuple(sorted(code.items())) if code else None)
 
     def code_description(self):
@@ -921,8 +1051,17 @@ class BoilerFieldEntity(SensorEntity):
     def reading(self):
         return self.source[1]
 
+    def _own(self):
+        """The °C of the owner's own sensor on this pipe while it counts, else None (own_water.shown)."""
+        return self._water.shown(self.side) if self.side is not None else None
+
+    def _source_attributes(self):
+        return self._water.attributes(self.side) if self.side is not None else {}
+
     @property
     def available(self):
+        if self._own() is not None:
+            return True
         cache = self.client.boiler_fields
         if cache.state_mode:
             # Retained state (E32 beta.19): unavailable only while the E32 itself is
@@ -933,6 +1072,8 @@ class BoilerFieldEntity(SensorEntity):
 
     @property
     def native_value(self):
+        if (own := self._own()) is not None:
+            return own
         if not self.available:
             return None
         index, value = self.source
@@ -1002,7 +1143,7 @@ class BoilerFieldEntity(SensorEntity):
                 **({"not_reported": True} if never else {}),
                 "measurement_state":value["measurement_state"] if value else "unknown",
                 "availability_reason":reason,
-                "age_basis":"firmware_snapshot_plus_local_elapsed; network transit unmeasured",
+                "age_basis":"snapshot_plus_elapsed",   # a code word with words in the translations
                 "quality":({0:"reported",1:"unreliable",2:"inferred"}.get(value["quality"]) if value else "unknown"),
                 "source_type":value["source_type"] if value else None,
                 "source_observed_at_ms":value["observed_at_ms"] if value else None,
@@ -1010,6 +1151,7 @@ class BoilerFieldEntity(SensorEntity):
                 **({"boiler_profile":profile} if profile is not None else {}),
                 **raw,
                 **self._code_attributes(),
+                **self._source_attributes(),
                 **({"source_protocol":"opentherm"} if self._opentherm else
                    {"source_protocol":"ems_classic" if index < CATALOG_BASE else "ems_plus",
                     "source_fields":[spec(member)[0] for member in self.members]}

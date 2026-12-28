@@ -61,6 +61,7 @@ from .const import CONF_TOPIC_PREFIX, DOMAIN
 from .controller_link import (ControllerClient, ControllerLinkError, ControllerLoginRejected, SESSION_WAITS,
                               async_login_waiting)
 from .controller_setup_flow import CONTROLLER_ADDRESS, CONTROLLER_PASSWORD
+from .update_picture import Mark
 
 _LOGGER = logging.getLogger(__name__)
 CHECK_INTERVAL = timedelta(hours=6)
@@ -72,6 +73,9 @@ VERSION_READ_SLACK = timedelta(minutes=30)
 # its web sessions in use, ...): try again after 1, 5 and 15 minutes, then the
 # normal interval. A known version is kept meanwhile.
 RETRY_DELAYS = (60, 300, 900)
+# After a failed read of the update list: the Hub's own steps (30 minutes, 1, 2, 4, 8 and 12 hours; the last one stays).
+# Meanwhile the six-hourly schedule leaves the list alone; a good read returns to it (1.4.14, U3).
+LIST_RETRY_DELAYS = (1800, 3600, 7200, 14400, 28800, 43200)
 _NUMBER = r"(0|[1-9]\d{0,8})"
 TAG = re.compile(rf"v{_NUMBER}\.{_NUMBER}\.{_NUMBER}-(?:e32v2|hub)(?:-(alpha|beta|rc)\.{_NUMBER})?")
 # The real size of the OTA slot of each product: the gateway's smaller slot is 3,670,016 bytes (it was 0x3C0000 until
@@ -110,6 +114,11 @@ class _InstallFailed(Exception):
 
 def install_error(result, error=None):
     """The translated Home Assistant error for an install that stopped at ``result``."""
+    if error == "controller_no_own_password":
+        from .room_plan import link_error
+        return link_error(error)
+    if error == "controller_boiler_stop_watched":  # 1.4.14: the Hub's own sentence for this refusal of an upload
+        return HomeAssistantError(translation_domain=DOMAIN, translation_key="firmware_boiler_stop_watched")
     return HomeAssistantError(translation_domain=DOMAIN, translation_key=INSTALL_ERRORS[result],
                               translation_placeholders={"error": error or "-"} if result == "upload_failed" else None)
 
@@ -203,12 +212,14 @@ CATALOG_TEXTS = {
                           "De updatelijst kon niet worden gecontroleerd, dus er worden geen updates aangeboden."),
     "invalid": ("The update list cannot be used right now, so no updates are offered.",
                 "De updatelijst is nu niet bruikbaar, dus er worden geen updates aangeboden."),
+    "too_large": ("Version {version} is too large for this Hub. So Home Assistant does not offer it.",
+                  "Versie {version} is te groot voor deze Hub. Daarom biedt Home Assistant die niet aan."),
     "withdrawn": ("This software version was withdrawn by the maker.",
                   "Deze softwareversie is door de maker ingetrokken."),
 }
 
 
-def catalog_sentence(status, checked, withdrawn, language):
+def catalog_sentence(status, checked, withdrawn, language, too_large=None):
     """The one short sentence for a state without an offer, or None when nothing is the matter."""
     index = 1 if str(language or "en").split("-")[0].lower() == "nl" else 0
     if status == catalog.STATUS_UNREACHABLE:
@@ -216,10 +227,12 @@ def catalog_sentence(status, checked, withdrawn, language):
         return CATALOG_TEXTS[key][index].replace("{date}", (checked or "")[:10])
     if status in CATALOG_TEXTS:
         return CATALOG_TEXTS[status][index]
-    return CATALOG_TEXTS["withdrawn"][index] if withdrawn else None
+    if withdrawn:
+        return CATALOG_TEXTS["withdrawn"][index]
+    return CATALOG_TEXTS["too_large"][index].replace("{version}", too_large) if too_large else None
 
 
-class E32FirmwareUpdate(UpdateEntity):
+class E32FirmwareUpdate(Mark, UpdateEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "e32_firmware"  # "Firmware" (EN/NL)
     _attr_device_class = UpdateDeviceClass.FIRMWARE
@@ -239,6 +252,8 @@ class E32FirmwareUpdate(UpdateEntity):
         self._lock = asyncio.Lock()
         self._failures = 0  # failed reads in a row (RETRY_DELAYS)
         self._retry = None  # the scheduled retry (async_call_later), or None
+        self._list_failures = 0  # failed reads of the update list in a row (LIST_RETRY_DELAYS)
+        self._list_retry = None  # the scheduled retry of the update list, or None
         self._confirmed_at = None  # time.monotonic() of the last version read from the E32 (own or the link's)
 
     @property
@@ -351,6 +366,7 @@ class E32FirmwareUpdate(UpdateEntity):
             if parse_tag(latest) is not None and self._attr_installed_version is not None and                     self.version_is_newer(latest, self._attr_installed_version):
                 self._attr_latest_version = latest
         self.async_on_remove(self._cancel_retry)
+        self.async_on_remove(self._cancel_list_retry)
         hub = self._hub()
         if hub is not None and hasattr(hub, "add_firmware_listener"):
             self.async_on_remove(hub.add_firmware_listener(self._firmware_read))
@@ -391,6 +407,23 @@ class E32FirmwareUpdate(UpdateEntity):
         if self._retry is not None:
             self._retry()
             self._retry = None
+
+    def _cancel_list_retry(self):
+        if self._list_retry is not None:
+            self._list_retry()
+            self._list_retry = None
+
+    def _schedule_list_retry(self):
+        """The next read of the update list after a failed one: 30 minutes, 1, 2, 4, 8, then 12 hours."""
+        self._cancel_list_retry()
+        if self.hass is None:
+            return
+        delay = LIST_RETRY_DELAYS[min(self._list_failures, len(LIST_RETRY_DELAYS)) - 1]
+
+        async def retry(now):
+            self._list_retry = None
+            await self.async_refresh(now)
+        self._list_retry = async_call_later(self.hass, delay, retry)
 
     def _schedule_retry(self):
         """The next read soon after a failure (1, 5, 15 min), then only the normal interval."""
@@ -513,9 +546,17 @@ class E32FirmwareUpdate(UpdateEntity):
             return
         if _now is None or not self._version_known():
             await self._read_version()
+        if _now is not None and self._list_retry is not None:
+            return      # a failed read waits for its own retry (LIST_RETRY_DELAYS), not for the six-hourly schedule
         check = await catalog_client(self.hass).async_check(async_get_clientsession(self.hass), self.product,
                                                               self._attr_installed_version, self._facts())
         self._check, self._offer = check, check.release
+        if check.status == catalog.STATUS_OK:
+            self._list_failures = 0
+            self._cancel_list_retry()
+        else:
+            self._list_failures += 1
+            self._schedule_list_retry()
         self._attr_latest_version = self._offer["tag"] if self._offer else self._attr_installed_version
         self._attr_release_url = None
         language = self.hass.config.language
@@ -523,7 +564,8 @@ class E32FirmwareUpdate(UpdateEntity):
             summary = self._offer["summary"]["nl" if str(language or "en").split("-")[0].lower() == "nl" else "en"]
             self._attr_release_summary = summary
         else:
-            self._attr_release_summary = catalog_sentence(check.status, check.checked, check.installed_withdrawn, language)
+            self._attr_release_summary = catalog_sentence(check.status, check.checked, check.installed_withdrawn, language,
+                                                          check.too_large)
         if self.hass is not None and self.entity_id:
             self.async_write_ha_state()
 

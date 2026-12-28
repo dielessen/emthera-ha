@@ -11,8 +11,9 @@ The screens (the panel's item; ``#heating/<item>``):
   in hard frost (−10 °C): ``e32_flow.option_changes`` and ``async_save_options``, as Configure's step heating_flow.
 - ``limits``: the water temperature limits with the tick "Lowest water temperature: automatic": ``e32_flow.limit_edits``,
   ``limit_warnings`` and ``async_save_limits`` (the room plan's revision and If-Match, only what changed), as
-  Configure's step e32_flow_limits. A warning (floor heating above 50 °C, above the boiler's own maximum) is a
-  question in the panel; the save after it says ``confirmed``.
+  Configure's step e32_flow_limits. A question (a highest water above 60 °C that is higher than the one that stood, 1.4.14 H3;
+  above the boiler's own maximum) is a question in the panel; the save after it says ``confirmed``. 1.4.14 (H2): ``take_over``
+  writes the boiler's own setting the Hub offers (``live.offer``) as the highest water, with no second question.
 - ``circuits``: per heating circuit with a pump, Pump control by the E32, the highest water temperature to the floor
   and the run-on at most (``e32_shelly.pump_changes``, ``ShellyLink.async_pump_settings``). 1.4.13: only on a Hub without
   the feature ``manifolds.v1`` (and the old gateway), as in 1.4.12, with one line that the Hub must be updated first.
@@ -43,7 +44,7 @@ from . import valve_learn as vl
 from .const import DOMAIN
 from .settings import SettingsError, register_section
 
-ITEMS = (None, "flow", "limits", "circuits", "care", "boiler")
+ITEMS = (None, "flow", "limits", "circuits", "care", "boiler", "water")
 
 
 # -- what Home Assistant holds -------------------------------------------------------------------------------------
@@ -101,13 +102,11 @@ def _minimum_now(hub, unit):
 
 
 def _options(settings):
-    """The four options of the flow form as the panel shows them (the flow's field names)."""
-    from .e32_flow import COMFORT_STYLE_KEY, COMFORT_STYLES, DESIGN_FLOW_AUTOMATIC, DESIGN_FLOW_KEY
+    """The three options of the flow form as the panel shows them (the flow's field names)."""
+    from .e32_flow import DESIGN_FLOW_AUTOMATIC, DESIGN_FLOW_KEY
     design = settings[DESIGN_FLOW_KEY]
     model = {"smart_warm_up": settings["apply_learned"], "weather_compensation": settings["weather_curve"],
              "hard_frost_water_temperature": DESIGN_FLOW_AUTOMATIC if design == 0 else str(design)}
-    if settings.get(COMFORT_STYLE_KEY) in COMFORT_STYLES:
-        model["comfort_style"] = settings[COMFORT_STYLE_KEY]
     return model
 
 
@@ -167,7 +166,16 @@ def _list(hass, entry):
             # 1.4.4: Learn again: house (e32_learned.py), only on firmware that offers it.
             "relearn": _relearn(hub),
             "live": {"minimum_now": _minimum_now(hub, unit) if limits and limits["automatic"] else None,
-                     "boiler_settings": _boiler_now(hass, entry)}}
+                     "boiler_settings": _boiler_now(hass, entry), **_water_now(hub)}}
+
+
+def _water_now(hub):
+    """1.4.14 (own_water.py): {"water": is a sensor of your own chosen} for the row "Supply and return", only on a Hub that has the
+    choice; {} for every other Hub (no row). No Hub read here."""
+    from .own_water import SIDES, is_chosen
+    if getattr(hub, "water_supported", None) is not True:
+        return {}
+    return {"water": any(is_chosen(hub, name) for name in SIDES)}
 
 
 def _manifold_names(hub):
@@ -188,16 +196,17 @@ def _relearn(hub):
 def _boiler_now(hass, entry):
     """The Boiler settings row of the list (1.4.1): {state: off | on | busy | blocked, writes_today, preview} from the
     telemetry the E32 last sent (e32_boiler_settings), None while Configure offers no boiler settings. No E32 read."""
-    from .e32_boiler_settings import boiler_settings_state, offered
+    from .e32_boiler_settings import boiler_settings_state, offered, reads_only
     telemetry = getattr(boiler_settings_state(hass, entry), "telemetry", None)
     if telemetry is None or not offered(hass, entry):
         return None
     state = ("blocked" if telemetry["unresolved"] else "busy" if telemetry["transaction"] is not None or telemetry["phase"] != "idle"
              else "on" if telemetry["persistent"] else "off")
-    return {"state": state, "writes_today": telemetry["writes_today"], "preview": PREVIEW}
+    return {"state": state, "writes_today": telemetry["writes_today"],
+            **({"ems_plus": True} if reads_only(hass, entry) else {})}
 
 
-# -- Smart warm-up and weather compensation ---------------------------------------------------------------------------
+# -- Smart warm-up and heating curve ---------------------------------------------------------------------------
 
 async def _flow_settings(hass, entry):
     """(link, the options as the E32 reported them last); read from the E32 once when Home Assistant has none yet."""
@@ -214,14 +223,13 @@ async def _read_flow(hass, entry):
 
 
 async def _save_flow(hass, entry, values):
-    from .e32_flow import (COMFORT_STYLE_KEY, DESIGN_CHOICES, DESIGN_FLOW_AUTOMATIC, DESIGN_FLOW_KEY,
+    from .e32_flow import (DESIGN_CHOICES, DESIGN_FLOW_AUTOMATIC, DESIGN_FLOW_KEY,
                            async_save_options, option_changes)
     link, stored = await _flow_settings(hass, entry)
     choice = values.get("hard_frost_water_temperature")
     if choice not in DESIGN_CHOICES:
         raise SettingsError("e32_flow_options_failed")
-    wanted = {**({COMFORT_STYLE_KEY: values["comfort_style"]} if "comfort_style" in values else {}),
-              "apply_learned": values.get("smart_warm_up"), "weather_curve": values.get("weather_compensation"),
+    wanted = {"apply_learned": values.get("smart_warm_up"), "weather_curve": values.get("weather_compensation"),
               DESIGN_FLOW_KEY: 0 if choice == DESIGN_FLOW_AUTOMATIC else int(choice)}
     try:
         # The token check just compared what the panel showed with what the E32 reports now: shown is stored.
@@ -245,35 +253,59 @@ async def _limits_plan(hass, entry):
         raise _plan_failure(err) from None
 
 
+async def _limits_plan_now(hass, entry):
+    """The plan as the Hub holds it now, for the opened screen (1.4.14, H2): the Hub's offer changes without a new revision (after a
+    restart or an update it has not read the boiler's setting yet), so the plan read last can miss it. A Hub that does not answer
+    now: the plan read last, when there is one."""
+    link = _plan_link(hass, entry)
+    try:
+        return await link.async_read()
+    except HomeAssistantError as err:
+        if type(link.plan) is dict:
+            return link.plan
+        raise _plan_failure(err) from None
+
+
 def _ranges(unit):
     from .e32_room_flow import E32RoomFlow
     return E32RoomFlow._flow_ranges(unit)
 
 
 async def _read_limits(hass, entry):
-    from .e32_flow import temperature_unit
-    from .e32_room_flow import FLOW_MAXIMUM_C, FLOW_MINIMUM_C, FLOOR_FLOW_WARNING_C, MINIMUM_AUTOMATIC_KEY, flow_shown
-    _link, plan = await _limits_plan(hass, entry)
+    from .e32_flow import (ASK_ABOVE_C, FALLBACK_HIGHEST_C, highest_offer, standard_note, temperature_unit)
+    from .e32_room_flow import FLOW_MAXIMUM_C, FLOW_MINIMUM_C, MINIMUM_AUTOMATIC_KEY, flow_shown
+    plan = await _limits_plan_now(hass, entry)
     unit = temperature_unit(hass)
     low, high = plan.get("minimum_flow_c"), plan.get("maximum_flow_c")
     model = {"minimum_flow_temperature": flow_shown(low if type(low) is int else 30, unit),
-             "maximum_flow_temperature": flow_shown(high if type(high) is int else 60, unit), "unit": unit,
+             "maximum_flow_temperature": flow_shown(high if type(high) is int else FALLBACK_HIGHEST_C, unit), "unit": unit,
              "minimum_range": [flow_shown(v, unit) for v in FLOW_MINIMUM_C],
              "maximum_range": [flow_shown(v, unit) for v in FLOW_MAXIMUM_C],
-             "floor_maximum": flow_shown(FLOOR_FLOW_WARNING_C, unit),
-             "floor": any(type(room) is dict and room.get("emitter") == "floor" for room in plan.get("rooms", []))}
+             "ask_above": flow_shown(ASK_ABOVE_C, unit)}
     tick = type(plan.get(MINIMUM_AUTOMATIC_KEY)) is bool
     if tick:
         model[MINIMUM_AUTOMATIC_KEY] = plan[MINIMUM_AUTOMATIC_KEY]
     boiler = _boiler_maximum(hass, entry)
+    # 1.4.14 (H2, H6): what the Hub offers (the boiler's own setting, a number or None), where the number comes from ("boiler"
+    # or None) and whether a room has floor heating (the one sentence about the maximum thermostat). Under live: a new
+    # reading of the boiler never makes a save "changed elsewhere".
+    offer = highest_offer(plan)
     model["live"] = {"boiler_maximum": flow_shown(boiler, unit) if boiler is not None else None,
-                     "minimum_now": _minimum_now(_hub(hass, entry), unit) if tick else None}
+                     "minimum_now": _minimum_now(_hub(hass, entry), unit) if tick else None,
+                     "offer": flow_shown(offer, unit) if offer is not None else None, "standard": standard_note(plan),
+                     "floor": any(type(room) is dict and room.get("emitter") == "floor" for room in plan.get("rooms", []))}
+    # KLEIN-8 punt 2: a raise on this screen is followed by the advice to learn again (the panel says it), only where it is true.
+    from .e32_flow import smart_warm_up, warms_up_early_with_radiators
+    if _relearn(_hub(hass, entry)) and warms_up_early_with_radiators(plan, smart_warm_up(hass, entry.entry_id) is not False):
+        model["live"]["relearn"] = True
     return model
 
 
 async def _save_limits(hass, entry, values):
     from .e32_flow import async_save_limits, limit_edits, limit_warnings, temperature_unit
     from .e32_room_flow import MINIMUM_AUTOMATIC_FIELD, FlowError
+    if values.get("take_over") is True:
+        return await _take_over(hass, entry)
     link, plan = await _limits_plan(hass, entry)
     unit = temperature_unit(hass)
     try:
@@ -290,6 +322,22 @@ async def _save_limits(hass, entry, values):
         raise SettingsError(warnings[field], field, **_ranges(unit))
     try:
         await async_save_limits(link, edits)
+    except HomeAssistantError as err:
+        raise _plan_failure(err) from None
+    return None
+
+
+async def _take_over(hass, entry):
+    """1.4.14 (H2): the button "Take over": the boiler's own setting the Hub offers becomes the highest water, read now from the
+    Hub (never from what the screen showed). The button is the "yes": no second question (H3). Nothing offered now: nothing
+    written (the screen reads again and the line is gone)."""
+    from .e32_flow import async_save_limits, highest_offer
+    link, _stale = await _limits_plan(hass, entry)
+    try:
+        plan = await link.async_read()
+        offer = highest_offer(plan)
+        if offer is not None:
+            await async_save_limits(link, {"maximum_flow_c": offer})
     except HomeAssistantError as err:
         raise _plan_failure(err) from None
     return None
@@ -445,13 +493,16 @@ async def _care_settings(hass, entry):
 
 
 async def _read_care(hass, entry):
-    from .e32_care import KNOBS, shown_value
+    from .e32_care import KNOBS, shown_value, standard_leads_of
+    standard = standard_leads_of(hass, entry)
     _link, settings = await _care_settings(hass, entry)
     tuning, manual = settings["tuning"], settings["tuning_manual"]
     model = {"knobs": [], "live": {}}
     for key, (auto, default, low, high, step, unit, _scale, _decimals) in KNOBS.items():
         model["knobs"].append({"key": key, "automatic_knob": auto, "standard": shown_value(key, default), "min": low,
                                "max": high, "step": step, "unit": unit})
+        if key in standard:  # 1.4.14: the Hub keeps the standard value; the panel does not call it automatic
+            model["knobs"][-1]["standard_value"] = True
         if auto:
             model[f"auto:{key}"] = key not in manual
         # 1.4.2 (P24): the value the self-tuning keeps moving is shown, not edited: under live, outside the token, so a
@@ -511,8 +562,6 @@ async def _boiler_choice_page(hass, entry, item, values):
 
 # -- Boiler settings (1.4.1): the screen and the actions, on Configure's own functions (e32_boiler_settings_flow) --------
 
-# The word "preview" stays in the heading until a real boiler confirmed the boiler settings (plan 3.3).
-PREVIEW = True
 # Advanced (installer settings) stays open this long after its second confirmation (boiler_advanced), and closes
 # when changing boiler settings is stopped or Home Assistant restarts. In memory only, per installation.
 ADVANCED_KEY = "e32_boiler_settings_advanced"
@@ -543,6 +592,13 @@ def _boiler_feature(hass, entry):
     if not offered(hass, entry):
         raise SettingsError("e32_settings_update_required")
     return link
+
+
+def _boiler_changeable(hass, entry):
+    """Refuses a change on an EMS+ boiler with the Hub's own sentence: the Hub reads its settings only."""
+    from .e32_boiler_settings import reads_only
+    if reads_only(hass, entry):
+        raise SettingsError("boiler_setting_plus")
 
 
 def _link_failure(err):
@@ -626,7 +682,7 @@ def _said(texts, reason, last, setting, value):
 
 
 def _unsupported(reason):
-    return {"supported": False, "reason": reason, "preview": PREVIEW, "allowed": False, "state": None,
+    return {"supported": False, "reason": reason, "allowed": False, "state": None,
             "writes_today": 0, "daily_cap": 12, "settings": [], "advanced_unlocked": False, "advanced_until": None,
             "watch": None}
 
@@ -635,7 +691,7 @@ async def _read_boiler(hass, entry):
     """The boiler settings as Configure's menu shows them (one read of the E32, as the menu does)."""
     from .controller_link import ControllerLinkError
     from .e32_boiler_settings import (ROWS, SWITCHES_OFF_WARNED, choices, is_opentherm, offered, read_only_text, setting_name,
-                                      value_text, verification_text, warning_of, warning_text, watch_of)
+                                      value_text, verification_text, warning_of, warning_text, watch_of, reads_only)
     from .e32_boiler_settings_flow import async_read_document, nothing_to_change, state_of
     from .e32_system import failure
     link = _boiler_link(hass, entry)
@@ -653,6 +709,7 @@ async def _read_boiler(hass, entry):
     texts = await _boiler_texts(hass)
     watch = watch_of(hass, entry, doc)
     transaction = doc["transaction"]
+    plus = reads_only(hass, entry)
     settings = []
     for setting, row in ROWS.items():
         item = doc["settings"].get(setting)
@@ -673,7 +730,7 @@ async def _read_boiler(hass, entry):
                 for c in choices(texts, setting, item["minimum"], item["maximum"])],
             "advanced": row.level == "installer",
             "verification": item["verification"], "verification_text": verification_text(texts, item["verification"]),
-            "changeable": item["verification"] != "unsupported" and not item["read_only"],
+            "changeable": item["verification"] != "unsupported" and not item["read_only"] and not plus,
             "switch_off_question": SWITCHES_OFF_WARNED.get(setting),
             "last_result": item["last_result"], "changed_by_e32": item["last_result"] in ("written", "kept"),
             "pending": pending,
@@ -683,13 +740,14 @@ async def _read_boiler(hass, entry):
                if item["read_only"] else {}),
             **({"warning": warning_of(setting, item), "warning_text": warning_text(texts, warning_of(setting, item))}
                if warning_of(setting, item) else {})})
-    return {"supported": True, "reason": None, "preview": PREVIEW, "allowed": doc["persistent"],
+    return {"supported": True, "reason": None, "allowed": doc["persistent"],
             "state": state_of(doc), "writes_today": doc["writes_today"], "daily_cap": doc["daily_cap"],
             "settings": settings, "advanced_unlocked": _advanced_unlocked(hass, entry),
             "advanced_until": _advanced_until(hass, entry),
             "watch": _watch_model(texts, watch, doc) if watch is not None else None,
             **({"nothing_to_change": True} if nothing_to_change(doc) else {}),
-            **({"opentherm": True} if is_opentherm(doc) else {})}
+            **({"opentherm": True} if is_opentherm(doc) else {}),
+            **({"ems_plus": True} if plus else {})}
 
 
 def _flag(values, key):
@@ -705,6 +763,8 @@ async def _boiler_allow(hass, entry, item, values):
     from .e32_boiler_settings_flow import async_switch
     allow = _flag(values, "allow")
     link = _boiler_feature(hass, entry)
+    if allow:
+        _boiler_changeable(hass, entry)
     if allow and values.get("confirm") is not True:
         raise SettingsError("boiler_settings_confirm", "confirm")
     try:
@@ -726,6 +786,8 @@ async def _boiler_advanced(hass, entry, item, values):
     the answer, the step's refusal (boiler_settings_own_risk)."""
     confirm = values.get("confirm")
     _boiler_feature(hass, entry)
+    if confirm is True:
+        _boiler_changeable(hass, entry)
     if type(confirm) is not bool:
         raise SettingsError("boiler_settings_own_risk", "own_risk")
     _set_advanced(hass, entry, confirm)
@@ -738,6 +800,7 @@ async def _boiler_write(hass, entry, item, values):
     from .e32_boiler_settings import SWITCHES_OFF_WARNED
     from .e32_boiler_settings_flow import after_write, async_write, candidates, result_reason, value_outcome
     link = _boiler_feature(hass, entry)
+    _boiler_changeable(hass, entry)
     setting, advanced = values.get("setting"), values.get("advanced") is True
     if advanced and not _advanced_unlocked(hass, entry):
         raise SettingsError("boiler_settings_own_risk", "own_risk")
@@ -852,10 +915,21 @@ ACTIONS = {"boiler_choice_page": _boiler_choice_page, "boiler_allow": _boiler_al
            "boiler_advanced": _boiler_advanced}
 
 
+async def _read_water(hass, entry):
+    from .own_water import read_form
+    return await read_form(hass, entry, _plan_link(hass, entry))
+
+
+async def _save_water(hass, entry, values):
+    from .own_water import save_form
+    await save_form(hass, entry, _plan_link(hass, entry), values)
+
+
 # -- the section ----------------------------------------------------------------------------------------------------
 
-READ = {"flow": _read_flow, "limits": _read_limits, "circuits": _read_circuits, "care": _read_care, "boiler": _read_boiler}
-SAVE = {"flow": _save_flow, "limits": _save_limits, "circuits": _save_circuits, "care": _save_care}
+READ = {"flow": _read_flow, "limits": _read_limits, "circuits": _read_circuits, "care": _read_care, "boiler": _read_boiler,
+        "water": _read_water}
+SAVE = {"flow": _save_flow, "limits": _save_limits, "circuits": _save_circuits, "care": _save_care, "water": _save_water}
 
 
 async def _read_manifold(hass, entry, item):

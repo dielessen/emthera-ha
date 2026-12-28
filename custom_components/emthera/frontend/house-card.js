@@ -44,41 +44,61 @@ const CARD = 'heat_request.state_attributes.card.state.';
 // What a failed call says: its message when that is a sentence (one of ours, in words); a bare code or Python text never.
 const failedSentence = e => { const m = String(e?.message || '').trim(); return /\s/.test(m) && /[.!?]$/.test(m) ? m : ''; };
 const TEXT = {title: 'Your house', heating: 'Heating', status_heating: 'Heating · water {flow} °C', status_heating_plain: 'Heating',
- heating_on: 'on · water {flow} °C', heating_on_plain: 'on', heating_off: 'off', request: 'Boiler request {flow} °C',
+ heating_on: 'on · water {flow} °C', heating_on_plain: 'on', heating_off: 'off', request: 'Requested water temperature {flow} °C',
  no_request: 'No boiler request', lost_heat: 'The Hub no longer knows how warm it is in the house. In another room it is colder than 8 °C, so it keeps the boiler on a low setting.', lost_none: 'The Hub no longer knows how warm it is in the house. It is not asking the boiler for heat now, and your house can cool down.', wants: '{n} rooms want heat', wants_one: '1 room wants heat', hot_water: 'Hot water',
  taps: '{n} taps today', taps_one: '1 tap today', taps_none: 'no taps yet today', running: 'running now', gas_today: 'Gas from the boiler today',
  other_today: 'Other gas use today: {value} (for example a gas fire or hob)',
  week: 'Last 7 days: {values}', starts_today: 'Burner starts today', idle: 'Boiler resting', attention: 'Attention: {reason}',
  all_reasons: 'All reasons', mode: 'House mode: {mode}', today: 'Today', legend_heating: 'Heating', legend_hot_water: 'Hot water',
  legend_keep_warm: 'Keeping warm', legend_charging: 'Charging the tank', waiting: 'The Hub is not reporting.', now: 'now', warm: '{room} was warm', early: '{m} min early',
- late: '{m} min late', on_time: 'on time', degree_days: 'Degree-days', per_day: 'On average {value} a day (last {n} days)',
- today_since: 'Today since midnight', burner: 'burner {n} %', code: 'code {display_code}', water: 'water {t} °C',
- last_hour: '{n} in the last hour', would_ask: 'Hub would ask {flow} °C', no_wish: 'The Hub would not ask for heat',
+ late: '{m} min late', on_time: 'on time', degree_days: 'Cold outside (higher is colder)', per_day: 'On average {value} a day (last {n} days)',
+ today_since: 'Today since midnight', burner: 'burner {n} %', code: 'code on the boiler {display_code}', water: 'water {t} °C',
+ last_hour: '{n} in the last hour', would_ask: 'Hub would ask {flow} °C', no_wish: 'The Hub would not ask for heat', watching: 'The Hub is only watching: your own thermostat controls the boiler.', watching_none: 'The Hub does not control your boiler.', watching_not_yet: 'The Hub does not control your boiler yet.', watching_no_request: 'The Hub is not asking your boiler for heat now.',
  tap_open: 'Hot water: tap open', keeping_warm: 'Keeping hot water warm', gas_estimate: 'Gas from the boiler today (estimate)',
  no_warmup: 'no warm-up yesterday', late_hours: '{h} h {m} min late', early_hours: '{h} h {m} min early',
- not_warm: 'not warm within 3 h', yesterday_starts: 'Burner starts per heating hour',
- yesterday_heating: 'Gas for heating (estimate)', warm_on_time: '{room}: warm on time', late_h: '{h} h late', early_h: '{h} h early'};
+ not_warm: 'not warm within 3 h', yesterday_starts: 'Burner starts per hour of heating',
+ yesterday_heating: 'Gas for heating (estimate)', within_late: 'on time ({m} min after)', within_early: 'on time ({m} min before)', warm_on_time: '{room}: warm on time', late_h: '{h} h late', early_h: '{h} h early'};
+// H4 (1.4.14): the line while the Hub says a room is not getting warm enough (the rooms' Reason sensors).
+const COLD = {en: {one: '{room} is not getting warm enough.', more: '{n} rooms are not getting warm enough.'},
+ nl: {one: '{room} wordt niet warm genoeg.', more: '{n} ruimtes worden niet warm genoeg.'}};
 // The card's own words (1.4.1), EN/NL: the house mode figure (the mode names are the select's translation, these
 // the last resort; Summer and its sentence as the summer mode design §5) and "not measured" for a figure without a value.
 const OWN = {
  en: {house_mode: 'House mode', auto_who: 'Who is home decides', home_means: 'Always the week programs',
   away_means: 'Every room at most {t} °C', away_plain: 'Every room at most the away temperature', holiday_until: 'Until {date}',
   summer_means: 'The heating stays off until you switch this off; hot water stays on and a room below 8 °C still asks for heat.',
+  summer_means_watching: 'The rooms stay off until you switch this off.',
+  no_answer: 'The boiler does not answer the Hub.',
+  fault_no_heat: 'Your boiler has a fault and is not heating your home now.', fault_means: 'Code {display}: {meaning}',
+  halted: 'The Hub has stopped controlling. It asks your boiler for no heat now.', halted_idle: 'The Hub does not control.',
+  halted_burns: 'The Hub does not control. The boiler burns at {n}\u00a0%: the Hub does not ask for that.',
+  low_waits: 'The Hub is waiting for your confirmation, and a room is below 8 °C. So it does run the boiler on a low setting.',
   next_holiday: 'Next holiday: {from} – {until}', not_measured: 'not measured',
   summer_on: 'Five days above 17 °C outside on average. Switch summer mode on?', summer_off: 'It is getting colder. Switch summer mode off?',
   switch_on: 'Switch summer mode on', switch_off: 'Switch summer mode off', mode_failed: 'The house mode could not be set: {reason}', mode_failed_plain: 'The house mode could not be set. Try again.',
+  gas_rough: 'Gas from the boiler today (rough estimate)', gas_rough_yesterday: 'Gas for heating (rough estimate)', gas_about: 'about {value}',
   modes: {auto: 'Automatic', home: 'At home', away: 'Away', holiday: 'Holiday', summer: 'Summer mode'}},
  nl: {house_mode: 'Huismodus', auto_who: 'Wie er thuis is beslist', home_means: 'Altijd de weekprogramma\u2019s',
   away_means: 'Elke ruimte hoogstens {t} °C', away_plain: 'Elke ruimte hoogstens de afwezigheidstemperatuur', holiday_until: 'Tot {date}',
   summer_means: 'De verwarming staat uit tot je dit uitzet; warm water blijft aan en een ruimte onder 8 °C vraagt nog steeds warmte.',
+  summer_means_watching: 'De ruimtes blijven uit tot je dit uitzet.',
+  no_answer: 'De ketel antwoordt de Hub niet.',
+  fault_no_heat: 'Je ketel staat in storing en verwarmt je huis nu niet.', fault_means: 'Code {display}: {meaning}',
+  halted: 'De Hub is gestopt met regelen. Hij vraagt je ketel nu geen warmte.', halted_idle: 'De Hub regelt niet.',
+  halted_burns: 'De Hub regelt niet. De ketel brandt op {n}\u00a0%: dat vraagt de Hub niet.',
+  low_waits: 'De Hub wacht op je bevestiging en een ruimte is onder 8 °C. Daarom laat hij de ketel wel op een lage stand stoken.',
   next_holiday: 'Volgende vakantie: {from} – {until}', not_measured: 'niet gemeten',
   summer_on: 'Al vijf dagen gemiddeld boven 17 °C buiten. Zomerstand aanzetten?', summer_off: 'Het wordt kouder. Zomerstand uitzetten?',
   switch_on: 'Zomerstand aanzetten', switch_off: 'Zomerstand uitzetten', mode_failed: 'De huismodus kon niet worden ingesteld: {reason}', mode_failed_plain: 'De huismodus kon niet worden ingesteld. Probeer het opnieuw.',
+  gas_rough: 'Gas van de ketel vandaag (ruwe schatting)', gas_rough_yesterday: 'Gas voor verwarming (ruwe schatting)', gas_about: 'ongeveer {value}',
   modes: {auto: 'Automatisch', home: 'Thuis', away: 'Afwezig', holiday: 'Vakantie', summer: 'Zomerstand'}}};
 const MODE_ICON = {auto: 'mdi:home-account', home: 'mdi:home-account', away: 'mdi:home-export-outline', holiday: 'mdi:home-export-outline',
  summer: 'mdi:white-balance-sunny'};
 // The warm-on-time sensor's value for a room that did not get warm within 3 hours (the firmware's ArrivalLearner cap).
 const NOT_WARM_MIN = 180;
+// "On time" is the owner's fixed margin: from 20 minutes early up to and including 10 minutes late. The one place for the cards
+// (learning-room-card.js imports this module and reads it); const.py ON_TIME_* is its twin for the words Python writes.
+window.emtheraOnTime = minutes => minutes >= -20 && minutes <= 10;
 const DASH = '—';  // a figure not known yet: the same in every language
 const NBSP = '\u00a0';
 // What the boiler does (boiler_activity, heating_link.BOILER_ACTIVITIES): the kind in the strip and the status tone.
@@ -119,7 +139,7 @@ const HISTORY_MS = 5 * 60000, STATS_MS = 10 * 60000, TICK_MS = 60000, DAY_MS = 8
 // card (3:1 against it), the theme's own on a dark one.
 const STYLE = `:host{display:block;
 --ot-space:8px;--ot-radius:12px;--ot-radius-s:8px;--ot-touch:44px;--ot-motion:150ms ease;
---ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:13px;--ot-line-s:18px;
+--ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:14px;--ot-line-s:20px;
 --ot-bg:var(--card-background-color);--ot-fg:var(--primary-text-color);--ot-fg-2:var(--secondary-text-color);
 --ot-line:var(--divider-color);--ot-accent:var(--primary-color);--ot-on-accent:var(--text-primary-color, #fff);
 --ot-heat-ink:#a1500f;--ot-heat-fill:#fbe9db;--ot-along-ink:#886100;--ot-along-fill:#f8efcf;--ot-water-ink:#1f5fa8;--ot-water-fill:#dde9f8;
@@ -156,20 +176,25 @@ p{margin:0}
 .go{--ic:20px;color:#fff}
 .boiler{order:1;flex:1 1 100%;margin:-4px 0 0 34px;font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:#fff;overflow-wrap:anywhere}
 .status [data-focus]:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.cold{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--ot-touch);box-sizing:border-box;padding:8px 16px;border:0;border-bottom:1px solid var(--oth-line);
+background:var(--ot-attention-fill);color:var(--ot-attention-ink);font:inherit;font-size:var(--ot-text-m);line-height:var(--ot-line-m);font-weight:500;text-align:left;cursor:pointer}
+.cold span:nth-child(2){flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.cold .ic{--ic:20px}
 .reasons{padding:8px 16px 10px;border-bottom:1px solid var(--oth-line)}
-.reasons summary{cursor:pointer;font-size:var(--ot-text-m);font-weight:500;padding:4px 0;min-height:24px}
-.reasons ul{margin:4px 0 0;padding-left:20px}.reasons li{margin:0 0 4px;font-size:var(--ot-text-m);line-height:var(--ot-line-m);overflow-wrap:anywhere}
+.reasons ol{margin:2px 0 0;padding-left:20px}.reasons li p{margin:0 0 4px}
+.reasons summary{cursor:pointer;font-size:var(--ot-text-m);font-weight:500;padding:11px 0;line-height:22px;min-height:22px}
+.reasons ul{margin:4px 0 0;padding-left:20px}.reasons li{margin:0 0 4px;font-size:var(--ot-text-m);line-height:var(--ot-line-m);overflow-wrap:anywhere;white-space:pre-line}
 .reasons [data-focus]:focus-visible{outline-offset:2px}
 .figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:hidden}
 .figure{display:flex;flex-direction:column;min-width:0;padding:14px 16px 12px;box-shadow:1px 0 0 var(--oth-line),0 1px 0 var(--oth-line)}
 .figure.top{padding-top:16px}.p2{grid-column:span 2}
-.label{display:flex;align-items:center;gap:6px;font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:var(--oth-muted);overflow-wrap:anywhere}
+.label{display:flex;align-items:center;gap:6px;font-size:14px;line-height:18px;color:var(--oth-muted);overflow-wrap:anywhere}
 .value{font-size:18px;line-height:1.05;overflow-wrap:anywhere}
 .value .num{font-size:30px;font-weight:700}.value .unit{font-weight:400;color:var(--oth-muted)}
 .value.words{margin-top:4px;font-weight:600;line-height:1.3;text-wrap:balance}
 .value.unknown{font-size:30px;color:var(--oth-muted)}
 .value.mode{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:var(--ot-text-xl);line-height:var(--ot-line-xl);font-weight:500}.value.mode .ic{color:var(--ot-rest-ink)}.value.mode [data-name]{min-width:0;overflow-wrap:anywhere}
 .note{margin-top:4px;font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:var(--oth-muted);overflow-wrap:anywhere;text-wrap:pretty}
+.wrap>.note{margin:0;padding:8px 16px}
 .house{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 24px;padding:12px 16px;border-bottom:1px solid var(--oth-line);cursor:pointer}
 .house-mode{flex:0 1 auto;min-width:0}.house-notes{flex:1 1 260px;min-width:0;padding-bottom:3px}.house-notes .note:first-child{margin-top:0}
 .hint{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 16px;border-bottom:1px solid var(--oth-line);
@@ -188,8 +213,8 @@ font-size:var(--ot-text-m);font-weight:500;cursor:pointer;color:var(--ot-link);t
 .spark path.partial{stroke-opacity:.45}.spark circle{fill:var(--mark-heat)}
 .today{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "strip" "ticks" "legend";padding:10px 16px 14px;
 border-top:1px solid var(--oth-line)}
-.today-title{grid-area:title;margin-bottom:6px;font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:var(--oth-muted)}
-.legend{grid-area:legend;display:flex;flex-wrap:wrap;gap:2px 12px;margin:6px 0 0;padding:0;list-style:none;font-size:var(--ot-text-s);color:var(--oth-muted)}
+.today-title{grid-area:title;margin-bottom:6px;font-size:14px;line-height:18px;color:var(--oth-muted)}
+.legend{grid-area:legend;display:flex;flex-wrap:wrap;gap:2px 12px;margin:6px 0 0;padding:0;list-style:none;font-size:14px;color:var(--oth-muted)}
 .legend li{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.legend i{width:8px;height:8px;border-radius:50%;flex:none}
 .legend .heat{background:var(--mark-heat)}.legend .water{background:var(--mark-water)}.legend .keep,.legend .charge{background:var(--mark-keep)}
 .strip{grid-area:strip;position:relative;height:10px;margin:4px 0}
@@ -199,15 +224,15 @@ border-top:1px solid var(--oth-line)}
 .seg.heat,.seg.water,.seg.keep,.seg.charge{z-index:1;min-width:6px}
 .seg.heat::after,.seg.water::after,.seg.keep::after,.seg.charge::after{content:"";position:absolute;inset:0;border-radius:5px;background:var(--fill)}
 .seg.heat{--fill:var(--mark-heat)}.seg.water{--fill:var(--mark-water)}.seg.keep,.seg.charge{--fill:var(--mark-keep)}.seg.gap::after{left:2px}
-.ticks{grid-area:ticks;position:relative;height:18px;margin-top:2px;font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:var(--oth-muted);font-variant-numeric:tabular-nums}
+.ticks{grid-area:ticks;position:relative;height:18px;margin-top:2px;font-size:14px;line-height:18px;color:var(--oth-muted);font-variant-numeric:tabular-nums}
 .ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}.ticks span:first-child,.ticks .now.start{transform:none}
 .ticks .now.end{transform:translateX(-100%)}
 @container house (max-width:340px){.main{flex-basis:100%}.status{padding:12px}.figure,.figure.top{padding-left:12px;padding-right:12px}.today{padding:10px 12px 12px}
-.reasons{padding:8px 12px 10px}.house{padding:12px}}
+.reasons{padding:8px 12px 10px}.house{padding:12px}.wrap>.note{padding-left:12px;padding-right:12px}}
 @container house (min-width:720px){.status{gap:8px 12px;padding:14px 22px}.main{gap:12px}
 .boiler{order:0;flex:0 1 auto;margin:0 0 0 auto;text-align:right}
 .figures{grid-template-columns:repeat(var(--n,4),minmax(0,1fr))}.p2{grid-column:auto}.figure,.figure.top{padding:20px 22px}
-.note{margin-top:6px}.house{padding:14px 22px}.value .num,.value.unknown{font-size:34px}
+.note{margin-top:6px}.wrap>.note{padding:8px 22px}.house{padding:14px 22px}.value .num,.value.unknown{font-size:34px}
 .trend{gap:4px 12px}.spark{flex:1 1 64px;min-width:64px;max-width:110px}.reasons{padding:8px 22px 10px}
 .today{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title legend" "strip strip" "ticks ticks";padding:10px 22px 16px}
 .legend{margin:0 0 6px;justify-content:flex-end}}`;
@@ -216,7 +241,7 @@ border-top:1px solid var(--oth-line)}
 // row on one line (a label of two lines stands higher); 13 px and more room from 420 px of card.
 const YESTERDAY_STYLE = `:host{display:block;
 --ot-space:8px;--ot-radius:12px;--ot-radius-s:8px;--ot-touch:44px;--ot-motion:150ms ease;
---ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:13px;--ot-line-s:18px;
+--ot-text-xl:22px;--ot-line-xl:28px;--ot-text-l:17px;--ot-line-l:24px;--ot-text-m:15px;--ot-line-m:22px;--ot-text-s:14px;--ot-line-s:20px;
 --ot-bg:var(--card-background-color);--ot-fg:var(--primary-text-color);--ot-fg-2:var(--secondary-text-color);
 --ot-line:var(--divider-color);--ot-accent:var(--primary-color);--ot-on-accent:var(--text-primary-color, #fff);
 --ot-heat-ink:#a1500f;--ot-heat-fill:#fbe9db;--ot-along-ink:#886100;--ot-along-fill:#f8efcf;--ot-water-ink:#1f5fa8;--ot-water-fill:#dde9f8;
@@ -232,7 +257,7 @@ ha-card{display:block;border-radius:var(--ot-radius);color:var(--ot-fg);--oth-mu
 p{margin:0}
 .figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 16px}
 .figure{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;border-radius:6px}.p2{grid-column:span 2}
-.label{font-size:var(--ot-text-s);line-height:var(--ot-line-s);color:var(--oth-muted);overflow-wrap:anywhere}
+.label{font-size:14px;line-height:18px;color:var(--oth-muted);overflow-wrap:anywhere}
 .value{font-size:var(--ot-text-xl);font-weight:700;line-height:var(--ot-line-xl);overflow-wrap:anywhere}.value.unknown{font-weight:400;color:var(--oth-muted)}
 [role=button]{cursor:pointer}[data-focus]:focus{outline:none}
 [data-focus]:focus-visible{outline:2px solid var(--ot-accent);outline-offset:2px}
@@ -451,12 +476,14 @@ class OpenThermostatHouse extends OpenThermostatCard {
  setConfig(config) {
   const id = entityId;
   if (!config || !(id(config.request) || id(config.activity)))
-   throw new Error('This card needs the "Boiler request (Hub)" or "Boiler activity" sensor of Emthera (request: sensor.…, activity: sensor.…); the Emthera dashboard adds it for you.');
+   throw new Error('This card needs the "Requested water temperature" or "Boiler activity" sensor of Emthera (request: sensor.…, activity: sensor.…); the Emthera dashboard adds it for you.');
   const gas = (Array.isArray(config.gas) ? config.gas : [config.gas]).filter(id);
   this._config = {request: id(config.request), activity: id(config.activity), heating: id(config.heating), flow: id(config.flow),
    hot_water: id(config.hot_water), taps: id(config.taps), gas, starts: id(config.starts), mode: id(config.mode),
    problem: id(config.problem), modulation: id(config.modulation), code: id(config.code), dhw: id(config.dhw),
-   starts_hour: id(config.starts_hour), source: id(config.source)};
+   starts_hour: id(config.starts_hour), source: id(config.source), fault: id(config.fault),
+   cold: (Array.isArray(config.not_warm?.rooms) ? config.not_warm.rooms : []).filter(r => id(r?.reason)),
+   rooms_path: typeof config.not_warm?.path === 'string' ? config.not_warm.path : ''};
   this._key = null; this.reset();
   if (this._hass) { this.track(); this.refresh(); this.render(); }
  }
@@ -495,7 +522,7 @@ class OpenThermostatHouse extends OpenThermostatCard {
  entities() {
   const c = this._config;
   return [c.request, c.activity, c.heating, c.flow, c.hot_water, c.taps, ...c.gas, c.starts, c.mode, c.problem,
-   c.modulation, c.code, c.dhw, c.starts_hour].filter(Boolean);
+   c.modulation, c.code, c.fault, c.dhw, c.starts_hour, ...c.cold.map(r => r.reason)].filter(Boolean);
  }
  degrees(value) { return this.number(Math.round(value)); }
  time(ms) { return clockTime(this._hass, ms); }
@@ -615,26 +642,53 @@ class OpenThermostatHouse extends OpenThermostatCard {
  }
 
  // -- what the card says ---------------------------------------------------------------------------------------------
+ // 1.4.14 S4: an EMS boiler without contact (the request sensor's attribute): nothing it said counts as measured now.
+ silent() { return this.st(this._config.request)?.attributes?.boiler_silent === true; }
  // Heating now: the boiler activity, else the boiler's own heating bit, else the E32's request (null: not known).
  heatingOn() {
+  if (this.silent()) return null;
   const c = this._config, activity = this.st(c.activity), heating = this.st(c.heating), request = this.st(c.request);
   if (known(activity)) return activity.state === 'heating';
   if (known(heating)) return heating.state === 'on';
   const ask = this.asking(); // INFO-3: from what is sent
   return ask && ask.asks !== null ? ask.asks > 0 : null;
  }
- flow() { const st = this.st(this._config.flow); return known(st) ? numeric(st.state) : null; }
- // The band's tone, icon and line: a problem wins; then what the boiler does; without it the boiler's bits or the request.
+ flow() { const st = this.st(this._config.flow); return known(st) && !this.silent() ? numeric(st.state) : null; }
+ // 1.4.14: the mark behind the water temperature while it is your own sensor's (own_water.attributes).
+ marked(text) { return this.st(this._config.flow)?.attributes?.source === 'own_sensor' ? text + '\u00a0*' : text; }
+ // 1.4.14: whether the Hub only watches along (the request sensor's attribute, only there while it is so): no sentence of ours says it heats or asks.
+ watching() { return this.st(this._config.request)?.attributes?.watching === true; }
+ // The summer mode's note under the house mode: while the Hub only watches along it says nothing of a room that asks for heat.
+ summerMeans(a) { return this.own(a?.watching === true || a?.asks_nothing === true ? 'summer_means_watching' : 'summer_means'); }
+ // The band's tone, icon and line. A Hub that only watches along says that in one sentence, unless a problem wins: that your own
+ // thermostat controls the boiler only when the Hub heard it in the last hour (else the attribute watching_line says which sentence).
  status() {
+  const result = this.boilerStatus();
+  // EISEN-KLEIN-8 chapter 14 (V3): a boiler in fault that does not heat, in the words of the Boiler tab's card.
+  if (!result.problem && this.faultNotHeating()) return {tone: 'error', icon: ICON.error, line: this.own('fault_no_heat')};
+  // 1.4.14 (S6 point 14): a Hub that lets the boiler go and sends nothing says such a sentence too (would_line).
+  const attrs = this.st(this._config.request)?.attributes, said = attrs?.watching_line || attrs?.would_line;
+  if (!(this.watching() || said) || result.problem) return result;
+  return {tone: result.tone, icon: result.icon, line: this.t(['watching_none', 'watching_not_yet', 'watching_no_request'].includes(said) ? said : 'watching')};
+ }
+ // As the Boiler tab's card: a fault (the display code's, or an OpenTherm boiler's fault flag) while the Hub asks for heat
+ // (asks_boiler) and the boiler's "heating" is off.
+ faultNotHeating() {
+  const c = this._config, code = this.st(c.code), a = known(code) ? code.attributes || {} : {};
+  const fault = c.fault && this.st(c.fault)?.state === 'on' || ['blocking', 'locking', 'fault'].includes(a.severity) && !!String(a.meaning || '').trim();
+  return !!fault && this.st(c.request)?.attributes?.asks_boiler === true && this.st(c.heating)?.state === 'off';
+ }
+ // What the boiler does: a problem wins; then what the boiler does; without it the boiler's bits or the request.
+ boilerStatus() {
   const c = this._config, problem = this.st(c.problem), activity = this.st(c.activity), flow = this.flow();
-  const heating = () => flow !== null ? this.inUnit(this.t('status_heating', {flow: this.degrees(flow)}), c.flow) : this.t('status_heating_plain');
+  const heating = () => flow !== null ? this.marked(this.inUnit(this.t('status_heating', {flow: this.degrees(flow)}), c.flow)) : this.t('status_heating_plain');
   if (problem?.state === 'on') {
    const reasons = Array.isArray(problem.attributes?.reasons) ? problem.attributes.reasons.filter(r => typeof r === 'string' && r) : [];
    const reason = typeof problem.attributes?.reason === 'string' && problem.attributes.reason ? problem.attributes.reason
     : reasons[0] || this.stateText(problem);
    return {tone: 'error', icon: ICON.error, line: this.t('attention', {reason}), problem: true, reasons};
   }
-  if (known(activity) && KIND[activity.state]) {
+  if (!this.silent() && known(activity) && KIND[activity.state]) {
    const kind = KIND[activity.state];
    if (kind === 'heat') return {tone: 'heat', icon: ICON.heat, line: heating()};
    if (kind === 'rest') return {tone: 'rest', icon: ICON.rest, line: this.t('idle')};
@@ -642,7 +696,7 @@ class OpenThermostatHouse extends OpenThermostatCard {
    const words = {tapping: 'tap_open', hot_water: 'hot_water', keep_warm: 'keeping_warm'}[activity.state];
    return {tone: kind, icon: ICON[kind], line: words ? this.t(words) : this.stateText(activity) || ACTIVITY_EN[activity.state]};
   }
-  const bit = this.st(c.heating), water = this.st(c.hot_water);
+  const bit = this.silent() ? null : this.st(c.heating), water = this.silent() ? null : this.st(c.hot_water);
   if (bit?.state === 'on') return {tone: 'heat', icon: ICON.heat, line: heating()};
   if (water?.state === 'on') return {tone: 'water', icon: ICON.water, line: this.t('hot_water')};
   if (bit?.state === 'off' && (!water || water.state === 'off')) return {tone: 'rest', icon: ICON.rest, line: this.t('idle')};
@@ -661,18 +715,27 @@ class OpenThermostatHouse extends OpenThermostatCard {
  }
  // A value of an entity in the config, or null (missing, unknown, not a number).
  value(id) { const st = this.st(id); return known(st) ? numeric(st.state) : null; }
- // The boiler in a few words, as the sketch: its burner power and its display code ("burner 37 % · code -H"); the
- // code's meaning in the tooltip. Each part only while it has a value; null without either.
+ // The boiler in a few words: its burner power ("burner 37 %") and, only with a fault or a maintenance notice, its
+ // display code ("code on the boiler 3L 214", 1.4.14, as the Hub page); the code's meaning in the tooltip. Each part
+ // only while it has a value; null without either.
+ halted() { return this.st(this._config.request)?.attributes?.halted === true; }
+ faultMeans() {
+  if (!this.faultNotHeating()) return '';
+  const code = this.st(this._config.code), a = known(code) ? code.attributes || {} : {};
+  const meaning = typeof a.meaning === 'string' ? a.meaning.trim() : '', text = known(code) ? code.state.replace(/[\s.]/g, '') : '';
+  return meaning && text ? this.own('fault_means', {display: text, meaning}) : '';
+ }
  boilerWords() {
+  if (this.silent()) return null;
   const c = this._config, parts = [], power = this.value(c.modulation), code = this.st(c.code);
   let title = '';
   // As the boiler reports it: up to 140 % while some boilers heat hot water (1.4.2, review R142 F1).
-  if (power !== null) parts.push(['power', this.t('burner', {n: this.number(Math.max(0, Math.min(250, Math.round(power))))})]);
+  if (power !== null && !this.halted()) parts.push(['power', this.t('burner', {n: this.number(Math.max(0, Math.min(250, Math.round(power))))})]);
   const text = known(code) ? code.state.replace(/[\s.]/g, '') : '';
-  if (text && text !== '--') {
-   // A fault's cause number with it, as the Boiler tab's Now card ("3L 214"); normal operation the code alone.
-   const a = code.attributes || {}, severity = typeof a.severity === 'string' ? a.severity : null;
-   const cause = Number.isInteger(a.cause) && severity && severity !== 'normal' ? ' ' + a.cause : '';
+  const a = text ? code.attributes || {} : {}, severity = typeof a.severity === 'string' ? a.severity : null;
+  if (text && text !== '--' && !['normal', 'waiting'].includes(severity)) {
+   // A fault's cause number with it, as the Boiler tab's Now card ("3L 214").
+   const cause = Number.isInteger(a.cause) && severity ? ' ' + a.cause : '';
    parts.push(['code', this.t('code', {display_code: text + cause})]);
    title = typeof a.meaning === 'string' ? a.meaning.trim() : '';
   }
@@ -681,11 +744,23 @@ class OpenThermostatHouse extends OpenThermostatCard {
   parts.forEach(([key, words], i) => box.append(...(i ? [' · '] : []), make('span', {['data-' + key]: ''}, words)));
   return box;
  }
+ // S6 point 16: why the Hub heats on a low setting below 8 °C, while it waits for the confirmation or lost every reading (the band
+ // then names what the boiler does; from the request alone it says the lost one itself).
+ lowNote(status) {
+  const a = this.st(this._config.request)?.attributes;
+  // S6 point 23: a boiler that does not answer is said in the Hub's words; every reading lost and nothing sent: why it rests.
+  if (a?.boiler_silent === true) return this.own('no_answer');
+  if (a?.control === 'stopped_measurement_lost' && a.sent_flow_c === 0 && !status.fromRequest) return this.t('lost_none');
+  if (!(a?.sent_flow_c > 0)) return null;
+  if (a.control === 'awaiting_confirmation') return this.own('low_waits');
+  return a.control === 'stopped_measurement_lost' && !status.fromRequest ? this.t('lost_heat') : null;
+ }
  // The line under it: the rooms that want heat and the boiler request.
  wanting(status) {
   const request = this.st(this._config.request);
-  if (!known(request)) return '';
-  const rooms = (Array.isArray(request.attributes?.rooms) ? request.attributes.rooms : [])
+  // 1.4.14: a Hub that only watches along has no rooms that want heat to list; nor one that may not say a room asks (no_ask).
+  if (!known(request) || this.watching() || request.attributes?.would_line) return '';
+  const rooms = (!request.attributes?.no_ask && Array.isArray(request.attributes?.rooms) ? request.attributes.rooms : [])
    .filter(room => room && room.demand === true);
   const ask = this.asking(), out = [];
   if (rooms.length) out.push(rooms.length === 1 ? this.t('wants_one') : this.t('wants', {n: this.number(rooms.length)}));
@@ -704,10 +779,12 @@ class OpenThermostatHouse extends OpenThermostatCard {
   card.append(wrap);
   const status = this.status();
   wrap.append(this.statusStrip(status));
+  const low = this.lowNote(status);
+  if (low) wrap.append(make('p', {class: 'note', 'data-low': ''}, low));
   if (status.reasons?.length) {
    // Every reason, behind "All reasons" (kept open over a redraw).
    const details = make('details', {class: 'reasons'}), list = make('ul'), summary = make('summary', {'data-focus': 'reasons'}, this.t('all_reasons'));
-   for (const reason of status.reasons) list.append(make('li', {}, reason));
+   status.reasons.forEach((reason, i) => list.append(this.reasonItem(reason, i)));
    details.append(summary, list);
    details.open = this._open;
    // The click comes before the toggle (which is a later task): a redraw in between keeps it.
@@ -715,6 +792,9 @@ class OpenThermostatHouse extends OpenThermostatCard {
    details.addEventListener('toggle', () => { if (details.isConnected) this._open = details.open; });
    wrap.append(details);
   }
+  // After a problem and its reasons: the Hub's Overview sorts "the boiler kept burning" above "not warm enough".
+  const cold = this.coldLine();
+  if (cold) wrap.append(cold);
   const house = this.houseFigure();
   if (house) wrap.append(house);
   const hint = this.seasonHint();
@@ -727,12 +807,67 @@ class OpenThermostatHouse extends OpenThermostatCard {
   if (focused) root.querySelector(`[data-focus="${focused}"]`)?.focus({preventScroll: true});
   this.fitTicks();
  }
+ // P2: a stop's reason says first what happened, then numbered steps, one instruction each; a question stays with the
+ // sentence after it. "the Hub page" is a link while Home Assistant knows the Hub's address (the sensor's hub_page).
+ reasonItem(reason, i) {
+  const item = this.reasonText(reason, i), folds = this.st(this._config.problem)?.attributes?.reason_folds;
+  // L102: what the Hub keeps behind one tap at a stop (the way back to your old thermostat, the explanation); kept open over a redraw.
+  for (const [title, lines] of Array.isArray(folds) && Array.isArray(folds[i]) ? folds[i] : []) {
+   const fold = make('details', {'data-fold': title}), summary = make('summary', {'data-focus': 'fold-' + i + '-' + title}, title), key = i + ':' + title;
+   fold.append(summary, ...lines.map(line => make('p', {}, line)));
+   fold.open = (this._folds ||= new Set()).has(key);
+   // As "All reasons": remembered at the tap, since a redraw can come before the toggle (which is a later task).
+   summary.addEventListener('click', () => { this._folds[fold.open ? 'delete' : 'add'](key); });
+   fold.addEventListener('toggle', () => { if (fold.isConnected) this._folds[fold.open ? 'add' : 'delete'](key); });
+   item.append(fold);
+  }
+  return item;
+ }
+ reasonText(reason, i) {
+  const heads = this.st(this._config.problem)?.attributes?.reason_heads, head = Array.isArray(heads) ? heads[i] : 0;
+  if (!(head > 0) || !this.halted()) return make('li', {}, reason);
+  const parts = reason.split('\n\n'), item = make('li'), steps = make('ol');
+  const filled = (tag, text) => { const e = make(tag); e.append(...this.linked(text)); return e; };
+  for (const part of parts.slice(0, head)) item.append(filled('p', part));
+  for (const part of parts.slice(head)) {
+   let held = '';
+   for (const sentence of part.split(/(?<=[.?!])\s+/)) {
+    if (sentence.endsWith('?')) { held += sentence + ' '; continue; }
+    steps.append(filled('li', held + sentence)); held = '';
+   }
+   if (held) steps.append(filled('li', held.trim()));
+  }
+  if (steps.children.length) item.append(steps);
+  return item;
+ }
+ linked(text) {
+  const url = this.st(this._config.request)?.attributes?.hub_page, found = typeof url === 'string' && /de pagina van de Hub|the Hub page/i.exec(text);
+  if (!found) return [text];
+  return [text.slice(0, found.index), make('a', {href: url, target: '_blank', rel: 'noreferrer', 'data-hub-page': ''}, found[0]), text.slice(found.index + found[0].length)];
+ }
+ // H4: one line, a tap opens the Rooms tab (its card says why and what to do); gone as soon as no room carries it.
+ coldLine() {
+  const c = this._config, rooms = c.cold.filter(r => this.st(r.reason)?.attributes?.not_warm_enough);
+  if (!rooms.length) return null;
+  const words = COLD[lang(this._hass)];
+  const text = rooms.length === 1 ? words.one.replace('{room}', rooms[0].name || '') : words.more.replace('{n}', this.number(rooms.length));
+  const line = make('button', {type: 'button', class: 'cold', 'data-not-warm': '', 'data-focus': 'cold'});
+  line.append(icon('mdi:alert-circle-outline'), make('span', {}, text), icon('mdi:chevron-right'));
+  line.addEventListener('click', () => {
+   try { history.pushState(null, '', c.rooms_path); } catch (e) { return; }
+   window.dispatchEvent(new CustomEvent('location-changed', {detail: {replace: false}}));
+  });
+  return line;
+ }
  statusStrip(status) {
   const config = this._config;
   const box = make('div', {class: 'status tone-' + status.tone, 'data-status': status.tone});
   const main = make('div', {class: 'main'}), words = make('div', {class: 'words'});
   words.append(make('p', {class: 'line'}, status.line));
-  const sub = this.wanting(status);
+  // P1: at a stop the box says what it means, not who wants heat. P4: at a fault, what the boiler's code means.
+  const halted = status.problem && this.halted(), means = halted ? this.own('halted') : this.faultMeans();
+  const sub = means ? '' : this.wanting(status);
+  if (means) words.append(make('p', {class: 'sub', 'data-means': ''}, means));
   if (sub) words.append(make('p', {class: 'sub'}, sub));
   main.append(icon(status.icon), words);
   box.append(main);
@@ -758,19 +893,21 @@ class OpenThermostatHouse extends OpenThermostatCard {
   // The band says what the boiler does, heating or not; only a problem takes its place, and then this figure says it.
   if (status.problem && [config.activity, config.heating, config.request].some(id => this.st(id))) {
    const on = this.heatingOn(), flow = this.flow();
-   list.push(this.figure('heating', this.t('heating'), on === null ? null
-    : on ? (flow !== null ? this.t('heating_on', {flow: this.degrees(flow)}) : this.t('heating_on_plain')) : this.t('heating_off')));
+   const power = this.halted() && !this.silent() ? this.value(config.modulation) : null;
+   list.push(this.figure('heating', this.t('heating'), this.halted() ? (power > 0 ? this.own('halted_burns', {n: this.number(Math.round(power))}) : this.own('halted_idle'))
+    : on === null ? null
+    : on ? (flow !== null ? this.marked(this.t('heating_on', {flow: this.degrees(flow)})) : this.t('heating_on_plain')) : this.t('heating_off')));
   }
   const taps = this.st(config.taps);
   if (taps) {
    const n = known(taps) ? numeric(taps.state) : null, activity = this.st(config.activity), water = this.st(config.hot_water);
-   const running = known(activity) ? RUNNING.has(activity.state) : water?.state === 'on';
+   const running = !this.silent() && (known(activity) ? RUNNING.has(activity.state) : water?.state === 'on');
    const count = n === null ? null : Math.round(n), num = count === null ? null : this.number(count);
    const box = this.figure('hot_water', this.t('hot_water'), count === null ? null
     : count === 0 ? this.t('taps_none') : count === 1 ? this.t('taps_one') : this.t('taps', {n: num}), num,
     running ? make('p', {class: 'note running', 'data-running': ''}, this.t('running')) : null);
    // As the sketch ("vandaag · boiler 65 °C"): the hot water's temperature under the taps.
-   const hot = this.value(config.dhw);
+   const hot = this.silent() ? null : this.value(config.dhw);
    if (hot !== null) box.append(make('p', {class: 'note', 'data-dhw': ''}, this.inUnit(this.t('water', {t: this.degrees(hot)}), config.dhw)));
    list.push(box);
   }
@@ -817,7 +954,7 @@ class OpenThermostatHouse extends OpenThermostatCard {
    home: () => this.own('home_means'),
    away: () => deg(a.away_temperature) !== null ? this.own('away_means', {t: deg(a.away_temperature)}) : this.own('away_plain'),
    holiday: () => until ? this.own('holiday_until', {date: until.replace(/\s/g, NBSP)}) : '',
-   summer: () => this.own('summer_means')}[mode];
+   summer: () => this.summerMeans(a)}[mode];
   const line = means ? means() : '';
   if (line) notes.append(make('p', {class: 'note', 'data-means': ''}, line));
   // The next planned holiday (E32 rc.4, the select's holidays), by its dates in the house's zone and the viewer's language.
@@ -863,17 +1000,22 @@ class OpenThermostatHouse extends OpenThermostatCard {
   return box;
  }
  gasFigure(ids) {
-  const unit = this.st(ids[0])?.attributes?.unit_of_measurement;
+  // 1.4.14: an OpenTherm boiler whose lowest flame is not certain (energy_use.py burner_least_rough): the label says "rough
+  // estimate" and every figure here is a whole number of kWh, never a m³ with a decimal.
+  const first = this.st(ids[0])?.attributes, rough = ids.some(id => this.st(id)?.attributes?.burner_least_rough === true);
+  const factor = rough && first?.unit_of_measurement !== 'kWh' ? numeric(first?.kwh_per_m3) ?? 9.77 : 1, digits = rough ? 0 : 1;
+  const unit = rough ? 'kWh' : first?.unit_of_measurement;
   // Without statistics (a recorder that keeps none of these sensors, or a failing read) the sensors' own figures:
   // their attributes today and last_7_days (energy_use.py; today included in the 7 days).
   const attribute = key => { const values = ids.map(id => numeric(this.st(id)?.attributes?.[key]));
    return values.every(v => v !== null) ? values.reduce((a, b) => a + b, 0) : null; };
   const stats = this.today(ids), total = stats !== null ? stats : attribute('today');
-  const num = total === null ? null : this.number(total, 1);
+  const num = total === null ? null : this.number(total * factor, digits);
   // Without a gas meter the sensors estimate the gas from the burner (estimate: true): the label says so (glossary).
   const estimate = ids.some(id => this.st(id)?.attributes?.estimate === true);
-  const box = this.figure('gas', this.t(estimate ? 'gas_estimate' : 'gas_today'), num === null ? null
-   : num + (typeof unit === 'string' && unit ? NBSP + unit : ''), num);
+  const amount = num === null ? null : num + (typeof unit === 'string' && unit ? NBSP + unit : '');
+  const box = this.figure('gas', rough ? this.own('gas_rough') : this.t(estimate ? 'gas_estimate' : 'gas_today'),
+   rough && amount !== null ? this.own('gas_about', {value: amount}) : amount, num);
   // The last 7 days: the gas of every day that has statistics; no line before there are two days. Under it the
   // average whole day of the week before today, once there are two.
   const per = this._stats?.day === midnight(Date.now(), houseZone(this._hass)) ? this._stats.per : null;
@@ -886,7 +1028,7 @@ class OpenThermostatHouse extends OpenThermostatCard {
   if (points.length >= 2) {
    const row = make('div', {class: 'trend'});
    // "; " between the values: a comma is the decimal separator in Dutch.
-   const label = this.t('week', {values: points.map(p => this.number(p.v, 1)).join('; ') + unitText});
+   const label = this.t('week', {values: points.map(p => this.number(p.v * factor, digits)).join('; ') + unitText});
    row.append(box.querySelector('.value'), sparkline(points, label));
    box.append(row);
   }
@@ -898,7 +1040,7 @@ class OpenThermostatHouse extends OpenThermostatCard {
    if (week !== null && now !== null && week - now > 0) { average = (week - now) / 6; days = 6; }
   }
   if (average !== null)
-   box.append(make('p', {class: 'note', 'data-average': ''}, this.t('per_day', {n: this.number(days), value: this.number(average, 1) + unitText})));
+   box.append(make('p', {class: 'note', 'data-average': ''}, this.t('per_day', {n: this.number(days), value: this.number(average * factor, digits) + unitText})));
   // With a gas meter: what the meter rose today beyond the boiler's gas (a gas fire, a hob), one line under the figure,
   // so the two numbers together are the meter's rise (WP15). Never without a meter, never while it is nothing.
   const other = estimate ? null : numeric(ids.map(id => this.st(id)?.attributes?.other_today).find(v => numeric(v) !== null));
@@ -1031,19 +1173,23 @@ class OpenThermostatYesterday extends OpenThermostatCard {
    const never = minutes !== null && minutes >= NOT_WARM_MIN;
    // A room that was not warm (no warm-up, or not within 3 hours) is labelled with the question, not "was warm".
    const name = c.room.name || room.attributes?.friendly_name || c.room.entity;
+   const how = m === null || m === 0 ? null : long ? hours(m > 0) : this.t(m > 0 ? 'late' : 'early', {m: num});
    add('room', c.room.entity, this.t(none || never ? 'warm_on_time' : 'warm', {room: name}),
-    none ? this.t('no_warmup') : never ? this.t('not_warm') : m === null ? null : m > 0 ? (long ? hours(true) : this.t('late', {m: num}))
-     : m < 0 ? (long ? hours(false) : this.t('early', {m: num})) : this.t('on_time'), none || never);
+    none ? this.t('no_warmup') : never ? this.t('not_warm') : m === null ? null : m === 0 ? this.t('on_time')
+     : window.emtheraOnTime(m) ? this.t(m > 0 ? 'within_late' : 'within_early', {m: num}) : how, none || never);
   }
-  const plain = (key, entity, label, v, unit) => {
-   const num = v === null ? null : this.number(v, 1);
-   add(key, entity, label, num === null ? null : num + (unit ? NBSP + unit : ''));
+  const plain = (key, entity, label, v, unit, rough = false) => {
+   const num = v === null ? null : this.number(v, rough ? 0 : 1), text = num === null ? null : num + (unit ? NBSP + unit : '');
+   add(key, entity, label, rough && text !== null ? this.own('gas_about', {value: text}) : text);
   };
   const starts = this.st(c.starts), gas = this.st(c.gas), degrees = this.st(c.degree_days);
   if (starts) plain('starts', c.starts, this.t('yesterday_starts'), value(starts));
   if (gas) {
-   const unit = gas.attributes?.unit_of_measurement;
-   plain('gas', c.gas, this.t('yesterday_heating'), value(gas), typeof unit === 'string' ? unit : '');
+   const unit = gas.attributes?.unit_of_measurement, rough = gas.attributes?.burner_least_rough === true;  // 1.4.14: as today's gas
+   // One unit for gas: where today's is in m³ (the dashboard says so), the boiler's kWh of yesterday is said in m³ too.
+   const perM3 = !rough && unit === 'kWh' ? numeric(c.gas_kwh_per_m3) : null, v = value(gas);
+   plain('gas', c.gas, rough ? this.own('gas_rough_yesterday') : this.t('yesterday_heating'), perM3 && v !== null ? v / perM3 : v,
+    perM3 ? 'm³' : typeof unit === 'string' ? unit : '', rough);
   }
   if (degrees) plain('degree_days', c.degree_days, this.t('degree_days'), numeric(degrees.attributes?.degree_days));
   theme(this, hass);

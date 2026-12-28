@@ -40,8 +40,9 @@ from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 
-from .const import DOMAIN
-from .night_advice import TRUSTED, amounts as night_amounts, known_percent
+from .const import DOMAIN, on_time
+from .hub_controls import hub_no_start, hub_watches_along, lets_go_or_waits, watching_line
+from .night_advice import NOT_ON_OPENTHERM, TRUSTED, amounts as night_amounts, known_percent
 
 LOG_KEPT = 20  # one evaluation can step all ten knobs (E32 SL-A sends the whole newest day): a day and more
 STATE_MAX = 255
@@ -56,7 +57,7 @@ TEXT = {
     "en": {
         "h_m": "{h} h {m} min", "h": "{h} h", "m": "{m} min", "at_least": "at least {d}", "per_c": "{d} per °C",
         "gain": "{v} °C warmer water per °C too cold", "automatic": "(automatic)", "yours": "(set by you)",
-        "standard": "(standard value)",
+        "standard": "(default)",
         "knob.min_off_s": "Burner rest between starts", "knob.min_on_s": "Burner run time",
         "knob.heat_start_c": "Start heating when the room is this much below its target",
         "knob.heat_stop_c": "Stop heating when the room is this much above its target",
@@ -82,39 +83,49 @@ TEXT = {
         "why.learned_warmup_floor": "The Hub now allows {to} per degree for a new floor-heated room.",
         "why.learned_warmup_radiator": "The Hub now allows {to} per degree for a new room with radiators.",
         "why.learned_warmup_was": " It was {was}.",
-        "state.waiting": "After a restart or a change the Hub first watches a whole day before it adjusts anything.",
+        "state.waiting": "After a change the Hub waits a whole day. After a restart that is usually two hours.",
         "state.collecting": "Yesterday there was too little heating to learn from; the settings stay as they are.",
-        "state.shadow": "Your current thermostat or the boiler's own control is still in charge, so the Hub only shows what it would change.",
+        "state.shadow": "Your current thermostat or the boiler's own control is still in charge. So the Hub only shows what it would change.",
+        "state.confirm": "The Hub is waiting for your confirmation.",
         "state.active": "The Hub adjusts its settings itself, at most one small step a day.",
         # 1.4.13: the list of what the Hub changed by itself has its own sentences (V2-d); the ones above stay for Learning.
         "changes_none": "The Hub has not changed anything yet.",
-        "changes_note.waiting": "After a restart or a change the Hub first watches a whole day. Only then does it adjust anything.",
+        "changes_note.waiting": "After a change the Hub waits a whole day. After a restart that is usually two hours.",
         "changes_note.collecting": "There was too little heating yesterday to learn from. The settings stay as they are.",
         "changes_note.shadow": "The Hub is only watching for now. It is not changing anything at the moment.",
+        "changes_note.shadow_low": "The Hub is not changing anything at the moment.",
         "changes_note.active": "The Hub adjusts its settings itself, in small steps.",
         "state.none": "Nothing changed yet: the start values still fit, or there is not enough to go on.",
         "learned": "Learned", "learning": "Learning: {n} of {m} warm-ups seen",
-        "learning_seen": "Learning: {n} warm-ups seen; it still needs warm-ups on other days or at another water temperature",
-        "learning_timing": "Warm-up time learned; the lowest water temperature is still being learned",
+        "learning_seen": "Learning: {n} warm-ups seen. It still needs warm-ups on other days or at another water temperature",
+        "learning_timing": "Warm-up time learned. The water needed is still being learned.",
         "learning_first": "It learns each time this room warms up.",
         "learning_mean": "Until then its start times are estimates.",
-        "slow_unlikely": "Unlikely to be this slow; the Hub learns this again.",
+        "slow_unlikely": "Unlikely to be this slow. The Hub learns this again.",
         "warms": "Warms about 1 °C in {d} with water of {flow} °C.",
-        "warms_mean": "The Hub plans the start of every warm-up with this.",
-        "lowest": "The lowest water temperature that still warms it in time: {flow} °C.",
-        "lowest_mean": "Cooler water lets the boiler condense better, so it uses less gas.",
+        "warms_mean": "Worked out from what the Hub measured while this room warmed up.",
+        "lowest": "Water needed: {flow} °C.",
+        "lowest_mean": "The water with which this room warms 1 °C fast enough.",
         "cools": "Loses about {rate} °C per hour at {out} °C outside.",
         "cools_mean": "This is how fast it cools when the heating is off, for example at night.",
         "free_heat": "{when} this room warms up by itself, about {rate} °C per hour (sun, cooking or people).",
-        "free_heat_applied": "Its next warm-up starts {m} min later, so Smart warm-up does not heat what comes for free.",
-        "free_heat_mean": "Smart warm-up takes this into account when it plans a warm-up at that time of day.",
+        "free_heat_applied": "Its next warm-up starts {m} min later. So Smart warm-up does not heat what comes for free.",
+        "free_heat_mean": "Smart warm-up considers this when it plans a warm-up at that time of day.",
         "daypart.0": "At night", "daypart.1": "Early in the morning", "daypart.2": "In the morning",
         "daypart.3": "In the afternoon", "daypart.4": "In the evening", "daypart.5": "Late in the evening",
         "start_only": "Starts heating at {start} for the next program step.",
         "start_mean": "So the room is warm on time, without heating longer than needed.",
+        "warmup_off_would": "Smart warm-up is off: heating would start at {time}.",
+        "warmup_off_would_mean": "With Smart warm-up on, it would be warm on time.",
+        "warmup_room_off_would": "Smart warm-up is off for this room: heating would start at {time}.",
+        "warmup_learning_would": "Smart warm-up is still learning: for now heating would start at {time} (estimate: from {start} it would be {target} °C on time).",
+        "warmup_learning_would_mean": "Until the room has been learned, it would not start early on an estimate.",
+        "start_only_would": "Would start heating at {start} for the next program step.",
+        "free_heat_applied_would": "Its next warm-up would start {m} min later. So Smart warm-up would not heat what comes for free.",
+        "free_heat_later_would": "So the warm-up would start {m} min later than without the free heat.",
         "warmup_on": "Smart warm-up: starts at {start} so it is {target} °C at {time}.",
         "warmup_now": "Smart warm-up: heating now so it is {target} °C at {time}.",
-        "warmup_late": "Smart warm-up: heating now; {target} °C may come a little after {time}.",
+        "warmup_late": "Smart warm-up: heating now. {target} °C may come a little after {time}.",
         "warmup_ready": "Smart warm-up: warm enough for {target} °C at {time}, no early start needed.",
         "warmup_learning": "Smart warm-up is still learning: for now heating starts at {time} (estimate: from {start} it would be {target} °C on time).",
         "warmup_learning_mean": "Until the room has been learned, it does not start early on an estimate.",
@@ -123,21 +134,16 @@ TEXT = {
         "warmup_room_off": "Smart warm-up is off for this room: heating starts at {time}.",
         "warmup_room_off_mean": "Chosen in the settings of this room (Settings → Rooms on the Emthera dashboard).",
         "warmup_estimate": "Smart warm-up: starts at {start} (estimate; it learns from the mornings) so it is {target} °C at {time}.",
-        "timing_learned": "The warm-up time is learned; the lowest water temperature is still being learned.",
-        "timing_learned_mean": "Smart warm-up already plans with it; the lowest water temperature needs a few more warm-ups at other water temperatures.",
-        "arrival": "{when} warm at {time} ({how}).",
-        "arrival_earlier": "{when} warm at {time} ({how}); next time it starts a little earlier.",
-        "arrival_later": "{when} warm at {time} ({how}); next time it starts a little later.",
-        "arrival_earlier_min": "{when} warm at {time} ({how}); next time it starts about {n} earlier.",
-        "arrival_later_min": "{when} warm at {time} ({how}); next time it starts about {n} later.",
-        # E32 1.4.6 (ArrivalLearner::correct): within 10 min nothing changes, beyond it a part of the rest, at most 15 min
-        "arrival_earlier_slow": "{when} warm at {time} ({how}); next time it starts a little earlier (at most a quarter of an hour a morning).",
-        "arrival_later_slow": "{when} warm at {time} ({how}); next time it starts a little later (at most a quarter of an hour a morning).",
-        "arrival_mean": "It checks every morning whether the room was warm on time and adjusts its warm-up time.",
-        "arrival_mean_slow": "It checks every morning whether the room was warm on time. When it was more than 10 minutes off, it moves its warm-up time a little, never more than a quarter of an hour a morning.",
+        "timing_learned": "The warm-up time is learned. The water needed is still being learned.",
+        "timing_learned_mean": "Smart warm-up already plans with it. The room must still warm up with other water.",
+        "arrival": "{when} warm at {time}, {how}.",
+        "arrival_mean": "It checks every morning whether the room was warm on time and can adjust its warm-up time.",
+        "arrival_mean_slow": "It checks every morning whether the room was warm on time. When it was more than 10 minutes off, it can move its warm-up time a little. That is never more than a quarter of an hour a morning.",
         "how_late": "{d} late",
         "how_early": "{d} early",
         "how_on_time": "on time",
+        "how_within_late": "on time ({d} after)", "how_within_early": "on time ({d} before)",
+        "arrival_on_after": "{when} warm on time, {d} after {switch}", "arrival_on_before": "{when} warm on time, {d} before {switch}",
         # 1.4.6 (HA-LEARN-TEXTS part B): what the E32's lead guard says about the room's warm-up time (lead_line)
         "lead_collecting": "Still learning its warm-up time. {n} of its last {m} mornings count; it needs 5 that count.",
         "lead_collecting_one": "Still learning its warm-up time. Its last morning counts; it needs 5 that count.",
@@ -146,6 +152,10 @@ TEXT = {
         "lead_collecting_plain": "Still learning its warm-up time; it needs 5 mornings that count.",
         "lead_checking": "Adjusting its warm-up time. It has 5 mornings that count, but fewer than 4 of them are within a quarter of an hour of the switch time.",
         "lead_learned": "Learned. At least 4 of its last 5 mornings that count were within a quarter of an hour of the switch time.",
+        "lead_checking_margin": "Adjusting its warm-up time. Fewer than 4 of 5 counted mornings were 20 min early to 10 late.",
+        "lead_learned_margin": "Learned. At least 4 of 5 counted mornings were 20 min early to 10 late.",
+        "lead_checking_good": "Adjusting its warm-up time. Fewer than 4 of 5 counted mornings were good.",
+        "lead_learned_good": "Learned. At least 4 of 5 counted mornings were good.",
         "lead_held": "Not learned for now. The Hub is watching its warm-up time.",
         "lead_held_evidence": "Not learned for now. Too few of its recent mornings counted, so the Hub is watching its warm-up time.",
         "lead_held_step": "Not learned for now. The correction moved a lot in one day, so the Hub is watching it.",
@@ -162,26 +172,29 @@ TEXT = {
         "night_hold": "Keeping it at {night} °C at night is cheaper than letting it cool down: {saving}.",
         "night_program": "Letting it cool down at night, as your program does, is the cheapest.",
         "night_same": "Keeping it at {night} °C at night costs about the same as letting it cool down.",
-        "night_early": "Too early to say whether a lower night temperature saves gas: the Hub knows your house for {n} %.",
+        "night_opentherm": NOT_ON_OPENTHERM["en"],
+        "night_early": "Too early to say whether a lower night temperature saves gas. The Hub knows your home for {n} %.",
         "night_mean": "This is advice: your week program stays as it is.",
         "curve_status_off": "Weather compensation: off, the water temperature follows the rooms only.",
-        "curve_status_no_outdoor": "Weather compensation: no outdoor temperature right now, so the water temperature follows the rooms only.",
-        "curve_status_learned": "Weather compensation: learned for your house.",
-        "curve_status_learning": "Weather compensation: standard for now, learning from your house ({n} of {m} steady periods).",
-        "curve_status_learning_plain": "Weather compensation: standard for now, learning from your house.",
-        "curve_status_house": "Weather compensation: estimated from your house for now, learning more ({n} of {m} steady periods).",
-        "curve_status_house_plain": "Weather compensation: estimated from your house for now, learning more.",
+        "curve_status_no_outdoor": "Weather compensation: no outside temperature right now, so the water temperature follows the rooms only.",
+        "curve_status_learned": "Heating curve: learned for your house.",
+        "curve_status_learning": "Heating curve: standard for now. Learned: {n} of {m} steady periods.",
+        "curve_status_learning_plain": "Heating curve: standard for now. The Hub learns from your house.",
+        "curve_status_house": "Heating curve: estimated from your house for now. Learned: {n} of {m} steady periods.",
+        "curve_status_house_plain": "Heating curve: estimated from your house for now. The Hub is still learning.",
         "curve_status_mean": "The Hub decides by itself when what it learned is good enough to use.",
         "flow_status_collecting": "Lowest water temperature: still learning from each warm-up.",
         "flow_status_ready": "Lowest water temperature: learned for your house.",
         "flow_status_advice": "Lowest water temperature: learned; used when Smart warm-up is on.",
+        "reason_no_reading": "The Hub now follows the heating curve. A cold room did not always give a temperature in the last three hours. Check that the thermometer in that room works.",
+        "reason_reading_new": "The Hub now follows the heating curve: a cold room has under three hours of readings. If this still shows after three hours, check that the thermometer works.",
         "flow_status_mean": "Cooler water lets the boiler condense better, so it uses less gas.",
-        "curve_learned": "Weather compensation, learned from your house: the water gets about {s} °C warmer for every degree colder outside.",
-        "curve_house": "Weather compensation, estimated from your house: the water gets about {s} °C warmer for every degree colder outside.",
-        "curve": "Weather compensation: the water gets about {s} °C warmer for every degree colder outside.",
+        "curve_learned": "Heating curve, learned from your house. The water gets about {s} °C warmer for every degree colder outside.",
+        "curve_house": "Heating curve, estimated from your house. The water gets about {s} °C warmer for every degree colder outside.",
+        "curve": "Heating curve: the water gets about {s} °C warmer for every degree colder outside.",
         "curve_on": "Weather compensation sets the water temperature, so the boiler runs as cool as the weather allows.",
-        "curve_off": "Weather compensation is not switched on; this is shown as advice.",
-        "burner": "Yesterday the burner started {n} times for heating; a burn lasted {d} on average.",
+        "curve_off": "Weather compensation is not switched on. This is shown as advice.",
+        "burner": "Yesterday the burner started {n} times for heating. A burn lasted {d} on average.",
         "burner_starts": "Yesterday the burner started {n} times for heating.",
         "burner_often": "That is often. Fewer, longer burns are gentler on the boiler; the Hub works on that.",
         "burner_mean": "Fewer, longer burns are gentler on the boiler and use gas more efficiently.",
@@ -189,15 +202,15 @@ TEXT = {
         "boiler_minimum_mean": "It learned this when the boiler did not start for cooler water.",
         "steady": "Your boiler burns steadily from about {flow} °C water; the Hub asks at least that much.",
         "steady_off": "Your boiler burns steadily from about {flow} °C water; with Smart warm-up on the Hub asks at least that much.",
-        "steady_mean": "Below that it switches itself off and on at its lowest flame. Slightly warmer water means far fewer burner starts and costs at most a little efficiency.",
-        "steady_trying": "The Hub is trying {to} °C water for half an hour: if the boiler keeps burning steadily there, it keeps that.",
+        "steady_mean": "Below that it switches itself off and on at its lowest setting. Slightly warmer water means far fewer burner starts and costs at most a little efficiency.",
+        "steady_trying": "The Hub is trying {to} °C water for half an hour. If the boiler keeps burning steadily there, it keeps that.",
         "steady_today": "today",
         "steady_yesterday": "yesterday",
         "steady_days": "{n} days ago",
         "steady_last_week": "last week",
         "steady_kept": "The Hub tried {d} °C lower water ({to} °C) {when} and kept it: the boiler burnt steadily there.",
-        "steady_cycling": "The Hub tried {d} °C lower water ({to} °C) {when}; the boiler switched itself off and on there, so the Hub went back to {from_c} °C. It tries again in a week.",
-        "steady_cool": "The Hub tried {d} °C lower water ({to} °C) {when}; a room cooled down, so the Hub went back to {from_c} °C. It tries again in a week.",
+        "steady_cycling": "The Hub tried {d} °C lower water ({to} °C) {when}. The boiler switched off there and soon on again. The Hub went back to {from_c} °C and tries again a week later at the earliest.",
+        "steady_cool": "The Hub tried {d} °C lower water ({to} °C) {when}. A room cooled down. The Hub went back to {from_c} °C and tries again a week later at the earliest.",
         # Plan item 1: which mode holds for the lowest water temperature (fw/telemetry/flow "minimum_flow").
         "minimum_auto": "Lowest water temperature: automatic, now {flow} °C.",
         "minimum_auto_mean": "The Hub sets it from what it learned about your boiler and house, never below 30 °C.",
@@ -209,16 +222,20 @@ TEXT = {
         "your_rooms_subject": "a room",
         # 1.1.1 stage B (SL-B2): the room's model in shadow, in the E32 House page's words.
         "model.collecting": "The Hub is collecting readings for a model of {room}.",
-        "model.checking": "The Hub is checking its predictions for {room} ({n} of {m} days good).",
-        "model.trusted": "The Hub trusts its model of {room}: heat loss {ua} kW per degree, the room needs about {h} hours per degree at 50 °C water.",
+        "model.checking": "The Hub is checking its predictions for {room}: {n} of {m} days good.",
+        "model.trusted": "The Hub trusts its model of {room}: heat loss {ua} kW per degree. The room needs about {h} hours per degree at 50 °C water.",
         "model.trusted_plain": "The Hub trusts its model of {room}: heat loss {ua} kW per degree.",
         "model.trusted_bare": "The Hub trusts its model of {room}.",
-        "model.demoted": "The model of {room} predicted less well; the Hub went back to its last good model and checks it again ({n} of {m} days good).",
+        "model.demoted": "The model of {room} predicted less well. The Hub went back to its last good model and checks it again.",
+        "model.demoted_days": "Good days: {n} of {m}",
         "model_mean": "For now this is only a check: nothing in the heating changes because of it.",
         "model_mean_planning": "The Hub plans the heating with this model.",
         "warmup_now_estimate": "Smart warm-up: heating now (estimate; it learns from the mornings) so it is {target} °C at {time}.",
-        "warmup_trial": "Smart warm-up while watching only: it would start at {start} so it is {target} °C at {time}.",
-        "warmup_trial_now": "Smart warm-up while watching only: it would be heating now so it is {target} °C at {time}.",
+        "warmup_trial": "Smart warm-up while watching only: it would start at {start}. Then it would be {target} °C at {time}.",
+        "warmup_trial_now": "Smart warm-up while watching only: it would be heating now. Then it would be {target} °C at {time}.",
+        "warmup_no_request": "Smart warm-up: it would start at {start}. Then it would be {target} °C at {time}.",
+        "warmup_no_request_now": "Smart warm-up: it would be heating now. Then it would be {target} °C at {time}.",
+        "no_request_mean": "The Hub is not asking your boiler for heat now.",
         "free_heat_later": "So the warm-up starts {m} min later than without the free heat.",
         "arrival_not_warm": "{when} not warm within 3 hours after {time}.",
         "saving_eur_once": "about {m3} m³ gas ({eur})",
@@ -226,7 +243,7 @@ TEXT = {
         "night_hold_until": "Keeping it at {night} °C until {time} is cheaper than letting it cool down: {saving}.",
         "night_program_until": "Letting it cool down until {time}, as your program does, is the cheapest.",
         "night_same_until": "Keeping it at {night} °C until {time} costs about the same as letting it cool down.",
-        "burner_one": "Yesterday the burner started once for heating; the burn lasted {d}.",
+        "burner_one": "Yesterday the burner started once for heating. The burn lasted {d}.",
         "burner_starts_one": "Yesterday the burner started once for heating.",
         "burner_none": "Yesterday the burner did not start for heating.",
         "why.few_starts_one": "The Hub asked for heat only once in a day. It now starts sooner again, at {to} below the target.",
@@ -248,7 +265,7 @@ TEXT = {
         "h_m": "{h} u {m} min", "h": "{h} u", "m": "{m} min", "at_least": "minstens {d}", "per_c": "{d} per °C",
         "gain": "{v} °C warmer water per °C te koud", "automatic": "(automatisch)", "yours": "(door jou ingesteld)",
         "standard": "(standaardwaarde)",
-        "knob.min_off_s": "Rust van de brander tussen starts", "knob.min_on_s": "Brandtijd",
+        "knob.min_off_s": "Rusttijd brander tussen starts", "knob.min_on_s": "Brandtijd",
         "knob.heat_start_c": "Begin met verwarmen als de ruimte zoveel onder de gewenste temperatuur is",
         "knob.heat_stop_c": "Stop met verwarmen als de ruimte zoveel boven de gewenste temperatuur is",
         "knob.flow_per_degree_c": "Hoe sterk de watertemperatuur reageert op een koude ruimte",
@@ -273,27 +290,29 @@ TEXT = {
         "why.learned_warmup_floor": "De Hub rekent nu {to} per graad voor een nieuwe ruimte met vloerverwarming.",
         "why.learned_warmup_radiator": "De Hub rekent nu {to} per graad voor een nieuwe ruimte met radiatoren.",
         "why.learned_warmup_was": " Dat was {was}.",
-        "state.waiting": "Na een herstart of een wijziging kijkt de Hub eerst een hele dag voordat hij iets aanpast.",
+        "state.waiting": "Na een wijziging wacht de Hub een hele dag. Na een herstart is dat meestal twee uur.",
         "state.collecting": "Gisteren werd er te weinig verwarmd om van te leren; de instellingen blijven zoals ze zijn.",
-        "state.shadow": "Je huidige thermostaat of de eigen regeling van de ketel is nog de baas, dus de Hub laat alleen zien wat hij zou aanpassen.",
-        "state.active": "De Hub past zijn instellingen zelf aan, hooguit één kleine stap per dag.",
+        "state.shadow": "Je huidige thermostaat of de eigen regeling van de ketel regelt nog. Daarom laat de Hub alleen zien wat hij zou aanpassen.",
+        "state.confirm": "De Hub wacht op je bevestiging.",
+        "state.active": "De Hub past zijn instellingen zelf aan, hoogstens één kleine stap per dag.",
         # 1.4.13: the list of what the Hub changed by itself has its own sentences (V2-d); the ones above stay for Learning.
         "changes_none": "De Hub heeft nog niets veranderd.",
-        "changes_note.waiting": "Na een herstart of wijziging kijkt de Hub eerst een hele dag. Pas daarna past hij iets aan.",
+        "changes_note.waiting": "Na een wijziging wacht de Hub een hele dag. Na een herstart is dat meestal twee uur.",
         "changes_note.collecting": "Gisteren is er te weinig verwarmd om van te leren. De instellingen blijven zoals ze zijn.",
         "changes_note.shadow": "De Hub kijkt nu alleen mee. Hij past op dit moment niets aan.",
+        "changes_note.shadow_low": "De Hub past op dit moment niets aan.",
         "changes_note.active": "De Hub past zijn instellingen zelf aan, in kleine stappen.",
         "state.none": "Nog niets aangepast: de beginwaarden passen nog, of er is nog te weinig om op af te gaan.",
         "learned": "Geleerd", "learning": "Aan het leren: {n} van {m} keer opwarmen gezien",
-        "learning_seen": "Aan het leren: {n} keer opwarmen gezien; nog nodig: opwarmen op andere dagen of bij een andere watertemperatuur",
-        "learning_timing": "Opwarmtijd geleerd; de laagste watertemperatuur leert hij nog",
+        "learning_seen": "Aan het leren: {n} keer opwarmen gezien. De Hub moet nog opwarmen zien op andere dagen of bij een andere watertemperatuur",
+        "learning_timing": "Opwarmtijd geleerd. Welk water nodig is, leert hij nog.",
         "learning_first": "Hij leert elke keer dat deze ruimte opwarmt.",
         "learning_mean": "Tot dan zijn de begintijden een schatting.",
-        "slow_unlikely": "Onwaarschijnlijk traag; de Hub leert dit opnieuw.",
+        "slow_unlikely": "Onwaarschijnlijk traag. De Hub leert dit opnieuw.",
         "warms": "Warmt ongeveer 1 °C op in {d} met water van {flow} °C.",
-        "warms_mean": "Hiermee plant de Hub de start van elke keer opwarmen.",
-        "lowest": "De laagste watertemperatuur die nog op tijd opwarmt: {flow} °C.",
-        "lowest_mean": "Met koeler water condenseert de ketel beter, dus verbruikt hij minder gas.",
+        "warms_mean": "Berekend uit wat de Hub mat toen deze ruimte opwarmde.",
+        "lowest": "Water nodig: {flow} °C.",
+        "lowest_mean": "Het water waarmee deze ruimte vlot genoeg 1 °C opwarmt.",
         "cools": "Verliest ongeveer {rate} °C per uur bij {out} °C buiten.",
         "cools_mean": "Zo snel koelt de ruimte af als de verwarming uit is, bijvoorbeeld 's nachts.",
         "free_heat": "{when} warmt deze ruimte vanzelf op, ongeveer {rate} °C per uur (zon, koken of mensen).",
@@ -304,9 +323,17 @@ TEXT = {
         "daypart.3": "'s Middags", "daypart.4": "'s Avonds", "daypart.5": "Laat op de avond",
         "start_only": "Begint om {start} met verwarmen voor de volgende stap van het programma.",
         "start_mean": "Zo is de ruimte op tijd warm, zonder langer te verwarmen dan nodig.",
+        "warmup_off_would": "Slim opwarmen staat uit: verwarmen zou om {time} beginnen.",
+        "warmup_off_would_mean": "Met Slim opwarmen aan zou het op tijd warm zijn.",
+        "warmup_room_off_would": "Slim opwarmen staat uit voor deze ruimte: verwarmen zou om {time} beginnen.",
+        "warmup_learning_would": "Slim opwarmen leert nog: voorlopig zou verwarmen om {time} beginnen (schatting: vanaf {start} zou het op tijd {target} °C zijn).",
+        "warmup_learning_would_mean": "Zolang de ruimte niet geleerd is, zou hij niet eerder beginnen op een schatting.",
+        "start_only_would": "Zou om {start} met verwarmen beginnen voor de volgende stap van het programma.",
+        "free_heat_applied_would": "De volgende opwarming zou daardoor {m} min later beginnen, zodat Slim opwarmen niet zou verwarmen wat gratis komt.",
+        "free_heat_later_would": "Daardoor zou het opwarmen {m} min later beginnen dan zonder de gratis warmte.",
         "warmup_on": "Slim opwarmen: begint om {start}, zodat het om {time} {target} °C is.",
         "warmup_now": "Slim opwarmen: verwarmt nu, zodat het om {time} {target} °C is.",
-        "warmup_late": "Slim opwarmen: verwarmt nu; {target} °C wordt misschien pas iets na {time} gehaald.",
+        "warmup_late": "Slim opwarmen: verwarmt nu. {target} °C wordt misschien pas iets na {time} gehaald.",
         "warmup_ready": "Slim opwarmen: warm genoeg voor {target} °C om {time}, eerder beginnen is niet nodig.",
         "warmup_learning": "Slim opwarmen leert nog: voorlopig begint verwarmen om {time} (schatting: vanaf {start} zou het op tijd {target} °C zijn).",
         "warmup_learning_mean": "Zolang de ruimte niet geleerd is, begint hij niet eerder op een schatting.",
@@ -315,20 +342,16 @@ TEXT = {
         "warmup_room_off": "Slim opwarmen staat uit voor deze ruimte: verwarmen begint om {time}.",
         "warmup_room_off_mean": "Zo gekozen in de instellingen van deze ruimte (Instellingen → Ruimtes op het Emthera-dashboard).",
         "warmup_estimate": "Slim opwarmen: begint om {start} (schatting; hij leert van de ochtenden), zodat het om {time} {target} °C is.",
-        "timing_learned": "De opwarmtijd is geleerd; de laagste watertemperatuur leert hij nog.",
-        "timing_learned_mean": "Slim opwarmen plant daar al mee; voor de laagste watertemperatuur zijn nog een paar keer opwarmen bij andere watertemperaturen nodig.",
-        "arrival": "{when} warm om {time} ({how}).",
-        "arrival_earlier": "{when} warm om {time} ({how}); de volgende keer begint het iets eerder.",
-        "arrival_later": "{when} warm om {time} ({how}); de volgende keer begint het iets later.",
-        "arrival_earlier_min": "{when} warm om {time} ({how}); de volgende keer begint het ongeveer {n} eerder.",
-        "arrival_later_min": "{when} warm om {time} ({how}); de volgende keer begint het ongeveer {n} later.",
-        "arrival_earlier_slow": "{when} warm om {time} ({how}); de volgende keer begint het iets eerder (hooguit een kwartier per ochtend).",
-        "arrival_later_slow": "{when} warm om {time} ({how}); de volgende keer begint het iets later (hooguit een kwartier per ochtend).",
-        "arrival_mean": "Hij kijkt elke ochtend of de ruimte op tijd warm was en past zijn opwarmtijd daarop aan.",
-        "arrival_mean_slow": "Hij kijkt elke ochtend of de ruimte op tijd warm was. Scheelde het meer dan 10 minuten, dan verschuift hij zijn opwarmtijd een beetje, nooit meer dan een kwartier per ochtend.",
+        "timing_learned": "De opwarmtijd is geleerd. Welk water nodig is, leert hij nog.",
+        "timing_learned_mean": "Slim opwarmen plant daar al mee. Voor het water moet de ruimte nog met ander water opwarmen.",
+        "arrival": "{when} warm om {time}, {how}.",
+        "arrival_mean": "Hij kijkt elke ochtend of de ruimte op tijd warm was en kan zijn opwarmtijd daarop aanpassen.",
+        "arrival_mean_slow": "Hij kijkt elke ochtend of de ruimte op tijd warm was. Scheelde het meer dan 10 minuten, dan kan hij zijn opwarmtijd een beetje verschuiven. Dat is nooit meer dan een kwartier per ochtend.",
         "how_late": "{d} te laat",
         "how_early": "{d} te vroeg",
         "how_on_time": "op tijd",
+        "how_within_late": "op tijd ({d} later)", "how_within_early": "op tijd ({d} eerder)",
+        "arrival_on_after": "{when} op tijd warm, {d} na {switch}", "arrival_on_before": "{when} op tijd warm, {d} voor {switch}",
         "lead_collecting": "Leert zijn opwarmtijd nog. {n} van zijn laatste {m} ochtenden tellen mee; hij heeft er 5 nodig die meetellen.",
         "lead_collecting_one": "Leert zijn opwarmtijd nog. Zijn laatste ochtend telt mee; hij heeft er 5 nodig die meetellen.",
         "lead_collecting_one_not": "Leert zijn opwarmtijd nog. Zijn laatste ochtend telde niet mee; hij heeft er 5 nodig die meetellen.",
@@ -336,6 +359,10 @@ TEXT = {
         "lead_collecting_plain": "Leert zijn opwarmtijd nog; hij heeft 5 ochtenden nodig die meetellen.",
         "lead_checking": "Past zijn opwarmtijd aan. Hij heeft 5 ochtenden die meetellen, maar minder dan 4 daarvan liggen binnen een kwartier van de schakeltijd.",
         "lead_learned": "Geleerd. Minstens 4 van zijn laatste 5 ochtenden die meetellen lagen binnen een kwartier van de schakeltijd.",
+        "lead_checking_margin": "Past zijn opwarmtijd aan. Nog geen 4 van 5 meetellende ochtenden waren 20 min vroeg tot 10 laat.",
+        "lead_learned_margin": "Geleerd. Minstens 4 van 5 meetellende ochtenden waren 20 min vroeg tot 10 laat.",
+        "lead_checking_good": "Past zijn opwarmtijd aan. Nog geen 4 van 5 meetellende ochtenden waren goed.",
+        "lead_learned_good": "Geleerd. Minstens 4 van 5 meetellende ochtenden waren goed.",
         "lead_held": "Voorlopig niet geleerd. De Hub let op zijn opwarmtijd.",
         "lead_held_evidence": "Voorlopig niet geleerd. Te weinig van zijn recente ochtenden telden mee, dus de Hub let op zijn opwarmtijd.",
         "lead_held_step": "Voorlopig niet geleerd. De bijstelling veranderde in één dag flink, dus de Hub let erop.",
@@ -352,26 +379,29 @@ TEXT = {
         "night_hold": "'s Nachts op {night} °C houden is goedkoper dan laten afkoelen: {saving}.",
         "night_program": "'s Nachts laten afkoelen, zoals je programma doet, is het goedkoopst.",
         "night_same": "'s Nachts op {night} °C houden kost ongeveer evenveel als laten afkoelen.",
-        "night_early": "Nog te vroeg om te zeggen of 's nachts lager zetten gas scheelt: de Hub kent je huis voor {n} %.",
+        "night_opentherm": NOT_ON_OPENTHERM["nl"],
+        "night_early": "Nog te vroeg om te zeggen of 's nachts lager zetten gas scheelt. De Hub kent je huis voor {n} %.",
         "night_mean": "Dit is een advies: je weekprogramma blijft zoals het is.",
         "curve_status_off": "Weerafhankelijke regeling: uit, de watertemperatuur volgt alleen de ruimtes.",
         "curve_status_no_outdoor": "Weerafhankelijke regeling: nu geen buitentemperatuur, dus de watertemperatuur volgt alleen de ruimtes.",
-        "curve_status_learned": "Weerafhankelijke regeling: geleerd voor je huis.",
-        "curve_status_learning": "Weerafhankelijke regeling: voorlopig standaard, hij leert van je huis ({n} van {m} rustige periodes).",
-        "curve_status_learning_plain": "Weerafhankelijke regeling: voorlopig standaard, hij leert van je huis.",
-        "curve_status_house": "Weerafhankelijke regeling: voorlopig geschat uit je huis, hij leert nog bij ({n} van {m} rustige periodes).",
-        "curve_status_house_plain": "Weerafhankelijke regeling: voorlopig geschat uit je huis, hij leert nog bij.",
+        "curve_status_learned": "Stooklijn: geleerd voor je huis.",
+        "curve_status_learning": "Stooklijn: voorlopig standaard. Geleerd: {n} van {m} rustige periodes.",
+        "curve_status_learning_plain": "Stooklijn: voorlopig standaard. De Hub leert van je huis.",
+        "curve_status_house": "Stooklijn: voorlopig geschat uit je huis. Geleerd: {n} van {m} rustige periodes.",
+        "curve_status_house_plain": "Stooklijn: voorlopig geschat uit je huis. De Hub leert nog bij.",
         "curve_status_mean": "De Hub beslist zelf wanneer wat hij leerde goed genoeg is om te gebruiken.",
         "flow_status_collecting": "Laagste watertemperatuur: leert nog van elke keer opwarmen.",
         "flow_status_ready": "Laagste watertemperatuur: geleerd voor je huis.",
         "flow_status_advice": "Laagste watertemperatuur: geleerd; wordt gebruikt als Slim opwarmen aan staat.",
+        "reason_no_reading": "De Hub volgt nu de stooklijn. Een koude ruimte gaf de laatste drie uur niet steeds een temperatuur. Kijk of de thermometer in die ruimte het doet.",
+        "reason_reading_new": "De Hub volgt nu de stooklijn: in een koude ruimte is nog geen drie uur gemeten. Staat dit er na drie uur nog, kijk dan of de thermometer het doet.",
         "flow_status_mean": "Met koeler water condenseert de ketel beter, dus verbruikt hij minder gas.",
-        "curve_learned": "Weerafhankelijke regeling, geleerd van je huis: het water wordt ongeveer {s} °C warmer voor elke graad kouder buiten.",
-        "curve_house": "Weerafhankelijke regeling, geschat uit je huis: het water wordt ongeveer {s} °C warmer voor elke graad kouder buiten.",
-        "curve": "Weerafhankelijke regeling: het water wordt ongeveer {s} °C warmer voor elke graad kouder buiten.",
+        "curve_learned": "Stooklijn, geleerd van je huis. Het water wordt ongeveer {s} °C warmer voor elke graad kouder buiten.",
+        "curve_house": "Stooklijn, geschat uit je huis. Het water wordt ongeveer {s} °C warmer voor elke graad kouder buiten.",
+        "curve": "Stooklijn: het water wordt ongeveer {s} °C warmer voor elke graad kouder buiten.",
         "curve_on": "De weerafhankelijke regeling bepaalt de watertemperatuur, zodat de ketel zo koel draait als het weer toelaat.",
-        "curve_off": "De weerafhankelijke regeling staat niet aan; dit is een advies.",
-        "burner": "Gisteren startte de brander {n} keer voor verwarmen; hij brandde gemiddeld {d}.",
+        "curve_off": "De weerafhankelijke regeling staat niet aan. Dit is een advies.",
+        "burner": "Gisteren startte de brander {n} keer voor verwarmen. Hij brandde gemiddeld {d}.",
         "burner_starts": "Gisteren startte de brander {n} keer voor verwarmen.",
         "burner_often": "Dat is vaak. Minder en langer branden is beter voor de ketel; de Hub werkt daaraan.",
         "burner_mean": "Minder en langer branden is beter voor de ketel en gebruikt gas zuiniger.",
@@ -379,15 +409,15 @@ TEXT = {
         "boiler_minimum_mean": "Dat leerde hij toen de ketel voor koeler water niet aansloeg.",
         "steady": "Je ketel brandt rustig door vanaf water van ongeveer {flow} °C; de Hub vraagt minstens zoveel.",
         "steady_off": "Je ketel brandt rustig door vanaf water van ongeveer {flow} °C; met Slim opwarmen aan vraagt de Hub minstens zoveel.",
-        "steady_mean": "Daaronder slaat hij op zijn kleinste vlam steeds af en weer aan. Iets warmer water geeft veel minder branderstarts en kost hooguit een klein beetje rendement.",
-        "steady_trying": "De Hub probeert een half uur water van {to} °C: blijft de ketel daar rustig doorbranden, dan houdt hij dat aan.",
+        "steady_mean": "Daaronder slaat hij op zijn laagste stand steeds af en weer aan. Iets warmer water geeft veel minder branderstarts en kost hoogstens een klein beetje rendement.",
+        "steady_trying": "De Hub probeert een half uur water van {to} °C. Blijft de ketel daar rustig doorbranden, dan houdt hij dat aan.",
         "steady_today": "vandaag",
         "steady_yesterday": "gisteren",
         "steady_days": "{n} dagen geleden",
         "steady_last_week": "vorige week",
-        "steady_kept": "De Hub probeerde {when} {d} °C lager water ({to} °C) en hield dat aan: de ketel brandde daar rustig door.",
-        "steady_cycling": "De Hub probeerde {when} {d} °C lager water ({to} °C); de ketel sloeg daar steeds af en weer aan, dus ging de Hub terug naar {from_c} °C. Over een week probeert hij het opnieuw.",
-        "steady_cool": "De Hub probeerde {when} {d} °C lager water ({to} °C); een ruimte koelde af, dus ging de Hub terug naar {from_c} °C. Over een week probeert hij het opnieuw.",
+        "steady_kept": "De Hub probeerde {when} {d} °C lager water ({to} °C) en hield dat aan. De ketel brandde daar rustig door.",
+        "steady_cycling": "De Hub probeerde {when} {d} °C lager water ({to} °C). De ketel sloeg daar af en al snel weer aan. De Hub ging terug naar {from_c} °C en probeert het op zijn vroegst een week later opnieuw.",
+        "steady_cool": "De Hub probeerde {when} {d} °C lager water ({to} °C). Een ruimte koelde af. De Hub ging terug naar {from_c} °C en probeert het op zijn vroegst een week later opnieuw.",
         "minimum_auto": "Laagste watertemperatuur: automatisch, nu {flow} °C.",
         "minimum_auto_mean": "De Hub stelt hem in met wat hij over je ketel en huis leerde, nooit onder 30 °C.",
         "minimum_own": "Laagste watertemperatuur: door jou ingesteld, nu {flow} °C.",
@@ -398,16 +428,20 @@ TEXT = {
         "your_rooms_subject": "een ruimte",
         # 1.1.1 stage B (SL-B2): the room's model in shadow, in the E32 House page's words.
         "model.collecting": "De Hub verzamelt metingen voor een model van {room}.",
-        "model.checking": "De Hub controleert zijn voorspellingen voor {room} ({n} van {m} dagen goed).",
-        "model.trusted": "De Hub vertrouwt zijn model van {room}: warmteverlies {ua} kW per graad, de ruimte heeft ongeveer {h} uur per graad nodig bij water van 50 °C.",
+        "model.checking": "De Hub controleert zijn voorspellingen voor {room}: {n} van {m} dagen goed.",
+        "model.trusted": "De Hub vertrouwt zijn model van {room}: warmteverlies {ua} kW per graad. De ruimte heeft ongeveer {h} uur per graad nodig bij water van 50 °C.",
         "model.trusted_plain": "De Hub vertrouwt zijn model van {room}: warmteverlies {ua} kW per graad.",
         "model.trusted_bare": "De Hub vertrouwt zijn model van {room}.",
-        "model.demoted": "Het model van {room} voorspelde minder goed; de Hub gebruikt weer zijn laatste goede model en controleert het opnieuw ({n} van {m} dagen goed).",
+        "model.demoted": "Het model van {room} voorspelde minder goed. De Hub gebruikt weer het laatste goede model en controleert opnieuw.",
+        "model.demoted_days": "Goede dagen: {n} van {m}",
         "model_mean": "Voorlopig is dit alleen een controle: er verandert niets aan de verwarming door.",
         "model_mean_planning": "De Hub plant de verwarming met dit model.",
         "warmup_now_estimate": "Slim opwarmen: verwarmt nu (schatting; hij leert van de ochtenden), zodat het om {time} {target} °C is.",
         "warmup_trial": "Slim opwarmen tijdens het meekijken: het zou om {start} beginnen, zodat het om {time} {target} °C is.",
         "warmup_trial_now": "Slim opwarmen tijdens het meekijken: het zou nu verwarmen, zodat het om {time} {target} °C is.",
+        "warmup_no_request": "Slim opwarmen: het zou om {start} beginnen, zodat het om {time} {target} °C is.",
+        "warmup_no_request_now": "Slim opwarmen: het zou nu verwarmen, zodat het om {time} {target} °C is.",
+        "no_request_mean": "De Hub vraagt je ketel nu geen warmte.",
         "free_heat_later": "Daardoor begint het opwarmen {m} min later dan zonder de gratis warmte.",
         "arrival_not_warm": "{when} niet warm binnen 3 uur na {time}.",
         "saving_eur_once": "ongeveer {m3} m³ gas ({eur})",
@@ -415,7 +449,7 @@ TEXT = {
         "night_hold_until": "Tot {time} op {night} °C houden is goedkoper dan laten afkoelen: {saving}.",
         "night_program_until": "Tot {time} laten afkoelen, zoals je programma doet, is het goedkoopst.",
         "night_same_until": "Tot {time} op {night} °C houden kost ongeveer evenveel als laten afkoelen.",
-        "burner_one": "Gisteren startte de brander 1 keer voor verwarmen; hij brandde {d}.",
+        "burner_one": "Gisteren startte de brander 1 keer voor verwarmen. Hij brandde {d}.",
         "burner_starts_one": "Gisteren startte de brander 1 keer voor verwarmen.",
         "burner_none": "Gisteren startte de brander niet voor verwarmen.",
         "why.few_starts_one": "De Hub vroeg maar 1 keer op één dag om warmte. Hij begint nu weer eerder, bij {to} onder de gewenste temperatuur.",
@@ -496,6 +530,8 @@ def change_text(change, names, lang):
     if type(reason) is not str:
         return None
     # A warm-up start value that was not known before has no old value (null): the sentence then says only the new one.
+    if reason == "warmup_reset":  # 1.4.14: the Hub put the warm-up time of a new room back: the same sentence
+        reason = "learned_warmup"
     if reason == "learned_warmup" and old is None:
         old = new
     if key not in KNOB or not all(_ok(v) for v in (old, new, figure)) or type(room) is not str:
@@ -553,15 +589,17 @@ def newest_evaluation(log, tuning=None):
     return newest, missing
 
 
-def settings(values, manual, lang):
-    """{plain name: "10 min (automatic)"} for the knobs in effect."""
+def settings(values, manual, lang, std=False):
+    """{plain name: "10 min (automatic)"} for the knobs in effect. std (standard_leads): from the Hub 1.4.14 the warm-up
+    time of a new room is a standard value, unless set by hand."""
     t, out = TEXT[lang], {}
     for key, auto, default, _ in KNOBS:
         value = values.get(key) if type(values) is dict else None
         if not _ok(value):
             continue
         mine = key in manual if auto else value != default
-        out[t["knob." + key]] = knob_value(key, value, lang) + " " + t["yours" if mine else "automatic" if auto else "standard"]
+        learns = auto and not (std and key in LEAD_KNOBS)
+        out[t["knob." + key]] = knob_value(key, value, lang) + " " + t["yours" if mine else "automatic" if learns else "standard"]
     return out
 
 
@@ -591,7 +629,7 @@ def room_smart_warm_up(room, house):
     return house, False
 
 
-def smart_warm_up_line(start, on, lang, clock, trial=False, later_min=0, now=None, room_off=False):
+def smart_warm_up_line(start, on, lang, clock, trial=False, later_min=0, now=None, room_off=False, why="state.shadow"):
     """(text, meaning) for the room's next program step with Smart warm-up (E32 rc.3), or None.
 
     ``start``: the room's ``optimum_start``; ``on``: the stored option (``apply_learned``; None: not
@@ -603,7 +641,8 @@ def smart_warm_up_line(start, on, lang, clock, trial=False, later_min=0, now=Non
     trial: the trial run (the heat request's mode ``shadow``): the E32 heats nothing early, so the line says what
     it would do. later_min: the minutes the free heat moves the start later (``free_heat.applied_min``,
     FreeHeat::shorten in FlowPolicy; the telemetry's ``predicted_start_utc`` is the start without it), so the
-    line names the start the E32 really uses; now: unix seconds (for "heating now" once the later start passed).
+    line names the start the E32 really uses; now: unix seconds (for "heating now" once the later start passed); why:
+    why_only_shows, the meaning beside a start of the trial run.
     """
     t = TEXT[lang]
     start = start if type(start) is dict else {}
@@ -617,21 +656,22 @@ def smart_warm_up_line(start, on, lang, clock, trial=False, later_min=0, now=Non
     applies = start["applies"] if type(start.get("applies")) is bool else start.get("confidence") == "learned"
     # With the free heat the E32 starts later: "heating now" only once that later start has come.
     heating = start.get("start_now") is True and (not shift or begin <= (time.time() if now is None else now))
+    would = "_would" if trial else ""
     if on is False:
         key = "warmup_room_off" if room_off else "warmup_off"
-        return t[key].format(**values), t[key + "_mean"]
+        return t[key + would].format(**values), t[(key if room_off else key + would) + "_mean"]
     if not applies:
-        return t["warmup_learning"].format(**values), t["warmup_learning_mean"]
+        return t["warmup_learning" + would].format(**values), t[f"warmup_learning{would}_mean"]
     if start.get("lead_minutes") == 0 and start.get("start_now") is not True:
         key = "warmup_ready"
     elif heating:
-        key = ("warmup_trial_now" if trial else "warmup_late" if start.get("reachable") is False and not shift
+        key = ("warmup_no_request_now" if trial in SILENT else "warmup_trial_now" if trial else "warmup_late" if start.get("reachable") is False and not shift
                else "warmup_now_estimate" if start.get("estimate") is True else "warmup_now")
     elif trial:
-        key = "warmup_trial"
+        key = "warmup_no_request" if trial in SILENT else "warmup_trial"
     else:  # E32 rc.4: a start from the standard warm-up time is applied too, as an estimate
         key = "warmup_estimate" if start.get("estimate") is True else "warmup_on"
-    return t[key].format(**values), t["state.shadow" if trial and key != "warmup_ready" else "start_mean"]
+    return t[key].format(**values), _start_meaning(t, trial, why)
 
 
 def whole_minutes(minutes, lang):
@@ -644,16 +684,7 @@ def whole_minutes(minutes, lang):
 
 
 NOT_WARM_MIN = 180   # ArrivalLearner::Params::windowS: a room not warm within 3 h counts as 3 h late
-LATE_MIN, EARLY_MIN = 10, -15   # ArrivalLearner lateS (600 s) and earlyS (900 s): the factor changes beyond these
-FACTOR_LIMITS = (0.5, 2.0)      # ArrivalLearner minFactor and maxFactor (E32 1.4.5 and older)
-FACTOR_LIMITS_SLOW = (0.7, 1.5)  # E32 1.4.6 (learnbounds, the lead budget): the factor stays within these
-STEP_LIMITS = (0.5, 1.5)        # ArrivalLearner minStep and maxStep (E32 SL-A): one morning moves the lead at most so much
-PROPORTIONAL_FROM_MIN = 15      # below this lead (proportionalFromS is 10 min, plus margin) the E32 keeps small steps
 SAME_RISE_S = 3600              # the next rise is the judged one's on a later day when it is this close in clock time
-# E32 1.4.6 (ArrivalLearner::correct, review B1): an error within 10 min either way changes nothing; beyond it 30 % of the
-# rest moves the next start, at most 15 min a morning (and never more than an hour in all from the model's own lead,
-# which Home Assistant cannot see: the text says "at most a quarter of an hour").
-SLOW_DEAD_ZONE_MIN = 10
 SLOW_FROM_VERSION = (1, 4, 6, 0, 0)   # firmware_update.parse_tag of the first E32 with that rule (any 1.4.6 tag)
 
 
@@ -666,77 +697,35 @@ def slow_correction(version):
     return None if key is None else key >= SLOW_FROM_VERSION
 
 
-def factor_limits(slow):
-    """The (lowest, highest) factor the E32 allows itself: 0.7..1.5 from E32 1.4.6 (slow True), 0.5..2.0 before. While
-    the version is not known (None) the narrower of the two: the text then never claims a move the E32 cannot make."""
-    return FACTOR_LIMITS if slow is False else FACTOR_LIMITS_SLOW
+STD_FROM_VERSION = (1, 4, 14, 0, 0)   # firmware_update.parse_tag of the first Hub with the 1.4.14 learning
+LEAD_KNOBS = ("floor_lead_min_per_c", "radiator_lead_min_per_c")  # the warm-up time of a new room
 
 
-def _judged(minutes, factor, slow):
-    """(earlier, later): whether the E32 moves the next start after a morning that was ``minutes`` late (negative:
-    early), with its rule (slow_correction) and the factor not at its limit (factor_limits)."""
-    low, high = factor_limits(slow)
-    if slow is True:
-        late, early = minutes > SLOW_DEAD_ZONE_MIN, minutes < -SLOW_DEAD_ZONE_MIN
-    else:
-        late, early = minutes >= LATE_MIN, minutes <= EARLY_MIN
-    return (late and (factor is None or factor < high - 1e-3),
-            early and (factor is None or factor > low + 1e-3))
+def standard_leads(version):
+    """True from the Hub 1.4.14: it no longer changes the warm-up time of a new room (a standard value) and counts a
+    morning against 20 minutes early to 10 late. False for an older Hub, None while the version is not known."""
+    from .firmware_update import parse_tag
+    key = parse_tag(version)
+    return None if key is None else key >= STD_FROM_VERSION
 
 
-def arrival_shift(minutes, start, at, slow=False):
-    """About how many minutes the next warm-up starts earlier (late) or later (early) after this morning, or None.
-
-    ``slow`` (slow_correction): from E32 1.4.6 the move does not follow the lead and Home Assistant cannot see the
-    hour's budget, so it names no figure (None: "a little", at most a quarter of an hour); unknown (None): no figure.
-    The rest of this paragraph is the rule of E32 1.4.5 and older (``slow`` False).
-
-    E32 SL-A (ArrivalLearner::resolve): the lead moves in proportion, to the lead that would have been right (lead +
-    error), at most x0.5..x1.5 per morning. The E32 sends the new lead of the next rise (``optimum_start``
-    ``lead_minutes``), not the old one; when that rise is the judged one on a later day (and its warm-up has not
-    started), the move is the error, capped at a third of the new lead when late (x1.5) and at the new lead when
-    early (x0.5). Rounded to 5 minutes; None when
-    the numbers do not tell it (another rise next, a short lead, firmware without them): then "a little".
-    """
-    if slow is not False:
-        return None
-    start = start if type(start) is dict else {}
-    lead, switch = start.get("lead_minutes"), start.get("next_switch")
-    rise = switch.get("utc") if type(switch) is dict else None
-    # While the next warm-up runs its lead shrinks with the room's warming: no longer the lead it planned.
-    if not _ok(lead) or lead < PROPORTIONAL_FROM_MIN or not _ok(rise) or rise <= at or start.get("start_now") is True:
-        return None
-    apart = (rise - at) % 86400
-    if min(apart, 86400 - apart) > SAME_RISE_S or rise - at < 86400 - SAME_RISE_S:
-        return None
-    late = minutes > 0
-    cap = lead * (1 - 1 / STEP_LIMITS[1]) if late else lead * (1 / STEP_LIMITS[0] - 1)
-    shown = int(round(min(abs(minutes), cap) / 5) * 5)
-    return shown if shown >= 5 else None
-
-
-def arrival_line(arrival, lang, clock, day=None, today=None, start=None, slow=False):
+def arrival_line(arrival, lang, clock, day=None, today=None, slow=False):
     """(text, meaning) on how the room's last program step up turned out (E32 rc.4), or None.
 
     ``arrival`` (the room's plan): ``last_at_utc`` the program's switch time of the last judged morning,
     ``last_error_min`` how many minutes after it the room was warm (negative: before it; the room was
-    warm at last_at_utc + last_error_min, ArrivalLearner::resolve), ``factor`` what the E32 now does
-    with the warm-up time (above 1: it starts earlier). clock: utc -> "09:12"; day: utc -> the local
-    date; today: the local date now ("Yesterday warm at 09:12 (12 min late); next time it starts a little earlier.").
-    start: the room's ``optimum_start``: with it the E32's numbers may say how much ("about 10 min earlier",
-    arrival_shift).
-    slow: the rule of the E32's firmware (slow_correction): True (E32 1.4.6): more than 10 min either way moves the next
-    start a little, at most a quarter of an hour a morning; False (older): more than 10 min late, more than 15 min
-    early, with the numbers where it tells them; None (version unknown): the older thresholds, no figure.
+    warm at last_at_utc + last_error_min, ArrivalLearner::resolve). clock: utc -> "09:12"; day: utc -> the local
+    date; today: the local date now ("Yesterday warm at 09:12, 12 min late.").
+    slow: which general explanation goes with it (slow_correction of the firmware version).
 
-    What changes next time follows from this morning alone, with the E32's own thresholds (1.4.5: more than 10 min late:
-    earlier; more than 15 min early: later; 1.4.6: more than 10 min either way; not beyond its limits), not from the
-    factor, which is the product of every morning so far. A room not warm within 3 hours counts as 3 hours late on the E32: "not warm within 3
-    hours after 07:00", never a moment it was not warm.
+    Only what happened: nothing about the next start. Whether the Hub corrects after this morning is not in its data
+    (no lesson within a day of a holiday or a boiler fault, and a bound it does not report).
+    A room not warm within 3 hours counts as 3 hours late: "not warm within 3 hours after 07:00", never a moment it
+    was not warm.
     """
     t = TEXT[lang]
     arrival = arrival if type(arrival) is dict else {}
-    at, error, factor = arrival.get("last_at_utc"), arrival.get("last_error_min"), arrival.get("factor")
+    at, error = arrival.get("last_at_utc"), arrival.get("last_error_min")
     if not _ok(at) or at <= 0 or not _ok(error) or not -1440 <= error <= 1440:
         return None
     day = day or (lambda utc: datetime.fromtimestamp(utc, timezone.utc).date())
@@ -749,22 +738,16 @@ def arrival_line(arrival, lang, clock, day=None, today=None, start=None, slow=Fa
     else:
         when = t["when_date"].format(date=f"{on.day} {t['months'].split()[on.month - 1]}")
     minutes = round(error)
-    factor = factor if _ok(factor) else None
-    earlier, later = _judged(minutes, factor, slow)
-    shift = arrival_shift(min(minutes, NOT_WARM_MIN), start, at, slow) if earlier or later else None
-    n = whole_minutes(shift, lang) if shift is not None else None
-    suffix = "_slow" if slow is True else ""
-    meaning = t["arrival_mean" + suffix]
+    meaning = t["arrival_mean_slow" if slow is True else "arrival_mean"]
     if minutes >= NOT_WARM_MIN:
-        # 1.4.10: only what happened. The Hub caps the lead of a room that has not counted as learned yet after the learner's
-        # step, which Home Assistant cannot see, so nothing is said about the next start here.
         return t["arrival_not_warm"].format(when=when, time=clock(at)), meaning
-    how = (t["how_late"].format(d=whole_minutes(minutes, lang)) if minutes > 0
-           else t["how_early"].format(d=whole_minutes(-minutes, lang)) if minutes < 0 else t["how_on_time"])
-    key = "arrival_earlier" if earlier else "arrival_later" if later else "arrival"
-    key += "_min" if n and key != "arrival" else suffix if key != "arrival" else ""
+    how = morning_words(minutes, lang)
     # The moment the room was warm: the switch time plus the error (the E32's Home page shows the same moment).
-    return t[key].format(when=when, time=clock(at + minutes * 60), how=how, n=n), meaning
+    text = t["arrival"]
+    if minutes and on_time(minutes):  # one form inside the margin: warm on time, so much before or after the switch time
+        text = text.replace(t["arrival"][:-1], t["arrival_on_after" if minutes > 0 else "arrival_on_before"])
+    return text.format(when=when, time=clock(at + minutes * 60), how=how, switch=clock(at),
+                       d=whole_minutes(abs(minutes), lang)), meaning
 
 
 # -- 1.4.6 (HA-LEARN-TEXTS part B): what the E32's lead guard says about the room's warm-up time ---------------------------
@@ -814,7 +797,16 @@ def lead_sentence(guard, lang):
         return t["lead_collecting"].format(n=counted, m=listed)
     if state == "held":
         return t["lead_held_" + guard["reason"]] if guard["reason"] else t["lead_held"]
-    return t["lead_" + state]
+    return t["lead_" + state + ("_" + guard["rule"] if guard.get("rule") else "")]
+
+
+def morning_words(minutes, lang):
+    """A warm-up's minutes late (negative: early) in words: "on time" at 0, inside the margin "on time (5 min after)"."""
+    t = TEXT[lang]
+    if minutes == 0:
+        return t["how_on_time"]
+    key = ("how_within_" if on_time(minutes) else "how_") + ("late" if minutes > 0 else "early")
+    return t[key].format(d=whole_minutes(abs(minutes), lang))
 
 
 def lead_mornings_text(guard, lang):
@@ -822,8 +814,7 @@ def lead_mornings_text(guard, lang):
     t = TEXT[lang]
     words = []
     for minutes, counts in zip(guard["mornings"] or [], guard["clean"] or []):
-        what = (t["lead_never"] if minutes >= NOT_WARM_MIN else t["how_late"].format(d=whole_minutes(minutes, lang)) if minutes > 0
-                else t["how_early"].format(d=whole_minutes(-minutes, lang)) if minutes < 0 else t["how_on_time"])
+        what = t["lead_never"] if minutes >= NOT_WARM_MIN else morning_words(minutes, lang)
         words.append(what if counts else t["lead_not_counted"].format(what=what))
     return t["lead_mornings"].format(list=", ".join(words)) if words else None
 
@@ -868,12 +859,55 @@ def free_heat(learned, plan=None):
     return best[0], best[1], applied if type(applied) is int and 0 < applied <= 1440 else 0
 
 
-def trial_run(status):
-    """Whether the E32 heats nothing early: the trial run (mode ``shadow``) or, before the takeover is confirmed,
-    active control that waits (``active.state`` ``awaiting_confirmation``), as the house card's driving()."""
+NO_REQUEST = "no_request"
+# S6 point 16: the Hub only "would", yet heats on a low setting (below 8 °C while it waits for the confirmation): the words of
+# NO_REQUEST (no "watching only"), with the meaning of why_only_shows, for it does ask the boiler for heat.
+LOW_SETTING = "low_setting"
+SILENT = (NO_REQUEST, LOW_SETTING)
+
+
+def why_only_shows(status):
+    """1.4.14 S6 point 13 (F2) and 15: the key of why the Hub only shows what it would do, as ``wouldWhy`` of the Hub's page House.
+    "state.shadow" (your thermostat or the boiler's own control is in charge) only beside a thermostat: a trial run or watching
+    along. It stays the answer where nothing says "would". Else, while the Hub asks the boiler nothing (a stop, a boiler given back,
+    the address, a wait): "no_request_mean". It asks something and waits for a confirmation: "state.confirm". None: no sentence."""
+    from .hub_controls import SAYS_WOULD, hub_says
     status = status if type(status) is dict else {}
     active = status.get("active") if type(status.get("active")) is dict else {}
-    return status.get("mode") == "shadow" or active.get("state") == "awaiting_confirmation"
+    warnings = active.get("warnings") if type(active.get("warnings")) is list else []
+    waits = (active.get("reconfirm_required") is True or active.get("state") == "awaiting_confirmation"
+             or "address_awaits_takeover" in warnings)
+    beside = (not waits and not active.get("demoted") and "kept_burning" not in active and active.get("state") != "stopping"
+              and not any(str(word).startswith("address_") for word in warnings)
+              and (status.get("mode") == "shadow" or active.get("state") in ("shadow", "blocked_foreign_controller")))
+    if beside or not waits and hub_says(status) != SAYS_WOULD:
+        return "state.shadow"
+    request = status.get("request")
+    if not (type(request) is dict and request.get("sent_flow_c")):
+        return "no_request_mean"
+    return "state.confirm" if waits else None
+
+
+def _start_meaning(t, trial, why):
+    """The meaning beside a start: what it is for, or why the Hub only shows it (``trial``; ``why``: why_only_shows)."""
+    if not trial:
+        return t["start_mean"]
+    key = "no_request_mean" if trial == NO_REQUEST else why
+    return t[key] if key else None
+
+
+def trial_run(status, ended=None):
+    """Whether the lines say "would" (hub_controls.hub_says): the E32 heats nothing early. ``NO_REQUEST`` while only the Hub's address
+    keeps it silent (it would control the boiler) or while it is stopped, waits for the confirmation or let go (lets_go_or_waits; ``ended``), so the lines do not say "watching only"
+    then; ``LOW_SETTING`` while it sends a figure."""
+    from .hub_controls import SAYS_WOULD, hub_says, stopped_not_watching
+    if hub_says(status) != SAYS_WOULD:
+        return False
+    request = status.get("request") if type(status) is dict else None
+    if type(request) is dict and request.get("sent_flow_c"):
+        return LOW_SETTING
+    watches = not stopped_not_watching(status) and not lets_go_or_waits(status, ended) and watching_line(status) != "watching_no_request"
+    return watches or NO_REQUEST
 
 
 def free_heat_later(learned, plan=None):
@@ -887,7 +921,7 @@ def free_heat_later(learned, plan=None):
     return 0
 
 
-def free_heat_line(learned, plan, lang, smart=None, after_start=False):
+def free_heat_line(learned, plan, lang, smart=None, after_start=False, would=False):
     """(text, meaning) on the heat the room gets for free (sun, cooking, people), or None.
 
     smart: the Smart warm-up option (False: off, so no warm-up starts later, whatever the E32 counts);
@@ -901,13 +935,13 @@ def free_heat_line(learned, plan, lang, smart=None, after_start=False):
     text = t["free_heat"].format(when=t[f"daypart.{daypart}"], rate=number(rate, lang, 1))
     if not applied or smart is False:
         return text, t["free_heat_mean"]
-    return text, t["free_heat_later" if after_start else "free_heat_applied"].format(m=applied)
+    return text, t[("free_heat_later" if after_start else "free_heat_applied") + ("_would" if would else "")].format(m=applied)
 
 
-def free_heat_lines(rooms, lang, smart=None):
+def free_heat_lines(rooms, lang, smart=None, would=False):
     """[{name, text, meaning}] of the rooms with free heat (free_heat_line), in order; rooms: [(name, learned, plan)]."""
     return [{"name": name, "text": found[0], "meaning": found[1]} for name, learned, plan in rooms
-            if (found := free_heat_line(learned, plan, lang, smart)) is not None]
+            if (found := free_heat_line(learned, plan, lang, smart, would=would)) is not None]
 
 
 # The comfort modes that hold the week program on the E32: no early warm-up towards its next rise
@@ -961,6 +995,14 @@ def room_model_state(learned):
     return model["state"] if model is not None else None
 
 
+def model_days(learned, lang):
+    """The count of a model that fell back, on its own line (the Hub's "Good days" field), or None."""
+    model = room_model(learned)
+    if model is None or model["state"] != "demoted" or model["good_days"] is None or model["of"] is None:
+        return None
+    return TEXT[lang]["model.demoted_days"].format(n=model["good_days"], m=model["of"])
+
+
 def model_line(name, learned, lang, planning=False):
     """(text, meaning) on how far the E32 is with its model of the room, or None (firmware without the models)."""
     model = room_model(learned)
@@ -986,7 +1028,7 @@ def model_line(name, learned, lang, planning=False):
 
 def room_overview(name, learned, plan, lang, clock, smart=None, day=None, today=None, room_id=None, comfort=None,
                   trial=False, currency=None, now=None, planning=False, room_off=False, advice=None, slow=False,
-                  known_pct=None):
+                  known_pct=None, std=False, no_start=False, why="state.shadow"):
     """{name, room_id, progress, summary, lines: [{text, meaning}], facts} of one room that is on; clock: utc -> "07:10"
     in local time.
 
@@ -995,9 +1037,11 @@ def room_overview(name, learned, plan, lang, clock, smart=None, day=None, today=
     trial: the trial run; currency: Home Assistant's (the night advice's money); summary: once learned, how fast it
     warms in a few words (the Learning tab's progress list); planning: the E32 plans the heating (heating_plan.py);
     model: the model line's text (None on firmware without the room models).
+    no_start: the Hub warms nothing up now (hub_controls.no_start): no Smart warm-up start, only why a held one is held.
     advice: the room's heat-along advice (room_advice.learning_lines, the heating advice sensor's ``rooms``) or None.
     slow: which rule the E32 follows for a judged morning (slow_correction of its firmware version; arrival_line).
-    known_pct: how far the Hub knows the house, as its House page says it (night_advice.known_percent): "too early to say".
+    std: standard_leads of the Hub's version: which sentence the lead guard's "checking" and "learned" get.
+    known_pct: how far the Hub knows the home, as its House page says it (night_advice.known_percent): "too early to say".
     facts (1.4.3, CONTRACT-1.4.3 §3): the same figures as the lines, structured for the Learning view's room card,
     each from the input its line uses; a fact not learned yet is in ``waiting`` with what it needs (finish_facts).
     """
@@ -1010,6 +1054,9 @@ def room_overview(name, learned, plan, lang, clock, smart=None, day=None, today=
     model = model_line(name, learned, lang, planning)
     if model is not None:  # 1.1.1 stage B: what the E32's model of the room says first
         lines.append(_line(*model))
+        days = model_days(learned, lang)
+        if days is not None:
+            lines.append(_line(days, None))
     if not ready and learned.get("readiness_timing") == "ready":  # E32 rc.4: the warm-up time from one water temperature
         lines.append(_line(t["timing_learned"], t["timing_learned_mean"]))
     elif not ready:  # LEARN-FINAL-FIX (F6): where it learns from, whatever the count (a room without a rise has none)
@@ -1041,29 +1088,34 @@ def room_overview(name, learned, plan, lang, clock, smart=None, day=None, today=
     comfort = comfort if type(comfort) is dict else {}
     held = comfort.get("mode") in HELD_MODES or comfort.get("window") == "open"
     later = free_heat_later(learned, plan)
-    warm = None if held else smart_warm_up_line(start, smart, lang, clock, trial, later, now, room_off)
-    facts["smart_start"] = smart_start_fact(start, smart, clock, trial, later, now, room_off,
+    warm = None if held or no_start else smart_warm_up_line(start, smart, lang, clock, trial, later, now, room_off, why)
+    facts["smart_start"] = None if no_start and not held else smart_start_fact(start, smart, clock, trial, later, now, room_off,
                                             comfort.get("mode") if comfort.get("mode") in HELD_MODES
                                             else "window_open" if held else None)
     if warm is not None:
         lines.append(_line(*warm))
-    elif not held and start.get("reason") == "planned" and _ok(start.get("predicted_start_utc")):
+    elif not held and not no_start and start.get("reason") == "planned" and _ok(start.get("predicted_start_utc")):
         # firmware before rc.2: no next switch
-        lines.append(_line(t["start_only"].format(start=clock(start["predicted_start_utc"])), t["start_mean"]))
+        lines.append(_line(t["start_only_would" if trial else "start_only"].format(start=clock(start["predicted_start_utc"])),
+                           _start_meaning(t, trial, why)))
     # E32 rc.5: sun, cooking and people, after the Smart warm-up line, which names the later start it gives.
-    if (free := free_heat_line(learned, plan, lang, False if held else smart, warm is not None)) is not None:
+    if (free := free_heat_line(learned, plan, lang, False if held or no_start else smart, warm is not None, bool(trial))) is not None:
         lines.append(_line(*free))
     if (found := free_heat(learned, plan)) is not None:
         facts["free_heat"] = {"c_per_h": round(found[1], 1), "part": DAYPARTS[found[0]],
-                              "later_min": found[2] if found[2] and smart is not False and not held else 0}
-    if (arrived := arrival_line(plan.get("arrival"), lang, clock, day, today, start, slow)) is not None:
+                              "later_min": found[2] if found[2] and smart is not False and not held and not no_start else 0}
+    if (arrived := arrival_line(plan.get("arrival"), lang, clock, day, today, slow)) is not None:
         lines.append(_line(*arrived))
-        facts["arrival"] = arrival_fact(plan.get("arrival"), clock, day, today, start, slow)
+        facts["arrival"] = arrival_fact(plan.get("arrival"), clock, day, today, start)
     # 1.4.6: what the E32's lead guard says (collecting / checking / learned / held), never from Home Assistant's own count
     facts["lead"] = lead_guard(plan.get("arrival"))
+    if facts["lead"] is not None and std is not False and facts["lead"]["state"] in ("checking", "learned"):
+        facts["lead"]["rule"] = "margin" if std else "good"
     if (guarded := lead_line(facts["lead"], lang)) is not None:
         lines.append(_line(*guarded))
     night = plan.get("night") if type(plan.get("night")) is dict else {}
+    if night.get("reason") == "opentherm":  # 1.4.14: the Hub gives no amount there; no fault and nothing left to learn
+        lines.append(_line(t["night_opentherm"], None))
     if night.get("reason") == "estimated" and type(night.get("recommended")) is str:
         hold = night["recommended"] not in ("program", "thermostat_like") and _ok(night.get("recommended_night_c"))
         # INFO-2B: as the Hub's House page says it: the amount only with a trusted model of the room (before that "too early"),
@@ -1141,7 +1193,7 @@ def smart_start_fact(start, on, clock, trial=False, later_min=0, now=None, room_
     "target_at", "estimate", "held_reason", "now"}, or None without a planned start. held_reason: why it starts no
     earlier than the program: the comfort mode that holds the program or "window_open", "off" (Smart warm-up off),
     "room_off" (off for this room), "learning" (not learned yet: heating starts at the program time, the start is an
-    estimate), "not_needed" (warm enough already), "trial" (the trial run: it would start then),
+    estimate), "not_needed" (warm enough already), "trial" (the trial run: it would start then), "no_request" (the same, silent on its address),
     else None; now: heating for it now; estimate: not learned yet, or from the standard warm-up time."""
     start = start if type(start) is dict else {}
     switch = start.get("next_switch") if type(start.get("next_switch")) is dict else {}
@@ -1155,40 +1207,32 @@ def smart_start_fact(start, on, clock, trial=False, later_min=0, now=None, room_
     reason = (held or ("room_off" if on is False and room_off else "off" if on is False else None)
               or ("learning" if not applies else None)
               or ("not_needed" if start.get("lead_minutes") == 0 and start.get("start_now") is not True else None)
-              or ("trial" if trial else None))
+              or (NO_REQUEST if trial in SILENT else "trial" if trial else None))
     return {"at": clock(begin), "target_c": switch["target_c"], "target_at": clock(switch["utc"]),
             "estimate": not applies or start.get("estimate") is True, "held_reason": reason,
-            "now": bool(heating) and reason is None}
+            "now": bool(heating) and reason is None, **({"would": True} if trial else {})}
 
 
-def arrival_fact(arrival, clock, day=None, today=None, start=None, slow=False):
+def arrival_fact(arrival, clock, day=None, today=None, start=None):
     """The last judged morning, read as arrival_line reads it: {"at": when the room was warm (the switch time when it
     was not warm within 3 hours), "minutes_late" (negative: early; 180: not warm within 3 hours), "day": "today",
-    "yesterday" or the local date (YYYY-MM-DD), "next": "earlier" | "later" | None, "next_min": about how many minutes,
-    or None; "next_slow": True only with an E32 1.4.6, which moves the start at most a quarter of an hour a morning}.
-    Only called once arrival_line has a line."""
-    at, error, factor = arrival.get("last_at_utc"), arrival.get("last_error_min"), arrival.get("factor")
+    "yesterday" or the local date (YYYY-MM-DD)}. Only called once arrival_line has a line."""
+    at, error = arrival.get("last_at_utc"), arrival.get("last_error_min")
     day = day or (lambda utc: datetime.fromtimestamp(utc, timezone.utc).date())
     today = today or day(time.time())
     on, minutes = day(at), round(error)
-    factor = factor if _ok(factor) else None
-    earlier, later = _judged(minutes, factor, slow)
     late = min(minutes, NOT_WARM_MIN)
     # 1.4.10: a room not warm within 3 hours: the moment the 3 hours were up (the switch time plus 3 h, "at 12:00 still
     # below 20 °C") and the step's target, which is known while the next rise is the judged one's on a later day.
     not_warm = late >= NOT_WARM_MIN
-    return {"at": clock(at if late >= NOT_WARM_MIN else at + minutes * 60), "minutes_late": late,
+    return {"at": clock(at if late >= NOT_WARM_MIN else at + minutes * 60), "minutes_late": late, "switch_at": clock(at),
             **({"not_warm_at": clock(at + NOT_WARM_MIN * 60), "target_c": same_rise_target(start, at)} if not_warm else {}),
-            "day": "today" if on == today else "yesterday" if on == today - timedelta(days=1) else on.isoformat(),
-            "next": "earlier" if earlier else "later" if later else None,
-            "next_min": arrival_shift(late, start, at, slow) if earlier or later else None,
-            # E32 1.4.6: no figure, only the bound ("at most a quarter of an hour a morning")
-            **({"next_slow": True} if slow is True and (earlier or later) else {})}
+            "day": "today" if on == today else "yesterday" if on == today - timedelta(days=1) else on.isoformat()}
 
 
 def same_rise_target(start, at):
     """The target of the next rise (``optimum_start.next_switch.target_c``) while that rise is the judged one's on a later
-    day (as arrival_shift tells it), else None: the target of another step is not the one that was missed."""
+    day (at about the same clock time), else None: the target of another step is not the one that was missed."""
     start = start if type(start) is dict else {}
     switch = start.get("next_switch") if type(start.get("next_switch")) is dict else {}
     rise, target = switch.get("utc"), switch.get("target_c")
@@ -1246,13 +1290,25 @@ def finish_facts(facts, advice, lang):
         waiting["free_heat"] = t["wait.free_heat"]
 
 
-def idle_room_overview(name, room_id, state, learned, lang, advice=None):
+def warmer_than_asked(room):
+    """The room is above the temperature it heats along to (P15, the room card's rule)."""
+    temperature, target = room.get("temperature"), room.get("setpoint")
+    return _ok(temperature) and _ok(target) and temperature > target
+
+
+def idle_room_overview(name, room_id, state, learned, lang, advice=None, quiet=False, warm=False):
     """A room that learns no warm-up now (Off, or Heat along only: E32 1.3): no lines; its facts with what still holds
-    on Heat along only (how fast it cools, the heat-along advice); an Off room only its status."""
+    on Heat along only (how fast it cools, the heat-along advice); an Off room only its status. quiet (S6 point 16): the Hub does
+    not regulate now, so its card names the mode and does not say that the room heats along. warm (P15): it is warmer than it
+    heats along to, so it takes no part."""
     t = TEXT[lang]
     follow = state == "follow"
     facts = new_facts(learned, "follow" if follow else "off")
     if follow:
+        if quiet:
+            facts["quiet"] = True
+        elif warm:
+            facts["warm"] = True
         if (rate := cooling_rate(learned)) is not None:
             facts["cooling"] = {"c_per_h": round(rate, 2), "outdoor_c": REFERENCE_OUTDOOR_C}
         facts["advice"] = advice_fact(advice)
@@ -1377,7 +1433,7 @@ def house_overview(summary, lang, options=None):
     status = curve_status(curve, options.get("weather_curve"), lang)
     slope = number(curve["slope"], lang, 2) if curve is not None and _ok(curve.get("slope")) else None
     # Weather compensation once: what it uses now and, while it is on, how steep its line is, in one line
-    # ("Weather compensation: learned for your house. The water gets about 0.85 °C warmer ...").
+    # ("Heating curve: learned for your house. The water gets about 0.85 °C warmer ...").
     on = options.get("weather_curve") is not False and curve is not None and curve.get("state") != "no_outdoor"
     if status is not None and slope is not None and on:
         lines.append(_line(status[0] + " " + t["curve_slope"].format(s=slope),
@@ -1389,7 +1445,9 @@ def house_overview(summary, lang, options=None):
         key = "curve_learned" if source == "learned" else "curve_house" if source == "house" else "curve"
         lines.append(_line(t[key].format(s=slope), t["curve_on" if curve.get("state") == "applied" else "curve_off"]))
     if (learned := learned_flow_status(flow.get("learned"), options.get("apply_learned"), lang)) is not None:
-        lines.append(_line(*learned))
+        # flow.source_reason: why the water asked now is not the learned one stands where the meaning stands
+        lines.append(_line(learned[0], t["reason_reading_new" if flow.get("reading_new") is True else "reason_no_reading"]
+                           if flow.get("source_reason") == "no_reading" else learned[1]))
     tuning = summary.get("tuning") if type(summary.get("tuning")) is dict else {}
     yesterday = tuning.get("yesterday") if type(tuning.get("yesterday")) is dict else None
     if yesterday and _ok(yesterday.get("starts")):
@@ -1473,7 +1531,7 @@ class LearnedOverviewSensor(RestoreEntity, SensorEntity):
         return getattr(link, "settings", None)
 
     def _known_percent(self, names):
-        """How far the Hub knows the house, as its House page says it (night_advice.known_percent), or None without it."""
+        """How far the Hub knows the home, as its House page says it (night_advice.known_percent), or None without it."""
         from .insight import knowledge, missing_items
         part = knowledge(self.hub.summary if type(self.hub.summary) is dict else {})
         return known_percent(part, len(missing_items(part, names))) if part else None
@@ -1509,6 +1567,13 @@ class LearnedOverviewSensor(RestoreEntity, SensorEntity):
     def available(self):
         return self.hub.fresh or bool(self.log)
 
+    def _state_words(self, lang, state, unknown):
+        """The sentence of the learner's state; its trial run says why it only shows only where that is true (why_only_shows)."""
+        key = "state." + str(state)
+        if key == "state.shadow":
+            key = why_only_shows(self.hub.status)
+        return TEXT[lang].get(key, unknown)
+
     @property
     def native_value(self):
         lang, tuning = self._lang(), self._tuning()
@@ -1518,7 +1583,7 @@ class LearnedOverviewSensor(RestoreEntity, SensorEntity):
             if text:
                 return text[:STATE_MAX]
         state = tuning.get("state") if tuning else None
-        return TEXT[lang].get("state." + state, TEXT[lang]["state.none"])[:STATE_MAX] if state else TEXT[lang]["unavailable"][:STATE_MAX]
+        return self._state_words(lang, state, TEXT[lang]["state.none"])[:STATE_MAX] if state else TEXT[lang]["unavailable"][:STATE_MAX]
 
     @property
     def extra_state_attributes(self):
@@ -1532,7 +1597,7 @@ class LearnedOverviewSensor(RestoreEntity, SensorEntity):
         warmup_seen = set()
 
         def repeats(change):
-            if change[3] != "learned_warmup" or type(change[0]) is not str:
+            if change[3] not in ("learned_warmup", "warmup_reset") or type(change[0]) is not str:
                 return False
             if change[0] in warmup_seen:
                 return True
@@ -1553,33 +1618,43 @@ class LearnedOverviewSensor(RestoreEntity, SensorEntity):
         active = [(room_id, name) for room_id, name in names.items()
                   if self.hub.rooms[room_id].get("state") not in ("inactive", "follow")]
         advice = self._advice_lines()
-        trial = trial_run(self.hub.status)  # the trial run or a takeover not confirmed yet: the E32 heats nothing early
+        trial = trial_run(self.hub.status, getattr(self.hub, "takeover_ended", None))  # the trial run or a takeover not confirmed yet: the E32 heats nothing early
+        why = why_only_shows(self.hub.status)
         currency = getattr(getattr(getattr(self, "hass", None), "config", None), "currency", None)
         from .heating_plan import plan_state
-        planning = plan_state(self.hub) == "planning"
+        from .hub_controls import hub_only_would
+        planning = plan_state(self.hub) == "planning" and not hub_only_would(self.hub)  # S6 point 9
         # E32 1.4 (#8): each room's own Smart warm-up in effect (room_smart_warm_up), else the house switch.
         on_rooms = dict(active)
+        stuck = hub_no_start(self.hub)  # S6
+        from .hub_controls import SAYS_NOW, hub_asks_nothing, hub_says_of
+        quiet = hub_says_of(self.hub) != SAYS_NOW  # S6 point 16
         slow = slow_correction(getattr(self.hub, "firmware_version", None))  # 1.4.6: which rule the arrival line explains
-        known_pct = self._known_percent(names)  # INFO-2B: the Hub's "knows your house for n %" for the night advice
+        std = standard_leads(getattr(self.hub, "firmware_version", None))  # 1.4.14: the lead's sentences and standard values
+        known_pct = self._known_percent(names)  # INFO-2B: the Hub's "knows your home for n %" for the night advice
         rooms = [room_overview(name, self.hub.learned.get(room_id), self.hub.warmup.get(room_id), lang, clock, on,
                                day, today, room_id, self.hub.rooms[room_id].get("comfort"), trial, currency,
-                               planning=planning, room_off=room_off, advice=advice.get(room_id), slow=slow, known_pct=known_pct)
+                               planning=planning, room_off=room_off, advice=advice.get(room_id), slow=slow, known_pct=known_pct,
+                               std=std, no_start=stuck, why=why)
                  if room_id in on_rooms else
                  idle_room_overview(name, room_id, self.hub.rooms[room_id].get("state"), self.hub.learned.get(room_id),
-                                    lang, advice.get(room_id))
+                                    lang, advice.get(room_id), quiet,
+                                    warmer_than_asked(self.hub.rooms[room_id]) and not hub_asks_nothing(self.hub.status))
                  for room_id, name in names.items()
                  for on, room_off in (room_smart_warm_up(self.hub.rooms[room_id], smart),)]
         manual = tuning.get("manual") if type(tuning.get("manual")) is list else []
         from .insight import insight_lines  # E32 rc.5: yesterday against the house's own usual days
-        attributes = {"explanation": t.get("state." + str(tuning.get("state")), "") if tuning else t["unavailable"],
+        attributes = {"explanation": self._state_words(lang, tuning.get("state"), "") if tuning else t["unavailable"],
                       "rooms": rooms, "house": house_overview(self.hub.summary, lang, self._flow_options()),
                       "changes": changes or [{"time": None, "text": t["changes_none"]}],
-                      "changes_note": t.get("changes_note." + str(tuning.get("state")), ""),
+                      "changes_note": t.get("changes_note." + str(tuning.get("state"))
+                                            + ("_low" if tuning.get("state") == "shadow" and (trial == LOW_SETTING or lets_go_or_waits(
+                                                self.hub.status, getattr(self.hub, "takeover_ended", None))) else ""), ""),
                       "latest_changes": latest, "latest_more": more,
-                      "settings": settings(tuning.get("values"), manual, lang),
+                      "settings": settings(tuning.get("values"), manual, lang, std),
                       "insights": insight_lines(self.hub.summary, names, lang),
                       "free_heat": free_heat_lines([(name, self.hub.learned.get(room_id), self.hub.warmup.get(room_id))
-                                                    for room_id, name in active], lang, smart)}
+                                                    for room_id, name in active], lang, False if stuck else smart, bool(trial))}
         lowest = boiler_minimum_flow(self.hub.summary)
         if lowest is not None:  # only once learned
             attributes["boiler_minimum_flow_c"] = lowest

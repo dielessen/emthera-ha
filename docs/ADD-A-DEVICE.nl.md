@@ -1,8 +1,8 @@
 # Een apparaat aanmelden: stuur een opname
 
-> **De firmware en de hoofdrepository van het project zijn niet openbaar.** De firmware staat niet op GitHub;
-> op [emthera.nl/firmware](https://emthera.nl/firmware) staat waar je die vandaan haalt. De Home
-> Assistant-integratie installeer en werk je bij via de Marketplace, zoals beschreven. Een paar verwijzingen naar
+> **De software van de Hub en de hoofdrepository van het project zijn niet openbaar.** De software van de Hub staat niet op GitHub.
+> Op [emthera.nl/firmware](https://emthera.nl/firmware) staat waar je die vandaan haalt. De handleiding van de Hub
+> staat op [emthera.nl/handleiding](https://emthera.nl/handleiding). Een paar verwijzingen naar
 > pagina's die niet openbaar zijn hebben geen link. Vragen of problemen: [open een issue](https://github.com/dielessen/emthera-ha/issues).
 
 [English](ADD-A-DEVICE.md)
@@ -22,14 +22,14 @@ Beide manieren geven dezelfde tekst; één is genoeg.
 **In de Zigbee2MQTT-frontend:** open **Devices**, kies het apparaat, open het tabblad **State** en kopieer alles wat
 erin staat.
 
-**Met `mosquitto_sub`** (op een computer die je MQTT-broker bereikt; de Mosquitto broker-add-on van Home Assistant
+**Met `mosquitto_sub`** (op een computer die je MQTT-broker bereikt; de app Mosquitto broker van Home Assistant
 heeft het in zijn terminal):
 
 ```sh
 mosquitto_sub -h <adres van de broker> -u <gebruiker> -P <wachtwoord> -t 'zigbee2mqtt/<naam van het apparaat>' -C 1 -W 900
 ```
 
-Het wacht op het volgende bericht van het apparaat (hooguit 15 minuten) en drukt het af. Draai aan de knop van de kraan
+Het wacht op het volgende bericht van het apparaat (hoogstens 15 minuten) en drukt het af. Draai aan de knop van de kraan
 of verander zijn gewenste temperatuur, dan stuurt hij er meteen een. `<naam van het apparaat>` is de friendly name in
 Zigbee2MQTT, met spaties (laat de aanhalingstekens staan).
 

@@ -582,6 +582,8 @@ def remember_names(hub, status):
 def valve_labels(hub, lang):
     """{"g<n>:<id>": the valve's one name} the hub remembers (remember_names), the E32's standard text translated."""
     found = {key: standard_name(display, own, lang) for key, (display, own) in (getattr(hub, "valve_names", None) or {}).items()}
+    from .zigbee_devices import valve_names
+    found.update(valve_names(hub, lang))  # 1.4.14: the Hub's own word for a Zigbee valve ("Zigbee valve 1")
     found.update(getattr(hub, "direct_labels", None) or {})  # 1.4.13: the owner's name of a valve paired straight with the Hub
     return found
 
@@ -756,7 +758,7 @@ class DevicesOptionsSteps:
                     + (f" · {kept}" if (kept := kept_for(record, lang, pump=d["n"])) else "")}
                    for d in record["devices"]]
         errors, placeholders = {}, {"error": "", **place_words(self.hass, self.config_entry, record)}
-        chosen = str((user_input or {}).get("device") or choices[0]["value"])
+        chosen = str((user_input or {}).get("device") or choices[0]["value"])  # 1.4.14 S1: a list, so a long line wraps on a phone
         if user_input is not None:
             device = next((d for d in record["devices"] if str(d["n"]) == chosen), None)
             pumps = {c["pump"].get("device") for c in record["circuits"] if type(c.get("pump")) is dict}
@@ -785,7 +787,7 @@ class DevicesOptionsSteps:
                                     data_schema=vol.Schema({
                                         vol.Required("device", default=chosen): selector.SelectSelector(
                                             selector.SelectSelectorConfig(options=choices,
-                                                                          mode=selector.SelectSelectorMode.DROPDOWN)),
+                                                                          mode=selector.SelectSelectorMode.LIST)),
                                         vol.Required("confirm", default=False): selector.BooleanSelector()}))
 
     async def async_step_shelly_valve_add(self, user_input=None):

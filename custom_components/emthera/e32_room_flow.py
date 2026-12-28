@@ -62,7 +62,7 @@ from .e32_comfort import (DELAY_LIMITS, ComfortError, comfort_options, contact_d
 from .heating_link import TEMPERATURE_UNITS, celsius, heating_hub, label, number
 from .native_form import retained_input_schema
 from .room_plan import LATEST_UNTIL, LINK_ERRORS, follows, has_room_plan, plan_room, until_datetime
-from . import room_away
+from . import program_states, room_away, zigbee_devices as zigbee
 
 MAX_ROOMS = 8
 # The room form's title while adding a room (its name once it has one), EN/NL.
@@ -84,15 +84,14 @@ CELSIUS = UnitOfTemperature.CELSIUS
 # e32_rejected_flow_limits).
 FLOW_MINIMUM_C = (20, 79)
 FLOW_MAXIMUM_C = (21, 80)
-# Floor heating without a mixing valve: a higher maximum earns a warning first.
-FLOOR_FLOW_WARNING_C = 50
 FAHRENHEIT = UnitOfTemperature.FAHRENHEIT
 # Plan error names of the E32 (RoomPlan.h) -> a clear message instead of the code.
 REJECTIONS = {"invalid_sources": "e32_rejected_sources", "invalid_room_name": "e32_name_invalid",
               "duplicate_room": "e32_rejected_duplicate_room", "duplicate_source": "e32_rejected_duplicate_source",
               "invalid_setpoint_entity": "e32_rejected_setpoint", "invalid_room_limits": "e32_limits_invalid",
               "invalid_flow_limits": "e32_rejected_flow_limits", "invalid_schedule": "e32_rejected_schedule",
-              "invalid_schedule_limits": "e32_rejected_schedule", "invalid_room_away": "e32_away_invalid",
+              "invalid_schedule_limits": "e32_rejected_schedule", "invalid_schedule_states": "e32_rejected_schedule",
+              "invalid_room_away": "e32_away_invalid",
               # E32 1.4: the room's reset times
               "invalid_reset": "e32_rejected_resets", "invalid_reset_limits": "e32_rejected_resets",
               "too_many_resets": "e32_resets_too_many",
@@ -102,10 +101,20 @@ REJECTIONS = {"invalid_sources": "e32_rejected_sources", "invalid_room_name": "e
 VALVE_REFUSALS = floors.refusals("valves")
 # The one sentence about the boiler's own maximum in the flow-limits form.
 BOILER_MAXIMUM_TEXT = {
-    "en": "Boiler maximum: {maximum} (set on the boiler); the Hub never asks for more. A lower limit here is "
-          "useful for floor heating.",
-    "nl": "Maximum van de ketel: {maximum} (ingesteld op de ketel); de Hub vraagt nooit meer. Een lagere grens "
-          "hier is nuttig bij vloerverwarming."}
+    "en": "Boiler maximum: {maximum} (set on the boiler); the Hub never asks for more.",
+    "nl": "Maximum van de ketel: {maximum} (ingesteld op de ketel); de Hub vraagt nooit meer."}
+# 1.4.14 (H1 to H3, D): the sentences of the highest water that Configure's forms say; the panel says the same words (its own catalogue).
+HIGHEST_TEXT = {
+    "en": {"offer": "Your boiler is set to {value}. If you take that over, the boiler heats hotter and uses more.\n\n"
+                    "Do you have floor heating? Then set that room to floor heating first.\n\n"
+                    "Enter it below to take it over.",
+           "boiler": "This is your boiler's own setting.",
+           "floor": "With floor heating, raise the water temperature only if a maximum thermostat is at the pump."},
+    "nl": {"offer": "Je ketel staat zelf op {value}. Neem je dat over, dan stookt de ketel heter en verbruikt hij meer.\n\n"
+                    "Heb je vloerverwarming? Zet die ruimte dan eerst op vloerverwarming.\n\n"
+                    "Vul het hieronder in om het over te nemen.",
+           "boiler": "Dit is de instelling van je ketel.",
+           "floor": "Zet de watertemperatuur bij vloerverwarming alleen hoger als er een maximaalthermostaat bij de pomp zit."}}
 FLOW_LIMIT_FIELDS = {"minimum_flow_temperature": "minimum_flow_c", "maximum_flow_temperature": "maximum_flow_c"}
 # Plan item 1 (E32 with "minimum_flow_automatic" in its plan): the lowest water temperature automatic (the
 # default; the E32 keeps 30 °C as the hard lower bound and its learned floors decide above it) or set by you.
@@ -146,7 +155,10 @@ DAY_NAMES = {name: index for names in (
     ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"),
     ("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"),
 ) for index, name in enumerate(names)}
-POINT = re.compile(r"(\d{1,2})[:.](\d{2})\s+(\d{1,2}(?:[.,]\d{1,2})?)")
+# A switch point: its time and temperature; 1.4.14 (#6): then the room's state on that moment, in STATE_WORDS. "Off" may
+# stand without a temperature: it keeps the one of the switch point before it.
+POINT = re.compile(r"(\d{1,2})[:.](\d{2})\s+(?:(\d{1,2}(?:[.,]\d{1,2})?)(?:\s+(heat along only|heat along|on|off"
+                   r"|alleen meeverwarmen|meeverwarmen|aan|uit)(?![a-z]))?|(off|uit)(?![a-z]))")
 DAY_PREFIX = re.compile(r"([a-z][a-z ,\-]*?)\s*:\s*(.*)")
 
 # Reset times (E32 1.4, docs/engineering/TERUGZETMOMENT-ONTWERP.nl.md): on a time, on chosen days, any manual change
@@ -168,6 +180,25 @@ RESET_TEMPERATURE = re.compile(r"(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:°\s*[cf]?)?")
 RESETS_LATER_TEXT = {
     "en": " With Hub software 1.4 or newer you can also set reset times here.",
     "nl": " Met Hub-software 1.4 of nieuwer kun je hier ook terugzetmomenten instellen."}
+# ZV2 (1.4.14): behind the help of "Valve control" in a room that has a Zigbee valve too (the panel says the same).
+ZIGBEE_SWITCH_NOTE = {
+    "en": " This switch does not apply to a Zigbee valve.",
+    "nl": " Voor een Zigbee-kraan geldt deze schakelaar niet."}
+# The same place, only on a Hub that knows the state of a switch point (1.4.14): the words the program's text takes.
+STATES_NOTE_TEXT = {
+    "en": " After a temperature you can add on, heat along or off.",
+    "nl": " Na een temperatuur kun je aan, meeverwarmen of uit zetten."}
+# What On and Off of the room's Smart warm-up mean, in the form's help: on a Hub whose switch points can turn a room on, one
+# sentence that is true then too (D1); on an older Hub the words of 1.4.13.
+SMART_NOTE_TEXT = {
+    True: {"en": "With Smart warm-up on, heating starts early, unless a switch time turns the room on.",
+           "nl": "Met Slim opwarmen aan verwarmt de Hub eerder, behalve als een schakeltijd de ruimte aanzet."},
+    False: {"en": "On: this room is warm at its switch times. Off: this room starts heating at its switch times.",
+            "nl": "Aan: deze ruimte is warm op haar schakeltijden. Uit: deze ruimte begint pas op haar schakeltijden met verwarmen."}}
+# The new program gave the room another state at once (the Hub's answer): the Hub page's sentence, word for word.
+STATE_NOW_TEXT = {
+    "en": ("The program now sets {name} to {state}.", {"active": "On", "follow": "Heat along only", "inactive": "Off"}),
+    "nl": ("Het programma zet {name} nu op {state}.", {"active": "Aan", "follow": "Alleen meeverwarmen", "inactive": "Uit"})}
 # After a save, the room list says what the room's week program and reset times now are (issue #7), EN/NL.
 SAVED_PROGRAM_TEXT = {
     "en": {"none": "Week program: none; the room keeps {temperature} without a week program.",
@@ -182,8 +213,9 @@ FAILURES = {"room_plan_changed": "e32_plan_changed", "room_plan_too_large": "e32
             "room_plan_unreachable": "e32_unreachable", "room_plan_invalid": "e32_plan_invalid",
             "room_plan_room_missing": "e32_room_missing", "room_plan_password": "e32_password_changed",
             # room_plan.LINK_ERRORS: the form says the plan could not be reached or read, with the code
-            **dict.fromkeys(LINK_ERRORS.values(), "e32_unreachable")}
-ABORTS = {"e32_unconfirmed", "e32_plan_invalid", "e32_room_missing", "e32_password_changed"}
+            **dict.fromkeys(LINK_ERRORS.values(), "e32_unreachable"),
+            "e32_no_own_password": "e32_no_own_password"}  # not "cannot be reached": the Hub answers (X15)
+ABORTS = {"e32_unconfirmed", "e32_plan_invalid", "e32_room_missing", "e32_password_changed", "e32_no_own_password"}
 
 
 class FlowError(Exception):
@@ -262,7 +294,13 @@ def _days(text):
 
 
 def parse_program(text, minimum, maximum, unit=CELSIUS):
-    """The 7-day schedule from the program text, or None for no program.
+    """The program text without states (parse_program_states): a state word is an error."""
+    return parse_program_states(text, minimum, maximum, unit, False)[0]
+
+
+def parse_program_states(text, minimum, maximum, unit=CELSIUS, states=True):
+    """(the 7-day schedule, the states of its switch points as the Hub writes them) from the program text; (None, None)
+    for no program. 1.4.14: "22:30 17 heat along" and "22:30 off"; ``states`` False: a Hub that does not know them.
 
     One line per group of days: "mon-fri: 06:30 20.5; 22:30 18" (Dutch
     "ma-vr: 06:30 20,5; 22:30 18"; a comma between points works too); a line
@@ -273,17 +311,24 @@ def parse_program(text, minimum, maximum, unit=CELSIUS):
     week = [None] * 7
     for number, original in enumerate((text or "").splitlines(), 1):
         try:
-            _parse_line(original, week, minimum, maximum, unit)
+            _parse_line(original, week, minimum, maximum, unit, states)
         except FlowError as err:
             err.placeholders.setdefault("line", str(number))
             err.placeholders.setdefault("text", original.strip()[:60])
             raise
     if all(day is None for day in week):
-        return None
-    return [day or [] for day in week]
+        return None, None
+    # An Off without a temperature keeps the one of the switch point before it, also of an earlier day.
+    points = [point for day in week for point in day or []]
+    known = [point[1] for point in points if point[1] is not None]
+    held = known[-1] if known else max(minimum, min(maximum, 2000))
+    for point in points:
+        held = point[1] = held if point[1] is None else point[1]
+    marks = [{minute: letter for minute, _, letter in day or [] if letter} for day in week]
+    return [[[minute, value] for minute, value, _ in day or []] for day in week], program_states.encode(marks)
 
 
-def _parse_line(original, week, minimum, maximum, unit):
+def _parse_line(original, week, minimum, maximum, unit, states=False):
     """One program line into week (days -> points); raises FlowError."""
     line = original.lower().replace("–", "-").strip()
     if not line:
@@ -298,10 +343,13 @@ def _parse_line(original, week, minimum, maximum, unit):
         hour, minute = int(match[1]), int(match[2])
         if hour > 23 or minute > 59 or hour * 60 + minute in points:
             raise FlowError("e32_program_invalid", "program")
-        value = centi(match[3], unit)
-        if not minimum <= value <= maximum:
+        word = match[4] or match[5]
+        if word and not states:
+            raise FlowError("e32_program_invalid", "program")
+        value = None if match[3] is None else centi(match[3], unit)
+        if value is not None and not minimum <= value <= maximum:
             raise FlowError("e32_program_outside_limits", "program")
-        points[hour * 60 + minute] = value
+        points[hour * 60 + minute] = value, program_states.LETTERS[STATE_NAMES[word]] if word else None
     if not points or body[position:].strip(" ,;\t"):
         raise FlowError("e32_program_invalid", "program")
     if len(points) > MAX_POINTS:
@@ -309,7 +357,7 @@ def _parse_line(original, week, minimum, maximum, unit):
     for day in days:
         if week[day] is not None:
             raise FlowError("e32_program_invalid", "program")
-        week[day] = [[minute, points[minute]] for minute in sorted(points)]
+        week[day] = [[minute, *points[minute]] for minute in sorted(points)]
 
 
 def _day_ranges(days, names):
@@ -322,20 +370,26 @@ def _day_ranges(days, names):
     return ",".join(names[a] if a == b else f"{names[a]}-{names[b]}" for a, b in runs)
 
 
-def format_program(schedule, language="en", unit=CELSIUS):
-    """The program text for a stored schedule (identical days grouped; Dutch with decimal commas)."""
+def format_program(schedule, language="en", unit=CELSIUS, states=None):
+    """The program text for a stored schedule (identical days grouped; Dutch with decimal commas) and, 1.4.14, the
+    states of its switch points (the Hub's text): a word after the temperature, and "off" without one."""
     if type(schedule) is not list or len(schedule) != 7 or not any(schedule):
         return ""
     dutch = language == "nl"
-    names = DAYS["nl" if dutch else "en"]
+    names, words = DAYS["nl" if dutch else "en"], STATE_WORDS["nl" if dutch else "en"]
+    marks = program_states.decode(states) or [{}] * 7
     groups = {}
 
     def degrees(c):
         text = f"{shown(c, unit):g}"
         return text.replace(".", ",") if dutch else text
+
+    def value(day, m, c):
+        state = program_states.STATES.get(marks[day].get(m))
+        return words[state] if state == "inactive" else f"{degrees(c)} {words[state]}" if state else degrees(c)
     for day, points in enumerate(schedule):
         if points:
-            key = "; ".join(f"{m // 60:02d}:{m % 60:02d} {degrees(c)}" for m, c in points)
+            key = "; ".join(f"{m // 60:02d}:{m % 60:02d} {value(day, m, c)}" for m, c in points)
             groups.setdefault(key, []).append(day)
     return "\n".join(key if len(days) == 7 else f"{_day_ranges(days, names)}: {key}"
                      for key, days in groups.items())
@@ -448,6 +502,12 @@ def format_resets(resets, language="en", unit=CELSIUS):
     return "\n".join(lines)
 
 
+def own_thermometers(hass):
+    """The sensors and thermostats of this integration, of every installation: never offered as a room's thermometer."""
+    return sorted(item.entity_id for item in er.async_get(hass).entities.values()
+                  if item.platform == DOMAIN and item.domain in ("sensor", "climate"))
+
+
 def source_problem(hass, entity_id, setpoint=False):
     """An error key when the E32 cannot use this HA entity as a source (or setpoint), else None."""
     if len(entity_id) > 80 or not ENTITY_ID.fullmatch(entity_id):
@@ -541,6 +601,9 @@ class E32RoomFlow:
         return await self.async_step_e32_rooms()
 
     def _e32_source_label(self, source):
+        if zigbee.is_source(source.get("id")):  # 1.4.14: a Zigbee thermometer of the Hub, by the name its device has
+            return zigbee.source_name(self.hass, self.config_entry, heating_hub(self.hass, self.config_entry), source["id"],
+                                      zigbee.hass_language(self.hass))
         if source.get("type") == "ble":
             sensor = heating_hub(self.hass, self.config_entry).ble.get(source.get("id"))
             name = label(sensor) if sensor else source.get("id")
@@ -602,9 +665,8 @@ class E32RoomFlow:
         """The plan's minimum/maximum flow temperature (whole °C, 20–79 / 21–80, minimum below maximum).
         Smart warm-up and Weather compensation have their own steps (options_house_heating.py).
 
-        Shown and entered in the Home Assistant unit. A maximum above 50 °C with
-        floor heating, or above the boiler's own maximum, is saved only after a
-        second confirming save (a warning, not a block: the boiler caps anyway).
+        Shown and entered in the Home Assistant unit. A maximum above 60 °C that is higher than the one that stood (H3), or above
+        the boiler's own maximum, is saved only after a second confirming save (a question, not a block).
         The options are written first (their own record on the E32), then the limits.
         """
         plan = self._e32_plan  # read when the form opened: what it shows
@@ -616,6 +678,7 @@ class E32RoomFlow:
         boiler = self._boiler_maximum()
         errors, placeholders = {}, {"error": "", "boiler": "", **self._flow_ranges(unit), "minimum_now": ""}
         from .heating_advice import language
+        placeholders["highest_note"] = self._highest_note(plan, unit, language(self.hass))
         if boiler is not None:
             placeholders["boiler"] = BOILER_MAXIMUM_TEXT[language(self.hass)].format(
                 maximum=f"{flow_shown(boiler, unit):g} {unit}")
@@ -646,11 +709,24 @@ class E32RoomFlow:
         return self._e32_flow_form(current, unit, user_input, errors, placeholders)
 
     @staticmethod
+    def _highest_note(plan, unit, lang):
+        """H2 and H6: under the form's text, what the Hub offers (the boiler's own setting) or where the number comes from, and
+        where a room has floor heating the one sentence about the maximum thermostat. "" for a Hub that gives no standard."""
+        from .e32_flow import highest_offer, standard_note
+        text, notes = HIGHEST_TEXT[lang], []
+        if (offer := highest_offer(plan)) is not None:
+            notes.append(text["offer"].format(value=f"{flow_shown(offer, unit):g} {unit}"))
+        elif standard_note(plan) == "boiler":
+            notes.append(text["boiler"])
+        if any(type(room) is dict and room.get("emitter") == "floor" for room in plan.get("rooms", [])):
+            notes.append(text["floor"])
+        return "\n\n".join(notes)
+
+    @staticmethod
     def _flow_ranges(unit):
         def span(bounds):
             return f"{flow_shown(bounds[0], unit)}–{flow_shown(bounds[1], unit)} {unit}"
-        return {"minimum_range": span(FLOW_MINIMUM_C), "maximum_range": span(FLOW_MAXIMUM_C),
-                "floor_maximum": f"{flow_shown(FLOOR_FLOW_WARNING_C, unit)} {unit}"}
+        return {"minimum_range": span(FLOW_MINIMUM_C), "maximum_range": span(FLOW_MAXIMUM_C)}
 
     async def _e32_save_flow_limits(self, edits, errors, placeholders, current):
         """Writes only ``edits`` (the fields the user changed) on top of the plan the E32 holds now (1.4: the same write
@@ -671,7 +747,15 @@ class E32RoomFlow:
         unit = self._unit()
         stored = stored if type(stored) is dict else {**current, **edits}
         low, high = stored.get("minimum_flow_c"), stored.get("maximum_flow_c")
-        return self.async_abort(reason="e32_flow_limits_saved", description_placeholders={
+        reason = "e32_flow_limits_saved"
+        # KLEIN-8 punt 2: a raise that makes the water hotter, with a radiator room that warms up early: one advice with it.
+        from .e32_flow import smart_warm_up, warms_up_early_with_radiators, water_raised
+        from .e32_learned import RELEARN_FEATURE
+        if (water_raised(current.get("maximum_flow_c"), high, self._boiler_maximum())
+                and RELEARN_FEATURE in (self._e32_plan.get("features") or ())
+                and warms_up_early_with_radiators(stored, smart_warm_up(self.hass, self.config_entry.entry_id) is not False)):
+            reason = "e32_flow_limits_saved_relearn"
+        return self.async_abort(reason=reason, description_placeholders={
             "minimum": f"{flow_shown(low, unit)}", "maximum": f"{flow_shown(high, unit)}", "unit": unit})
 
     def _e32_flow_form(self, current, unit, user_input, errors, placeholders):
@@ -815,6 +899,13 @@ class E32RoomFlow:
         from .valve_routes import language_of, route_lines
         return route_lines(self.hass, routes, language_of(self))
 
+    def _e32_zigbee_note(self, room_id, routes):
+        """ZV2: in a room with a Zigbee valve beside a valve under "Valve control": that the switch is not for the Zigbee one."""
+        hub = heating_hub(self.hass, self.config_entry)
+        if not (routes and getattr(hub, "zigbee_supported", None) and zigbee.room_devices(hub).get(room_id)):
+            return ""
+        return ZIGBEE_SWITCH_NOTE[self._e32_language()]
+
     def _e32_saved_valves(self, valves):
         """After a save: the room's valves and their route, for the room list ("" without a valves section)."""
         from .valve_routes import ROUTE_HEADING, language_of
@@ -873,6 +964,13 @@ class E32RoomFlow:
         return [item.entity_id for item in er.async_entries_for_config_entry(
             er.async_get(self.hass), self.config_entry.entry_id) if item.unique_id.startswith(prefix)]
 
+    def _e32_own_thermometers(self, room=None):
+        """What the list of a room's thermometers leaves out: every sensor and thermostat of this integration, whatever it
+        measures for (a boiler value, a pipe, the Hub's processor), as the choice of the water sensor does (own_water.own_entity).
+        Not what the room uses already: a chosen source works on, and Home Assistant refuses a form with a left-out entity."""
+        used = {source.get("id") for source in (room or {}).get("sources") or []} | {(room or {}).get("setpoint_entity")}
+        return sorted({*self._e32_own_entities(), *own_thermometers(self.hass)} - used)
+
     def _e32_ble_options(self, room):
         sensors = heating_hub(self.hass, self.config_entry).ble
         options = []
@@ -884,6 +982,10 @@ class E32RoomFlow:
         for source in (room or {}).get("sources", []):
             if source.get("type") == "ble" and source.get("id") not in sensors:
                 options.append({"value": source["id"], "label": source["id"]})
+        # 1.4.14: the Zigbee thermometers paired with the Hub stand with its Bluetooth sensors (_e32_room_values sorts them out).
+        for one in zigbee.thermometer_list(self.hass, self.config_entry, heating_hub(self.hass, self.config_entry), {"rooms": [room or {}]},
+                                           zigbee.hass_language(self.hass)):
+            options.append({"value": one["id"], "label": one["name"]})
         return options
 
     def _e32_defaults(self, room):
@@ -919,7 +1021,7 @@ class E32RoomFlow:
             "fallback_temperature": shown(room.get("fallback_centi_c", 2000), unit),
             "minimum_temperature": shown(room.get("minimum_centi_c", 500), unit),
             "maximum_temperature": shown(room.get("maximum_centi_c", 2500), unit),
-            "program": format_program(schedule, self.hass.config.language, unit),
+            "program": format_program(schedule, self.hass.config.language, unit, self._e32_states_of(room)),
             # E32 1.4: the room's reset times, one per line ("" without any, or on older firmware).
             "resets": format_resets(room.get("resets"), self.hass.config.language, unit),
         }
@@ -944,13 +1046,24 @@ class E32RoomFlow:
             raise FlowError("e32_rejected", error="invalid_room")
         known = {(s.get("type"), s.get("id")) for s in room.get("sources", [])}
         ha, ble = [], []
-        for entity_id in user_input.get("ha_sources") or []:
+        # 1.4.14: a Zigbee thermometer is a source of the plan's type "ha". The form offers it with the Hub's own sensors: back among
+        # the others here, on the place it had.
+        from_hub = [i for i in user_input.get("ble_sources") or [] if zigbee.is_source(i)]
+        chosen, had = [*(user_input.get("ha_sources") or []), *from_hub], defaults["ha_sources"]
+        if from_hub and set(chosen) == set(had):
+            chosen = had
+        offered = {option["value"] for option in ble_options}
+        for entity_id in chosen:
             if entity_id not in ha:
-                if ("ha", entity_id) not in known and (problem := source_problem(self.hass, entity_id)):
+                if zigbee.is_source(entity_id):
+                    if entity_id not in offered:
+                        raise FlowError("e32_rejected", "ble_sources", error="invalid_sources")
+                elif ("ha", entity_id) not in known and (problem := source_problem(self.hass, entity_id)):
                     raise FlowError(problem, "ha_sources", source=entity_id)
                 ha.append(entity_id)
-        offered = {option["value"] for option in ble_options}
         for sensor_id in user_input.get("ble_sources") or []:
+            if zigbee.is_source(sensor_id):
+                continue
             if sensor_id not in offered and sensor_id not in ble:
                 raise FlowError("e32_rejected", "ble_sources", error="invalid_sources")
             if sensor_id not in ble:
@@ -984,15 +1097,18 @@ class E32RoomFlow:
         stored = room.get("schedule")
         if stored and text.strip() == defaults["program"].strip() and all(
                 low <= point[1] <= high for day in stored for point in day):
-            schedule = deepcopy(stored)  # the program as shown: kept exactly (no °F rounding)
+            # the program as shown: kept exactly (no °F rounding), and its states with it
+            schedule, states = deepcopy(stored), self._e32_states_of(room)
         else:
-            schedule = parse_program(text, low, high, self._unit())
+            schedule, states = parse_program_states(text, low, high, self._unit(), self._e32_program_states())
         # Issue #7: an empty field is no program; the room keeps its temperature without a week program (None:
         # an edit drops the stored program, a new room is added without one).
         values = {"name": name, "state": state, "emitter": emitter, "sources": sources,
                   "setpoint_entity": setpoint, "fallback_centi_c": fallback,
                   "minimum_centi_c": low, "maximum_centi_c": high, "schedule": schedule or None,
                   "inactive_until": self._e32_inactive_until(user_input, state, room)}
+        if self._e32_program_states() and (schedule or None, states) != (stored or None, self._e32_states_of(room)):
+            values[program_states.KEY] = states  # 1.4.14: a changed program always names its states (write_room)
         if self._e32_away_supported():  # an older E32 ignores the field: not offered, not sent
             values[room_away.FIELD] = self._e32_room_away(user_input, room, defaults)
         if SMART_WARM_UP_FEATURE in ((getattr(self, "_e32_plan", None) or {}).get("features") or []):
@@ -1002,6 +1118,13 @@ class E32RoomFlow:
         if self._e32_resets_supported():  # E32 1.4: always sent (also []); never to older firmware
             values["resets"] = self._e32_resets(user_input, room, defaults, low, high)
         return values
+
+    def _e32_program_states(self):
+        return program_states.supported(getattr(self, "_e32_plan", None))
+
+    def _e32_states_of(self, room):
+        """The states of the room's switch points as the Hub writes them, or None (none, or a Hub without them)."""
+        return program_states.room_states(getattr(self, "_e32_plan", None) or {}, (room or {}).get("id"))
 
     def _e32_resets_supported(self):
         return resets_supported(getattr(self, "_e32_plan", None))
@@ -1027,11 +1150,12 @@ class E32RoomFlow:
         language = ((getattr(self, "context", None) or {}).get("language") or self.hass.config.language or "en")[:2]
         return language if language in ("en", "nl") else "en"
 
-    def _e32_saved_program(self, values):
+    def _e32_saved_program(self, values, stored=None):
         """After a save: the room's week program and reset times as saved, for the room list (issue #7)."""
         language, unit = self._e32_language(), self._unit()
         words, written = SAVED_PROGRAM_TEXT[language], "nl" if language == "nl" else "en"
-        program = format_program(values.get("schedule"), written, unit)
+        program = format_program(values.get("schedule"), written, unit, values.get(
+            program_states.KEY, self._e32_states_of({"id": getattr(self, "_e32_room_id", None)})))
         if program:
             lines = [words["program"], *(f"- {line}" for line in program.splitlines())]
         else:
@@ -1041,6 +1165,9 @@ class E32RoomFlow:
         resets = format_resets(values.get("resets"), written, unit)
         if resets:
             lines += ["", words["resets"], *(f"- {line}" for line in resets.splitlines())]
+        sentence, states = STATE_NOW_TEXT[language]
+        if self._e32_program_states() and stored and stored.get("state") in states and stored["state"] != values["state"]:
+            lines += ["", sentence.format(name=stored.get("name") or values["name"], state=states[stored["state"]])]
         return "\n\n" + "\n".join(lines)
 
     def _e32_inactive_until(self, user_input, state, room):
@@ -1136,6 +1263,11 @@ class E32RoomFlow:
         placeholders["valve_routes"] = self._e32_valve_routes(
             [*valve_ctx.stored, *valve_ctx.gateway_stored] if valve_ctx else [])
         placeholders["resets_note"] = "" if self._e32_resets_supported() else RESETS_LATER_TEXT[self._e32_language()]
+        placeholders["smart_note"] = SMART_NOTE_TEXT[self._e32_program_states()][self._e32_language()]
+        if self._e32_program_states():
+            placeholders["resets_note"] += STATES_NOTE_TEXT[self._e32_language()]
+        placeholders["zigbee_note"] = self._e32_zigbee_note(
+            room_id, [*valve_ctx.stored, *valve_ctx.gateway_stored] if valve_ctx else [])
         if user_input is not None:
             try:
                 values = self._e32_room_values(user_input, room, ble_options)
@@ -1145,6 +1277,7 @@ class E32RoomFlow:
                 valves = parts.valves
                 if valves is not None:
                     placeholders["valve_routes"] = self._e32_valve_routes(valves[0])
+                    placeholders["zigbee_note"] = self._e32_zigbee_note(room_id, valves[0])
                 if not models_chosen and self._e32_wants_models(user_input, valve_ctx):
                     self._e32_pending = user_input  # Advanced: the models first, then this same save
                     return await self.async_step_e32_room_valve_models()
@@ -1154,7 +1287,8 @@ class E32RoomFlow:
                     return self.async_abort(reason="e32_room_unchanged")
                 # Shared with the settings panel (settings_rooms.py): the plan (only the changed fields, on top of the
                 # plan the E32 holds now; a new room gets its id there), then the valves, the contacts and the persons.
-                await save_room(self.hass, self.config_entry, link, room, values, parts, getattr(self, "_e32_gone", None))
+                saved_id = await save_room(self.hass, self.config_entry, link, room, values, parts, getattr(self, "_e32_gone", None),
+                                           highest_chosen(self._e32_plan, room, values, user_input.get("highest_to_sixty")))
             except LeavingToTell as told:  # not an error of a save: the form comes back once with the sentence (G9)
                 errors["base"] = "e32_room_leaves"
                 placeholders["leaves"] = str(told)
@@ -1178,7 +1312,8 @@ class E32RoomFlow:
             else:
                 return await self.async_step_e32_rooms(done="saved", name=values["name"],
                                                        valves=self._e32_saved_valves(valves),
-                                                       program=self._e32_saved_program(values))
+                                                       program=self._e32_saved_program(
+                                                           values, plan_room(getattr(link, "plan", None) or {}, saved_id)))
         if getattr(self, "_e32_room_id", None) != room_id:  # a new room stored, its valves refused: edit it now
             room = plan_room(self._e32_plan, self._e32_room_id)
         placeholders["setting_hint"] = self._e32_setting_hint(room, user_input) + self._e32_floor_line(room_id)
@@ -1187,6 +1322,15 @@ class E32RoomFlow:
         return self.async_show_form(step_id="e32_room", data_schema=retained_input_schema(
             self, self._e32_room_schema(room, ble_options, valve_ctx), user_input),
             errors=errors, description_placeholders=placeholders)
+
+    def _e32_sixty_field(self, room):
+        """D: the one question when a room gets floor heating while the highest water is above 60 °C: a tick, off (the number stays).
+        Only when 60 is a number the plan takes and the room is not on floor heating yet."""
+        from .e32_flow import sixty_offered
+        plan = getattr(self, "_e32_plan", None)
+        if type(plan) is not dict or not sixty_offered(plan, room):
+            return {}
+        return {vol.Optional("highest_to_sixty", default=False): bool}
 
     def _e32_floor_facts(self, room_id):
         """F-2a: (record, language) on a Hub with the room form, else None (the old gateway's form gets nothing added);
@@ -1238,7 +1382,7 @@ class E32RoomFlow:
 
     def _e32_room_schema(self, room, ble_options, valve_ctx=None):
         d = self._e32_defaults(room)
-        own = self._e32_own_entities()
+        own = self._e32_own_thermometers(room)
         unit = self._unit()
         low, high = (shown(limit, unit) for limit in LIMITS_CENTI_C)
         temperature = selector.NumberSelector({"min": low, "max": high, "step": 0.5 if unit == CELSIUS else 0.1,
@@ -1263,11 +1407,13 @@ class E32RoomFlow:
                 selector.DateTimeSelector(),
             vol.Required("emitter", default=d["emitter"]): selector.SelectSelector({
                 "options": ["radiator", "floor"], "translation_key": "e32_room_emitter"}),
-            vol.Optional("ha_sources", description={"suggested_value": d["ha_sources"]}):
+            **self._e32_sixty_field(room),
+            vol.Optional("ha_sources", description={"suggested_value": [i for i in d["ha_sources"] if not zigbee.is_source(i)]}):
                 selector.EntitySelector(sources),
         }
         if ble_options:
-            fields[vol.Optional("ble_sources", description={"suggested_value": d["ble_sources"]})] = \
+            fields[vol.Optional("ble_sources", description={"suggested_value": [
+                *d["ble_sources"], *(i for i in d["ha_sources"] if zigbee.is_source(i))]})] = \
                 selector.SelectSelector({"options": ble_options, "multiple": True})
             fields[vol.Optional("bluetooth_first", default=d["bluetooth_first"])] = bool
         fields.update({
@@ -1345,9 +1491,20 @@ class E32RoomFlow:
 
 # -- the room rules without the form (1.4): shared by this flow and the settings panel (settings_rooms.py) ----------
 
+def highest_chosen(plan, room, values, chosen):
+    """D: 60 when the user ticked "set the highest water to 60 °C" and the room really goes to floor heating now (a new room that
+    starts on it, or a room that was not on it); else None, and the number stays as it was. The room is saved either way."""
+    from .e32_flow import sixty_offered
+    if chosen is True and values.get("emitter") == "floor" and sixty_offered(plan, room):
+        return 60
+    return None
+
+
 def room_edits(room, values):
-    """The plan fields of ``values`` that differ from the stored room: an edit sends only these."""
-    return {k: v for k, v in values.items() if room.get(k, 0 if k == "inactive_until" else None) != v}
+    """The plan fields of ``values`` that differ from the stored room: an edit sends only these. The states of the switch
+    points are in ``values`` only when they or the program changed."""
+    return {k: v for k, v in values.items()
+            if k == program_states.KEY or room.get(k, 0 if k == "inactive_until" else None) != v}
 
 
 def naming(change, gone):
@@ -1364,21 +1521,78 @@ def naming(change, gone):
     return named
 
 
-async def write_room(link, room, values, gone=None):
+def with_highest(change, to=None, first_floor=None):
+    """1.4.14 (H1, D): the plan change with the highest water set in the same write as the room. ``to``: a number the user chose
+    (60, the question when a room gets floor heating). ``first_floor``: the first save of a plan the Hub has not stored yet;
+    the number is the standard the Hub gives (its floor heating number when True, its radiator number when False), and a Hub
+    that gives none (1.4.13) keeps the plan's 60. Never a number the plan does not take (above its lowest, 21 to 80)."""
+    if to is None and first_floor is None:
+        return change
+
+    def changed(plan):
+        from .e32_flow import hub_standard, standard_highest
+        candidate = change(plan)
+        number = to
+        if number is None and hub_standard(candidate) is not None:
+            number = standard_highest(candidate, first_floor)
+        low = candidate.get("minimum_flow_c")
+        if type(number) is int and FLOW_MAXIMUM_C[0] <= number <= FLOW_MAXIMUM_C[1] and (type(low) is not int or number > low):
+            candidate["maximum_flow_c"] = number
+        return candidate
+    return changed
+
+
+async def first_save(link):
+    """H1 (Aanvulling B): True while the Hub has stored no plan yet (``new_plan.stored`` of its status is false) and this is its
+    first room. Read from the Hub's own answer of GET /status/heating (fw/state/heating leaves ``new_plan`` out); a status that
+    cannot be read, or a plan that already has rooms, is not a first save (the number then stays as the plan has it: 60 for a
+    plan that was never stored). A Hub that gives no standard (1.4.13) or the old gateway has no number to take: not asked."""
+    from .e32_flow import hub_standard
+    plan = getattr(link, "plan", None)
+    if type(plan) is not dict or plan.get("rooms") or hub_standard(plan) is None:
+        return False
+    from .controller_link import ControllerLinkError
+    from .e32_link import async_read_hub_status
+    try:
+        status = await link.async_call(async_read_hub_status)
+    except (ControllerLinkError, HomeAssistantError):
+        return False
+    new = status.get("new_plan") if type(status) is dict else None
+    return type(new) is dict and new.get("stored") is False
+
+
+async def write_room(link, room, values, gone=None, highest=None):
     """Store one room in the E32 plan (RoomPlanLink.async_change_plan: the read revision, one re-read on 409) and
     return its id. An edit (``room``: the room as shown) sends only the fields that differ from it, on top of the
     plan the E32 holds now, so a change made meanwhile on the E32 page to another field or room stays; nothing is
-    sent when nothing differs. A new room (``room`` None) gets its id from its name. ``gone``: naming. Raises FlowError
-    (e32_room_missing, e32_room_limit) or the link's HomeAssistantError."""
+    sent when nothing differs. A new room (``room`` None) gets its id from its name. The states of its switch points
+    (program_states.KEY, only in ``values`` when its program changed) go beside the rooms. ``gone``: naming. ``highest``: 60
+    when the user chose it for a room that gets floor heating (the same write). The first room of a plan the Hub has not stored
+    takes the Hub's standard (first_save). Raises FlowError (e32_room_missing, e32_room_limit) or the link's
+    HomeAssistantError."""
+    named = program_states.KEY in values
+    values = dict(values)
+    states = values.pop(program_states.KEY, None)
+
+    def with_states(change, room_id):
+        def changed(plan):
+            candidate = change(plan)
+            program_states.place(candidate, room_id(), states)
+            return candidate
+        return changed if named else change
     if room is not None:
         edits = room_edits(room, values)
+        if named:
+            edits["schedule"] = values.get("schedule")  # the program these states belong to goes with them
         if edits:
             change, confirm = E32RoomFlow._e32_edit(room["id"], edits)
-            await link.async_change_plan(naming(change, gone), confirm)
+            await link.async_change_plan(with_highest(naming(with_states(change, lambda: room["id"]), gone), to=highest), confirm)
         return room["id"]
     created = []
     change, confirm = E32RoomFlow._e32_add(values, created)
-    await link.async_change_plan(naming(change, gone), confirm)
+    first = None if highest is not None or not await first_save(link) else values.get("emitter") == "floor"
+    await link.async_change_plan(with_highest(naming(with_states(change, lambda: created[0]), gone), to=highest, first_floor=first),
+                                 confirm)
     return created[0]
 
 
@@ -1754,11 +1968,12 @@ def refuse_two_roles(hass, entry, room, user_input, valves=None, valve_ctx=None,
         raise FlowError("device_two_roles", "setpoint_entity")
 
 
-async def save_room(hass, entry, link, room, values, parts, gone=None):
+async def save_room(hass, entry, link, room, values, parts, gone=None, highest=None):
     """Store a room as the form stores it and return its id: the plan (write_room, ``gone``: naming), then its valves, its
     contacts with their delays (only with contacts) and its persons, each only when it differs from what is stored. A refused
-    valve record raises FlowError e32_valves_rejected with ``saved`` (the room is stored: a new room has its id)."""
-    saved = await write_room(link, room, values, gone)
+    valve record raises FlowError e32_valves_rejected with ``saved`` (the room is stored: a new room has its id). ``highest``:
+    60 when the user chose it for a room that gets floor heating (write_room)."""
+    saved = await write_room(link, room, values, gone, highest)
     from .e32_setting_device import clear_two_roles_issue
     clear_two_roles_issue(hass, entry, saved)  # 1.4.2: the room's roles are chosen again (valve_two_roles)
     if parts.valves_changed:  # after the plan: a new room exists on the E32 before its valves

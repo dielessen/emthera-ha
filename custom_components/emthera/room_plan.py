@@ -37,7 +37,7 @@ import time
 from homeassistant.components.datetime import DateTimeEntity
 from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
 from homeassistant.components.select import SelectEntity
-from homeassistant.const import EntityCategory, UnitOfTemperature
+from homeassistant.const import STATE_UNAVAILABLE, EntityCategory, UnitOfTemperature
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
@@ -198,6 +198,7 @@ def plan_error(err):
 LINK_ERRORS = {"no_controller_connection": "e32_not_connected", "no_connection": "e32_not_connected",
                "controller_unreachable": "e32_not_reached", "not_read": "e32_not_reached",
                "controller_response_invalid": "e32_answer_unreadable",
+               "controller_no_own_password": "e32_no_own_password",
                "controller_readback_invalid": "e32_answer_unreadable",
                "controller_update_required": "e32_update_required", "controller_busy_or_conflict": "e32_busy"}
 
@@ -906,6 +907,7 @@ async def async_setup_numbers(hass, entry, async_add_entities):
 # -- A room's Home Assistant source that was renamed or removed (R2-4, 1.0.0rc7) -----------------
 
 SOURCE_MISSING_ISSUE = "e32_room_source_missing"
+SOURCE_UNIT_ISSUE = "e32_room_source_unit"  # 1.4.14: a source that gives a number without a unit, which counts as °C
 # An entity the plan reads with no state and no registry entry for this long is gone (renamed outside the
 # registry, its integration removed): long enough for a slow start of its integration.
 SOURCE_MISSING_SECONDS = 10 * 60
@@ -933,6 +935,16 @@ def renamed_in_plan(plan, old, new):
     return candidate
 
 
+class _NotUsed(Exception):
+    """No room uses the renamed entity: the plan stays as it is (never saved again for nothing)."""
+
+
+def _follow_rename(plan, old, new):
+    if not any(_uses(room, old) for room in plan["rooms"]):
+        raise _NotUsed
+    return renamed_in_plan(plan, old, new)
+
+
 class RoomSourceWatch:
     """Keep the E32 rooms' Home Assistant sources real.
 
@@ -941,12 +953,18 @@ class RoomSourceWatch:
     (removed, or renamed while OpenThermostat was not running) gets the fixable "Choose a new temperature
     source" repair for its room, which goes once it is back or replaced. Without either the room would go
     "Sensor lost" after 15 minutes and stop asking for heat, without a word about why.
+
+    1.4.14: a sensor that gives a number without a unit counts as °C, as it always did; its room gets a repair of its own that
+    says so, after the same time and only while the sensor gives such a number. That one goes when the sensor gives a unit, when the
+    room no longer uses the sensor or when the sensor is gone or disabled in Home Assistant, and not while the sensor is away or this
+    integration is loaded again: one the owner ignored stays ignored.
     """
 
     def __init__(self, hass, entry, hub, clock=time.monotonic):
         self.hass, self.entry, self.hub, self.clock = hass, entry, hub, clock
         self.missing = {}  # entity id -> monotonic time it was first found missing
         self.raised = set()
+        self.bare = {}  # entity id -> monotonic time it was first found to give a number without a unit
 
     @callback
     def start(self):
@@ -961,6 +979,8 @@ class RoomSourceWatch:
             for unsubscribe in stops:
                 unsubscribe()
             self._issues({})
+            if getattr(self.entry, "disabled_by", None) is not None:
+                self._unit_issues({})
         return stop
 
     def _plan_entities(self):
@@ -969,18 +989,41 @@ class RoomSourceWatch:
 
     @callback
     def registry_updated(self, event):
+        from .own_water import may_follow
         data = event.data
         old, new = data.get("old_entity_id"), data.get("entity_id")
-        if data.get("action") != "update" or not old or not new or old not in self._plan_entities():
+        if data.get("action") != "update" or not old or not new:
+            return
+        entities = self._plan_entities()
+        water = may_follow(self.hub, old, new, entities)  # 1.4.14: a sensor chosen for the supply or the return
+        if old not in entities and not water:
             return
         if self.hub.plan is None or len(new) > 80 or old.split(".", 1)[0] != new.split(".", 1)[0]:
             return  # nothing to write with, or an ID the E32 cannot hold: the repair asks after 10 minutes
-        self.hass.async_create_task(self.async_rename(old, new), "Emthera Hub room source renamed")
+        self.hass.async_create_task(self.async_rename(old, new, water), "Emthera Hub room source renamed")
 
-    async def async_rename(self, old, new):
+    async def async_rename(self, old, new, water=False):
+        await self._rename_in_plan(old, new)
+        if water:  # after the plan: the Hub's list counts a sensor of both once, so it never needs a place more
+            await self._rename_in_water(old, new)
+
+    async def _rename_in_water(self, old, new):
+        from .own_water import async_rename
         try:
-            await self.hub.plan.async_change_plan(lambda plan: renamed_in_plan(plan, old, new),
+            moved = await async_rename(self.hub.plan, old, new)
+        except (ControllerLinkError, HomeAssistantError) as err:
+            _LOGGER.warning("Emthera: %s was renamed to %s, but the choice for the supply and the return could not follow (%s); "
+                            "choose it again in Settings, Heating and boiler", old, new, err)
+        else:
+            if moved:
+                _LOGGER.info("Emthera: %s was renamed to %s; the choice for the supply and the return follows", old, new)
+
+    async def _rename_in_plan(self, old, new):
+        try:
+            await self.hub.plan.async_change_plan(lambda plan: _follow_rename(plan, old, new),
                                                   lambda stored: not any(_uses(r, old) for r in stored["rooms"]))
+        except _NotUsed:
+            return
         except HomeAssistantError as err:
             _LOGGER.warning("Emthera: %s was renamed to %s, but the Hub room plan could not follow (%s); "
                             "Repairs will ask for a new temperature source if it stays missing", old, new, err)
@@ -999,6 +1042,8 @@ class RoomSourceWatch:
                    if self.hass.states.get(e) is None and registry.async_get(e) is None}
         self.missing = {e: self.missing.get(e, now) for e in missing}
         gone = {e for e, since in self.missing.items() if now - since >= SOURCE_MISSING_SECONDS}
+        disabled = {e for e in self._plan_entities() if (known := registry.async_get(e)) is not None and known.disabled_by is not None}
+        self._check_units(plan, now, gone | disabled)
         wanted = {}
         from .insight import room_names  # the dashboard's names: a room renamed in Home Assistant keeps its name
         names = room_names(self.hub, self.hass, self.entry.entry_id) if gone and getattr(self.hub, "rooms", None) else {}
@@ -1009,6 +1054,52 @@ class RoomSourceWatch:
                 wanted[choose_source_issue_id(self.entry, room["id"])] = (
                     names.get(room["id"]) or room.get("name") or room["id"], room["id"], dead)
         self._issues(wanted)
+
+    def _unit_issue_start(self):
+        """Its own id beside the one of a source that is gone, so ignoring the one does not silence the other. It begins as that
+        one does: Fix is the same choice of another source (repairs.async_create_fix_flow)."""
+        from .legacy_room_migration import CHOOSE_SOURCE_ISSUE
+        return f"{CHOOSE_SOURCE_ISSUE}_unit_{self.entry.entry_id}_"
+
+    def _raised_units(self):
+        """The repairs about a unit that stand now, also from before this load of the integration."""
+        from homeassistant.helpers import issue_registry as ir
+        start = self._unit_issue_start()
+        return {issue_id: issue for (domain, issue_id), issue in list(ir.async_get(self.hass).issues.items())
+                if domain == DOMAIN and issue.active and issue_id.startswith(start)}
+
+    def _check_units(self, plan, now, gone):
+        from .heating_link import source_values
+        from .own_water import without_unit
+        raised = {e for issue in self._raised_units().values() for e in (issue.data or {}).get("entities") or ()}
+        used = [(room, [s["id"] for s in room.get("sources", []) if s.get("type") == "ha"]) for room in plan.get("rooms", [])]
+        bare, usable = {}, set()
+        for entity_id in {e for _room, sources in used for e in sources} - gone:
+            state, known = self.hass.states.get(entity_id), entity_id in self.bare or entity_id in raised
+            # An unavailable state carries the unit of the registry: that is no word of the sensor itself.
+            if state is None or state.state == STATE_UNAVAILABLE or without_unit(state):
+                if without_unit(state) and source_values(state, None)[0] is not None:
+                    usable.add(entity_id)
+                if known or entity_id in usable:
+                    bare[entity_id] = self.bare.get(entity_id, now - SOURCE_MISSING_SECONDS if entity_id in raised else now)
+        self.bare = bare
+        # A new one only while the sensor gives such a number; one that stands may stay while the sensor is away.
+        told = {e for e, since in bare.items() if now - since >= SOURCE_MISSING_SECONDS and (e in usable or e in raised)}
+        self._unit_issues({self._unit_issue_start() + room["id"]: (room, found) for room, sources in used
+                           if (found := [e for e in sources if e in told])})
+
+    def _unit_issues(self, wanted):
+        from homeassistant.helpers import issue_registry as ir
+        from .insight import room_names
+        for issue_id in set(self._raised_units()) - set(wanted):
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        names = room_names(self.hub, self.hass, self.entry.entry_id) if wanted and getattr(self.hub, "rooms", None) else {}
+        for issue_id, (room, found) in wanted.items():
+            ir.async_create_issue(
+                self.hass, DOMAIN, issue_id, is_fixable=True, is_persistent=False,
+                severity=ir.IssueSeverity.WARNING, translation_key=SOURCE_UNIT_ISSUE,
+                translation_placeholders={"room": names.get(room["id"]) or room.get("name") or room["id"], "source": ", ".join(found)},
+                data={"entry_id": self.entry.entry_id, "room_id": room["id"], "entities": found})
 
     def _issues(self, wanted):
         from homeassistant.helpers import issue_registry as ir

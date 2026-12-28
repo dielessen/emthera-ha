@@ -39,11 +39,12 @@ house away temperature), ``minimum_temperature``, ``maximum_temperature`` (the u
 
 1.4.2 (CONTRACT-1.4.2 §2, plan 3.3, 3.4, 3.12): the week program, the reset times and Smart warm-up are read values
 under ``live`` (the planner on the same screen saves them itself; outside the token, so a planner save followed by a
-panel save is no "changed elsewhere", P1); ``after`` ("active" | "follow": what "Off until" returns to, P10) on the list
+panel save is no "changed elsewhere", P1); ``after`` ("active" | "follow" | "program": what "Off until" returns to, P10) on the list
 rows and the room model; ``live.target_source`` (where the room's target comes from now, for the line under the
 temperature field); ``live.setting_device_hint`` ("valve_on_active" | None) with ``live.valve_setting_devices`` (the
 climate entities that are radiator valves, so the screen can say it while you choose); ``live.integrations`` ({platform:
-name}: the Home Assistant integration of a temperature source); ``live.notifications`` (the people who can get the
+name}: the Home Assistant integration of a temperature source); ``live.sources`` (1.4.14, sources_live: whether each
+Home Assistant source counts and in which unit the Hub reads it); ``live.notifications`` (the people who can get the
 room's messages and who gets them in one sentence, HA-NOTIFY's item ``room/<id>``); ``live.advice`` and ``live.model``
 (HA-ADVICE). Save keys: ``remove_program`` (true: the room's week program goes in the same plan write as the other
 fields, normally with ``fallback_temperature``) and ``notifications.recipients`` (a list of person ids, [] nobody, null
@@ -56,6 +57,7 @@ from datetime import datetime, timezone
 import logging
 import time
 
+from homeassistant.const import UnitOfTemperature
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -69,8 +71,10 @@ from .e32_room_flow import (LIMITS_CENTI_C, MAX_ROOMS, MAX_SOURCES, SMART_WARM_U
                             room_parts, save_room, shown, shown_reset, valve_context)
 from .e32_setting_device import default_program
 from .heating_link import ble_device_identifier, label, number
+from .program_states import room_states
 from .room_plan import on_state, plan_room, until_datetime
 from .settings import SettingsError, _hub, language, register_section
+from .zigbee_devices import is_entity, own_source, problem, room_devices, shown_name, thermometer_list
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -191,12 +195,12 @@ def _ble(hass, entry, hub, plan):
     return sensors
 
 
-def _own(hass, editor):
-    """This installation's own room and Bluetooth entities that look like a temperature source: never offered as a
-    Home Assistant source (the E32 has them already; its Bluetooth sensors are chosen as such)."""
+def _own(hass, editor, room):
+    """The entities of this integration that look like a temperature source: never offered as a Home Assistant source (the
+    E32 has them already; its Bluetooth sensors are chosen as such). What the room uses already is not among them."""
     registry = er.async_get(hass)
     own = []
-    for entity_id in editor._e32_own_entities():
+    for entity_id in editor._e32_own_thermometers(room):
         item = registry.async_get(entity_id)
         if entity_id.startswith("climate.") or (entity_id.startswith("sensor.") and item is not None and (
                 item.device_class or item.original_device_class) == "temperature"):
@@ -308,7 +312,7 @@ def target_source(hass, entry, hub, room, unit, now=None):
     if source == "reset":
         return found("reset", reset_time=active_reset(room, now, zone))
     if source in ("schedule", "warmup"):
-        step = program_step(room, now, zone, live, away)
+        step = program_step(room, now, zone, live, away, getattr(getattr(hub, "plan", None), "plan", None))
         if step is None:
             return found("program")
         return found("program", step["target"], _moment(step["next_at"]))
@@ -369,13 +373,38 @@ def advice_live(hass, entry, room_id):
         return {}
 
 
+def sources_live(hass, hub, room):
+    """``live.sources`` (1.4.14): what the Hub gets of each Home Assistant source, by the functions that send it
+    (heating_link.source_values, silent_source), so the panel decides nothing itself. {entity id: {"counts", "reason", "unit", "at"}}:
+    the unit its number is read in (°C for a sensor without one, whatever unit the house has); the reason "no_unit" with a number
+    that counts, "no_value" or "silent" with one that does not, else None; the moment of the state it judged ("at", None without
+    one): the panel does not show the word beside a newer reading."""
+    from .heating_link import silent_source, source_values
+    from .own_water import without_unit
+    house, now, out = hass.config.units.temperature_unit, dt_util.utcnow(), {}
+    for source in room.get("sources") or []:
+        if not is_entity(source) or type(source.get("id")) is not str:
+            continue
+        state = hass.states.get(source["id"])
+        value = source_values(state, house)[0] if state is not None else None
+        silent = value is not None and silent_source(hass, hub, state, now)
+        bare = without_unit(state)
+        unit = house if source["id"].startswith("climate.") else UnitOfTemperature.CELSIUS if bare or state is None else (
+            state.attributes.get("unit_of_measurement"))
+        out[source["id"]] = {"counts": value is not None and not silent, "unit": unit, "at": state and state.last_updated.isoformat(),
+                             "reason": "no_value" if value is None else "silent" if silent else "no_unit" if bare else None}
+    return out
+
+
 async def room_live(hass, entry, hub, room, model, config=None):
     """Everything under ``live`` that this package adds (1.4.2 PANEL-ROOM): read values, not edited here, so outside
     the token."""
     unit, features = model["unit"], model["features"]
     live = program_live(room, unit, features)
+    if room is not None and (states := room_states(getattr(getattr(hub, "plan", None), "plan", None) or {}, room["id"])):
+        live["schedule_states"] = states  # 1.4.14: the planner reads again when they changed elsewhere
     if room is not None:
-        live.update(target_source=target_source(hass, entry, hub, room, unit),
+        live.update(target_source=target_source(hass, entry, hub, room, unit), sources=sources_live(hass, hub, room),
                     notifications=recipients_model(hass, entry, room["id"])[1],
                     **setting_device_live(hass, hub, model["state"], model["setpoint_entity"], model["own"], config),
                     **advice_live(hass, entry, room["id"]))
@@ -383,10 +412,11 @@ async def room_live(hass, entry, hub, room, model, config=None):
     return live
 
 
-def _after(room):
+def _after(plan, room):
     """What "Off until" returns to (CONTRACT-1.4.2 §2 ``after``, review P10): "follow" when the room remembers Heat
-    along only (room_plan.on_state, the plan's follow_when_on), else "active"."""
-    return on_state(room)
+    along only (room_plan.on_state, the plan's follow_when_on), else "active". 1.4.14 (#6): "program" for a room whose week
+    program sets states: the state it gives at that moment comes first."""
+    return "program" if room is not None and room_states(plan, room["id"]) is not None else on_state(room)
 
 
 def _features(plan):
@@ -400,7 +430,7 @@ def _features(plan):
 def _own_rooms(plan):
     """How many active rooms have a thermometer the Hub reads itself (a Bluetooth source), counted from the room plan with
     the same definition as the Hub's page model (data/html/ha-away.js): a room counts when its state is active and its sources
-    hold at least one Bluetooth or Home Assistant source; it is "own" when one of them is Bluetooth. A room without a state
+    hold at least one Bluetooth or Home Assistant source; it is "own" when one of them is Bluetooth or Zigbee. A room without a state
     counts as active (the plan's default). None when no room counts: the panel then shows no requirement.
 
     HA-AWAY-4C: this is true for every firmware version (with no thermometer of its own every room stops when Home Assistant
@@ -409,10 +439,11 @@ def _own_rooms(plan):
     for room in (plan or {}).get("rooms") or []:
         if type(room) is not dict or room.get("state", "active") != "active":
             continue
-        kinds = [s.get("type") for s in room.get("sources") or [] if type(s) is dict and s.get("type") in ("ble", "ha")]
+        kinds = ["own" if own_source(s) else "ha" for s in room.get("sources") or []
+                 if type(s) is dict and s.get("type") in ("ble", "ha")]
         if kinds:
             counted += 1
-            own += "ble" in kinds
+            own += "own" in kinds
     return own if counted else None
 
 
@@ -422,7 +453,7 @@ def list_model(hass, entry, hub, plan):
         until = until_datetime(room)
         rooms.append({"id": room["id"], "name": room.get("name") or room["id"], "state": room.get("state", "active"),
                       "emitter": room.get("emitter", "radiator"),
-                      "inactive_until": _local(until.timestamp()) if until is not None else "", "after": _after(room),
+                      "inactive_until": _local(until.timestamp()) if until is not None else "", "after": _after(plan, room),
                       "entities": _entities(hass, hub, room["id"])})
     return {"rooms": rooms, "can_add": len(rooms) < MAX_ROOMS, "max_rooms": MAX_ROOMS,
             "unit": RoomEditor(hass, entry, plan)._unit(), "own_rooms": _own_rooms(plan),
@@ -685,7 +716,7 @@ async def room_state(hass, entry, hub, plan, room, choice=True):
                    "lowest": shown(low, unit), "highest": shown(high, unit)},
         "inactive_until": _local(until.timestamp()) if until is not None else "",
         "features": features, "max_sources": MAX_SOURCES, "max_rooms": MAX_ROOMS,
-        "ble": _ble(hass, entry, hub, plan), "own": _own(hass, editor),
+        "ble": _ble(hass, entry, hub, plan), "own": _own(hass, editor, room),
         "contacts": contacts_model(hass, entry, room_id),
         "persons": persons_model(hass, entry, hub, room, unit, features),
         "notifications": notifications_model(hass, entry, room_id),
@@ -695,7 +726,7 @@ async def room_state(hass, entry, hub, plan, room, choice=True):
         model["full"] = len(plan.get("rooms") or []) >= MAX_ROOMS
     else:
         model["entities"] = _entities(hass, hub, room["id"])
-    model["after"] = _after(room)
+    model["after"] = _after(plan, room)
     status, config, extra = await _valve_record(hass, entry)  # F-2a (S2): this read also brings the Shelly record
     model.update(_floor_notes(hass, hub, room_id))
     # 1.4.13 (H3): on a Hub with the manifolds' form, "Which manifold?" from the Hub's answer, under live (the Hub's version,
@@ -711,6 +742,18 @@ async def room_state(hass, entry, hub, plan, room, choice=True):
     model["radiator_valves"] = await radiator_valves_model(hass, entry, ctx) if ctx is not None else None
     model.setdefault("live", {}).update(await room_live(hass, entry, hub, room, model, config))
     model.setdefault("live", {}).update(radiator_valves_live(hass, hub, room, status, extra))
+    if hub.zigbee_supported:  # 1.4.14: only on a Hub with Zigbee, so the screen is what it was on any other
+        model["live"]["zigbee"] = {
+            "thermometers": thermometer_list(hass, entry, hub, plan, language(hass)),
+            "valves": [{"name": shown_name(d["name"], "valve", language(hass), d), "problem": problem(d), "tested": d["tested"]}
+                       for d in room_devices(hub).get(room_id, [])]}
+    # 1.4.14 (D): a room that is not on floor heating yet, while the highest water is above 60 °C and the lowest below it: the
+    # question "set the highest water to 60 °C" (a tick, off), with the number now beside it (live). The room is saved either way.
+    from .e32_flow import sixty_offered
+    if sixty_offered(plan, room):
+        from .e32_room_flow import flow_shown
+        model["highest_to_sixty"] = False
+        model["live"]["highest_now"] = flow_shown(plan["maximum_flow_c"], unit)
     return RoomState(model, ctx, extra if status == "unreadable" else None)
 
 
@@ -720,11 +763,17 @@ async def read_rooms(hass, entry, item):
     if item is None:
         return list_model(hass, entry, hub, plan)
     if item == NEW:
-        return (await room_state(hass, entry, hub, plan, None)).model
+        return _watching((await room_state(hass, entry, hub, plan, None)).model, hub)
     room = plan_room(plan, item)
     if room is None:
         raise SettingsError("e32_room_missing", room=item)
-    return (await room_state(hass, entry, hub, plan, room)).model
+    return _watching((await room_state(hass, entry, hub, plan, room)).model, hub)
+
+
+def _watching(model, hub):
+    """1.4.14: while the Hub only watches along the room screen says nothing of a room that asks for heat: ``watching`` true (only then)."""
+    from .hub_controls import hub_watches_along
+    return {**model, "watching": True} if hub_watches_along(getattr(hub, "status", None)) else model
 
 
 # -- saving ----------------------------------------------------------------------------------------------------------
@@ -765,6 +814,8 @@ def _valves_input(user_input, state, sent):
     from .e32_valves import HA_MODEL, ZIGBEE_MODELS
     ctx = state.valve_ctx
     if ctx is None:
+        if state.valve_error == "controller_no_own_password":
+            raise SettingsError("e32_no_own_password", "radiator_valves")
         if state.valve_error is not None:
             raise SettingsError("e32_unreachable", "radiator_valves", error=state.valve_error)
         raise SettingsError(UPDATE_REQUIRED, "radiator_valves")
@@ -940,7 +991,9 @@ async def save_rooms(hass, entry, item, values):
         parts = room_parts(hass, entry, room, user_input, state.valve_ctx, models)
         if notify is not None:  # checked before anything is written
             room_change(notification_options(entry), item, *notify)
-        saved = await save_room(hass, entry, link, room, plan_values, parts, gone)
+        from .e32_room_flow import highest_chosen
+        saved = await save_room(hass, entry, link, room, plan_values, parts, gone,
+                                highest_chosen(plan, room, plan_values, values.get("highest_to_sixty")))
     except FlowError as err:
         if getattr(err, "saved", None) is not None:  # the room is stored, its valves refused
             _forget_valve_record(hass, entry)

@@ -16,6 +16,7 @@ ERRORS = {"controller_auth_failed": "e32_password", "controller_unreachable": "e
           "controller_session_capacity": "e32_session_capacity",
           "controller_try_again_later": "e32_try_again_later",
           "controller_password_change_required": "e32_password_change_required",
+          "controller_no_own_password": "e32_no_own_password",
           "legacy_rooms_plan_changed": "legacy_rooms_plan_changed",
           "legacy_rooms_plan_failed": "legacy_rooms_plan_failed",
           "legacy_rooms_plan_unreadable": "legacy_rooms_plan_unreadable"}
@@ -56,7 +57,7 @@ class ChooseSourceRepairFlow(RepairsFlow):
         from homeassistant.exceptions import HomeAssistantError
         from homeassistant.helpers import issue_registry as ir, selector
         from .const import DOMAIN
-        from .e32_room_flow import source_problem
+        from .e32_room_flow import own_thermometers, source_problem
         from .heating_link import heating_hub
         from .room_plan import has_room_plan, plan_room
         entry = self.hass.config_entries.async_get_entry(self._data.get("entry_id"))
@@ -91,7 +92,8 @@ class ChooseSourceRepairFlow(RepairsFlow):
                     return self.async_create_entry(data={})
         return self.async_show_form(step_id="choose_source", data_schema=vol.Schema({
             vol.Required("source"): selector.EntitySelector({"filter": [
-                {"domain": "climate"}, {"domain": "sensor", "device_class": "temperature"}]}),
+                {"domain": "climate"}, {"domain": "sensor", "device_class": "temperature"}],
+                "exclude_entities": own_thermometers(self.hass)}),
         }), errors=errors, description_placeholders=placeholders)
 
 

@@ -1,7 +1,7 @@
 {
  "format": "boiler-material 1",
  "minor": 1,
- "about": "The allow-list of the material bundle \"boiler-material 1\": what the Hub sends by itself, after one permission, and from which our own computer makes the report \"boiler-share 2\" with the builder that already exists. Every member: type, range or fixed words; a key that is not listed makes the whole bundle invalid (like the report's). A node {\"report\": path} is the node of the report's allow-list (allowlist.json) at that path: the Hub's OpenTherm documents are held to the very same limits as the report's members. Nothing in here carries a name, an address, a network name or a room. EISEN-MEEKIJKEN-TESTERS C (step 2): an OpenTherm Hub sends documents.ot_link (what the boiler says about itself) and documents.ot_scan (the round of pakket 3 that reads every number: per number its outcome, v value, n no value now, u unknown to the boiler, x no answer, s skipped, c never asked (a command), w never asked (write only), - not asked; the raw 16 bits of every number with a value as [number, raw]; the boiler's parameter list (id 10/11) and fault list (id 12/13) the same way, [index, raw]); such a bundle has no recorded half hour (recording.state not_supported) and no window (all zero).",
+ "about": "The allow-list of the material bundle \"boiler-material 1\": what the Hub sends by itself, after one permission, and from which our own computer makes the report \"boiler-share 2\" with the builder that already exists. Every member: type, range or fixed words; a key that is not listed makes the whole bundle invalid (like the report's). A node {\"report\": path} is the node of the report's allow-list (allowlist.json) at that path: the Hub's OpenTherm documents are held to the very same limits as the report's members. Nothing in here carries a name, an address, a network name or a room. EISEN-MEEKIJKEN-TESTERS C (step 2): an OpenTherm Hub sends documents.ot_link (what the boiler says about itself) and documents.ot_scan (the round of pakket 3 that reads every number: per number its outcome, v value, n no value now, u unknown to the boiler, x no answer, s skipped, c never asked (a command), w never asked (write only), - not asked; the raw 16 bits of every number with a value as [number, raw]; of the numbers in \"withheld\" (a room, the air in the house, a remote control, a wireless sensor: 9, 16, 23, 24, 37, 38, 39, 70 to 91, 98, 99, 100) a Hub from 1.4.14 on says nothing: no value, always the letter -, not in the two counts, not as the number it stopped at; an older Hub may still send them; the boiler's parameter list (id 10/11) and fault list (id 12/13) the same way, [index, raw]); such a bundle has no recorded half hour (recording.state not_supported) and no window (all zero).",
  "limits": {
   "bundle_bytes": 650000,
   "recording_bytes": 2097152,
@@ -528,16 +528,16 @@
         "null": true
        },
        "display_code": {
-        "t": "text",
-        "pattern": "[0-9A-Za-z=+*_./-]{1,3}",
+        "t": "code",
+        "pattern": "[ -~]{1,3}",
         "null": true
        },
        "active_error": {
         "t": "object",
         "members": {
          "code": {
-          "t": "text",
-          "pattern": "[0-9A-Za-z=+*_./-]{1,3}",
+          "t": "code",
+          "pattern": "[ -~]{0,3}",
           "null": true
          },
          "empty": {
@@ -661,8 +661,17 @@
          "tested_not_reviewed",
          "not_supported",
          "foreign_controller",
-         "readback_mismatch"
+         "readback_mismatch",
+         "owner_choice"
         ]
+       },
+       "demoted": {
+        "t": "word",
+        "words": [
+         "foreign",
+         "readback"
+        ],
+        "null": true
        },
        "route": {
         "t": "word",
@@ -823,7 +832,21 @@
              "flame_returned",
              "setpoint_returned",
              "nobody_confirmed",
-             "verified"
+             "verified",
+             "passed",
+             "stopped",
+             "takeover_ended",
+             "boiler_changed",
+             "plus_control_unavailable",
+             "not_an_ems_plus_boiler",
+             "other_boiler",
+             "boiler_not_recognised",
+             "no_profile_for_this_boiler",
+             "already_verified",
+             "route_in_doubt",
+             "thermostat_still_connected",
+             "e32_controls_the_boiler",
+             "boiler_not_available"
             ]
            },
            "flow_request": {
@@ -977,6 +1000,7 @@
       "optional": [
        "state",
        "reason",
+       "demoted",
        "route",
        "refresh_s",
        "would_c",
@@ -1217,6 +1241,40 @@
        },
        "values": {
         "t": "list",
+        "withheld": [
+         9,
+         16,
+         23,
+         24,
+         37,
+         38,
+         39,
+         70,
+         71,
+         72,
+         73,
+         74,
+         75,
+         76,
+         77,
+         78,
+         79,
+         80,
+         81,
+         82,
+         83,
+         84,
+         85,
+         86,
+         87,
+         88,
+         89,
+         90,
+         91,
+         98,
+         99,
+         100
+        ],
         "items": {
          "t": "list",
          "items": {

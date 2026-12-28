@@ -13,14 +13,15 @@ const TEXTS = {
   'The price per m³ of gas in your Home Assistant currency when you have no price sensor, for example 1.35.': 'De prijs per m³ gas in de valuta van je Home Assistant als je geen prijssensor hebt, bijvoorbeeld 1,35.',
   'Calorific value of the gas': 'Calorische waarde van het gas',
   'Energy per m³ of gas; your gas bill or supplier states it. Empty: 9.77 kWh/m³ (Dutch gas). Elsewhere it differs, for example about 11 kWh/m³ in the UK; natural gas is usually between 8 and 12 kWh/m³.': 'Energie per m³ gas; die staat op je jaarafrekening of vraag je aan je leverancier. Leeg: 9,77 kWh/m³ (Nederlands gas). Elders is het anders, bijvoorbeeld ongeveer 11 kWh/m³ in het Verenigd Koninkrijk; aardgas zit meestal tussen 8 en 12 kWh/m³.',
-  'Outdoor temperature': 'Buitentemperatuur',
+  'Outside temperature': 'Buitentemperatuur',
   'A temperature sensor outside (°C or °F) or a weather entity. It helps the Hub learn how fast rooms cool down.': 'Een temperatuursensor buiten (°C of °F) of een weerentiteit. Daarmee leert de Hub hoe snel ruimtes afkoelen.',
   'Weather forecast': 'Weersverwachting',
-  'A weather entity with an hourly forecast. Every hour Home Assistant sends the outdoor temperature of the next 24 hours to the Hub, so it can plan the heating ahead. When your outdoor temperature comes from a weather entity, that one is already filled in. Leave it empty for no forecast: the Hub then uses its own daily pattern of the outdoor temperature.': 'Een weerentiteit met een verwachting per uur. Elk uur stuurt Home Assistant de buitentemperatuur van de komende 24 uur naar de Hub, zodat die de verwarming vooruit kan plannen. Komt je buitentemperatuur van een weerentiteit, dan staat die hier al ingevuld. Laat het leeg voor geen verwachting: de Hub gebruikt dan zijn eigen dagpatroon van de buitentemperatuur.',
+  'A weather entity with an hourly forecast. Every hour Home Assistant sends the outside temperature of the next 24 hours to the Hub. It checks its plans with it. Planning ahead is off in this version. When your outside temperature comes from a weather entity, that one is already filled in. Leave it empty for no forecast: the Hub then uses its own daily pattern of the outside temperature.': 'Een weerentiteit met een verwachting per uur. Elk uur stuurt Home Assistant de buitentemperatuur van de komende 24 uur naar de Hub. Die rekent daarmee zijn plannen na. Vooruit plannen staat in deze versie uit. Komt je buitentemperatuur van een weerentiteit, dan staat die hier al ingevuld. Laat het leeg voor geen verwachting: de Hub gebruikt dan zijn eigen dagpatroon van de buitentemperatuur.',
   'Boiler heating power': 'Verwarmingsvermogen ketel',
-  'The boiler\'s nominal heating power in kW (type plate or manual), 3–60 kW. Suggested: {boiler_kw_suggested} kW ({boiler_kw_basis}); empty keeps that suggestion.': 'Het nominale verwarmingsvermogen van de ketel in kW (typeplaatje of handleiding), 3–60 kW. Voorgesteld: {boiler_kw_suggested} kW ({boiler_kw_basis}); leeg houdt dat voorstel.',
+  'The boiler\'s nominal heating power. Left empty, the Hub uses the suggestion.': 'Het nominale verwarmingsvermogen van de ketel. Laat je dit leeg, dan gebruikt de Hub het voorstel.',
   'Water meter': 'Watermeter',
-  'Optional: a water flow (L/min) or a water meter reading (m³ or L) that only goes up. With it, a hot-water round with water flowing is counted as tapping and one without as keeping warm, more reliably than from the boiler\'s temperatures alone. It stays in Home Assistant. With a hot water tank there is no such split: the Hub counts the taps itself.': 'Optioneel: een waterdebiet (L/min) of een watermeterstand (m³ of L) die alleen oploopt. Daarmee telt een warmwaterronde met stromend water als tappen en een zonder als warmhouden, betrouwbaarder dan alleen uit de temperaturen van de ketel. Hij blijft in Home Assistant. Met een warmwatervat is er geen splitsing: de Hub telt het tappen zelf.',
+  'Optional: a water flow (L/min) or a water meter reading (m³ or L) that only goes up. With it, a hot-water round with water flowing is counted as tapping and one without as keeping warm, more reliably than from the boiler\'s temperatures alone.': 'Optioneel: een waterdebiet (L/min) of een watermeterstand (m³ of L) die alleen oploopt. Daarmee telt een warmwaterronde met stromend water als tappen en een zonder als warmhouden, betrouwbaarder dan alleen uit de temperaturen van de ketel.',
+  'It stays in Home Assistant. With a hot water tank there is no such split: the Hub counts the taps itself.': 'Hij blijft in Home Assistant. Met een warmwatervat is er geen splitsing: de Hub telt het tappen zelf.',
   'This sensor no longer exists in Home Assistant.': 'Deze sensor bestaat niet meer in Home Assistant.',
   'Choose a gas meter sensor in m³, or in kWh with device class gas or energy.': 'Kies een gasmetersensor in m³, of in kWh met apparaatklasse gas of energie.',
   'Choose a meter reading (state class total or total increasing), not a usage rate.': 'Kies een meterstand (statusklasse total of total increasing), geen verbruikssnelheid.',
@@ -39,16 +40,17 @@ const TEXTS = {
   'Without a price sensor: the price per m³ of gas.': 'Zonder prijssensor: de prijs per m³ gas.',
   'On your gas bill. Empty: 9.77 kWh/m³ (Dutch gas).': 'Staat op je jaarafrekening. Leeg: 9,77 kWh/m³ (Nederlands gas).',
   'A temperature sensor outside, or a weather entity.': 'Een temperatuursensor buiten, of een weerentiteit.',
-  'A weather entity with an hourly forecast, to plan ahead.': 'Een weerentiteit met een verwachting per uur, om vooruit te plannen.',
+  'A weather entity with an hourly forecast.': 'Een weerentiteit met een verwachting per uur.',
   'Type plate or manual, 3–60 kW. Suggested: {boiler_kw_suggested} kW ({boiler_kw_basis}).': 'Typeplaatje of handleiding, 3–60 kW. Voorgesteld: {boiler_kw_suggested} kW ({boiler_kw_basis}).',
   'Optional: a water flow, or a meter reading that only goes up.': 'Optioneel: een waterdebiet, of een meterstand die alleen oploopt.',
   'Optional. With these the Hub calibrates its heat and gas estimates; without them everything keeps working.': 'Optioneel. Hiermee kalibreert de Hub zijn warmte- en gasschattingen; zonder werkt alles ook.',
   'Now': 'Nu',
+  'measured with your gas meter: compare it with the type plate': 'gemeten met je gasmeter: vergelijk dit met het typeplaatje',
   'measured with your gas meter': 'gemeten met je gasmeter',
   'reported by the boiler': 'gemeld door de ketel',
   'known for this boiler type': 'bekend voor dit keteltype',
   'a default value: check the type plate': 'een standaardwaarde: controleer het typeplaatje',
-  'Energy and outdoor temperature': 'Energie en buitentemperatuur'
+  'Energy and outside temperature': 'Energie en buitentemperatuur'
  }};
 const ERRORS = {
  entity_not_found: 'This sensor no longer exists in Home Assistant.',
@@ -65,7 +67,7 @@ const ERRORS = {
  forecast_not_weather: 'Choose a weather entity (weather.…) for the forecast.',
  forecast_no_hourly: 'This weather entity gives no hourly forecast. Choose another one, or leave the field empty.'};
 // Where the suggested boiler power comes from (boiler_power.BASIS).
-const BASIS = {gas_meter: 'measured with your gas meter', boiler: 'reported by the boiler', product: 'known for this boiler type',
+const BASIS = {gas_meter: 'measured with your gas meter', gas_meter_opentherm: 'measured with your gas meter: compare it with the type plate', boiler: 'reported by the boiler', product: 'known for this boiler type',
  default: 'a default value: check the type plate'};
 const SUBTITLES = {energy: 'Optional. With these the Hub calibrates its heat and gas estimates; without them everything keeps working.'};
 // The chosen entity's value now, large under its field (a weather entity: its temperature); nothing while none is chosen.
@@ -100,7 +102,7 @@ const STYLE = `.en-now{padding-top:2px}.en-now .ot-value-figure{overflow-wrap:an
 const FIELDS = ['gas_meter', 'gas_price_entity', 'gas_price', 'gas_kwh_per_m3', 'outdoor_entity', 'forecast_entity', 'boiler_kw', 'water_meter'];
 
 (window.OpenThermostatSettingsSections ||= []).push(['energy', {
- title: 'Energy and outdoor temperature',
+ title: 'Energy and outside temperature',
  subtitle: () => SUBTITLES.energy,
  texts: TEXTS,
  errors: ERRORS,
@@ -122,17 +124,17 @@ const FIELDS = ['gas_meter', 'gas_price_entity', 'gas_price', 'gas_kwh_per_m3', 
     help: t('Without a price sensor: the price per m³ of gas.'), more: t('The price per m³ of gas in your Home Assistant currency when you have no price sensor, for example 1.35.')}),
    ctx.field('number', 'gas_kwh_per_m3', {label: t('Calorific value of the gas'), unit: 'kWh/m³', min: 5, max: 15, step: 0.01,
     help: t('On your gas bill. Empty: 9.77 kWh/m³ (Dutch gas).'), more: t('Energy per m³ of gas; your gas bill or supplier states it. Empty: 9.77 kWh/m³ (Dutch gas). Elsewhere it differs, for example about 11 kWh/m³ in the UK; natural gas is usually between 8 and 12 kWh/m³.')}),
-   ctx.field('entity', 'outdoor_entity', {label: t('Outdoor temperature'), filter: temperature, onChange: now.update,
+   ctx.field('entity', 'outdoor_entity', {label: t('Outside temperature'), filter: temperature, onChange: now.update,
     help: t('A temperature sensor outside, or a weather entity.'), more: t('A temperature sensor outside (°C or °F) or a weather entity. It helps the Hub learn how fast rooms cool down.')}),
    now('outdoor_entity'),
    ctx.field('entity', 'forecast_entity', {label: t('Weather forecast'), domains: ['weather'], onChange: now.update,
-    help: t('A weather entity with an hourly forecast, to plan ahead.'), more: t('A weather entity with an hourly forecast. Every hour Home Assistant sends the outdoor temperature of the next 24 hours to the Hub, so it can plan the heating ahead. When your outdoor temperature comes from a weather entity, that one is already filled in. Leave it empty for no forecast: the Hub then uses its own daily pattern of the outdoor temperature.')}),
+    help: t('A weather entity with an hourly forecast.'), more: t('A weather entity with an hourly forecast. Every hour Home Assistant sends the outside temperature of the next 24 hours to the Hub. It checks its plans with it. Planning ahead is off in this version. When your outside temperature comes from a weather entity, that one is already filled in. Leave it empty for no forecast: the Hub then uses its own daily pattern of the outside temperature.')}),
    now('forecast_entity'),
    ctx.field('number', 'boiler_kw', {label: t('Boiler heating power'), unit: 'kW', min: 3, max: 60, step: 0.1,
     help: t('Type plate or manual, 3–60 kW. Suggested: {boiler_kw_suggested} kW ({boiler_kw_basis}).', suggested),
-    more: t('The boiler\'s nominal heating power in kW (type plate or manual), 3–60 kW. Suggested: {boiler_kw_suggested} kW ({boiler_kw_basis}); empty keeps that suggestion.', suggested)}),
+    more: t('The boiler\'s nominal heating power. Left empty, the Hub uses the suggestion.')}),
    ctx.field('entity', 'water_meter', {label: t('Water meter'), domains: ['sensor'], onChange: now.update,
-    help: t('Optional: a water flow, or a meter reading that only goes up.'), more: t('Optional: a water flow (L/min) or a water meter reading (m³ or L) that only goes up. With it, a hot-water round with water flowing is counted as tapping and one without as keeping warm, more reliably than from the boiler\'s temperatures alone. It stays in Home Assistant. With a hot water tank there is no such split: the Hub counts the taps itself.')}),
+    help: t('Optional: a water flow, or a meter reading that only goes up.'), more: t('Optional: a water flow (L/min) or a water meter reading (m³ or L) that only goes up. With it, a hot-water round with water flowing is counted as tapping and one without as keeping warm, more reliably than from the boiler\'s temperatures alone.') + '\n\n' + t('It stays in Home Assistant. With a hot water tank there is no such split: the Hub counts the taps itself.')}),
    now('water_meter'));
   // Each value under its own field; the style last (the first field stays the first child).
   box.append(kit.h('style', {text: STYLE}));

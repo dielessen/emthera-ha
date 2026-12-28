@@ -389,7 +389,7 @@ async def async_setup_ems_devices(hass, entry):
     # The hello may say the Hub has no boiler.choice.v1 (a Hub that went back to 1.4.10 or 1.4.11 leaves its message behind): the
     # choice is not believed any more and the name is worked out again, in this session, not only at the next message.
     @callback
-    def hello_changed():
+    def hello_changed(_now=None):  # the clock passes the time; a link listener passes nothing
         rename()
 
     runtime = getattr(state.get("v1_connection"), "runtime", None)
